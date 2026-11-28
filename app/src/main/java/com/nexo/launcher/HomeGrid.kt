@@ -5,7 +5,7 @@ package com.nexo.launcher
  * Cells 0..7 are the clock/weather header. Page 1 cells 20..27 hold the quote card.
  * Native widgets reserve complete rows immediately below the header.
  */
-internal const val DEFAULT_HOME_ICON_SCALE = 0.78f
+internal const val DEFAULT_HOME_ICON_SCALE = 1f
 
 internal data class HomeIconSizing(
     val iconSizeDp: Float,
@@ -28,15 +28,17 @@ internal fun isHomeItemDragged(
 internal fun homeIconSizing(cellHeightDp: Float, scale: Float = DEFAULT_HOME_ICON_SCALE): HomeIconSizing {
     val height = cellHeightDp.coerceAtLeast(0f)
     val normalized = scale.coerceIn(0f, 1f)
-    val labelFontSize = 10.5f + 4f * normalized
-    val labelGap = 8f - 2f * normalized
+    val labelFontSize = 10.5f + 4.5f * normalized
+    val labelGap = 8.4f - 5.4f * normalized
     val showLabel = height >= 72f
-    val textAndGap = if (showLabel) labelFontSize * 1.25f + labelGap else 8f
-    val maximumIcon = (height - textAndGap).coerceAtLeast(0f).coerceAtMost(68f)
-    val requestedIcon = height * (0.58f + 0.23f * normalized)
+    val textAndGap = if (showLabel) labelFontSize * 1.2f + labelGap else 8f
+    val maximumIcon = (height - textAndGap).coerceAtLeast(0f).coerceAtMost(76f)
+    val requestedIcon = height * (0.64f + 0.31f * normalized)
     val icon = requestedIcon.coerceAtMost(maximumIcon).coerceAtLeast(minOf(24f, maximumIcon))
     return HomeIconSizing(icon, labelFontSize, labelGap, showLabel)
 }
+
+internal fun homeFolderPreviewIconSize(iconSizeDp: Float): Float = ((iconSizeDp - 6f) / 3f).coerceAtLeast(12f)
 
 internal const val HOME_GRID_GAP_DP = 8f
 

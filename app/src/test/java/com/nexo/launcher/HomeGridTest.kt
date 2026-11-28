@@ -130,12 +130,28 @@ class HomeGridTest {
         assertTrue(regular.showLabel)
         assertTrue(regular.iconSizeDp > compactRegular.iconSizeDp)
         assertTrue(regular.labelFontSizeSp > compactRegular.labelFontSizeSp)
-        assertTrue(regular.iconSizeDp + regular.labelTopGapDp + regular.labelFontSizeSp * 1.25f <= 88.01f)
+        assertTrue(regular.iconSizeDp + regular.labelTopGapDp + regular.labelFontSizeSp * 1.2f <= 88.01f)
 
         val tall = homeIconSizing(110f, 1f)
         assertTrue(tall.showLabel)
-        assertEquals(68f, tall.iconSizeDp, 0.01f)
-        assertTrue(tall.iconSizeDp + tall.labelTopGapDp + tall.labelFontSizeSp * 1.25f <= 110f)
+        assertEquals(76f, tall.iconSizeDp, 0.01f)
+        assertTrue(tall.iconSizeDp + tall.labelTopGapDp + tall.labelFontSizeSp * 1.2f <= 110f)
+    }
+
+    @Test
+    fun defaultHomeIconScaleUsesMoreCellAreaAndLargerLabels() {
+        assertEquals(1f, DEFAULT_HOME_ICON_SCALE, 0.001f)
+        val default = homeIconSizing(88f)
+        assertEquals("The measured 88dp cell should use the enlarged default icon", 67f, default.iconSizeDp, 0.01f)
+        assertEquals("The label should grow with the new default icon scale", 15f, default.labelFontSizeSp, 0.01f)
+        assertTrue(default.iconSizeDp + default.labelTopGapDp + default.labelFontSizeSp * 1.2f <= 88.01f)
+    }
+
+    @Test
+    fun folderPreviewIconsUseMoreOfTheSameFolderFrame() {
+        val newPreview = homeFolderPreviewIconSize(homeIconSizing(88f).iconSizeDp)
+        assertEquals((67f - 6f) / 3f, newPreview, 0.01f)
+        assertTrue("Folder mini-icons should fill more of their preview frame", newPreview >= 20f)
     }
 
     @Test

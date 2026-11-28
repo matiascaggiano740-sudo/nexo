@@ -1623,12 +1623,12 @@ fun FolderIcon(
     interactive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val previewIconSize = ((size - 10.dp) / 3).coerceAtLeast(12.dp)
+    val previewIconSize = homeFolderPreviewIconSize(size.value).dp
     // HomeAppCell owns long-press/drag. Keep only a click semantic here to avoid nested drag detectors.
     val interactionModifier = if (interactive) Modifier.clickable(onClick = onClick) else Modifier
     Column(modifier.width(size + 12.dp).then(interactionModifier).testTag(testTag ?: "home-folder-$name"), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(Glass).padding(5.dp)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(Glass).padding(3.dp)) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                     (0 until 3).forEach { rowIndex ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
