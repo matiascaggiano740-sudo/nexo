@@ -27,13 +27,13 @@ jobs:
           path: recovery-source
           fetch-depth: 1
 
-      - name: Download the exact signed 1.0.2 candidate to use as recovery test baseline
+      - name: Download the exact signed 1.0.4 candidate to use as recovery test baseline
         uses: actions/download-artifact@v6
         with:
-          name: NEXO-Release-candidate-e3c1e3924b68202719bca8997946c2a2404b5425
+          name: NEXO-Release-candidate-3404eb8cda570b17aa1b467d27d820827225e48b
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: 46107872735
+          run-id: 46175779377
           path: recovery-input
 
       - uses: actions/setup-java@v6
@@ -56,17 +56,17 @@ jobs:
           test -s ../recovery-input/app-release.apk
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
           badging=$("$aapt" dump badging ../recovery-input/app-release.apk | sed -n '1p')
-          echo "$badging" | grep -F "package: name='com.nexo.launcher' versionCode='1003' versionName='1.0.2'"
+          echo "$badging" | grep -F "package: name='com.nexo.launcher' versionCode='1005' versionName='1.0.4'"
           python3 - <<'PY'
           from pathlib import Path
           path = Path('version.properties')
           text = path.read_text()
-          text = text.replace('VERSION_CODE=1002', 'VERSION_CODE=1004', 1)
-          text = text.replace('VERSION_NAME=1.0.1', 'VERSION_NAME=1.0.3', 1)
+          text = text.replace('VERSION_CODE=1002', 'VERSION_CODE=1006', 1)
+          text = text.replace('VERSION_NAME=1.0.1', 'VERSION_NAME=1.0.5', 1)
           path.write_text(text)
-          assert 'VERSION_CODE=1004' in text and 'VERSION_NAME=1.0.3' in text
+          assert 'VERSION_CODE=1006' in text and 'VERSION_NAME=1.0.5' in text
           PY
-          printf '%s\n' 'Recovery source is public 1.0.1 application code; recovery package will be versionName 1.0.3/versionCode 1004.'
+          printf '%s\n' 'Recovery source is public 1.0.1 application code; recovery package will be versionName 1.0.5/versionCode 1006.'
 
       - name: Prepare the permanent signing key without exposing it
         working-directory: recovery-source
@@ -112,24 +112,24 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           badging=$("$aapt" dump badging "$apk" | sed -n '1p')
-          echo "$badging" | grep -F "package: name='com.nexo.launcher' versionCode='1004' versionName='1.0.3'"
+          echo "$badging" | grep -F "package: name='com.nexo.launcher' versionCode='1006' versionName='1.0.5'"
           "$apksigner" verify --verbose "$apk"
           "$apksigner" verify --print-certs "$apk" | tee recovery-signing-details.txt
           signer=$(sed -n 's/.*certificate SHA-256 digest: //p' recovery-signing-details.txt | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
           test "$signer" = "$EXPECTED_CERT_SHA256"
           mkdir -p recovery-package
-          cp "$apk" recovery-package/NEXO-recovery-1.0.3.apk
+          cp "$apk" recovery-package/NEXO-recovery-1.0.5.apk
           cp recovery-signing-details.txt recovery-package/signing-details.txt
           printf '%s\n' "$badging" > recovery-package/aapt-badging.txt
           {
             echo 'purpose=In-place recovery to the public NEXO 1.0.1 application code; not published'
             echo 'source_commit=73a00e5ebfa7c1b47a0452ce72e0c2afdf32fe08'
             echo 'applicationId=com.nexo.launcher'
-            echo 'versionCode=1004'
-            echo 'versionName=1.0.3'
-            echo "apk_sha256=$(sha256sum recovery-package/NEXO-recovery-1.0.3.apk | awk '{print toupper($1)}')"
+            echo 'versionCode=1006'
+            echo 'versionName=1.0.5'
+            echo "apk_sha256=$(sha256sum recovery-package/NEXO-recovery-1.0.5.apk | awk '{print toupper($1)}')"
             echo "signing_certificate_sha256=$signer"
-            echo 'recovery_from=versionCode 1003 or lower'
+            echo 'recovery_from=versionCode 1005 or lower'
             echo 'behavior=Android in-place update; do not uninstall'
           } | tee recovery-package/metadata.txt
 
@@ -153,7 +153,7 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
           old_code=$("$aapt" dump badging "$old_apk" | sed -n "1s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")
           new_code=$("$aapt" dump badging "$new_apk" | sed -n "1s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")
-          test "$old_code" = 1003 && test "$new_code" = 1004
+          test "$old_code" = 1005 && test "$new_code" = 1006
           old_cert=$("$apksigner" verify --print-certs "$old_apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
           new_cert=$("$apksigner" verify --print-certs "$new_apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
           test "$old_cert" = "$EXPECTED_CERT_SHA256" && test "$new_cert" = "$EXPECTED_CERT_SHA256"
@@ -165,9 +165,9 @@ jobs:
           adb shell am instrument -w -e class com.nexo.launcher.UpgradePersistenceTest#seedUserDataBeforeUpgrade com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner | tee "$root/seed-test.log"
           grep -F 'OK (1 test)' "$root/seed-test.log"
           adb install -r "$new_apk"
-          adb shell am instrument -w -e expectedVersionCode 1004 -e class com.nexo.launcher.UpgradePersistenceTest#updatedPackageKeepsUserDataAndHasNewVersion com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner | tee "$root/recovery-test.log"
+          adb shell am instrument -w -e expectedVersionCode 1006 -e class com.nexo.launcher.UpgradePersistenceTest#updatedPackageKeepsUserDataAndHasNewVersion com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner | tee "$root/recovery-test.log"
           grep -F 'OK (1 test)' "$root/recovery-test.log"
-          echo 'Recovery update preserved data and moved from code 1003 to 1004 without uninstall.'
+          echo 'Recovery update preserved data and moved from code 1005 to 1006 without uninstall.'
           SCRIPT
           chmod +x recovery-source/test-recovery-upgrade.sh
           bash -n recovery-source/test-recovery-upgrade.sh
@@ -180,7 +180,7 @@ jobs:
           ls -l /dev/kvm
           test -e /dev/kvm
 
-      - name: Test in-place recovery from candidate 1.0.2 and preserve user preferences
+      - name: Test in-place recovery from candidate 1.0.4 and preserve user preferences
         uses: reactivecircus/android-emulator-runner@v2
         env:
           EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
@@ -201,7 +201,7 @@ jobs:
       - name: Upload the private recovery package and verification metadata (not a Release)
         uses: actions/upload-artifact@v6
         with:
-          name: NEXO-in-place-recovery-1.0.3-from-1.0.2
+          name: NEXO-in-place-recovery-1.0.5-from-1.0.4
           path: recovery-source/recovery-package/
           if-no-files-found: error
           retention-days: 30
