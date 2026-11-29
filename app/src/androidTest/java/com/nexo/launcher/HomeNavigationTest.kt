@@ -249,7 +249,7 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun recentLaunchHistoryPersistsCapsAndAppearsAboveAlphabeticalCatalog() {
+    fun recentLaunchHistoryPersistsAndAppearsAboveCategorizedApps() {
         val context = composeRule.activity
         val prefs = context.getSharedPreferences("nexo_home", 0)
         val hadOriginal = prefs.contains(RECENT_APPS_PREFERENCE)
@@ -268,7 +268,6 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag("drawer-recent-app-${seed[1]}").fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithTag("drawer-recent-app-${seed[1]}").assertExists()
-            composeRule.onNodeWithTag("all-apps-heading").assertExists()
             val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
             val recentBounds = composeRule.onNodeWithTag("recent-apps-heading").fetchSemanticsNode().boundsInRoot
             assertTrue("The search must precede the recent section", searchBounds.bottom <= recentBounds.top)
@@ -289,6 +288,109 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun organizerManualCategoryWinsAutomaticFallbackAndDrawerKeepsEveryAppOnce() {
+        val context = composeRule.activity
+        val homePrefs = context.getSharedPreferences("nexo_home", 0)
+        val categoryPrefs = context.getSharedPreferences("nexo_app_categories", 0)
+        val originalCategories = snapshotPreferences(categoryPrefs)
+        val originalHome = snapshotPreferences(homePrefs)
+        val apps = loadApps(context).distinctBy { it.pkg }
+        val playCategories = context.getSharedPreferences("nexo_play_categories", 0).all
+            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+        val startingManual = categoryPrefs.all
+            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+        val candidates = apps.filter { it.pkg !in startingManual && drawerCategoryForApp(it, playCategories, startingManual) != "Redes Sociales" }
+        assertTrue("The emulator needs at least two apps without manual categories and with automatic classification", candidates.size >= 2)
+        val manualTarget = candidates[0]
+        val automaticTarget = candidates[1]
+        val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
+        try {
+            recordRecentAppLaunch(homePrefs, manualTarget.pkg)
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onNodeWithTag("drawer-recent-app-${manualTarget.pkg}").assertExists()
+
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${manualTarget.pkg}"))
+            composeRule.onNodeWithTag("organizer-category-${manualTarget.pkg}").performClick()
+            composeRule.onNodeWithTag("organizer-category-option-Redes Sociales").performClick()
+            composeRule.onNodeWithTag("organizer-finish").performClick()
+            composeRule.waitForIdle()
+
+            assertEquals("Manual assignment must be saved by the organizer", "Redes Sociales", categoryPrefs.getString(manualTarget.pkg, null))
+            assertTrue("The selected app's automatic category must differ so manual priority is actually exercised",
+                automaticDrawerCategory(manualTarget) != "Redes Sociales")
+            val list = composeRule.onNodeWithTag("app-drawer-list")
+            list.performScrollToNode(hasTestTag("drawer-category-Redes Sociales"))
+            composeRule.onNodeWithTag("drawer-category-Redes Sociales").assertExists()
+            list.performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
+            composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").assertCountEquals(1)
+
+            val automaticCategory = automaticDrawerCategory(automaticTarget)
+            assertTrue("Fallback test app must not have a manual category", !categoryPrefs.contains(automaticTarget.pkg))
+            assertEquals("No-manual category should resolve automatically", automaticCategory,
+                drawerCategoryForApp(automaticTarget, playCategories, categoryPrefs.all
+                    .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()))
+            list.performScrollToNode(hasTestTag("drawer-category-$automaticCategory"))
+            composeRule.onNodeWithTag("drawer-category-$automaticCategory").assertExists()
+            list.performScrollToNode(hasTestTag("drawer-category-app-$automaticCategory-${automaticTarget.pkg}"))
+            composeRule.onAllNodesWithTag("drawer-category-app-$automaticCategory-${automaticTarget.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").assertCountEquals(1)
+
+            val currentManual = categoryPrefs.all
+                .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+            val groups = buildDrawerCategories(apps, playCategories, currentManual)
+            val groupedPackages = groups.flatMap { it.second }.map { it.pkg }
+            assertEquals("Every installed launcher package is assigned once; no duplicates or omissions",
+                apps.map { it.pkg }.toSet(), groupedPackages.toSet())
+            assertEquals("No package may occur in two categories", groupedPackages.size, groupedPackages.toSet().size)
+
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(manualTarget.label)
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("drawer-search-results-heading").assertExists()
+            composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(automaticTarget.label)
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").assertCountEquals(1)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onNodeWithTag("drawer-recent-app-${manualTarget.pkg}").assertExists()
+
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("app-drawer-list").performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
+            composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertExists()
+            assertEquals("Manual category must survive Activity recreation", "Redes Sociales", categoryPrefs.getString(manualTarget.pkg, null))
+            assertEquals("Recent history must survive alongside category grouping", manualTarget.pkg,
+                decodeRecentAppPackages(homePrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull())
+        } finally {
+            restorePreferences(categoryPrefs, originalCategories)
+            val edit = homePrefs.edit()
+            if (originalRecent == null) edit.remove(RECENT_APPS_PREFERENCE)
+            else edit.putString(RECENT_APPS_PREFERENCE, originalRecent)
+            edit.commit()
+            composeRule.activityRule.scenario.recreate()
+            restorePreferences(homePrefs, originalHome)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val target = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -304,7 +406,6 @@ class HomeNavigationTest {
         assertTrue("The app search should be anchored above the results list", search.bottom <= listBounds.top + 2f)
         assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
         composeRule.onNodeWithTag("recent-apps-heading").assertExists()
-        composeRule.onNodeWithTag("all-apps-heading").assertExists()
         assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
         composeRule.waitForIdle()
@@ -316,7 +417,6 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
         composeRule.onNodeWithTag("drawer-search-clear").performClick()
         composeRule.onNodeWithTag("recent-apps-heading").assertExists()
-        composeRule.onNodeWithTag("all-apps-heading").assertExists()
     }
 
     @Test

@@ -2465,7 +2465,7 @@ private fun AppItem.matchesAny(vararg terms: String): Boolean {
     return terms.any { term -> text.contains(term) }
 }
 
-private fun appCategory(app: AppItem): String {
+internal fun appCategory(app: AppItem): String {
     val info = app.category
 
     return when {
@@ -2557,30 +2557,40 @@ private fun appCategory(app: AppItem): String {
     }
 }
 
-private fun buildDrawerCategories(
+private val DRAWER_CATEGORY_ORDER = listOf(
+    "Redes Sociales", "Multimedia", "Juegos", "Google", "Mapas y viajes", "Finanzas",
+    "Compras", "Comida", "Productividad", "Comunicación", "Noticias y lectura",
+    "Herramientas", "Otras"
+)
+
+/** Automatic classification is used only when no non-blank manual or Play category is stored. */
+internal fun automaticDrawerCategory(app: AppItem): String =
+    if (app.matchesAny("grido", "chef", "daniel", "mcdonald", "pedidosya", "rappi")) "Comida"
+    else appCategory(app)
+
+internal fun drawerCategoryForApp(
+    app: AppItem,
+    playCategories: Map<String, String>,
+    manualCategories: Map<String, String>
+): String = manualCategories[app.pkg]?.trim()?.takeIf { it.isNotEmpty() }
+    ?: playCategories[app.pkg]?.trim()?.takeIf { it.isNotEmpty() }
+    ?: automaticDrawerCategory(app)
+
+/** Assign each installed package to exactly one category; unknown saved categories remain visible. */
+internal fun buildDrawerCategories(
     apps: List<AppItem>,
-    query: String,
     playCategories: Map<String, String>,
     manualCategories: Map<String, String>
 ): List<Pair<String, List<AppItem>>> {
-    val filtered = apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
-    if (query.isNotBlank()) {
-        return if (filtered.isEmpty()) emptyList()
-        else listOf("Resultados" to filtered.sortedBy { it.label.lowercase(Locale.ROOT) })
+    val grouped = linkedMapOf<String, MutableList<AppItem>>()
+    apps.distinctBy { it.pkg }.forEach { app ->
+        grouped.getOrPut(drawerCategoryForApp(app, playCategories, manualCategories)) { mutableListOf() }
+            .add(app)
     }
-    return listOf(
-        "Redes Sociales", "Multimedia", "Juegos", "Google", "Mapas y viajes", "Finanzas",
-        "Compras", "Comida", "Productividad", "Comunicación", "Noticias y lectura",
-        "Herramientas", "Otras"
-    ).mapNotNull { name ->
-        val members = filtered.filter { app ->
-            val category = manualCategories[app.pkg]
-                ?: playCategories[app.pkg]
-                ?: if (app.matchesAny("grido", "chef", "daniel", "mcdonald", "pedidosya", "rappi")) "Comida"
-                else appCategory(app)
-            category == name
-        }
-        if (members.isEmpty()) null else name to members
+    val orderedNames = DRAWER_CATEGORY_ORDER.filter { it in grouped } +
+        grouped.keys.filterNot { it in DRAWER_CATEGORY_ORDER }.sortedBy { it.lowercase(Locale.ROOT) }
+    return orderedNames.map { name ->
+        name to grouped.getValue(name).sortedBy { it.label.lowercase(Locale.ROOT) }
     }
 }
 
@@ -2943,6 +2953,9 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             recentPackages
         ).mapNotNull { appByPackage[it.packageName] }
     }
+    val categoryGroups = remember(apps, playCategories, manualCategories) {
+        buildDrawerCategories(apps, playCategories, manualCategories)
+    }
     val recentApps = remember(apps, recentPackages) {
         recentPackages.mapNotNull(appByPackage::get)
     }
@@ -3047,7 +3060,9 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("app-drawer-list")
         ) {
             if (q.isBlank()) {
-                item(key = "recent-heading") { DrawerCategoryTitle("Recientes", Modifier.testTag("recent-apps-heading")) }
+                item(key = "recent-heading") {
+                    DrawerCategoryTitle("Recientes", Modifier.testTag("recent-apps-heading"))
+                }
                 if (visibleRecentApps.isEmpty()) {
                     item(key = "recent-empty") {
                         Text(
@@ -3068,11 +3083,20 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         })
                     }
                 }
-                item(key = "all-apps-heading") {
-                    DrawerCategoryTitle("Todas las aplicaciones", Modifier.testTag("all-apps-heading"))
+                categoryGroups.forEach { (category, members) ->
+                    item(key = "category-$category") {
+                        DrawerCategoryTitle(category, Modifier.testTag("drawer-category-$category"))
+                    }
+                    items(members.chunked(4), key = { row -> "$category-${row.joinToString { it.pkg }}" }) { row ->
+                        DrawerAppRow(row, "drawer-app", onLaunch = {
+                            recentPackages = decodeRecentAppPackages(
+                                ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
+                            )
+                            close()
+                        }, categoryName = category)
+                    }
                 }
-            }
-            if (q.isNotBlank() && orderedApps.isEmpty()) {
+            } else if (orderedApps.isEmpty()) {
                 item(key = "empty-search") {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 36.dp).testTag("drawer-empty-search"),
@@ -3085,8 +3109,10 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                             modifier = Modifier.padding(top = 3.dp))
                     }
                 }
-            }
-            if (q.isNotBlank() || orderedApps.isNotEmpty()) {
+            } else {
+                item(key = "search-results-heading") {
+                    DrawerCategoryTitle("Resultados", Modifier.testTag("drawer-search-results-heading"))
+                }
                 items(orderedApps.chunked(4), key = { row -> "all-${row.joinToString { it.pkg }}" }) { row ->
                     DrawerAppRow(row, "drawer-app", onLaunch = {
                         recentPackages = decodeRecentAppPackages(
@@ -3116,16 +3142,25 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
 }
 
 @Composable
-private fun DrawerAppRow(apps: List<AppItem>, tagPrefix: String, onLaunch: () -> Unit) {
+private fun DrawerAppRow(
+    apps: List<AppItem>,
+    tagPrefix: String,
+    onLaunch: () -> Unit,
+    categoryName: String? = null
+) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
         repeat(4) { column ->
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                apps.getOrNull(column)?.let { app ->
+            val app = apps.getOrNull(column)
+            val categoryTag = if (app != null && categoryName != null) {
+                Modifier.testTag("drawer-category-app-$categoryName-${app.pkg}")
+            } else Modifier
+            Box(Modifier.weight(1f).then(categoryTag), contentAlignment = Alignment.CenterStart) {
+                app?.let {
                     AppIcon(
-                        app, 56.dp, Color.White, onLaunch = onLaunch,
+                        it, 56.dp, Color.White, onLaunch = onLaunch,
                         onLongPress = onLaunch,
-                        dragPayload = app.pkg,
-                        testTag = "$tagPrefix-${app.pkg}"
+                        dragPayload = it.pkg,
+                        testTag = "$tagPrefix-${it.pkg}"
                     )
                 }
             }
@@ -3156,16 +3191,16 @@ private fun OrganizeAppsDialog(
                 Modifier
                     .heightIn(max = 500.dp)
                     .verticalScroll(rememberScrollState())
+                    .testTag("organize-apps-list")
             ) {
                 apps.sortedBy { it.label.lowercase() }.forEach { app ->
                     var expanded by remember(app.pkg) { mutableStateOf(false) }
-                    val currentCategory =
-    manualCategories[app.pkg]
-        ?: playCategories[app.pkg]
-        ?: if (app.matchesAny("grido", "chef", "daniel", "mcdonald", "pedidosya", "rappi")) "Comida"
-        else appCategory(app)
+                    val currentCategory = drawerCategoryForApp(app, playCategories, manualCategories)
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().testTag("organizer-app-${app.pkg}"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
                             app.label,
                             modifier = Modifier.weight(1f),
@@ -3174,7 +3209,10 @@ private fun OrganizeAppsDialog(
                         )
 
                         Box {
-                            TextButton(onClick = { expanded = true }) {
+                            TextButton(
+                                modifier = Modifier.testTag("organizer-category-${app.pkg}"),
+                                onClick = { expanded = true }
+                            ) {
                                 Text(currentCategory, maxLines = 1)
                             }
 
@@ -3184,6 +3222,7 @@ private fun OrganizeAppsDialog(
                             ) {
                                 categoryNames.forEach { name ->
                                     DropdownMenuItem(
+                                        modifier = Modifier.testTag("organizer-category-option-$name"),
                                         text = { Text(name) },
                                         onClick = {
                                             onCategoryChange(app.pkg, name)
@@ -3198,7 +3237,7 @@ private fun OrganizeAppsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(modifier = Modifier.testTag("organizer-finish"), onClick = onDismiss) {
                 Text("Listo")
             }
         }

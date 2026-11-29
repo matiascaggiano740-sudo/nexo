@@ -1,0 +1,81 @@
+package com.nexo.launcher
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Verifies the organizer's saved choice after NEXO's Activity is closed and launched again. */
+class DrawerCategoryRelaunchTest {
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
+    @Test
+    fun organizerCategorySurvivesClosingAndRelaunchingNexo() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val categoryPrefs = context.getSharedPreferences("nexo_app_categories", 0)
+        val originalCategories = categoryPrefs.all.toMap()
+        val apps = loadApps(context)
+        val originalManual = categoryPrefs.all
+            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+        val target = apps.firstOrNull {
+            it.pkg !in originalManual && automaticDrawerCategory(it) != "Redes Sociales"
+        } ?: error("The emulator needs an app eligible for a manual-category override")
+        var scenario: ActivityScenario<MainActivity>? = null
+        try {
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.onNodeWithTag("organize-apps-list")
+                .performScrollToNode(hasTestTag("organizer-app-${target.pkg}"))
+            composeRule.onNodeWithTag("organizer-category-${target.pkg}").performClick()
+            composeRule.onNodeWithTag("organizer-category-option-Redes Sociales").performClick()
+            composeRule.onNodeWithTag("organizer-finish").performClick()
+            composeRule.waitForIdle()
+            assertEquals("Organizer change must be committed before closing NEXO", "Redes Sociales",
+                categoryPrefs.getString(target.pkg, null))
+            composeRule.onNodeWithTag("app-drawer-list")
+                .performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${target.pkg}"))
+            composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
+
+            scenario.close()
+            scenario = null
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("app-drawer-list")
+                .performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${target.pkg}"))
+            composeRule.onNodeWithTag("drawer-category-Redes Sociales").assertExists()
+            composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
+            composeRule.onNodeWithTag("drawer-app-${target.pkg}").assertCountEquals(1)
+            assertEquals("Manual category remains stored after closing and relaunching NEXO", "Redes Sociales",
+                categoryPrefs.getString(target.pkg, null))
+            assertTrue("The original automatic classification is genuinely overridden",
+                automaticDrawerCategory(target) != "Redes Sociales")
+        } finally {
+            scenario?.close()
+            val editor = categoryPrefs.edit().clear()
+            originalCategories.forEach { (key, value) ->
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            editor.commit()
+        }
+    }
+}

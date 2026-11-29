@@ -13,6 +13,7 @@ on:
       - app/src/test/java/com/nexo/launcher/HomeGridTest.kt
       - app/src/main/java/com/nexo/launcher/MainActivity.kt
       - app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+      - app/src/androidTest/java/com/nexo/launcher/DrawerCategoryRelaunchTest.kt
       - app/src/androidTest/java/com/nexo/launcher/VisualSnapshotTest.kt
       - app/src/androidTest/java/com/nexo/launcher/UpgradePersistenceTest.kt
       - scripts/capture-visual-comparison.sh
@@ -27,10 +28,10 @@ on:
         type: boolean
         default: false
       home_test_filter:
-        description: Optional AndroidJUnitRunner class/method selector; default runs the complete HomeNavigationTest class
+        description: Optional comma-separated AndroidJUnitRunner classes/method selector; default runs HomeNavigationTest and DrawerCategoryRelaunchTest
         required: false
         type: string
-        default: com.nexo.launcher.HomeNavigationTest
+        default: com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest
 
 permissions:
   actions: read
@@ -222,7 +223,7 @@ jobs:
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-test-isolation-audit') && 'nexo-test-isolation-audit') || 'com.nexo.launcher.HomeNavigationTest' }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-test-isolation-audit') && 'nexo-test-isolation-audit') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
 
       - name: Construir Release solo después de aprobar toda la suite instrumentada
         if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
