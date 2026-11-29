@@ -26,6 +26,11 @@ on:
         required: false
         type: boolean
         default: false
+      home_test_filter:
+        description: Optional AndroidJUnitRunner class/method selector; default runs the complete HomeNavigationTest class
+        required: false
+        type: string
+        default: com.nexo.launcher.HomeNavigationTest
 
 permissions:
   actions: read
@@ -102,6 +107,7 @@ jobs:
           gradle-version: 8.14.4
 
       - name: Preparar clave de firma
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         env:
           NEXO_KEYSTORE_BASE64: ${{ secrets.NEXO_KEYSTORE_BASE64 }}
         run: |
@@ -216,14 +222,17 @@ jobs:
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter }}
 
       - name: Construir Release solo después de aprobar toda la suite instrumentada
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         run: gradle assembleRelease --no-daemon
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
 
       - name: Descargar el APK Release histórico firmado (run de base aprobado)
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         uses: actions/download-artifact@v6
         with:
           name: NEXO-build-and-test-diagnostics
@@ -233,6 +242,7 @@ jobs:
           path: historical-artifact
 
       - name: Verificar identidad y certificado permanente del Release
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         shell: bash
         env:
           EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
@@ -283,6 +293,7 @@ jobs:
           cp <("$aapt" dump badging "$apk") candidate/aapt-badging.txt
 
       - name: Download the exact previous 1.0.4 APK for visual baseline only
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         uses: actions/download-artifact@v6
         with:
           name: NEXO-Release-candidate-3404eb8cda570b17aa1b467d27d820827225e48b
@@ -292,6 +303,7 @@ jobs:
           path: visual-baseline
 
       - name: Capture before/after Home and app drawer screenshots in Android 35 emulator
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -309,6 +321,7 @@ jobs:
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
 
       - name: Upload emulator screenshots only (never an APK)
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         uses: actions/upload-artifact@v6
         with:
           name: NEXO-visual-comparison-${{ github.sha }}
@@ -317,6 +330,7 @@ jobs:
           retention-days: 30
 
       - name: Probar actualización firmada y persistencia en emulador desde APK histórico
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

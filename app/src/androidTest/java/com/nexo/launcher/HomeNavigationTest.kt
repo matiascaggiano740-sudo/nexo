@@ -425,6 +425,13 @@ class HomeNavigationTest {
         } finally {
             if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            // ActivityScenarioRule must be able to finish its Activity during @After. Leave the
+            // emulator on the system Home after verifying NEXO's explicit foreground return.
+            val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("input keyevent KEYCODE_HOME")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+            SystemClock.sleep(250)
+            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP top=${topResumedActivityRecord()}")
         }
     }
 
