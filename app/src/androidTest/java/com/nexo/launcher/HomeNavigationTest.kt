@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.ComposeView
+import android.view.ViewGroup
 import org.junit.Assert.assertTrue
 import android.content.pm.PackageManager
 import android.content.Intent
@@ -130,18 +132,27 @@ class HomeNavigationTest {
         val app = loadApps(composeRule.activity).firstOrNull()
         assertTrue("The emulator must expose at least one launchable app for the label test", app != null)
         val longNamedApp = requireNotNull(app).copy(label = "A Very Long Application Name That Must Be Ellipsized")
-        composeRule.setContent {
-            androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier.width(80.dp).testTag("label-test-cell")
-            ) {
-                AppIcon(
-                    longNamedApp, 60.dp, androidx.compose.ui.graphics.Color.White,
-                    labelFontSize = 14.sp,
-                    testTag = "label-test-app",
-                    longPressEnabled = false,
-                    expandLabelToConstraints = true
-                )
+        val density = composeRule.activity.resources.displayMetrics.density
+        val view = ComposeView(composeRule.activity).apply {
+            setContent {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.width(80.dp).testTag("label-test-cell")
+                ) {
+                    AppIcon(
+                        longNamedApp, 60.dp, androidx.compose.ui.graphics.Color.White,
+                        labelFontSize = 14.sp,
+                        testTag = "label-test-app",
+                        longPressEnabled = false,
+                        expandLabelToConstraints = true
+                    )
+                }
             }
+        }
+        composeRule.runOnUiThread {
+            composeRule.activity.addContentView(
+                view,
+                ViewGroup.LayoutParams((100f * density).toInt(), (120f * density).toInt())
+            )
         }
         composeRule.waitForIdle()
         val cell = composeRule.onNodeWithTag("label-test-cell").fetchSemanticsNode().boundsInRoot
@@ -190,6 +201,9 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.waitUntil(15_000) {
+                composeRule.onAllNodesWithTag("drawer-recent-app-${seed[1]}").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag("drawer-recent-app-${seed[1]}").assertExists()
             composeRule.onNodeWithTag("all-apps-heading").assertExists()
             val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
