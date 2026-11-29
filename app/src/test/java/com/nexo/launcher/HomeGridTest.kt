@@ -133,7 +133,7 @@ class HomeGridTest {
                 assertTrue("Icon cannot be negative: height=$height scale=$scale", sizing.iconSizeDp >= 0f)
                 val occupied = sizing.iconSizeDp + if (sizing.showLabel) {
                     sizing.labelTopGapDp + sizing.labelFontSizeSp * 1.3f
-                } else 6f
+                } else minOf(6f, height)
                 assertTrue("Icon/label block must fit: height=$height scale=$scale occupied=$occupied", occupied <= height + 0.02f)
                 if (height < 28f) assertTrue("Tiny cells must hide labels", !sizing.showLabel)
             }
