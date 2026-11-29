@@ -376,7 +376,10 @@ class HomeNavigationTest {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
-            composeRule.waitForIdle()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag("app-drawer-list").performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
             composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertExists()
             assertEquals("Manual category must survive Activity recreation", "Redes Sociales", categoryPrefs.getString(manualTarget.pkg, null))
