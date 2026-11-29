@@ -425,23 +425,21 @@ class HomeNavigationTest {
         } finally {
             if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
-            // ActivityScenarioRule owns this Activity. Finish it explicitly while its task is
-            // foreground so the rule does not time out trying to destroy a still-paused Activity.
+            // ActivityScenarioRule owns this Activity. The test has already verified the Activity
+            // resumed; stop only the isolated emulator app process so the rule can close cleanly.
             val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("am start -W -n com.nexo.launcher/.MainActivity")
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
-            val resumed = awaitTopResumedPackage("com.nexo.launcher")
-            check(resumed != null) { "Could not return NEXO to foreground for ActivityScenario cleanup" }
-            composeRule.activityRule.scenario.onActivity { it.finish() }
+                .executeShellCommand("am force-stop com.nexo.launcher")
+            val forceStopOutput = android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor)
+                .bufferedReader().use { it.readText() }
             val destroyDeadline = SystemClock.uptimeMillis() + 5_000
             while (SystemClock.uptimeMillis() < destroyDeadline &&
                 composeRule.activityRule.scenario.state != androidx.lifecycle.Lifecycle.State.DESTROYED) {
                 SystemClock.sleep(50)
             }
             check(composeRule.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.DESTROYED) {
-                "ActivityScenario-owned NEXO activity did not reach DESTROYED during test cleanup"
+                "NEXO test Activity did not reach DESTROYED after isolated emulator force-stop: $forceStopOutput"
             }
-            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP activity=${composeRule.activityRule.scenario.state}")
+            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP activity=${composeRule.activityRule.scenario.state} force_stop=$forceStopOutput")
         }
     }
 

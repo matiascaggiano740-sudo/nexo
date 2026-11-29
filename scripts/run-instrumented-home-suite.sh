@@ -14,8 +14,85 @@ case "$test_filter" in
     exit 2
     ;;
 esac
-printf 'instrumentation_filter=%s\n' "$test_filter" | tee -a "$DIAG/device.txt"
 
+RESULTS='app/build/outputs/androidTest-results/connected/debug'
+REPORTS='app/build/reports/androidTests/connected/debug'
+run_instrumented_filter() {
+  local label="$1"
+  local filter="$2"
+  local output_dir="$DIAG/individual/$label"
+  mkdir -p "$output_dir"
+  rm -rf "$RESULTS" "$REPORTS"
+  printf '\n=== %s | %s ===\n' "$label" "$filter" | tee "$output_dir/run.log"
+  set +e
+  gradle connectedDebugAndroidTest --no-daemon \
+    "-Pandroid.testInstrumentationRunnerArguments.class=$filter" \
+    2>&1 | tee -a "$output_dir/run.log"
+  local status=${PIPESTATUS[0]}
+  set -e
+  printf '%s\n' "$status" > "$output_dir/gradle-exit-code.txt"
+  if [[ -d "$RESULTS" ]]; then cp -R "$RESULTS" "$output_dir/androidTest-results"; fi
+  if [[ -d "$REPORTS" ]]; then cp -R "$REPORTS" "$output_dir/androidTest-reports"; fi
+  set +e
+  python3 - "$output_dir/androidTest-results" "$output_dir/junit-summary.txt" "$filter" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+root = Path(sys.argv[1])
+summary = Path(sys.argv[2])
+selector = sys.argv[3]
+files = sorted(root.rglob('TEST-*.xml')) if root.exists() else []
+tests = failures = errors = skipped = 0
+names = []
+failures_found = []
+for path in files:
+    tree = ET.parse(path)
+    for case in tree.iter('testcase'):
+        name = case.attrib.get('name', '')
+        names.append(name)
+        tests += 1
+        for child in case:
+            if child.tag == 'failure':
+                failures += 1
+                failures_found.append(f"FAIL {case.attrib.get('classname')}#{name}: {child.attrib.get('message', '')}")
+            elif child.tag == 'error':
+                errors += 1
+                failures_found.append(f"ERROR {case.attrib.get('classname')}#{name}: {child.attrib.get('message', '')}")
+            elif child.tag == 'skipped':
+                skipped += 1
+expected = [part.rsplit('#', 1)[1] for part in selector.split(',') if '#' in part]
+missing = [name for name in expected if name not in names]
+lines = [f'filter={selector}', f'junit_files={len(files)}', f'tests={tests}',
+         f'failures={failures}', f'errors={errors}', f'skipped={skipped}',
+         'execution_order=' + ','.join(names), *failures_found]
+if missing:
+    lines.append('MISSING_EXPECTED=' + ','.join(missing))
+summary.write_text('\n'.join(lines) + '\n')
+print(summary.read_text(), end='')
+if tests == 0 or failures or errors or missing:
+    raise SystemExit('Instrumented filter failed or did not execute the expected test methods.')
+PY
+  local parse_status=$?
+  set -e
+  printf '%s\t%s\tgradle=%s\tresults=%s\n' "$label" "$filter" "$status" "$parse_status" | tee -a "$DIAG/ordered-run-summary.txt"
+  [[ "$status" -eq 0 && "$parse_status" -eq 0 ]]
+}
+
+if [[ "$test_filter" == "nexo-test-isolation-audit" ]]; then
+  drawer='com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome'
+  widget='com.nexo.launcher.HomeNavigationTest#widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp'
+  : > "$DIAG/ordered-run-summary.txt"
+  # Isolated runs prove each method establishes its own preconditions. Re-run in reverse order
+  # on the same emulator so persisted test state cannot mask hidden order dependencies.
+  run_instrumented_filter widget-first "$widget"
+  run_instrumented_filter drawer-second "$drawer"
+  run_instrumented_filter drawer-first "$drawer"
+  run_instrumented_filter widget-second "$widget"
+  test_filter='com.nexo.launcher.HomeNavigationTest'
+fi
+
+printf 'instrumentation_filter=%s\n' "$test_filter" | tee -a "$DIAG/device.txt"
+rm -rf "$RESULTS" "$REPORTS"
 set +e
 gradle connectedDebugAndroidTest --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=$test_filter" \
@@ -24,9 +101,8 @@ gradle_status=${PIPESTATUS[0]}
 set -e
 printf '%s\n' "$gradle_status" > "$DIAG/gradle-exit-code.txt"
 
-results='app/build/outputs/androidTest-results/connected/debug'
-if [[ -d "$results" ]]; then
-  python3 - "$results" "$DIAG/junit-summary.txt" <<'PY'
+if [[ -d "$RESULTS" ]]; then
+  python3 - "$RESULTS" "$DIAG/junit-summary.txt" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -59,7 +135,7 @@ if tests == 0 or failures or errors:
     raise SystemExit('Instrumented Home navigation regression suite failed.')
 PY
 else
-  echo "Missing connected Android test results directory: $results" | tee "$DIAG/missing-results.txt" >&2
+  echo "Missing connected Android test results directory: $RESULTS" | tee "$DIAG/missing-results.txt" >&2
   exit 3
 fi
 exit "$gradle_status"
