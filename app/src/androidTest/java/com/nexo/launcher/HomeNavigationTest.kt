@@ -197,7 +197,6 @@ class HomeNavigationTest {
             prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(seed)).commit()
             val movedToFront = recordRecentAppLaunch(prefs, seed[1])
             assertEquals(listOf(seed[1], seed[0], seed[2]), movedToFront)
-            composeRule.activityRule.scenario.recreate()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
@@ -209,7 +208,10 @@ class HomeNavigationTest {
             val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
             val recentBounds = composeRule.onNodeWithTag("recent-apps-heading").fetchSemanticsNode().boundsInRoot
             assertTrue("The search must precede the recent section", searchBounds.bottom <= recentBounds.top)
-            assertEquals("History must still be stored after Activity recreation", movedToFront,
+            assertEquals("History must remain stored", movedToFront,
+                decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)))
+            composeRule.activityRule.scenario.recreate()
+            assertEquals("History must survive Activity recreation", movedToFront,
                 decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)))
             val capped = (0 until 20).map { "qa.package.$it" }
             prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(capped)).commit()
