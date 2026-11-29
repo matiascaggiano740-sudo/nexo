@@ -425,13 +425,23 @@ class HomeNavigationTest {
         } finally {
             if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
-            // ActivityScenarioRule must be able to finish its Activity during @After. Leave the
-            // emulator on the system Home after verifying NEXO's explicit foreground return.
+            // ActivityScenarioRule owns this Activity. Finish it explicitly while its task is
+            // foreground so the rule does not time out trying to destroy a still-paused Activity.
             val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("input keyevent KEYCODE_HOME")
+                .executeShellCommand("am start -W -n com.nexo.launcher/.MainActivity")
             android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
-            SystemClock.sleep(250)
-            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP top=${topResumedActivityRecord()}")
+            val resumed = awaitTopResumedPackage("com.nexo.launcher")
+            check(resumed != null) { "Could not return NEXO to foreground for ActivityScenario cleanup" }
+            composeRule.activityRule.scenario.onActivity { it.finish() }
+            val destroyDeadline = SystemClock.uptimeMillis() + 5_000
+            while (SystemClock.uptimeMillis() < destroyDeadline &&
+                composeRule.activityRule.scenario.state != androidx.lifecycle.Lifecycle.State.DESTROYED) {
+                SystemClock.sleep(50)
+            }
+            check(composeRule.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.DESTROYED) {
+                "ActivityScenario-owned NEXO activity did not reach DESTROYED during test cleanup"
+            }
+            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP activity=${composeRule.activityRule.scenario.state}")
         }
     }
 
