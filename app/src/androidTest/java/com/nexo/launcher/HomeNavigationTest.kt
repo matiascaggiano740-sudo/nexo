@@ -425,12 +425,9 @@ class HomeNavigationTest {
         } finally {
             if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
-            // Close through ActivityScenario while NEXO is foreground. Do not force-stop the
-            // target package: instrumentation may share that process and be killed with it.
-            composeRule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.DESTROYED)
-            assertEquals("ActivityScenario must finish its own activity cleanly",
-                androidx.lifecycle.Lifecycle.State.DESTROYED, composeRule.activityRule.scenario.state)
-            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP activity=${composeRule.activityRule.scenario.state}")
+            // Leave lifecycle ownership to ActivityScenarioRule: it closes this scenario exactly
+            // once after the test. Explicit DESTROYED here makes the rule's close() run twice.
+            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP delegated_to_ActivityScenarioRule")
         }
     }
 
