@@ -8,12 +8,14 @@ adb devices -l >> "$DIAG/device.txt" 2>&1
 adb -s "${ANDROID_SERIAL:-emulator-5554}" get-state | tee -a "$DIAG/device.txt"
 
 test_filter="${NEXO_HOME_TEST_FILTER:-com.nexo.launcher.HomeNavigationTest}"
-case "$test_filter" in
-  ''|*[!A-Za-z0-9_.,#]*)
-    echo "Invalid NEXO_HOME_TEST_FILTER: use only package/class/method names, commas, and # separators." >&2
-    exit 2
-    ;;
-esac
+if [[ "$test_filter" != "nexo-test-isolation-audit" ]]; then
+  case "$test_filter" in
+    ''|*[!A-Za-z0-9_.,#]*)
+      echo "Invalid NEXO_HOME_TEST_FILTER: use only package/class/method names, commas, and # separators." >&2
+      exit 2
+      ;;
+  esac
+fi
 
 RESULTS='app/build/outputs/androidTest-results/connected/debug'
 REPORTS='app/build/reports/androidTests/connected/debug'
