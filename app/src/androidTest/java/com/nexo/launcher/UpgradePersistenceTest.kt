@@ -115,8 +115,9 @@ class UpgradePersistenceTest {
             return
         }
         val id = fixture.getInt("widget_id", -1)
-        val provider = ComponentName.unflattenFromString(fixture.getString("widget_provider", ""))
-            ?: error("Widget provider fixture is missing")
+        val providerText = requireNotNull(fixture.getString("widget_provider", null)) { "Widget provider fixture is missing" }
+        val provider = ComponentName.unflattenFromString(providerText)
+            ?: error("Widget provider fixture is malformed")
         val manager = AppWidgetManager.getInstance(target)
         assertEquals(provider, manager.getAppWidgetInfo(id)?.provider)
         val prefs = target.getSharedPreferences("nexo_widgets", 0)
