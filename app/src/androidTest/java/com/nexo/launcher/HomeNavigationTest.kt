@@ -1429,17 +1429,30 @@ class HomeNavigationTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val scenario = composeRule.activityRule.scenario
         val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
-        val hadCurrentPage = homePrefs.contains("current_page")
-        val originalCurrentPage = homePrefs.getInt("current_page", 0)
+        val originalHomePreferences = snapshotPreferences(homePrefs)
         try {
-            // This test owns its page precondition; it never relies on a page selected by a prior test.
-            homePrefs.edit().putInt("current_page", 0).commit()
+            val launchablePackages = composeRule.activity.packageManager
+                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.packageName }
+                .filter { it != composeRule.activity.packageName }
+                .distinct()
+            assertTrue("Widget test requires two real launchable apps to establish distinct Home pages", launchablePackages.size >= 2)
+            val firstPage = MutableList(28) { "-" }.apply { this[8] = launchablePackages[0] }
+            val secondPage = MutableList(28) { "-" }.apply { this[8] = launchablePackages[1] }
+            // Own the full page-state precondition; the two-page setup makes the visible selection
+            // observable and the complete original preference snapshot is restored in finally.
+            homePrefs.edit()
+                .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
+                .putString("packages", firstPage.joinToString("|"))
+                .putInt("current_page", 0)
+                .commit()
             scenario.recreate()
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("home-page-indicator-selected-0").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home-page-indicator-selected-0").fetchSemanticsNodes().isNotEmpty()
             }
-            assertTrue("Widget test must start on the explicitly selected first page",
-                homePrefs.getInt("current_page", -1) == 0)
+            assertEquals("Widget test must persist its explicit first-page selection", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onAllNodesWithTag("home-page-indicator-1").assertCountEquals(1)
 
             try {
                 instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
@@ -1500,10 +1513,7 @@ class HomeNavigationTest {
                     }
                 }.onFailure { Log.e("NexoTestEvidence", "Widget test cleanup failed for id=$id", it) }
             }
-            val pageEditor = homePrefs.edit()
-            if (hadCurrentPage) pageEditor.putInt("current_page", originalCurrentPage)
-            else pageEditor.remove("current_page")
-            pageEditor.commit()
+            restorePreferences(homePrefs, originalHomePreferences)
             scenario.recreate()
         }
     }
