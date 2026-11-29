@@ -8,6 +8,7 @@ adb devices -l >> "$DIAG/device.txt" 2>&1
 adb -s "${ANDROID_SERIAL:-emulator-5554}" get-state | tee -a "$DIAG/device.txt"
 
 test_filter="${NEXO_HOME_TEST_FILTER:-com.nexo.launcher.HomeNavigationTest}"
+isolation_status=0
 if [[ "$test_filter" != "nexo-test-isolation-audit" ]]; then
   case "$test_filter" in
     ''|*[!A-Za-z0-9_.,#]*)
@@ -84,12 +85,15 @@ if [[ "$test_filter" == "nexo-test-isolation-audit" ]]; then
   drawer='com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome'
   widget='com.nexo.launcher.HomeNavigationTest#widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp'
   : > "$DIAG/ordered-run-summary.txt"
+  isolation_status=0
   # Isolated runs prove each method establishes its own preconditions. Re-run in reverse order
-  # on the same emulator so persisted test state cannot mask hidden order dependencies.
-  run_instrumented_filter widget-first "$widget"
-  run_instrumented_filter drawer-second "$drawer"
-  run_instrumented_filter drawer-first "$drawer"
-  run_instrumented_filter widget-second "$widget"
+  # on the same emulator so persisted test state cannot mask hidden order dependencies. Keep
+  # collecting evidence after a failure; never let one method suppress the full-suite run.
+  run_instrumented_filter widget-first "$widget" || isolation_status=1
+  run_instrumented_filter drawer-second "$drawer" || isolation_status=1
+  run_instrumented_filter drawer-first "$drawer" || isolation_status=1
+  run_instrumented_filter widget-second "$widget" || isolation_status=1
+  printf 'isolation_status=%s\n' "$isolation_status" >> "$DIAG/ordered-run-summary.txt"
   test_filter='com.nexo.launcher.HomeNavigationTest'
 fi
 
@@ -140,4 +144,8 @@ else
   echo "Missing connected Android test results directory: $RESULTS" | tee "$DIAG/missing-results.txt" >&2
   exit 3
 fi
-exit "$gradle_status"
+if [[ "$gradle_status" -ne 0 || "$isolation_status" -ne 0 ]]; then
+  echo "Instrumented validation failed: full_suite_gradle=$gradle_status isolated_matrix=$isolation_status" >&2
+  exit 1
+fi
+exit 0
