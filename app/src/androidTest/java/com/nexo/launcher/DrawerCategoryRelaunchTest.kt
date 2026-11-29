@@ -45,7 +45,7 @@ class DrawerCategoryRelaunchTest {
                 categoryPrefs.getString(target.pkg, null))
             composeRule.onNodeWithTag("app-drawer-list")
                 .performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${target.pkg}"))
-            composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
 
             scenario.close()
             scenario = null
@@ -56,8 +56,8 @@ class DrawerCategoryRelaunchTest {
             composeRule.onNodeWithTag("app-drawer-list")
                 .performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${target.pkg}"))
             composeRule.onNodeWithTag("drawer-category-Redes Sociales").assertExists()
-            composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
-            composeRule.onNodeWithTag("drawer-app-${target.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-app-${target.pkg}").assertCountEquals(1)
             assertEquals("Manual category remains stored after closing and relaunching NEXO", "Redes Sociales",
                 categoryPrefs.getString(target.pkg, null))
             assertTrue("The original automatic classification is genuinely overridden",
