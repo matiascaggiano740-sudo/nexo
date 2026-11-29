@@ -28,8 +28,8 @@ val forbiddenTestOverrides = listOf(
     "nexo.test.updateApiUrl", "nexo.test.allowCleartext", "nexo.test.allowLoopbackHttp"
 ).filter { providers.gradleProperty(it).isPresent }
 
-gradle.taskGraph.whenReady {
-    val releaseOrBundleTasks = allTasks.filter { task ->
+gradle.taskGraph.addTaskExecutionGraphListener { graph ->
+    val releaseOrBundleTasks = graph.allTasks.filter { task ->
         task.name.contains("release", ignoreCase = true) || task.name.contains("bundle", ignoreCase = true)
     }
     if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
