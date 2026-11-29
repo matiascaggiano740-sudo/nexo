@@ -1,4 +1,6 @@
 import java.util.Properties
+import org.gradle.api.Action
+import org.gradle.api.execution.TaskExecutionGraph
 
 plugins {
     id("com.android.application")
@@ -28,17 +30,17 @@ val forbiddenTestOverrides = listOf(
     "nexo.test.updateApiUrl", "nexo.test.allowCleartext", "nexo.test.allowLoopbackHttp"
 ).filter { providers.gradleProperty(it).isPresent }
 
-gradle.taskGraph.whenReady { graph ->
-    val releaseOrBundleTasks = graph.allTasks.filter {
-        it.name.contains("release", ignoreCase = true) || it.name.contains("bundle", ignoreCase = true)
+gradle.taskGraph.whenReady(Action<TaskExecutionGraph> { graph ->
+    val releaseOrBundleTasks = graph.allTasks.filter { task ->
+        task.name.contains("release", ignoreCase = true) || task.name.contains("bundle", ignoreCase = true)
     }
     if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
         throw GradleException(
             "Test-only Gradle properties ${forbiddenTestOverrides.joinToString()} cannot be used in a Release/bundle task graph: " +
-                releaseOrBundleTasks.joinToString { it.path }
+                releaseOrBundleTasks.joinToString { task -> task.path }
         )
     }
-}
+})
 
 android {
     namespace = "com.nexo.launcher"
