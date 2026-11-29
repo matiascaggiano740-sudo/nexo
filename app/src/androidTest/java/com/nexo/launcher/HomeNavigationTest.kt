@@ -299,10 +299,14 @@ class HomeNavigationTest {
             .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
         val startingManual = categoryPrefs.all
             .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
-        val candidates = apps.filter { it.pkg !in startingManual && drawerCategoryForApp(it, playCategories, startingManual) != "Redes Sociales" }
-        assertTrue("The emulator needs at least two apps without manual categories and with automatic classification", candidates.size >= 2)
-        val manualTarget = candidates[0]
-        val automaticTarget = candidates[1]
+        val candidates = apps.filter {
+            it.pkg !in startingManual && automaticDrawerCategory(it) !in setOf("Otras", "Redes Sociales")
+        }
+        val candidatePair = candidates.indices.asSequence().flatMap { first ->
+            ((first + 1) until candidates.size).asSequence().map { second -> candidates[first] to candidates[second] }
+        }.firstOrNull { (first, second) -> automaticDrawerCategory(first) != automaticDrawerCategory(second) }
+        assertTrue("The emulator needs apps in at least two distinct automatic categories beyond Redes Sociales and Otras", candidatePair != null)
+        val (manualTarget, automaticTarget) = requireNotNull(candidatePair)
         val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
         try {
             recordRecentAppLaunch(homePrefs, manualTarget.pkg)
