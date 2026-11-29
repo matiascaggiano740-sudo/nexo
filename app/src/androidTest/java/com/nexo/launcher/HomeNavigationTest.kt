@@ -266,13 +266,14 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.onNodeWithTag("drawer-search-field").performClick()
         val decor = composeRule.activity.window.decorView
-        composeRule.waitUntil(10_000) {
+        // Entering text also establishes Compose's input connection before checking platform IME insets.
+        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
+        composeRule.waitUntil(15_000) {
             android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
         }
         assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
             decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
 
-        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-app-$packageName").fetchSemanticsNodes().isNotEmpty() }
         val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
         val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
