@@ -7,9 +7,18 @@ printf 'captured_at=%s\nserial=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "${ANDRO
 adb devices -l >> "$DIAG/device.txt" 2>&1
 adb -s "${ANDROID_SERIAL:-emulator-5554}" get-state | tee -a "$DIAG/device.txt"
 
+test_filter="${NEXO_HOME_TEST_FILTER:-com.nexo.launcher.HomeNavigationTest}"
+case "$test_filter" in
+  ''|*[!A-Za-z0-9_.,#]*)
+    echo "Invalid NEXO_HOME_TEST_FILTER: use only package/class/method names, commas, and # separators." >&2
+    exit 2
+    ;;
+esac
+printf 'instrumentation_filter=%s\n' "$test_filter" | tee -a "$DIAG/device.txt"
+
 set +e
 gradle connectedDebugAndroidTest --no-daemon \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.nexo.launcher.HomeNavigationTest \
+  "-Pandroid.testInstrumentationRunnerArguments.class=$test_filter" \
   2>&1 | tee "$DIAG/gradle-connected-home-suite.log"
 gradle_status=${PIPESTATUS[0]}
 set -e

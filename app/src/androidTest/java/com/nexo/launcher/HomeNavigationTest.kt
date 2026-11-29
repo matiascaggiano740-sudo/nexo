@@ -10,6 +10,10 @@ import android.view.ViewGroup
 import org.junit.Assert.assertTrue
 import android.content.pm.PackageManager
 import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
+import android.view.MotionEvent
+import kotlin.math.roundToInt
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -55,6 +59,61 @@ class HomeNavigationTest {
             }
         }
         editor.commit()
+    }
+
+    /** Injects a real device-level tap so the platform Looper, not Compose's test frame clock, owns RippleDrawable. */
+    private fun tapWithSystemInput(testTag: String) {
+        composeRule.waitForIdle()
+        val bounds = composeRule.onNodeWithTag(testTag).fetchSemanticsNode().boundsInRoot
+        val decor = composeRule.activity.window.decorView
+        val screenOffset = IntArray(2)
+        decor.getLocationOnScreen(screenOffset)
+        val x = screenOffset[0] + bounds.center.x
+        val y = screenOffset[1] + bounds.center.y
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(
+            downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0
+        ).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        try {
+            check(instrumentation.uiAutomation.injectInputEvent(down, true)) {
+                "System input did not deliver ACTION_DOWN to $testTag at (${x.roundToInt()}, ${y.roundToInt()})"
+            }
+            SystemClock.sleep(80)
+            val upTime = SystemClock.uptimeMillis()
+            val up = MotionEvent.obtain(
+                downTime, upTime, MotionEvent.ACTION_UP, x, y, 0
+            ).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+            try {
+                check(instrumentation.uiAutomation.injectInputEvent(up, true)) {
+                    "System input did not deliver ACTION_UP to $testTag at (${x.roundToInt()}, ${y.roundToInt()})"
+                }
+            } finally {
+                up.recycle()
+            }
+        } finally {
+            down.recycle()
+        }
+    }
+
+    private fun topResumedActivityRecord(): String {
+        val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("dumpsys activity activities")
+        val dump = android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+        return dump.lineSequence().firstOrNull {
+            it.contains("mResumedActivity") || it.contains("topResumedActivity")
+        }.orEmpty()
+    }
+
+    private fun awaitTopResumedPackage(packageName: String, timeoutMillis: Long = 10_000): String? {
+        val deadline = SystemClock.uptimeMillis() + timeoutMillis
+        var latest = topResumedActivityRecord()
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (latest.contains(packageName)) return latest
+            SystemClock.sleep(120)
+            latest = topResumedActivityRecord()
+        }
+        return latest.takeIf { it.contains(packageName) }
     }
 
     @Test
@@ -327,31 +386,46 @@ class HomeNavigationTest {
         val recentPrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val hadRecent = recentPrefs.contains(RECENT_APPS_PREFERENCE)
         val originalRecent = recentPrefs.getString(RECENT_APPS_PREFERENCE, null)
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
-        composeRule.onNodeWithTag("drawer-search-field").performClick()
-        val resultTag = "drawer-app-$packageName"
-        val prefix = label.take(1)
-        composeRule.onNodeWithTag("drawer-search-field").performTextInput(prefix)
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
-        if (label.length > 1) composeRule.onNodeWithTag("drawer-search-field").performTextInput(label.drop(1))
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag(resultTag).performClick()
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        composeRule.waitUntil(10_000) {
-            val descriptor = instrumentation.uiAutomation.executeShellCommand("dumpsys activity activities")
-            val dump = android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
-            dump.lineSequence().any { line ->
-                (line.contains("mResumedActivity") || line.contains("topResumedActivity")) && line.contains(packageName)
+        try {
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            val resultTag = "drawer-app-$packageName"
+            val prefix = label.take(1)
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(prefix)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
+            if (label.length > 1) composeRule.onNodeWithTag("drawer-search-field").performTextInput(label.drop(1))
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
+
+            // A real injected tap lets Android's main Looper finish RippleDrawable's press/release
+            // while NEXO transitions away; Compose performClick races its test frame clock with Activity pause.
+            tapWithSystemInput(resultTag)
+            val selectedActivity = awaitTopResumedPackage(packageName)
+            assertTrue("Selected app $packageName never became the resumed activity; top=${topResumedActivityRecord()}", selectedActivity != null)
+            assertTrue("NEXO must be backgrounded while the selected app is resumed: $selectedActivity",
+                !selectedActivity.orEmpty().contains("com.nexo.launcher/"))
+            Log.i("NexoTestEvidence", "DRAWER_LAUNCH target=$packageName label=$label top=$selectedActivity")
+
+            val recentDeadline = SystemClock.uptimeMillis() + 5_000
+            while (SystemClock.uptimeMillis() < recentDeadline &&
+                decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull() != packageName) {
+                SystemClock.sleep(100)
             }
+            assertEquals("The app opened from the drawer must be first in local Recent history",
+                packageName, decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull())
+
+            // Bring NEXO's existing launcher Activity back using Android's Activity Manager; no
+            // Compose click or ripple is involved while the previous Activity is backgrounded.
+            val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("am start -W -n com.nexo.launcher/.MainActivity")
+            val launchOutput = android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+            val nexoActivity = awaitTopResumedPackage("com.nexo.launcher")
+            assertTrue("Android failed to put NEXO back in the foreground. am output=$launchOutput top=${topResumedActivityRecord()}",
+                nexoActivity != null)
+            Log.i("NexoTestEvidence", "DRAWER_RETURN top=$nexoActivity am=$launchOutput")
+        } finally {
+            if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
+            else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
         }
-        composeRule.waitUntil(5_000) {
-            decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull() == packageName
-        }
-        if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
-        else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
-        // This instrumentation app is not configured as Android's default Home launcher.
-        // Back from a third-party app may therefore return to Pixel Launcher, not this Activity.
-        // The launch destination is verified above; avoid assuming a default-home assignment in CI.
     }
 
     @Test
@@ -1338,39 +1412,85 @@ class HomeNavigationTest {
         val allocatedId = java.util.concurrent.atomic.AtomicInteger(-1)
         val providerPackage = java.util.concurrent.atomic.AtomicReference<String>()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val scenario = composeRule.activityRule.scenario
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadCurrentPage = homePrefs.contains("current_page")
+        val originalCurrentPage = homePrefs.getInt("current_page", 0)
         try {
-            instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
-            composeRule.activityRule.scenario.onActivity { activity ->
-                val manager = android.appwidget.AppWidgetManager.getInstance(activity)
-                val provider = manager.installedProviders.firstOrNull { it.provider.className == TestWidgetProvider::class.java.name }
-                assertTrue("The instrumentation APK must expose its real widget provider", provider != null)
-                val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
-                val id = host.allocateAppWidgetId()
-                allocatedId.set(id)
-                providerPackage.set(provider!!.provider.packageName)
-                assertTrue("Android must bind the test widget instance", manager.bindAppWidgetIdIfAllowed(id, provider.provider))
-                activity.hostedWidgetIds.add(id)
-                activity.hostedWidgetPages[id] = 0
-                activity.hostedWidgetSpans[id] = activity.widgetColumnSpan(id)
-                activity.createWidgetHostView(id)
+            // This test owns its page precondition; it never relies on a page selected by a prior test.
+            homePrefs.edit().putInt("current_page", 0).commit()
+            scenario.recreate()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-page-indicator-selected-0").fetchSemanticsNodes().isNotEmpty()
             }
-        } finally {
-            instrumentation.uiAutomation.dropShellPermissionIdentity()
-        }
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("remove-widget-${allocatedId.get()}").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("remove-widget-${allocatedId.get()}").performClick()
-        composeRule.waitUntil(5_000) { allocatedId.get() !in composeRule.activity.hostedWidgetIds }
-        composeRule.activityRule.scenario.onActivity { activity ->
-            assertEquals("Removing a widget must release its Android widget ID", null,
-                android.appwidget.AppWidgetManager.getInstance(activity).getAppWidgetInfo(allocatedId.get()))
-            assertTrue("Removing a widget must not uninstall its provider app", activity.packageManager.getPackageInfo(
-                providerPackage.get(), 0
-            ) != null)
-        }
-        composeRule.onNodeWithTag("finish-home-edit").performClick()
+            assertTrue("Widget test must start on the explicitly selected first page",
+                homePrefs.getInt("current_page", -1) == 0)
 
+            try {
+                instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+                scenario.onActivity { activity ->
+                    val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+                    val provider = manager.installedProviders.firstOrNull { it.provider.className == TestWidgetProvider::class.java.name }
+                    assertTrue("The instrumentation APK must expose its real widget provider", provider != null)
+                    val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
+                    val id = host.allocateAppWidgetId()
+                    allocatedId.set(id)
+                    providerPackage.set(provider!!.provider.packageName)
+                    assertTrue("Android must bind the test widget instance", manager.bindAppWidgetIdIfAllowed(id, provider.provider))
+                    activity.hostedWidgetIds.add(id)
+                    activity.hostedWidgetPages[id] = 0
+                    activity.hostedWidgetSpans[id] = activity.widgetColumnSpan(id)
+                    activity.createWidgetHostView(id)
+                }
+            } finally {
+                instrumentation.uiAutomation.dropShellPermissionIdentity()
+            }
+
+            val widgetTag = "home-widget-${allocatedId.get()}"
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
+            Log.i("NexoTestEvidence", "WIDGET_PRESENT id=${allocatedId.get()} page=0 provider=${providerPackage.get()}")
+
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("remove-widget-${allocatedId.get()}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("remove-widget-${allocatedId.get()}").performClick()
+            composeRule.waitUntil(5_000) {
+                allocatedId.get() !in composeRule.activity.hostedWidgetIds &&
+                    composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+            }
+            scenario.onActivity { activity ->
+                val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+                assertEquals("Removing a widget must release its Android widget ID", null,
+                    manager.getAppWidgetInfo(allocatedId.get()))
+                assertTrue("Removing a widget must not uninstall its provider app", activity.packageManager.getPackageInfo(
+                    providerPackage.get(), 0
+                ) != null)
+            }
+            Log.i("NexoTestEvidence", "WIDGET_REMOVED id=${allocatedId.get()} provider_still_installed=${providerPackage.get()}")
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+        } finally {
+            val id = allocatedId.get()
+            if (id >= 0) {
+                runCatching {
+                    scenario.onActivity { activity ->
+                        val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+                        if (id in activity.hostedWidgetIds) activity.removeWidget(id)
+                        else if (manager.getAppWidgetInfo(id) != null) {
+                            android.appwidget.AppWidgetHost(activity, 0x4E45584F).deleteAppWidgetId(id)
+                        }
+                    }
+                }.onFailure { Log.e("NexoTestEvidence", "Widget test cleanup failed for id=$id", it) }
+            }
+            val pageEditor = homePrefs.edit()
+            if (hadCurrentPage) pageEditor.putInt("current_page", originalCurrentPage)
+            else pageEditor.remove("current_page")
+            pageEditor.commit()
+            scenario.recreate()
+        }
     }
 
     @Test
