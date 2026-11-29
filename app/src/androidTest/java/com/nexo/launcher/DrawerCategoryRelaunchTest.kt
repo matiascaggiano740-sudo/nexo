@@ -53,7 +53,10 @@ class DrawerCategoryRelaunchTest {
             scenario = ActivityScenario.launch(MainActivity::class.java)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
-            composeRule.waitForIdle()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${target.pkg}")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag("app-drawer-list")
                 .performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${target.pkg}"))
             composeRule.onNodeWithTag("drawer-category-Redes Sociales").assertExists()
