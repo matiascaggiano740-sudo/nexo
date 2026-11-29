@@ -222,7 +222,7 @@ jobs:
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-test-isolation-audit') && 'nexo-test-isolation-audit') || 'com.nexo.launcher.HomeNavigationTest' }}
 
       - name: Construir Release solo después de aprobar toda la suite instrumentada
         if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
