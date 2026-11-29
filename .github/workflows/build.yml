@@ -17,6 +17,7 @@ on:
       - app/src/androidTest/java/com/nexo/launcher/UpgradePersistenceTest.kt
       - scripts/capture-visual-comparison.sh
       - scripts/diagnose-emulator.sh
+      - scripts/run-instrumented-home-suite.sh
       - scripts/test-signed-upgrade.sh
   workflow_dispatch:
     inputs:
@@ -57,6 +58,7 @@ jobs:
             *) echo "ERROR: expected macOS Bash 3.2, got $system_bash_version" >&2; exit 1 ;;
           esac
           /bin/bash -n scripts/diagnose-emulator.sh
+          /bin/bash -n scripts/run-instrumented-home-suite.sh
           if grep -En '(^|[;[:space:]])(local|declare)[[:space:]]+-[^[:space:]]*A|(^|[;[:space:]])(mapfile|readarray)([[:space:]]|$)' scripts/diagnose-emulator.sh; then
             echo "ERROR: Bash 4+ associative arrays or array-reading commands found." >&2
             exit 1
@@ -210,7 +212,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: /bin/bash scripts/diagnose-emulator.sh
+          script: /bin/bash scripts/run-instrumented-home-suite.sh
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
