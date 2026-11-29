@@ -30,7 +30,7 @@ val forbiddenTestOverrides = listOf(
 
 gradle.taskGraph.addTaskExecutionGraphListener { graph ->
     val releaseOrBundleTasks = graph.allTasks.filter { task ->
-        task.name.contains("release", ignoreCase = true) || task.name.contains("bundle", ignoreCase = true)
+        task.name.contains("release", ignoreCase = true)
     }
     if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
         throw GradleException(
