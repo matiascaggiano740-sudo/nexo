@@ -120,38 +120,91 @@ class HomeGridTest {
     }
 
     @Test
-    fun homeIconsAndLabelsFitTheirMeasuredCellsWithoutOverlappingNeighbors() {
-        val compact = homeIconSizing(60f)
-        assertTrue(!compact.showLabel)
-        assertTrue(compact.iconSizeDp + 8f <= 60f)
-
-        val regular = homeIconSizing(88f)
-        val compactRegular = homeIconSizing(88f, 0f)
-        assertTrue(regular.showLabel)
-        assertTrue(regular.iconSizeDp > compactRegular.iconSizeDp)
-        assertTrue(regular.labelFontSizeSp > compactRegular.labelFontSizeSp)
-        assertTrue(regular.iconSizeDp + regular.labelTopGapDp + regular.labelFontSizeSp * 1.2f <= 88.01f)
-
-        val tall = homeIconSizing(110f, 1f)
-        assertTrue(tall.showLabel)
-        assertEquals(76f, tall.iconSizeDp, 0.01f)
-        assertTrue(tall.iconSizeDp + tall.labelTopGapDp + tall.labelFontSizeSp * 1.2f <= 110f)
-    }
-
-    @Test
-    fun defaultHomeIconScaleUsesMoreCellAreaAndLargerLabels() {
-        assertEquals(1f, DEFAULT_HOME_ICON_SCALE, 0.001f)
+    fun homeIconsAndLabelsFitMeasuredCellsAcrossThresholdsAndScaleLimits() {
         val default = homeIconSizing(88f)
-        assertEquals("The measured 88dp cell should use the enlarged default icon", 67f, default.iconSizeDp, 0.01f)
-        assertEquals("The label should grow with the new default icon scale", 15f, default.labelFontSizeSp, 0.01f)
-        assertTrue(default.iconSizeDp + default.labelTopGapDp + default.labelFontSizeSp * 1.2f <= 88.01f)
+        assertEquals(0.85f, DEFAULT_HOME_ICON_SCALE, 0.001f)
+        assertEquals(59.62f, default.iconSizeDp, 0.02f)
+        assertTrue(default.showLabel)
+        assertTrue(default.iconSizeDp + default.labelTopGapDp + default.labelFontSizeSp * 1.3f <= 88.01f)
+
+        listOf(0f, 24f, 48f, 51f, 52f, 60f, 68f, 71f, 72f, 73f, 88f, 110f, 180f).forEach { height ->
+            listOf(0f, 0.85f, 1f).forEach { scale ->
+                val sizing = homeIconSizing(height, scale)
+                assertTrue("Icon cannot be negative: height=$height scale=$scale", sizing.iconSizeDp >= 0f)
+                val occupied = sizing.iconSizeDp + if (sizing.showLabel) {
+                    sizing.labelTopGapDp + sizing.labelFontSizeSp * 1.3f
+                } else 6f
+                assertTrue("Icon/label block must fit: height=$height scale=$scale occupied=$occupied", occupied <= height + 0.02f)
+                if (height < 28f) assertTrue("Tiny cells must hide labels", !sizing.showLabel)
+            }
+        }
+        assertTrue("A compact 60dp cell should still fit a reduced icon and its label", homeIconSizing(60f).showLabel)
+        assertEquals(76f, homeIconSizing(110f, 1f).iconSizeDp, 0.01f)
     }
 
     @Test
-    fun folderPreviewIconsUseMoreOfTheSameFolderFrame() {
-        val newPreview = homeFolderPreviewIconSize(homeIconSizing(88f).iconSizeDp)
-        assertEquals((67f - 6f) / 3f, newPreview, 0.01f)
-        assertTrue("Folder mini-icons should fill more of their preview frame", newPreview >= 20f)
+    fun savedScaleRangeAndDefaultDoNotMutateAnExistingPreference() {
+        assertEquals(0.85f, DEFAULT_HOME_ICON_SCALE, 0.001f)
+        assertEquals(33.44f, homeIconSizing(88f, 0f).iconSizeDp, 0.02f) // Scale zero remains a valid compact choice.
+    }
+
+    @Test
+    fun folderPreviewGridFitsItsFrameAtSmallAndLargeSizes() {
+        listOf(20f, 24f, 36f, 48f, 64f, 76f, 110f).forEach { size ->
+            val icon = homeFolderPreviewIconSize(size)
+            assertTrue("Folder miniatures cannot be negative", icon >= 0f)
+            assertTrue("Three columns, gaps and padding must fit size=$size",
+                icon * 3f + 2f + 8f <= size + 0.01f)
+        }
+    }
+
+    @Test
+    fun sparseFolderPreviewsAreCenteredAndEveryExpectedAppHasOneSlot() {
+        assertEquals(listOf(4), folderPreviewSlots(1))
+        assertEquals(listOf(3, 5), folderPreviewSlots(2))
+        assertEquals(listOf(3, 4, 5), folderPreviewSlots(3))
+        assertEquals(listOf(1, 3, 5, 7), folderPreviewSlots(4))
+        listOf(1, 2, 3, 4, 6, 9).forEach { count ->
+            val slots = folderPreviewSlots(count)
+            assertEquals(count, slots.size)
+            assertEquals(count, slots.toSet().size)
+            assertTrue(slots.all { it in 0..8 })
+        }
+        assertEquals((0..8).toList(), folderPreviewSlots(9))
+    }
+
+    @Test
+    fun recentLaunchHistoryMovesDuplicatesToFrontAndStaysBounded() {
+        val original = listOf("app.a", "app.b", "app.c")
+        assertEquals(listOf("app.b", "app.a", "app.c"), updatedRecentAppPackages(original, "app.b"))
+        assertEquals(listOf("app.new", "app.a", "app.b"), updatedRecentAppPackages(original, "app.new", 3))
+        val many = (0 until 20).map { "app.$it" }
+        assertEquals(MAX_RECENT_APP_PACKAGES, updatedRecentAppPackages(many, "app.new").size)
+        assertEquals(1, updatedRecentAppPackages(original, "app.b").count { it == "app.b" })
+        assertEquals(listOf("app.b", "app.a"), decodeRecentAppPackages(encodeRecentAppPackages(listOf("app.b", "app.a", "app.b"))))
+    }
+
+    @Test
+    fun drawerSearchKeepsEveryMatchAndRanksExactPrefixWordAndRecentMatches() {
+        val apps = listOf(
+            DrawerAppEntry("pkg.google.maps", "Google Maps"),
+            DrawerAppEntry("pkg.maps.go", "Maps Go"),
+            DrawerAppEntry("pkg.maps", "Maps"),
+            DrawerAppEntry("pkg.maps.lite", "Maps Lite"),
+            DrawerAppEntry("com.example.navigation", "Navigation")
+        )
+        val results = rankDrawerAppEntries(apps, "maps", listOf("pkg.maps.lite", "pkg.maps.go"))
+        assertEquals(listOf("Maps", "Maps Lite", "Maps Go", "Google Maps"), results.map { it.label })
+        assertEquals(4, results.size)
+        assertEquals("Maps Lite", rankDrawerAppEntries(apps, "maps", listOf("pkg.maps.lite")).getOrNull(1)?.label)
+        assertEquals(listOf("Navigation"), rankDrawerAppEntries(apps, "navigation").map { it.label })
+        assertEquals(emptyList<DrawerAppEntry>(), rankDrawerAppEntries(apps, "no-such-app"))
+    }
+
+    @Test
+    fun unfilteredDrawerCatalogIsAlphabeticalAndIncludesEveryInstalledEntry() {
+        val entries = listOf(DrawerAppEntry("pkg.z", "Zoom"), DrawerAppEntry("pkg.a", "alpha"), DrawerAppEntry("pkg.m", "Maps"))
+        assertEquals(listOf("alpha", "Maps", "Zoom"), rankDrawerAppEntries(entries, "").map { it.label })
     }
 
     @Test

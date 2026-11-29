@@ -9,13 +9,22 @@ on:
       - version.properties
       - app/src/main/java/com/nexo/launcher/Home.kt
       - app/src/main/java/com/nexo/launcher/HomeGrid.kt
+      - app/src/main/java/com/nexo/launcher/DrawerRecents.kt
       - app/src/test/java/com/nexo/launcher/HomeGridTest.kt
       - app/src/main/java/com/nexo/launcher/MainActivity.kt
       - app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+      - app/src/androidTest/java/com/nexo/launcher/VisualSnapshotTest.kt
       - app/src/androidTest/java/com/nexo/launcher/UpgradePersistenceTest.kt
+      - scripts/capture-visual-comparison.sh
       - scripts/diagnose-emulator.sh
       - scripts/test-signed-upgrade.sh
   workflow_dispatch:
+    inputs:
+      upload_candidate:
+        description: Create a downloadable Release APK artifact only after explicit authorization
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -271,6 +280,40 @@ jobs:
           cp candidate-signing-details.txt candidate/signing-details.txt
           cp <("$aapt" dump badging "$apk") candidate/aapt-badging.txt
 
+      - name: Download the exact previous 1.0.4 APK for visual baseline only
+        uses: actions/download-artifact@v6
+        with:
+          name: NEXO-Release-candidate-3404eb8cda570b17aa1b467d27d820827225e48b
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 46175779377
+          path: visual-baseline
+
+      - name: Capture before/after Home and app drawer screenshots in Android 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/capture-visual-comparison.sh
+        env:
+          EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
+          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+
+      - name: Upload emulator screenshots only (never an APK)
+        uses: actions/upload-artifact@v6
+        with:
+          name: NEXO-visual-comparison-${{ github.sha }}
+          path: visual-snapshots/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Probar actualización firmada y persistencia en emulador desde APK histórico
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -289,6 +332,7 @@ jobs:
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
 
       - name: Publish exact tested Release candidate as a CI artifact (no public release)
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
         uses: actions/upload-artifact@v6
         with:
           name: NEXO-Release-candidate-${{ github.sha }}

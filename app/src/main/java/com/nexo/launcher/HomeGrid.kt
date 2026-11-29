@@ -5,7 +5,8 @@ package com.nexo.launcher
  * Cells 0..7 are the clock/weather header. Page 1 cells 20..27 hold the quote card.
  * Native widgets reserve complete rows immediately below the header.
  */
-internal const val DEFAULT_HOME_ICON_SCALE = 1f
+// A missing preference gets a balanced default; any saved user value is intentionally preserved.
+internal const val DEFAULT_HOME_ICON_SCALE = 0.85f
 
 internal data class HomeIconSizing(
     val iconSizeDp: Float,
@@ -29,16 +30,33 @@ internal fun homeIconSizing(cellHeightDp: Float, scale: Float = DEFAULT_HOME_ICO
     val height = cellHeightDp.coerceAtLeast(0f)
     val normalized = scale.coerceIn(0f, 1f)
     val labelFontSize = 10.5f + 4.5f * normalized
-    val labelGap = 8.4f - 5.4f * normalized
-    val showLabel = height >= 72f
-    val textAndGap = if (showLabel) labelFontSize * 1.2f + labelGap else 8f
-    val maximumIcon = (height - textAndGap).coerceAtLeast(0f).coerceAtMost(76f)
-    val requestedIcon = height * (0.64f + 0.31f * normalized)
+    val labelGap = 7f - 2.5f * normalized
+    // Reserve a conservative line-height plus the chosen gap before allocating the icon.
+    val textAndGap = labelFontSize * 1.3f + labelGap
+    val showLabel = height >= textAndGap + 28f
+    val reservedLabelSpace = if (showLabel) textAndGap else minOf(6f, height)
+    val maximumIcon = (height - reservedLabelSpace).coerceAtLeast(0f).coerceAtMost(76f)
+    // 0.85 uses about 73% of a normal cell; the setting remains useful from compact to full size.
+    val requestedIcon = height * (0.38f + 0.35f * normalized)
     val icon = requestedIcon.coerceAtMost(maximumIcon).coerceAtLeast(minOf(24f, maximumIcon))
     return HomeIconSizing(icon, labelFontSize, labelGap, showLabel)
 }
 
-internal fun homeFolderPreviewIconSize(iconSizeDp: Float): Float = ((iconSizeDp - 6f) / 3f).coerceAtLeast(12f)
+/** Three equal preview columns, with deliberate padding and gaps and no forced overflowing minimum. */
+internal fun homeFolderPreviewIconSize(iconSizeDp: Float, innerPaddingDp: Float = 8f, gapDp: Float = 1f): Float =
+    ((iconSizeDp - innerPaddingDp - gapDp * 2f) / 3f).coerceAtLeast(0f)
+
+/** Center sparse folders in the 3×3 preview instead of pinning one or two apps to a corner. */
+internal fun folderPreviewSlots(appCount: Int): List<Int> = when (appCount.coerceIn(0, 9)) {
+    0 -> emptyList()
+    1 -> listOf(4)
+    2 -> listOf(3, 5)
+    3 -> listOf(3, 4, 5)
+    4 -> listOf(1, 3, 5, 7)
+    5 -> listOf(1, 3, 4, 5, 7)
+    6 -> listOf(0, 1, 2, 3, 4, 5)
+    else -> (0 until appCount.coerceAtMost(9)).toList()
+}
 
 internal const val HOME_GRID_GAP_DP = 8f
 

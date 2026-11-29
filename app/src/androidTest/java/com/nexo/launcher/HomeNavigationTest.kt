@@ -1,6 +1,10 @@
 package com.nexo.launcher
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
 import org.junit.Assert.assertTrue
 import android.content.pm.PackageManager
 import android.content.Intent
@@ -122,6 +126,89 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun longHomeLabelsEllipsizeInsideTheirMeasuredCellWithoutOverflow() {
+        val app = loadApps(composeRule.activity).firstOrNull()
+        assertTrue("The emulator must expose at least one launchable app for the label test", app != null)
+        val longNamedApp = requireNotNull(app).copy(label = "A Very Long Application Name That Must Be Ellipsized")
+        composeRule.setContent {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.width(80.dp).testTag("label-test-cell")
+            ) {
+                AppIcon(
+                    longNamedApp, 60.dp, androidx.compose.ui.graphics.Color.White,
+                    labelFontSize = 14.sp,
+                    testTag = "label-test-app",
+                    longPressEnabled = false,
+                    expandLabelToConstraints = true
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val cell = composeRule.onNodeWithTag("label-test-cell").fetchSemanticsNode().boundsInRoot
+        val label = composeRule.onNodeWithTag("label-test-app-label").fetchSemanticsNode().boundsInRoot
+        assertTrue("Long labels must stay within the measured cell: label=$label cell=$cell",
+            label.left >= cell.left - 1f && label.right <= cell.right + 1f)
+        assertTrue("The cell should constrain the ellipsized label rather than expand the grid", label.width <= cell.width + 1f)
+    }
+
+    @Test
+    fun savedHomeIconScaleIsPreservedInsteadOfMigratedOver() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadOriginal = prefs.contains("home_icon_scale")
+        val original = prefs.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE)
+        try {
+            prefs.edit().putFloat("home_icon_scale", 0.78f).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.waitForIdle()
+            val cellHeight = composeRule.activity.homeCellHeightDp.floatValue
+            val expected = homeIconSizing(cellHeight, 0.78f)
+            composeRule.onNodeWithText("Vista previa en Inicio: ${expected.iconSizeDp.toInt()} dp · texto ${expected.labelFontSizeSp.toInt()} sp").assertExists()
+            assertEquals("The saved scale must survive opening settings", 0.78f,
+                prefs.getFloat("home_icon_scale", -1f), 0.0001f)
+        } finally {
+            if (hadOriginal) prefs.edit().putFloat("home_icon_scale", original).commit()
+            else prefs.edit().remove("home_icon_scale").commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun recentLaunchHistoryPersistsCapsAndAppearsAboveAlphabeticalCatalog() {
+        val context = composeRule.activity
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val hadOriginal = prefs.contains(RECENT_APPS_PREFERENCE)
+        val original = prefs.getString(RECENT_APPS_PREFERENCE, null)
+        try {
+            val launchable = loadApps(context).map { it.pkg }.distinct()
+            assertTrue("The emulator must expose enough launchable apps for recents", launchable.size >= 3)
+            val seed = launchable.take(3)
+            prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(seed)).commit()
+            val movedToFront = recordRecentAppLaunch(prefs, seed[1])
+            assertEquals(listOf(seed[1], seed[0], seed[2]), movedToFront)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onNodeWithTag("drawer-recent-app-${seed[1]}").assertExists()
+            composeRule.onNodeWithTag("all-apps-heading").assertExists()
+            val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+            val recentBounds = composeRule.onNodeWithTag("recent-apps-heading").fetchSemanticsNode().boundsInRoot
+            assertTrue("The search must precede the recent section", searchBounds.bottom <= recentBounds.top)
+            assertEquals("History must still be stored after Activity recreation", movedToFront,
+                decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)))
+            val capped = (0 until 20).map { "qa.package.$it" }
+            prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(capped)).commit()
+            assertEquals(MAX_RECENT_APP_PACKAGES,
+                decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)).size)
+        } finally {
+            if (hadOriginal) prefs.edit().putString(RECENT_APPS_PREFERENCE, original).commit()
+            else prefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val target = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -134,8 +221,10 @@ class HomeNavigationTest {
         val drawer = composeRule.onNodeWithTag("app-drawer-surface").fetchSemanticsNode().boundsInRoot
         val search = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
         val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
-        assertTrue("App drawer search should be fixed at the bottom", search.top >= listBounds.bottom - 2f)
-        assertTrue("App drawer search should stay inside the drawer bottom edge", search.bottom <= drawer.bottom)
+        assertTrue("The app search should be anchored above the results list", search.bottom <= listBounds.top + 2f)
+        assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
+        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        composeRule.onNodeWithTag("all-apps-heading").assertExists()
         assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
         composeRule.waitForIdle()
@@ -144,6 +233,10 @@ class HomeNavigationTest {
         assertTrue("Filtered app should start at the first (left) grid column: app=$result list=$list", kotlin.math.abs(result.left - list.left) < 3f)
         composeRule.onAllNodesWithTag("drawer-app-$appPackage").assertCountEquals(1)
         composeRule.onAllNodesWithTag("drawer-app-menu-$appPackage").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+        composeRule.onNodeWithTag("drawer-search-clear").performClick()
+        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        composeRule.onNodeWithTag("all-apps-heading").assertExists()
     }
 
     @Test
@@ -210,6 +303,9 @@ class HomeNavigationTest {
         assertTrue("Need an installed launchable package for the drawer result test", target != null)
         val packageName = target!!.activityInfo.packageName
         val label = target.loadLabel(composeRule.activity.packageManager).toString()
+        val recentPrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadRecent = recentPrefs.contains(RECENT_APPS_PREFERENCE)
+        val originalRecent = recentPrefs.getString(RECENT_APPS_PREFERENCE, null)
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.onNodeWithTag("drawer-search-field").performClick()
         val resultTag = "drawer-app-$packageName"
@@ -227,6 +323,11 @@ class HomeNavigationTest {
                 (line.contains("mResumedActivity") || line.contains("topResumedActivity")) && line.contains(packageName)
             }
         }
+        composeRule.waitUntil(5_000) {
+            decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull() == packageName
+        }
+        if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
+        else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
         // This instrumentation app is not configured as Android's default Home launcher.
         // Back from a third-party app may therefore return to Pixel Launcher, not this Activity.
         // The launch destination is verified above; avoid assuming a default-home assignment in CI.

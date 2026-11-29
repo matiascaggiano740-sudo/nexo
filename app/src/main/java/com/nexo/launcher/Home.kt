@@ -15,6 +15,13 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -80,6 +87,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -842,7 +850,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         cellHeight = cellHeight,
                         iconSizing = iconSizing,
                         onLongPress = { editingHome = true },
-                        onAppClick = { if (!editingHome) app?.let { runCatching { ctx.startActivity(it.intent) } } },
+                        onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
                         onRemove = { pkg -> removeHomeItem(pkg) },
                         trashBounds = trashTargetBounds,
                         onTrashDrop = { payload ->
@@ -1031,12 +1039,23 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
 
                         Spacer(Modifier.height(10.dp))
         }
-        if (drawer) {
-            Box(Modifier.fillMaxSize().zIndex(10f)) {
+        AnimatedVisibility(
+            visible = drawer,
+            modifier = Modifier.fillMaxSize().zIndex(10f),
+            enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
+            exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
+        ) {
+            Box(Modifier.fillMaxSize()) {
                 Drawer(apps) { drawer = false }
             }
         }
-        openFolder?.let { name ->
+        AnimatedVisibility(
+            visible = openFolder != null,
+            modifier = Modifier.fillMaxSize().zIndex(11f),
+            enter = fadeIn(tween(130)) + scaleIn(initialScale = 0.97f, animationSpec = tween(160)),
+            exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.98f, animationSpec = tween(120))
+        ) {
+            val name = openFolder ?: return@AnimatedVisibility
             val contents = if (name.startsWith("user:")) {
                 val key = name.removePrefix("user:")
                 userFolders.find { it.first == key }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } }
@@ -1050,9 +1069,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 labelFontSizeSp = folderSizing.labelFontSizeSp,
                 labelTopGapDp = folderSizing.labelTopGapDp,
                 onEdit = {
-                userFolderName?.let { folderName -> userFolders.find { it.first == folderName }?.let { folderEditor = it } }
-                openFolder = null
-            })
+                    userFolderName?.let { folderName -> userFolders.find { it.first == folderName }?.let { folderEditor = it } }
+                    openFolder = null
+                }
+            )
         }
         if (editingHome && !drawer && openFolder == null) {
             HomeEditOverview(
@@ -1621,25 +1641,36 @@ fun FolderIcon(
     labelTopGap: Dp = 6.dp,
     testTag: String? = null,
     interactive: Boolean = true,
+    expandLabelToCell: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val previewGap = 1.dp
     val previewIconSize = homeFolderPreviewIconSize(size.value).dp
+    val previewSlots = remember(apps.size) { folderPreviewSlots(apps.size).toSet() }
+    val previewItemsBySlot = remember(apps) {
+        buildMap {
+            folderPreviewSlots(apps.size).forEachIndexed { appIndex, slot ->
+                put(slot, apps[appIndex])
+            }
+        }
+    }
     // HomeAppCell owns long-press/drag. Keep only a click semantic here to avoid nested drag detectors.
     val interactionModifier = if (interactive) Modifier.clickable(onClick = onClick) else Modifier
-    Column(modifier.width(size + 12.dp).then(interactionModifier).testTag(testTag ?: "home-folder-$name"), horizontalAlignment = Alignment.CenterHorizontally) {
+    val labelWidthModifier = if (expandLabelToCell) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp)
+    Column(modifier.then(labelWidthModifier).then(interactionModifier).testTag(testTag ?: "home-folder-$name"), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(Glass).padding(3.dp)) {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(Glass).padding(4.dp)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(previewGap, Alignment.CenterVertically)) {
                     (0 until 3).forEach { rowIndex ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(previewGap, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically) {
                             (0 until 3).forEach { columnIndex ->
-                                val appIndex = rowIndex * 3 + columnIndex
-                                val item = apps.getOrNull(appIndex)
+                                val slot = rowIndex * 3 + columnIndex
+                                val item = if (slot in previewSlots) previewItemsBySlot[slot] else null
                                 if (item != null) Image(item.icon, null,
-                                    Modifier.size(previewIconSize).clip(RoundedCornerShape(previewIconSize * 0.25f))
-                                        .testTag("folder-preview-$name-$appIndex"), contentScale = ContentScale.Crop)
-                                else Spacer(Modifier.size(previewIconSize))
+                                    Modifier.size(previewIconSize).clip(RoundedCornerShape(previewIconSize * 0.24f))
+                                        .testTag("folder-preview-$name-$slot"), contentScale = ContentScale.Fit)
+                                else Spacer(Modifier.size(previewIconSize).testTag("folder-preview-empty-$name-$slot"))
                             }
                         }
                     }
@@ -1647,7 +1678,8 @@ fun FolderIcon(
             }
         }
         Text(name, color = Color.White, fontSize = labelFontSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(top = labelTopGap))
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = labelTopGap)
+                .then(if (testTag == null) Modifier else Modifier.testTag("$testTag-label")))
     }
 }
 
@@ -1669,24 +1701,28 @@ fun FolderPanel(
             Text(
                 name,
                 color = Brown,
-                fontSize = 30.sp,
+                fontSize = 25.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().testTag("folder-panel-title-$name")
                     .combinedClickable(onClick = {}, onLongClick = { onEdit?.invoke() })
             )
             Spacer(Modifier.height(18.dp))
-                        Column(
-                Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                apps.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        row.forEach {
-                            AppIcon(it, iconSize, Brown, onLaunch = close,
-                                labelFontSize = labelFontSizeSp.sp, labelTopGap = labelTopGapDp.dp)
+            BoxWithConstraints(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                val responsiveIconSize = minOf(iconSize, ((maxWidth - 24.dp) / 3f - 12.dp).coerceAtLeast(32.dp))
+                val scaleFactor = (responsiveIconSize / iconSize).coerceIn(0.65f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    apps.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            row.forEach { app ->
+                                AppIcon(app, responsiveIconSize, Brown, onLaunch = close,
+                                    labelFontSize = (labelFontSizeSp * scaleFactor).sp,
+                                    labelTopGap = (labelTopGapDp * scaleFactor).dp)
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.width(responsiveIconSize + 12.dp)) }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.width(iconSize + 12.dp)) }
                     }
                 }
             }
@@ -1724,18 +1760,18 @@ fun AppIcon(
     dragPayload: String? = null,
     testTag: String? = null,
     longPressEnabled: Boolean = true,
+    expandLabelToConstraints: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
     val dragView = LocalView.current
     val density = LocalDensity.current.density
     val iconModifier = modifier
-        .width(size + 12.dp)
+        .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
         .then(if (longPressEnabled) Modifier.combinedClickable(
             onClick = {
-                onLaunch()
-                runCatching { ctx.startActivity(app.intent) }
+                if (launchAppFromNexo(ctx, app)) onLaunch()
             },
             onLongClick = {
                 if (onContextMenu != null) {
@@ -1759,7 +1795,7 @@ fun AppIcon(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(size)) {
-            Image(app.icon, app.label, Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)), contentScale = ContentScale.Crop)
+            Image(app.icon, app.label, Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)), contentScale = ContentScale.Fit)
         }
         if (showLabel) {
             Text(
@@ -1769,7 +1805,8 @@ fun AppIcon(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = labelTopGap)
+                modifier = Modifier.fillMaxWidth().padding(top = labelTopGap)
+                    .then(if (testTag == null) Modifier else Modifier.testTag("$testTag-label"))
             )
         }
     }
@@ -2376,6 +2413,7 @@ private fun HomeAppCell(
                 labelTopGap = iconSizing.labelTopGapDp.dp,
                 testTag = "home-page-app",
                 longPressEnabled = false,
+                expandLabelToConstraints = true,
                 modifier = Modifier.graphicsLayer { alpha = if (isDragged) 0.28f else 1f }
             )
             if (editingHome) {
@@ -2390,6 +2428,7 @@ private fun HomeAppCell(
                 labelFontSize = iconSizing.labelFontSizeSp.sp,
                 labelTopGap = iconSizing.labelTopGapDp.dp,
                 interactive = false,
+                expandLabelToCell = true,
                 modifier = Modifier.graphicsLayer { alpha = if (isDragged) 0.28f else 1f }
             )
             if (editingHome) {
@@ -2546,8 +2585,8 @@ private fun buildDrawerCategories(
 }
 
 @Composable
-private fun DrawerCategoryTitle(title: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
+private fun DrawerCategoryTitle(title: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
         Text(title, color = Cream, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
@@ -2870,30 +2909,46 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
     val drawerListState = rememberLazyListState()
     var showOrganizer by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val configuration = LocalConfiguration.current
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-var playCategories by remember {
-    mutableStateOf(
-        ctx.getSharedPreferences("nexo_play_categories", 0)
-            .all
-            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }
-            .toMap()
-    )
-}
-var manualCategories by remember {
-    mutableStateOf(
-        ctx.getSharedPreferences("nexo_app_categories", 0)
-            .all
-            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }
-            .toMap()
-    )
-}
-      val imeVisible = WindowInsets.isImeVisible
-    LaunchedEffect(q) {
-        drawerListState.scrollToItem(0)
+    var recentPackages by remember(ctx) {
+        mutableStateOf(decodeRecentAppPackages(
+            ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
+        ))
     }
-    val categories = remember(apps, q, playCategories, manualCategories) {
-        buildDrawerCategories(apps, q, playCategories, manualCategories)
+    var playCategories by remember {
+        mutableStateOf(
+            ctx.getSharedPreferences("nexo_play_categories", 0)
+                .all
+                .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }
+                .toMap()
+        )
     }
+    var manualCategories by remember {
+        mutableStateOf(
+            ctx.getSharedPreferences("nexo_app_categories", 0)
+                .all
+                .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }
+                .toMap()
+        )
+    }
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(q) { drawerListState.scrollToItem(0) }
+
+    val appByPackage = remember(apps) { apps.associateBy { it.pkg } }
+    val orderedApps = remember(apps, q, recentPackages) {
+        rankDrawerAppEntries(
+            apps.map { DrawerAppEntry(it.pkg, it.label) },
+            q,
+            recentPackages
+        ).mapNotNull { appByPackage[it.packageName] }
+    }
+    val recentApps = remember(apps, recentPackages) {
+        recentPackages.mapNotNull(appByPackage::get)
+    }
+    val recentLimit = if (configuration.screenHeightDp < 720) 4 else 6
+    val visibleRecentApps = if (imeVisible) emptyList() else recentApps.take(recentLimit)
+
     Column(
         Modifier.fillMaxSize().background(Color(0xFF171411))
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
@@ -2925,50 +2980,24 @@ var manualCategories by remember {
                 }
             }
     ) {
-
-    Spacer(Modifier.height(12.dp))
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Aplicaciones", color = Cream, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-    }
-    Spacer(Modifier.height(10.dp))
-        LazyColumn(
-            state = drawerListState,
-            contentPadding = PaddingValues(bottom = 12.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("app-drawer-list")
-        ) {
-            if (q.isNotBlank() && categories.isEmpty()) {
-                item(key = "empty-search") {
-                    Text("No se encontraron aplicaciones", color = Cream.copy(alpha = 0.72f), modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), textAlign = TextAlign.Center)
-                }
-            }
-            categories.forEach { (title, members) ->
-                item(key = "category-$title") { DrawerCategoryTitle(title) }
-                items(members.chunked(4), key = { row -> "$title-${row.joinToString { it.pkg }}" }) { row ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
-                        repeat(4) { column ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                row.getOrNull(column)?.let { app ->
-                                    AppIcon(
-                                        app, 56.dp, Color.White, onLaunch = close,
-                                        onLongPress = close,
-                                        dragPayload = app.pkg,
-                                        testTag = "drawer-app-${app.pkg}"
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Aplicaciones", color = Cream, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (q.isBlank()) "Tus aplicaciones, ordenadas para encontrarlas rápido"
+                    else "${orderedApps.size} resultado${if (orderedApps.size == 1) "" else "s"}",
+                    color = Cream.copy(alpha = 0.62f), fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        Box(
-            Modifier.fillMaxWidth().height(58.dp).testTag("app-drawer-search-container"),
-            contentAlignment = Alignment.Center
-        ) {
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().testTag("app-drawer-search-container"), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-                modifier = Modifier.width(238.dp).height(42.dp).testTag("drawer-search-pill"),
-                color = Color(0xFF302D2A),
-                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.weight(1f).height(46.dp).testTag("drawer-search-pill"),
+                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
             ) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2985,23 +3014,86 @@ var manualCategories by remember {
                         modifier = Modifier.weight(1f).testTag("drawer-search-field"),
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
-                                if (q.isEmpty()) Text("Buscar", color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
+                                if (q.isEmpty()) Text("Buscar aplicaciones", color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
                                 innerTextField()
                             }
                         }
                     )
+                    if (q.isNotEmpty()) {
+                        Box(
+                            Modifier.size(28.dp).clip(RoundedCornerShape(14.dp))
+                                .testTag("drawer-search-clear")
+                                .clickable { q = "" },
+                            contentAlignment = Alignment.Center
+                        ) { Text("×", color = Cream.copy(alpha = 0.78f), fontSize = 19.sp, lineHeight = 20.sp) }
+                    }
                 }
             }
             Surface(
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).size(40.dp)
-                    .testTag("drawer-organize-apps").clickable { showOrganizer = true },
-                color = Color(0xFF302D2A),
-                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.size(46.dp).testTag("drawer-organize-apps").clickable { showOrganizer = true },
+                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text("☷", color = Color(0xFFD6AE70), fontSize = 20.sp,
                         modifier = Modifier.semantics { contentDescription = "Organizar aplicaciones" })
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(
+            state = drawerListState,
+            contentPadding = PaddingValues(bottom = 16.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("app-drawer-list")
+        ) {
+            if (q.isBlank()) {
+                item(key = "recent-heading") { DrawerCategoryTitle("Recientes", Modifier.testTag("recent-apps-heading")) }
+                if (visibleRecentApps.isEmpty()) {
+                    item(key = "recent-empty") {
+                        Text(
+                            if (recentApps.isEmpty()) "Las apps que abras desde NEXO aparecerán aquí."
+                            else "Escribí para buscar entre todas las aplicaciones.",
+                            color = Cream.copy(alpha = 0.58f), fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("recent-apps-empty"),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    items(visibleRecentApps.chunked(4), key = { row -> "recent-${row.joinToString { it.pkg }}" }) { row ->
+                        DrawerAppRow(row, "drawer-recent-app", onLaunch = {
+                            recentPackages = decodeRecentAppPackages(
+                                ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
+                            )
+                            close()
+                        })
+                    }
+                }
+                item(key = "all-apps-heading") {
+                    DrawerCategoryTitle("Todas las aplicaciones", Modifier.testTag("all-apps-heading"))
+                }
+            }
+            if (q.isNotBlank() && orderedApps.isEmpty()) {
+                item(key = "empty-search") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 36.dp).testTag("drawer-empty-search"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("⌕", color = Color(0xFFD6AE70), fontSize = 30.sp)
+                        Text("No se encontraron aplicaciones", color = Cream, fontSize = 15.sp,
+                            modifier = Modifier.padding(top = 6.dp))
+                        Text("Probá con otro nombre o parte del nombre.", color = Cream.copy(alpha = 0.60f), fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+            }
+            if (q.isNotBlank() || orderedApps.isNotEmpty()) {
+                items(orderedApps.chunked(4), key = { row -> "all-${row.joinToString { it.pkg }}" }) { row ->
+                    DrawerAppRow(row, "drawer-app", onLaunch = {
+                        recentPackages = decodeRecentAppPackages(
+                            ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
+                        )
+                        close()
+                    })
                 }
             }
         }
@@ -3022,6 +3114,25 @@ var manualCategories by remember {
         }
     }
 }
+
+@Composable
+private fun DrawerAppRow(apps: List<AppItem>, tagPrefix: String, onLaunch: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
+        repeat(4) { column ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                apps.getOrNull(column)?.let { app ->
+                    AppIcon(
+                        app, 56.dp, Color.White, onLaunch = onLaunch,
+                        onLongPress = onLaunch,
+                        dragPayload = app.pkg,
+                        testTag = "$tagPrefix-${app.pkg}"
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun OrganizeAppsDialog(
 
