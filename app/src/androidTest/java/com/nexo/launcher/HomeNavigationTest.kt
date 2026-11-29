@@ -413,15 +413,14 @@ class HomeNavigationTest {
             assertEquals("The app opened from the drawer must be first in local Recent history",
                 packageName, decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull())
 
-            // Bring NEXO's existing launcher Activity back using Android's Activity Manager; no
-            // Compose click or ripple is involved while the previous Activity is backgrounded.
-            val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("am start -W -n com.nexo.launcher/.MainActivity")
-            val launchOutput = android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+            // Return through Android's real Back navigation from the launched target app. An
+            // external am-start of MainActivity changes its launch Intent and breaks the
+            // ActivityScenario lifecycle monitor that owns the test Activity.
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             val nexoActivity = awaitTopResumedPackage("com.nexo.launcher")
-            assertTrue("Android failed to put NEXO back in the foreground. am output=$launchOutput top=${topResumedActivityRecord()}",
+            assertTrue("Back from the selected app must return NEXO to the foreground. top=${topResumedActivityRecord()}",
                 nexoActivity != null)
-            Log.i("NexoTestEvidence", "DRAWER_RETURN top=$nexoActivity am=$launchOutput")
+            Log.i("NexoTestEvidence", "DRAWER_RETURN top=$nexoActivity via=system_back")
         } finally {
             if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
