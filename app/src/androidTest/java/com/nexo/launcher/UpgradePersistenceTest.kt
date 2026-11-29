@@ -18,8 +18,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UpgradePersistenceTest {
     private val target get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private val testPrefs get() = InstrumentationRegistry.getInstrumentation().context
-        .getSharedPreferences(FIXTURE_PREFS, 0)
+    private val testPrefs get() = target.getSharedPreferences(FIXTURE_PREFS, 0)
 
     @Test fun seedUserDataBeforeUpgrade() {
         val launchables = target.packageManager.queryIntentActivities(
