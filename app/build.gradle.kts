@@ -14,10 +14,31 @@ val updaterApiUrl = providers.gradleProperty("nexo.test.updateApiUrl")
     .get()
 val allowTestCleartext = providers.gradleProperty("nexo.test.allowCleartext").orElse("false").get()
 val allowTestLoopbackHttp = providers.gradleProperty("nexo.test.allowLoopbackHttp").orElse("false").get().toBoolean()
-val configuredVersionCode = providers.gradleProperty("nexo.test.versionCode")
-    .orElse(releaseVersion.getProperty("VERSION_CODE")).get().toInt()
+val testVersionCode = providers.gradleProperty("nexo.test.versionCode").orNull
+val testVersionName = providers.gradleProperty("nexo.test.versionName").orNull
+require((testVersionCode == null) == (testVersionName == null)) {
+    "nexo.test.versionCode and nexo.test.versionName must be supplied together"
+}
+val configuredVersionCode = (testVersionCode ?: releaseVersion.getProperty("VERSION_CODE")).toInt()
+val configuredVersionName = testVersionName ?: releaseVersion.getProperty("VERSION_NAME")
 val signDebugWithReleaseForOtaTest = providers.gradleProperty("nexo.test.signDebugWithRelease")
     .orElse("false").get().toBoolean()
+val forbiddenTestOverrides = listOf(
+    "nexo.test.versionCode", "nexo.test.versionName", "nexo.test.signDebugWithRelease",
+    "nexo.test.updateApiUrl", "nexo.test.allowCleartext", "nexo.test.allowLoopbackHttp"
+).filter { providers.gradleProperty(it).isPresent }
+
+gradle.taskGraph.whenReady { graph ->
+    val releaseOrBundleTasks = graph.allTasks.filter {
+        it.name.contains("release", ignoreCase = true) || it.name.contains("bundle", ignoreCase = true)
+    }
+    if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
+        throw GradleException(
+            "Test-only Gradle properties ${forbiddenTestOverrides.joinToString()} cannot be used in a Release/bundle task graph: " +
+                releaseOrBundleTasks.joinToString { it.path }
+        )
+    }
+}
 
 android {
     namespace = "com.nexo.launcher"
@@ -28,7 +49,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = configuredVersionCode
-        versionName = releaseVersion.getProperty("VERSION_NAME")
+        versionName = configuredVersionName
         manifestPlaceholders["nexoAllowTestCleartext"] = allowTestCleartext
         buildConfigField("String", "NEXO_RELEASES_API_URL", "\"$updaterApiUrl\"")
         buildConfigField("boolean", "NEXO_ALLOW_TEST_LOOPBACK_HTTP", allowTestLoopbackHttp.toString())

@@ -6,6 +6,12 @@ on:
       - zapia/launcher-refresh
     paths:
       - .github/workflows/build.yml
+      - .github/workflows/signed-upgrade-e2e.yml
+      - .github/workflows/package-candidate.yml
+      - .github/workflows/release.yml
+      - .github/workflows/recovery.yml
+      - app/build.gradle.kts
+      - scripts/test-signed-upgrade.sh
       - version.properties
       - app/src/main/java/com/nexo/launcher/Home.kt
       - app/src/main/java/com/nexo/launcher/HomeGrid.kt
@@ -22,11 +28,6 @@ on:
       - scripts/test-signed-upgrade.sh
   workflow_dispatch:
     inputs:
-      upload_candidate:
-        description: Create a downloadable Release APK artifact only after explicit authorization
-        required: false
-        type: boolean
-        default: false
       home_test_filter:
         description: Optional comma-separated AndroidJUnitRunner classes/method selector; default runs HomeNavigationTest and DrawerCategoryRelaunchTest
         required: false
@@ -106,13 +107,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: 8.14.4
-
-      - name: Preparar clave de firma
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        env:
-          NEXO_KEYSTORE_BASE64: ${{ secrets.NEXO_KEYSTORE_BASE64 }}
-        run: |
-          printf '%s' "$NEXO_KEYSTORE_BASE64" | base64 --decode > nexo-release-final.p12
 
       - name: Ejecutar tests unitarios (reintentos por rate limit transitorio)
         shell: bash
@@ -224,138 +218,6 @@ jobs:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-test-isolation-audit') && 'nexo-test-isolation-audit') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
-
-      - name: Construir Release solo después de aprobar toda la suite instrumentada
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        run: gradle assembleRelease --no-daemon
-        env:
-          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-
-      - name: Descargar el APK Release histórico firmado (run de base aprobado)
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        uses: actions/download-artifact@v6
-        with:
-          name: NEXO-build-and-test-diagnostics
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: 45413173460
-          path: historical-artifact
-
-      - name: Verificar identidad y certificado permanente del Release
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        shell: bash
-        env:
-          EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
-        run: |
-          apk=app/build/outputs/apk/release/app-release.apk
-          test -s "$apk"
-          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
-          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          version_code=$(sed -n 's/^VERSION_CODE=//p' version.properties)
-          version_name=$(sed -n 's/^VERSION_NAME=//p' version.properties)
-          badging=$("$aapt" dump badging "$apk" | sed -n '1p')
-          echo "$badging" | grep -F "package: name='com.nexo.launcher' versionCode='$version_code' versionName='$version_name'"
-          old_apk=$(find historical-artifact -type f -name '*.apk' -print -quit)
-          test -n "$old_apk" && test -s "$old_apk"
-          old_code=$("$aapt" dump badging "$old_apk" | sed -n "1s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")
-          test -n "$old_code"
-          test "$version_code" -gt "$old_code" || { echo "Candidate versionCode $version_code must be newer than approved signed baseline $old_code." >&2; exit 1; }
-          "$apksigner" verify --verbose "$apk"
-          "$apksigner" verify --print-certs "$apk" | tee candidate-signing-details.txt
-          signer=$(sed -n 's/.*certificate SHA-256 digest: //p' candidate-signing-details.txt | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
-          test "$signer" = "$EXPECTED_CERT_SHA256" || { echo 'Release certificate mismatch; do not distribute this APK.' >&2; exit 1; }
-          config_file=$(find app/build/generated/source/buildConfig/release -name BuildConfig.java -print -quit)
-          test -n "$config_file"
-          grep -F 'NEXO_RELEASES_API_URL = "https://api.github.com/repos/matiascaggiano740-sudo/nexo/releases/latest"' "$config_file"
-          grep -F 'NEXO_ALLOW_TEST_LOOPBACK_HTTP = false' "$config_file"
-          grep -F 'if (!BuildConfig.DEBUG || !BuildConfig.NEXO_ALLOW_TEST_LOOPBACK_HTTP) return false' app/src/main/java/com/nexo/launcher/UpdateManager.kt
-          manifest_root=app/build/intermediates/merged_manifest/release
-          manifest_count=0
-          while IFS= read -r manifest; do
-            test -n "$manifest" || continue
-            manifest_count=$((manifest_count + 1))
-            grep -F 'android:usesCleartextTraffic="false"' "$manifest"
-          done < <(find "$manifest_root" -type f -name AndroidManifest.xml -print)
-          test "$manifest_count" -gt 0
-          mkdir -p candidate
-          cp "$apk" candidate/app-release.apk
-          {
-            echo "source_commit=$GITHUB_SHA"
-            echo 'applicationId=com.nexo.launcher'
-            echo "versionCode=$version_code"
-            echo "versionName=$version_name"
-            echo 'apk_path=candidate/app-release.apk'
-            echo "apk_size_bytes=$(stat -c '%s' candidate/app-release.apk)"
-            echo "apk_sha256=$(sha256sum candidate/app-release.apk | awk '{print toupper($1)}')"
-            echo "signing_certificate_sha256=$signer"
-          } | tee candidate/metadata.txt
-          cp candidate-signing-details.txt candidate/signing-details.txt
-          cp <("$aapt" dump badging "$apk") candidate/aapt-badging.txt
-
-      - name: Download the exact previous 1.0.4 APK for visual baseline only
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        uses: actions/download-artifact@v6
-        with:
-          name: NEXO-Release-candidate-3404eb8cda570b17aa1b467d27d820827225e48b
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: 46175779377
-          path: visual-baseline
-
-      - name: Capture before/after Home and app drawer screenshots in Android 35 emulator
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 2
-          ram-size: 3072M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/capture-visual-comparison.sh
-        env:
-          EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
-          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-
-      - name: Upload emulator screenshots only (never an APK)
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        uses: actions/upload-artifact@v6
-        with:
-          name: NEXO-visual-comparison-${{ github.sha }}
-          path: visual-snapshots/
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Probar actualización firmada y persistencia en emulador desde APK histórico
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 2
-          ram-size: 3072M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/test-signed-upgrade.sh
-        env:
-          EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
-          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-
-      - name: Publish exact tested Release candidate as a CI artifact (no public release)
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_candidate == true
-        uses: actions/upload-artifact@v6
-        with:
-          name: NEXO-Release-candidate-${{ github.sha }}
-          path: candidate/
-          if-no-files-found: error
-          retention-days: 30
 
       - uses: actions/upload-artifact@v6
         if: always()

@@ -1,41 +1,98 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${ANDROID_HOME:?ANDROID_HOME is required}"
-: "${EXPECTED_CERT_SHA256:?EXPECTED_CERT_SHA256 is required}"
-workspace="${GITHUB_WORKSPACE:-$PWD}"
-old_apk="$(find "$workspace/historical-artifact" -type f -name '*.apk' -print -quit)"
-new_apk="$workspace/app/build/outputs/apk/release/app-release.apk"
-test -n "$old_apk" && test -s "$old_apk" || { echo 'Historical signed APK is missing from downloaded artifact.' >&2; exit 1; }
-test -s "$new_apk" || { echo 'New Release APK is missing.' >&2; exit 1; }
-echo "Historical APK: $old_apk"
-echo "Candidate APK: $new_apk"
-apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-expected_version_code=$("$aapt" dump badging "$new_apk" | sed -n "1s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")
-test -n "$expected_version_code" || { echo 'Could not read candidate versionCode.' >&2; exit 1; }
-old_cert="$("$apksigner" verify --print-certs "$old_apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-new_cert="$("$apksigner" verify --print-certs "$new_apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-test "$old_cert" = "$EXPECTED_CERT_SHA256" || { echo 'Historical APK certificate mismatch.' >&2; exit 1; }
-test "$new_cert" = "$EXPECTED_CERT_SHA256" || { echo 'Candidate APK certificate mismatch.' >&2; exit 1; }
-adb install "$old_apk"
-test_apk="$workspace/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-signed_test_apk="$workspace/app/build/outputs/apk/androidTest/debug/app-release-signed-androidTest.apk"
-"$apksigner" sign --ks "$workspace/nexo-release-final.p12" --ks-type PKCS12 --ks-pass env:NEXO_STORE_PASSWORD --key-pass env:NEXO_KEY_PASSWORD --ks-key-alias nexo --out "$signed_test_apk" "$test_apk"
-test_cert="$("$apksigner" verify --print-certs "$signed_test_apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-test "$test_cert" = "$EXPECTED_CERT_SHA256" || { echo 'Instrumentation APK certificate does not match Release.' >&2; exit 1; }
-adb install "$signed_test_apk"
-set +e
-seed_result="$(adb shell am instrument -w -e class com.nexo.launcher.UpgradePersistenceTest#seedUserDataBeforeUpgrade com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
-seed_status=$?
-set -e
-printf 'Seed instrumentation exit code: %s\n%s\n' "$seed_status" "$seed_result"
-test "$seed_status" -eq 0 && echo "$seed_result" | grep -Fq 'OK (1 test)' || { echo 'Failed while seeding user data on historical APK.' >&2; exit 1; }
-adb install -r "$new_apk"
-set +e
-upgrade_result="$(adb shell am instrument -w -e expectedVersionCode "$expected_version_code" -e class com.nexo.launcher.UpgradePersistenceTest#updatedPackageKeepsUserDataAndHasNewVersion com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
-upgrade_status=$?
-set -e
-printf 'Upgrade instrumentation exit code: %s\n%s\n' "$upgrade_status" "$upgrade_result"
-test "$upgrade_status" -eq 0 && echo "$upgrade_result" | grep -Fq 'OK (1 test)' || { echo 'Failed while validating signed upgrade and persisted user data.' >&2; exit 1; }
-echo "Signed in-place update succeeded; user preferences survived. Certificate: $new_cert"
+: "${GITHUB_WORKSPACE:?}" "${RUNNER_TEMP:?}" "${EXPECTED_CERT_SHA256:?}" "${NEXO_STORE_PASSWORD:?}" "${NEXO_KEY_PASSWORD:?}"
+ref_dir="$GITHUB_WORKSPACE/reference-input"
+reference="$ref_dir/NEXO-recovery-1.0.5.apk"
+candidate="$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk"
+test_apk="$GITHUB_WORKSPACE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+signed_test="$RUNNER_TEMP/nexo-upgrade-test-instrumentation.apk"
+installed_copy="$RUNNER_TEMP/nexo-installed-after-upgrade.apk"
+report="$GITHUB_WORKSPACE/upgrade-e2e-report"
+mkdir -p "$report"
+summary="$report/summary.txt"
+cleanup() {
+  rm -f "$signed_test" "$installed_copy" "$GITHUB_WORKSPACE/nexo-release-final.p12"
+  rm -rf "$ref_dir"
+  find "$GITHUB_WORKSPACE/app/build/outputs" -type f -name '*.apk' -delete 2>/dev/null || true
+}
+trap cleanup EXIT
+
+AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+[[ -x "$AAPT" && -x "$APKSIGNER" && -s "$reference" && -s "$candidate" && -s "$test_apk" ]]
+
+echo 'Reference metadata:' | tee "$summary"
+cat "$ref_dir/metadata.txt" | tee -a "$summary"
+reference_hash="$(sha256sum "$reference" | awk '{print toupper($1)}')"
+test "$reference_hash" = '4BDD61D6B11ACEDC0A681C7734F8629D43BB835B28601B467BEB4DDCF6267792'
+reference_identity="$("$AAPT" dump badging "$reference" | sed -n '1p')"
+echo "$reference_identity" | grep -F "package: name='com.nexo.launcher' versionCode='1006' versionName='1.0.5'"
+certificate_from_signing_output() {
+  printf '%s\n' "$1" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]'
+}
+reference_signing="$("$APKSIGNER" verify --verbose --print-certs "$reference")"
+test "$(certificate_from_signing_output "$reference_signing")" = "$EXPECTED_CERT_SHA256"
+
+candidate_identity="$("$AAPT" dump badging "$candidate" | sed -n '1p')"
+echo "$candidate_identity" | grep -F "package: name='com.nexo.launcher' versionCode='1007' versionName='1.0.6'"
+candidate_signing="$("$APKSIGNER" verify --verbose --print-certs "$candidate")"
+test "$(certificate_from_signing_output "$candidate_signing")" = "$EXPECTED_CERT_SHA256"
+candidate_hash="$(sha256sum "$candidate" | awk '{print toupper($1)}')"
+echo "PREINSTALL_IDENTITY=PASS reference=1.0.5/1006 hash=$reference_hash candidate=1.0.6/1007 hash=$candidate_hash package=com.nexo.launcher certificate_sha256=$EXPECTED_CERT_SHA256" | tee -a "$summary"
+
+# Fresh disposable CI emulator: first install baseline, then replace it in-place. Never uninstall or clear data.
+install_reference="$(adb install "$reference")"
+printf '%s\n' "$install_reference" | tee -a "$summary"
+printf '%s\n' "$install_reference" | grep -F 'Success'
+pre_dump="$(adb shell dumpsys package com.nexo.launcher | tr -d '\r')"
+printf '%s\n' "$pre_dump" | grep -E 'versionCode=1006([[:space:]]|$)'
+printf '%s\n' "$pre_dump" | grep -F 'versionName=1.0.5'
+printf '%s\n' "$pre_dump" | grep -F 'com.nexo.launcher'
+echo 'REFERENCE_INSTALLED=PASS package=com.nexo.launcher versionCode=1006' | tee -a "$summary"
+
+"$APKSIGNER" sign --ks "$GITHUB_WORKSPACE/nexo-release-final.p12" --ks-type PKCS12 \
+  --ks-pass env:NEXO_STORE_PASSWORD --key-pass env:NEXO_KEY_PASSWORD \
+  --ks-key-alias nexo --out "$signed_test" "$test_apk"
+signed_test_details="$("$APKSIGNER" verify --verbose --print-certs "$signed_test")"
+test "$(certificate_from_signing_output "$signed_test_details")" = "$EXPECTED_CERT_SHA256"
+install_test="$(adb install "$signed_test")"
+printf '%s\n' "$install_test" | tee -a "$summary"
+printf '%s\n' "$install_test" | grep -F 'Success'
+
+run_instrumentation() {
+  local method="$1"
+  local output="$report/${method}.txt"
+  adb shell am instrument -w -e class "com.nexo.launcher.UpgradePersistenceTest#$method" \
+    com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "$output"
+  grep -F 'OK (1 test)' "$output"
+}
+run_instrumentation seedUserDataBeforeUpgrade
+run_instrumentation seedAndroidWidgetBindingBeforeUpgrade
+
+echo 'Installing the temporary signed test build in place with adb install -r.' | tee -a "$summary"
+install_update="$(adb install -r "$candidate")"
+printf '%s\n' "$install_update" | tee -a "$summary"
+printf '%s\n' "$install_update" | grep -F 'Success'
+post_dump="$(adb shell dumpsys package com.nexo.launcher | tr -d '\r')"
+printf '%s\n' "$post_dump" | grep -E 'versionCode=1007([[:space:]]|$)'
+printf '%s\n' "$post_dump" | grep -F 'versionName=1.0.6'
+printf '%s\n' "$post_dump" | grep -F 'com.nexo.launcher'
+installed_path="$(adb shell pm path com.nexo.launcher | tr -d '\r' | sed -n '1s/^package://p')"
+test -n "$installed_path"
+adb pull "$installed_path" "$installed_copy" >/dev/null
+installed_signing="$("$APKSIGNER" verify --verbose --print-certs "$installed_copy")"
+test "$(certificate_from_signing_output "$installed_signing")" = "$EXPECTED_CERT_SHA256"
+echo 'IN_PLACE_UPDATE=PASS adb_install_r=Success package=com.nexo.launcher versionCode=1007 installed_certificate=EXPECTED' | tee -a "$summary"
+run_instrumentation updatedPackageKeepsRealLauncherPreferences
+run_instrumentation updatedPackageKeepsWidgetPreferencesAndAndroidBindingWhenAvailable
+
+adb logcat -d -s NexoUpgradeE2E:I > "$report/device-events.txt"
+if grep -Fq 'WIDGET_SYSTEM_BINDING_SEEDED' "$report/device-events.txt" &&
+   grep -Fq 'WIDGET_SYSTEM_BINDING_VERIFIED' "$report/device-events.txt"; then
+  echo 'WIDGET_SYSTEM_BINDING=VERIFIED' | tee -a "$summary"
+else
+  echo 'WIDGET_SYSTEM_BINDING=UNVERIFIED emulator did not permit a real bound test widget; no successful system-state claim is made' | tee -a "$summary"
+fi
+echo 'PERSISTENCE=PASS verified real NEXO SharedPreferences keys and values for pages/folder contents/dock/current page/icon scale/recents/categories/theme/city/quote/wallpaper dim; photo URI/file payload not tested.' | tee -a "$summary"
+echo 'DEVICE_SCOPE=disposable GitHub-hosted Android 35 emulator only; no physical device touched.' | tee -a "$summary"

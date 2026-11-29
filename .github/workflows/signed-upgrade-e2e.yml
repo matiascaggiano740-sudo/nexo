@@ -1,0 +1,169 @@
+name: NEXO signed in-place upgrade E2E (temporary CI build only)
+
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/signed-upgrade-e2e.yml
+      - .github/workflows/build.yml
+      - .github/workflows/package-candidate.yml
+      - .github/workflows/release.yml
+      - .github/workflows/recovery.yml
+      - app/build.gradle.kts
+      - app/src/androidTest/java/com/nexo/launcher/UpgradePersistenceTest.kt
+      - scripts/test-signed-upgrade.sh
+      - version.properties
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact commit to validate (must be current branch HEAD)
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: nexo-signed-upgrade-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-in-place-upgrade:
+    name: Verify 1.0.5/1006 to temporary 1.0.6/1007 and launcher data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact authorized branch commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Fail closed on branch or source mismatch
+        env:
+          REQUESTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = 'zapia/launcher-refresh'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ -n "$REQUESTED_SOURCE_COMMIT" ]]; then
+            test "$REQUESTED_SOURCE_COMMIT" = "$GITHUB_SHA"
+          fi
+          grep -Fx 'VERSION_CODE=1005' version.properties
+          grep -Fx 'VERSION_NAME=1.0.4' version.properties
+          echo "source_commit=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Production version.properties unchanged; test-only override will target 1.0.6/1007.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download exact signed NEXO 1.0.5/1006 reference artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: NEXO-in-place-recovery-1.0.5-from-1.0.4
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 46177988845
+          path: reference-input
+
+      - name: Verify reference artifact metadata before build
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx 'applicationId=com.nexo.launcher' reference-input/metadata.txt
+          grep -Fx 'versionCode=1006' reference-input/metadata.txt
+          grep -Fx 'versionName=1.0.5' reference-input/metadata.txt
+          grep -Fx 'apk_sha256=4BDD61D6B11ACEDC0A681C7734F8629D43BB835B28601B467BEB4DDCF6267792' reference-input/metadata.txt
+          grep -Fx 'signing_certificate_sha256=058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463' reference-input/metadata.txt
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.14.4
+
+      - name: Prepare existing protected signing material for ephemeral CI use
+        env:
+          NEXO_KEYSTORE_BASE64: ${{ secrets.NEXO_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$NEXO_KEYSTORE_BASE64"
+          printf '%s' "$NEXO_KEYSTORE_BASE64" | base64 --decode > nexo-release-final.p12
+          chmod 600 nexo-release-final.p12
+
+      - name: Build only temporary debug-variant test packages with 1007 override
+        env:
+          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle assembleDebug assembleDebugAndroidTest --no-daemon \
+            -Pnexo.test.versionCode=1007 \
+            -Pnexo.test.versionName=1.0.6 \
+            -Pnexo.test.signDebugWithRelease=true
+
+      - name: Prove test-only version overrides are rejected by a Release task graph
+        env:
+          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          guard_log="$RUNNER_TEMP/nexo-release-override-guard.log"
+          if gradle assembleRelease --dry-run --no-daemon \
+            -Pnexo.test.versionCode=1007 -Pnexo.test.versionName=1.0.6 \
+            -Pnexo.test.signDebugWithRelease=true >"$guard_log" 2>&1; then
+            echo 'ERROR: Release task graph accepted test-only version/signing overrides.' >&2
+            exit 1
+          fi
+          grep -F 'cannot be used in a Release/bundle task graph' "$guard_log"
+          echo 'RELEASE_OVERRIDE_GUARD=PASS no Release APK task executed.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM access for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+
+      - name: Install 1.0.5 reference and run signed in-place upgrade assertions
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
+          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 900
+          script: bash scripts/test-signed-upgrade.sh
+
+      - name: Upload text-only test report (never APKs or signing material)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: NEXO-signed-upgrade-e2e-report-${{ github.sha }}
+          path: upgrade-e2e-report/*.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Discard temporary APKs, reference copy and signing file
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          rm -f nexo-release-final.p12 "$RUNNER_TEMP/nexo-upgrade-test-instrumentation.apk" "$RUNNER_TEMP/nexo-installed-after-upgrade.apk"
+          rm -rf reference-input
+          find app/build/outputs -type f -name '*.apk' -delete 2>/dev/null
+          if [[ -f nexo-release-final.p12 ]]; then exit 1; fi
