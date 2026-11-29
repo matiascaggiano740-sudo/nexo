@@ -154,12 +154,17 @@ class HomeNavigationTest {
                 ViewGroup.LayoutParams((100f * density).toInt(), (120f * density).toInt())
             )
         }
-        composeRule.waitForIdle()
-        val cell = composeRule.onNodeWithTag("label-test-cell").fetchSemanticsNode().boundsInRoot
-        val label = composeRule.onNodeWithTag("label-test-app-label").fetchSemanticsNode().boundsInRoot
-        assertTrue("Long labels must stay within the measured cell: label=$label cell=$cell",
-            label.left >= cell.left - 1f && label.right <= cell.right + 1f)
-        assertTrue("The cell should constrain the ellipsized label rather than expand the grid", label.width <= cell.width + 1f)
+        try {
+            composeRule.waitForIdle()
+            val cell = composeRule.onNodeWithTag("label-test-cell").fetchSemanticsNode().boundsInRoot
+            val label = composeRule.onNodeWithTag("label-test-app-label").fetchSemanticsNode().boundsInRoot
+            assertTrue("Long labels must stay within the measured cell: label=$label cell=$cell",
+                label.left >= cell.left - 1f && label.right <= cell.right + 1f)
+            assertTrue("The cell should constrain the ellipsized label rather than expand the grid", label.width <= cell.width + 1f)
+        } finally {
+            composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
+            composeRule.waitForIdle()
+        }
     }
 
     @Test
@@ -266,14 +271,13 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.onNodeWithTag("drawer-search-field").performClick()
         val decor = composeRule.activity.window.decorView
-        // Entering text also establishes Compose's input connection before checking platform IME insets.
-        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
         composeRule.waitUntil(15_000) {
             android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
         }
         assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
             decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
 
+        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-app-$packageName").fetchSemanticsNodes().isNotEmpty() }
         val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
         val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
