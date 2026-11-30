@@ -62,9 +62,9 @@ jobs:
           grep -Fx 'versionName=1.0.5' reference-input/metadata.txt
           grep -Fx 'apk_sha256=4BDD61D6B11ACEDC0A681C7734F8629D43BB835B28601B467BEB4DDCF6267792' reference-input/metadata.txt
           grep -Fx 'signing_certificate_sha256=058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463' reference-input/metadata.txt
-          actual="$(sha256sum reference-input/app-release.apk | awk '{print toupper($1)}')"
+          actual="$(sha256sum reference-input/NEXO-recovery-1.0.5.apk | awk '{print toupper($1)}')"
           test "$actual" = '4BDD61D6B11ACEDC0A681C7734F8629D43BB835B28601B467BEB4DDCF6267792'
-          echo "REFERENCE_APK=$GITHUB_WORKSPACE/reference-input/app-release.apk" >> "$GITHUB_ENV"
+          echo "REFERENCE_APK=$GITHUB_WORKSPACE/reference-input/NEXO-recovery-1.0.5.apk" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
         with:
