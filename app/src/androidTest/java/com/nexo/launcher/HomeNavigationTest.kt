@@ -1994,7 +1994,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         composeRule.activityRule.scenario.onActivity { activity ->
-            activity.onNewIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            activity.handleHomeIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
         }
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()

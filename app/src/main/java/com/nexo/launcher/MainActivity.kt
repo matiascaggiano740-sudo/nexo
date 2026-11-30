@@ -95,10 +95,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleHomeIntent(intent)
+        applyWallpaperSurface(intent)
+    }
+
+    internal fun handleHomeIntent(intent: Intent) {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             homeIntentGeneration.intValue++
         }
-        applyWallpaperSurface(intent)
     }
 
     override fun onStart() {
