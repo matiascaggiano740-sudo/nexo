@@ -2303,9 +2303,9 @@ private fun HomeAppCell(
                         val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
                         val pageDestination = pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
                         if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
-                        else if (homeDestination != null) onDrop(dragPayload, homeDestination)
-                        else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
                         else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
+                        else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
+                        else if (homeDestination != null) onDrop(dragPayload, homeDestination)
                     } else {
                         val end = currentEvent.changes.firstOrNull { it.id == down.id } ?: down
                         val elapsed = end.uptimeMillis - down.uptimeMillis
