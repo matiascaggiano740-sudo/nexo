@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set -x
 
 package='com.nexo.launcher'
 test -s "$REFERENCE_APK"
