@@ -17,7 +17,7 @@ printf '%s\n' "$ref_install"
 printf '%s\n' "$ref_install" | grep -Fx 'Success'
 ref_dump="$(adb shell dumpsys package "$package" | tr -d '\r')"
 printf '%s\n' "$ref_dump" | grep -F 'versionCode=1006' >/dev/null
-ref_uid="$(printf '%s\n' "$ref_dump" | grep -m1 'userId=' | sed 's/.*userId=//')"
+ref_uid="$(printf '%s\n' "$ref_dump" | grep -m1 'uid=' | sed 's/.*uid=//')"
 ref_data="$(printf '%s\n' "$ref_dump" | grep -m1 'dataDir=' | sed 's/.*dataDir=//')"
 test -n "$ref_uid" && test -n "$ref_data"
 echo "REFERENCE_INSTALLED=PASS versionCode=1006 uid=$ref_uid dataDir=$ref_data"
@@ -28,7 +28,7 @@ printf '%s\n' "$update_install" | grep -Fx 'Success'
 updated_dump="$(adb shell dumpsys package "$package" | tr -d '\r')"
 printf '%s\n' "$updated_dump" | grep -F 'versionCode=1007' >/dev/null
 printf '%s\n' "$updated_dump" | grep -F 'versionName=1.0.6' >/dev/null
-updated_uid="$(printf '%s\n' "$updated_dump" | grep -m1 'userId=' | sed 's/.*userId=//')"
+updated_uid="$(printf '%s\n' "$updated_dump" | grep -m1 'uid=' | sed 's/.*uid=//')"
 updated_data="$(printf '%s\n' "$updated_dump" | grep -m1 'dataDir=' | sed 's/.*dataDir=//')"
 test "$updated_uid" = "$ref_uid"
 test "$updated_data" = "$ref_data"
