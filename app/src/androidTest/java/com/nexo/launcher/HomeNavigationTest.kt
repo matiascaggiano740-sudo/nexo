@@ -427,15 +427,32 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun downwardSwipeClosesDrawerFromScrolledAppList() {
+    fun downwardSwipeInScrolledDrawerScrollsToTopWithoutClosing() {
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.waitForIdle()
         val list = composeRule.onNodeWithTag("app-drawer-list")
-        list.performTouchInput { swipeUp(startY = height * 0.82f, endY = height * 0.48f, durationMillis = 300) }
+        list.performTouchInput { swipeUp(startY = height * 0.82f, endY = height * 0.38f, durationMillis = 350) }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+
+        list.performTouchInput { swipeDown(startY = height * 0.38f, endY = height * 0.82f, durationMillis = 350) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+    }
 
-        list.performTouchInput { swipeDown(startY = height * 0.48f, endY = height * 0.82f, durationMillis = 300) }
+    @Test
+    fun downwardSwipeAtTopClosesDrawerFromHeaderArea() {
+        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.waitForIdle()
+        val drawer = composeRule.onNodeWithTag("app-drawer-surface")
+        drawer.performTouchInput {
+            swipeDown(
+                startY = height * 0.12f,
+                endY = height * 0.30f,
+                durationMillis = 350
+            )
+        }
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
         }
@@ -1970,6 +1987,19 @@ class HomeNavigationTest {
             activity.getSharedPreferences("nexo_icon_settings", 0).edit()
                 .putString("theme", previousTheme.key).apply()
         }
+    }
+
+    @Test
+    fun homeIntentClosesDrawerAndReturnsToLauncherScreen() {
+        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onNewIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("open-app-drawer").assertExists()
     }
 
     @Test

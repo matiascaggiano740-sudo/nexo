@@ -16,11 +16,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
+    var homeIntentGeneration by mutableIntStateOf(0)
+        private set
     private lateinit var widgetHost: AppWidgetHost
     private val hostedWidgetViews = mutableMapOf<Int, AppWidgetHostView>()
     val hostedWidgetIds = mutableStateListOf<Int>()
@@ -93,6 +96,9 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            homeIntentGeneration++
+        }
         applyWallpaperSurface(intent)
     }
 

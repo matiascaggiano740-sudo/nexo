@@ -252,6 +252,10 @@ fun Home() {
             .getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE).coerceIn(0f, 1f))
     }
     var drawer by remember { mutableStateOf(false) }
+    val homeIntentGeneration = launcherActivity?.homeIntentGeneration ?: 0
+    LaunchedEffect(homeIntentGeneration) {
+        if (homeIntentGeneration > 0) drawer = false
+    }
                 var editingHome by remember { mutableStateOf(false) }
 var lastPackageRefresh by remember { mutableStateOf(0) }
     var openFolder by remember { mutableStateOf<String?>(null) }
@@ -2901,6 +2905,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 if (!imeVisible) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val startedAtTop = drawerListState.firstVisibleItemIndex == 0 &&
+                            drawerListState.firstVisibleItemScrollOffset == 0
                         var previousY = down.position.y
                         var verticalDistance = 0f
                         var crossedCloseSlop = false
@@ -2910,12 +2916,13 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                             val deltaY = change.position.y - previousY
                             previousY = change.position.y
                             verticalDistance += deltaY
-                            if (verticalDistance > viewConfiguration.touchSlop) {
+                            if (startedAtTop && verticalDistance > viewConfiguration.touchSlop) {
                                 crossedCloseSlop = true
                                 change.consume()
                             }
                         } while (event.changes.any { it.pressed })
-                        if (crossedCloseSlop && verticalDistance > viewConfiguration.touchSlop * 2f) close()
+                        if (startedAtTop && crossedCloseSlop &&
+                            verticalDistance > viewConfiguration.touchSlop * 2f) close()
                     }
                 }
             }
