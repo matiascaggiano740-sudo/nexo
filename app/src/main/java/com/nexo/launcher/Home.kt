@@ -890,7 +890,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             },
                             modifier = Modifier.offset(x = x, y = y).width(cellWidth)
                         )
-                        }
                     }
                     if (quoteRows > 0) {
                         val quoteTop = cellHeight * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS) + gridGap * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS - 1)
