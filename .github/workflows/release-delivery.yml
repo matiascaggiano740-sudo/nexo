@@ -161,7 +161,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 900
           script: |
-            set -euo pipefail
+            bash -euo pipefail <<'NEXO_E2E'
             package='com.nexo.launcher'
             test -s "$REFERENCE_APK" && test -s "$CANDIDATE_APK"
             if adb shell pm list packages | tr -d '\r' | grep -Fx "package:$package"; then
@@ -203,6 +203,7 @@ jobs:
             echo "IN_PLACE_UPDATE=PASS method=adb_install_r version=1006-to-1007 uid_unchanged=true dataDir_unchanged=true certificate=$signer"
             echo "LAUNCH=PASS package=$package pid=$pid resumed_activity=true"
             echo 'SAFETY=PASS no adb uninstall, pm clear, factory reset, or device access was used.'
+            NEXO_E2E
 
       - name: Record emulator verification
         shell: bash
