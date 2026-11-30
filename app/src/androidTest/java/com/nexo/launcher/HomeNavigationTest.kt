@@ -427,6 +427,33 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun backFromHomeKeepsLauncherOpen() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        composeRule.waitForIdle()
+
+        assertTrue("Back on the launcher root must not finish the HOME activity", !activity.isFinishing)
+        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+    }
+
+    @Test
+    fun backFromDrawerClosesDrawerAndReturnsToHome() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        composeRule.waitForIdle()
+
+        assertTrue("Closing the app drawer must keep the launcher activity alive", !activity.isFinishing)
+        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+    }
+
+    @Test
     fun drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer() {
         val target = composeRule.activity.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
