@@ -16,18 +16,18 @@ ref_install="$(adb install "$REFERENCE_APK")"
 printf '%s\n' "$ref_install"
 printf '%s\n' "$ref_install" | grep -Fx 'Success'
 ref_dump="$(adb shell dumpsys package "$package" | tr -d '\r')"
-printf '%s\n' "$ref_dump" | grep -F 'versionCode=1006' >/dev/null
+printf '%s\n' "$ref_dump" | grep -F 'versionCode=1007' >/dev/null
 ref_uid="$(printf '%s\n' "$ref_dump" | grep -m1 'uid=' | sed 's/.*uid=//')"
 ref_data="$(printf '%s\n' "$ref_dump" | grep -m1 'dataDir=' | sed 's/.*dataDir=//')"
 test -n "$ref_uid" && test -n "$ref_data"
-echo "REFERENCE_INSTALLED=PASS versionCode=1006 uid=$ref_uid dataDir=$ref_data"
+echo "REFERENCE_INSTALLED=PASS versionCode=1007 uid=$ref_uid dataDir=$ref_data"
 
 update_install="$(adb install -r "$CANDIDATE_APK")"
 printf '%s\n' "$update_install"
 printf '%s\n' "$update_install" | grep -Fx 'Success'
 updated_dump="$(adb shell dumpsys package "$package" | tr -d '\r')"
-printf '%s\n' "$updated_dump" | grep -F 'versionCode=1007' >/dev/null
-printf '%s\n' "$updated_dump" | grep -F 'versionName=1.0.6' >/dev/null
+printf '%s\n' "$updated_dump" | grep -F 'versionCode=1008' >/dev/null
+printf '%s\n' "$updated_dump" | grep -F 'versionName=1.0.7' >/dev/null
 updated_uid="$(printf '%s\n' "$updated_dump" | grep -m1 'uid=' | sed 's/.*uid=//')"
 updated_data="$(printf '%s\n' "$updated_dump" | grep -m1 'dataDir=' | sed 's/.*dataDir=//')"
 test "$updated_uid" = "$ref_uid"
@@ -52,6 +52,6 @@ test "$launched" -eq 1
 pid="$(adb shell pidof "$package" | tr -d '\r')"
 test -n "$pid"
 
-echo "IN_PLACE_UPDATE=PASS method=adb_install_r version=1006-to-1007 uid_unchanged=true dataDir_unchanged=true certificate=$signer"
+echo "IN_PLACE_UPDATE=PASS method=adb_install_r version=1007-to-1008 uid_unchanged=true dataDir_unchanged=true certificate=$signer"
 echo "LAUNCH=PASS package=$package pid=$pid resumed_activity=true"
 echo 'SAFETY=PASS no adb uninstall, pm clear, factory reset, or physical device access was used.'
