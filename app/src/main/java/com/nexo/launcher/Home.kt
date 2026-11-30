@@ -2899,19 +2899,24 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             .testTag("app-drawer-surface")
             .pointerInput(imeVisible) {
                 if (!imeVisible) {
-                    var verticalDistance = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { verticalDistance = 0f },
-                        onVerticalDrag = { change, amount ->
-                            verticalDistance += amount
-                            if (verticalDistance > 0f) change.consume()
-                        },
-                        onDragEnd = {
-                            if (verticalDistance > viewConfiguration.touchSlop * 2f) close()
-                            verticalDistance = 0f
-                        },
-                        onDragCancel = { verticalDistance = 0f }
-                    )
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var previousY = down.position.y
+                        var verticalDistance = 0f
+                        var crossedCloseSlop = false
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val deltaY = change.position.y - previousY
+                            previousY = change.position.y
+                            verticalDistance += deltaY
+                            if (verticalDistance > viewConfiguration.touchSlop) {
+                                crossedCloseSlop = true
+                                change.consume()
+                            }
+                        } while (event.changes.any { it.pressed })
+                        if (crossedCloseSlop && verticalDistance > viewConfiguration.touchSlop * 2f) close()
+                    }
                 }
             }
     ) {
