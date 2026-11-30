@@ -42,6 +42,32 @@ class HomeGridTest {
     }
 
     @Test
+    fun widgetDragSnapsToTheLowestLegalRowAndClampsAtTheRightEdge() {
+        assertEquals(20, HomeGrid.clampWidgetCell(32, columnSpan = 2, rows = 2, quoteVisible = false))
+        assertEquals(24, HomeGrid.clampWidgetCell(32, columnSpan = 2, rows = 1, quoteVisible = false))
+        assertEquals(14, HomeGrid.clampWidgetCell(15, columnSpan = 2, rows = 2, quoteVisible = false))
+        assertEquals(12, HomeGrid.clampWidgetCell(32, columnSpan = 2, rows = 2, quoteVisible = true))
+        assertEquals(16, HomeGrid.clampWidgetCell(32, columnSpan = 2, rows = 1, quoteVisible = true))
+    }
+
+    @Test
+    fun bottomWidgetMovePreservesAppsOutsideItsRealFootprint() {
+        val page = MutableList(28) { "-" }.apply {
+            this[8] = "com.keep.first"
+            this[10] = "com.keep.second"
+            this[24] = "com.colliding.bottom"
+        }
+        val target = HomeGrid.clampWidgetCell(32, 2, 2, quoteVisible = false)!!
+        assertEquals(20, target)
+        val occupied = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 2, 2, target)), quoteVisible = false).single().occupiedCells
+        val resolved = HomeGrid.resolveWidgetCollisions(listOf(page), mapOf(0 to occupied), quoteVisible = false).single()
+        assertEquals("com.keep.first", resolved[8])
+        assertEquals("com.keep.second", resolved[10])
+        assertEquals("com.colliding.bottom", resolved[9])
+        assertEquals("-", resolved[24])
+    }
+
+    @Test
     fun addingWidgetMovesOnlyCollidingAppAndPreservesOtherSavedPositions() {
         val page = MutableList(28) { "-" }.apply {
             this[8] = "com.whatsapp"

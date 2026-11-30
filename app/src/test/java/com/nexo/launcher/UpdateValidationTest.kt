@@ -41,6 +41,13 @@ class UpdateValidationTest {
         }
     }
 
+    @Test fun olderOrEqualPublishedReleaseMeansInstalledBuildIsCurrent() {
+        assertEquals(UpdateCheckResult.Current(1007), UpdateValidation.resolvePublishedVersion(1007, update))
+        assertEquals(UpdateCheckResult.Current(1001), UpdateValidation.resolvePublishedVersion(1001, update))
+        val newer = update.copy(versionCode = 1008, versionName = "1.0.7")
+        assertEquals(UpdateCheckResult.Available(newer, 1007), UpdateValidation.resolvePublishedVersion(1007, newer))
+    }
+
     @Test fun onlyExpectedMatchingSigningCertificatesAreAccepted() {
         val expected = update.signingCertificateSha256
         UpdateValidation.validateSignatures(expected, expected, expected)

@@ -4,6 +4,10 @@ import java.io.File
 import java.security.MessageDigest
 
 internal object UpdateValidation {
+    fun resolvePublishedVersion(installedVersionCode: Long, update: NexoUpdate): UpdateCheckResult =
+        if (update.versionCode > installedVersionCode) UpdateCheckResult.Available(update, installedVersionCode)
+        else UpdateCheckResult.Current(installedVersionCode)
+
     fun normalizeHex(value: String): String = value.uppercase().filter { it.isLetterOrDigit() }
 
     fun validatePackageAndVersion(packageName: String?, versionCode: Long, versionName: String?, update: NexoUpdate) {

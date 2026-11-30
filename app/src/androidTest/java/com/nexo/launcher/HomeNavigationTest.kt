@@ -1551,15 +1551,22 @@ class HomeNavigationTest {
         val scenario = composeRule.activityRule.scenario
         val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val originalHomePreferences = snapshotPreferences(homePrefs)
+        val configPrefs = composeRule.activity.getSharedPreferences("nexo", 0)
+        val originalConfigPreferences = snapshotPreferences(configPrefs)
         try {
+            configPrefs.edit().putString("quote", "").commit()
             val launchablePackages = composeRule.activity.packageManager
                 .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
                 .map { it.activityInfo.packageName }
                 .filter { it != composeRule.activity.packageName }
                 .distinct()
-            assertTrue("Widget test requires two real launchable apps to establish distinct Home pages", launchablePackages.size >= 2)
-            val firstPage = MutableList(28) { "-" }.apply { this[8] = launchablePackages[0] }
-            val secondPage = MutableList(28) { "-" }.apply { this[8] = launchablePackages[1] }
+            assertTrue("Widget movement test requires three real launchable apps", launchablePackages.size >= 3)
+            val firstPage = MutableList(28) { "-" }.apply {
+                this[8] = launchablePackages[0]
+                this[10] = launchablePackages[1]
+                this[24] = launchablePackages[2]
+            }
+            val secondPage = MutableList(28) { "-" }
             // Own the full page-state precondition; the two-page setup makes the visible selection
             // observable and the complete original preference snapshot is restored in finally.
             homePrefs.edit()
@@ -1588,6 +1595,7 @@ class HomeNavigationTest {
                     assertTrue("Android must bind the test widget instance", manager.bindAppWidgetIdIfAllowed(id, provider.provider))
                     activity.hostedWidgetIds.add(id)
                     activity.hostedWidgetPages[id] = 0
+                    activity.hostedWidgetCells[id] = 12
                     activity.hostedWidgetSpans[id] = 2
                     assertEquals("The app-adjacent widget fixture must use a two-column span", 2, activity.widgetColumnSpan(id))
                     activity.createWidgetHostView(id)
@@ -1602,9 +1610,26 @@ class HomeNavigationTest {
             }
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
             val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val neighboringCell = composeRule.onNodeWithTag("home-cell-10", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val neighboringCell = composeRule.onNodeWithTag("home-cell-14", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue("A 2-column widget must leave the adjacent grid cell available to place an app", !widgetBounds.overlaps(neighboringCell))
-            Log.i("NexoTestEvidence", "WIDGET_PRESENT id=${allocatedId.get()} page=0 provider=${providerPackage.get()} adjacent_cell_available=true")
+            val bottomCell = java.util.concurrent.atomic.AtomicInteger(-1)
+            scenario.onActivity { activity ->
+                val rows = widgetRowsForHeight(activity.widgetHeightDp(allocatedId.get()), activity.homeCellHeightDp.floatValue)
+                bottomCell.set(HomeGrid.clampWidgetCell(HomeGrid.CELL_COUNT + 4, activity.widgetColumnSpan(allocatedId.get()), rows, quoteVisible = false)!!)
+                assertTrue("Dragging below the grid must snap the widget to its lowest legal cell", activity.moveWidgetToCell(allocatedId.get(), HomeGrid.CELL_COUNT + 4))
+                assertEquals("The stored widget cell must be at the bottom edge", bottomCell.get(), activity.hostedWidgetCells[allocatedId.get()])
+            }
+            composeRule.waitUntil(5_000) {
+                val saved = homePrefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|").orEmpty()
+                saved.getOrNull(8) == launchablePackages[0] && saved.getOrNull(10) == launchablePackages[1] &&
+                    saved.getOrNull(9) == launchablePackages[2] && saved.getOrNull(24) != launchablePackages[2]
+            }
+            composeRule.waitForIdle()
+            assertEquals("Apps outside the widget footprint must keep their exact cells", launchablePackages[0],
+                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[8])
+            assertEquals("The second non-colliding app must keep its exact cell", launchablePackages[1],
+                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[10])
+            Log.i("NexoTestEvidence", "WIDGET_BOTTOM id=${allocatedId.get()} cell=${bottomCell.get()} noncolliding_apps_preserved=true")
 
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitUntil(5_000) {
@@ -1639,6 +1664,7 @@ class HomeNavigationTest {
                 }.onFailure { Log.e("NexoTestEvidence", "Widget test cleanup failed for id=$id", it) }
             }
             restorePreferences(homePrefs, originalHomePreferences)
+            restorePreferences(configPrefs, originalConfigPreferences)
             scenario.recreate()
         }
     }

@@ -129,6 +129,19 @@ internal object HomeGrid {
         return (HEADER_CELLS until end).filter { it !in widgetCells }
     }
 
+    /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
+    fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
+        val width = columnSpan.coerceIn(1, COLUMN_COUNT)
+        val height = rows.coerceAtLeast(1)
+        val lastGridRow = ROW_COUNT - height
+        val lastUnreservedRow = if (quoteVisible) ROW_COUNT - QUOTE_ROWS - height else lastGridRow
+        val lastRow = minOf(lastGridRow, lastUnreservedRow)
+        if (lastRow < HEADER_ROWS) return null
+        val requestedRow = Math.floorDiv(firstCell, COLUMN_COUNT).coerceIn(HEADER_ROWS, lastRow)
+        val requestedColumn = Math.floorMod(firstCell, COLUMN_COUNT).coerceIn(0, COLUMN_COUNT - width)
+        return requestedRow * COLUMN_COUNT + requestedColumn
+    }
+
     /** Keep every saved app position unless a widget now covers it; move only collisions. */
     fun resolveWidgetCollisions(
         pages: List<List<String>>,

@@ -71,9 +71,9 @@ internal class UpdateManager(private val context: Context) {
         require(update.signingCertificateSha256 == EXPECTED_CERT_SHA256) { "El certificado publicado no coincide con la firma esperada" }
         val installed = installedVersionCode()
         require(installedSignerFingerprint() == EXPECTED_CERT_SHA256) { "La firma instalada no coincide con el certificado esperado de NEXO" }
-        require(update.versionCode >= installed) { "La versión publicada es anterior a la instalada" }
-        if (update.versionCode == installed) UpdateCheckResult.Current(installed)
-        else UpdateCheckResult.Available(update, installed)
+        // Public GitHub Releases may lag behind private CI APKs already installed by the user.
+        // Never report that expected situation as an error or offer a downgrade.
+        UpdateValidation.resolvePublishedVersion(installed, update)
     }
 
     suspend fun downloadAndVerify(update: NexoUpdate, onProgress: (Int) -> Unit): File = withContext(Dispatchers.IO) {

@@ -343,18 +343,22 @@ class MainActivity : ComponentActivity() {
         if (id !in hostedWidgetIds || firstCell < HomeGrid.HEADER_CELLS) return false
         val page = hostedWidgetPages[id] ?: 0
         val ids = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
-        val quote = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", "").orEmpty().isNotBlank()
+        val quote = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
         val specs = ids.map { widgetId ->
             HomeWidgetSpec(
                 id = widgetId,
                 columnSpan = widgetColumnSpan(widgetId),
                 rows = widgetRowsForHeight(widgetHeightDp(widgetId), homeCellHeightDp.floatValue),
-                preferredCell = if (widgetId == id) firstCell else hostedWidgetCells[widgetId]
+                preferredCell = hostedWidgetCells[widgetId]
             )
         }
-        val placements = HomeGrid.placeWidgets(specs, quoteVisible = quote)
+        val moving = specs.firstOrNull { it.id == id } ?: return false
+        val targetCell = HomeGrid.clampWidgetCell(firstCell, moving.columnSpan, moving.rows, quote) ?: return false
+        val placements = HomeGrid.placeWidgets(specs.map { spec ->
+            if (spec.id == id) spec.copy(preferredCell = targetCell) else spec
+        }, quoteVisible = quote)
         val moved = placements.firstOrNull { it.id == id } ?: return false
-        if (moved.firstCell != firstCell) return false
+        if (moved.firstCell != targetCell) return false
         placements.forEach { hostedWidgetCells[it.id] = it.firstCell }
         persistWidgetState()
         return true
