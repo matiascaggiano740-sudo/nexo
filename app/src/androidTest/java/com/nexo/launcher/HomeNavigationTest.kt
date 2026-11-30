@@ -270,7 +270,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("drawer-recent-app-${seed[1]}").assertExists()
             val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
             val recentBounds = composeRule.onNodeWithTag("recent-apps-heading").fetchSemanticsNode().boundsInRoot
-            assertTrue("The search must precede the recent section", searchBounds.bottom <= recentBounds.top)
+            assertTrue("The search must sit below the recent section", searchBounds.top >= recentBounds.bottom)
             assertEquals("History must remain stored", movedToFront,
                 decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)))
             composeRule.activityRule.scenario.recreate()
@@ -410,7 +410,7 @@ class HomeNavigationTest {
         val drawer = composeRule.onNodeWithTag("app-drawer-surface").fetchSemanticsNode().boundsInRoot
         val search = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
         val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
-        assertTrue("The app search should be anchored above the results list", search.bottom <= listBounds.top + 2f)
+        assertTrue("The app search should be anchored below the results list", search.top >= listBounds.bottom - 2f)
         assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
         composeRule.onNodeWithTag("recent-apps-heading").assertExists()
         assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
@@ -424,6 +424,22 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
         composeRule.onNodeWithTag("drawer-search-clear").performClick()
         composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+    }
+
+    @Test
+    fun downwardSwipeClosesDrawerFromScrolledAppList() {
+        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.waitForIdle()
+        val list = composeRule.onNodeWithTag("app-drawer-list")
+        list.performTouchInput { swipeUp(startY = height * 0.82f, endY = height * 0.48f, durationMillis = 300) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+
+        list.performTouchInput { swipeDown(startY = height * 0.48f, endY = height * 0.82f, durationMillis = 300) }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("open-app-drawer").assertExists()
     }
 
     @Test

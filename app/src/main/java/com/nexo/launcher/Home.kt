@@ -2897,27 +2897,18 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         Modifier.fillMaxSize().background(Color(0xFF171411))
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .testTag("app-drawer-surface")
-            .pointerInput(drawerListState, imeVisible) {
+            .pointerInput(imeVisible) {
                 if (!imeVisible) {
                     var verticalDistance = 0f
-                    var startedAtTop = false
-                    var startedAtBottom = false
                     detectVerticalDragGestures(
-                        onDragStart = {
-                            verticalDistance = 0f
-                            startedAtTop = drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0
-                            val layout = drawerListState.layoutInfo
-                            startedAtBottom = layout.totalItemsCount > 0 && layout.visibleItemsInfo.lastOrNull()?.index == layout.totalItemsCount - 1
-                        },
+                        onDragStart = { verticalDistance = 0f },
                         onVerticalDrag = { change, amount ->
                             verticalDistance += amount
-                            val isClosingSwipe = (startedAtTop && verticalDistance > 0f) ||
-                                (startedAtBottom && verticalDistance < 0f)
-                            if (isClosingSwipe) change.consume()
+                            if (verticalDistance > 0f) change.consume()
                         },
                         onDragEnd = {
-                            if (verticalDistance > viewConfiguration.touchSlop * 2f && startedAtTop) close()
-                            else if (verticalDistance < -viewConfiguration.touchSlop * 2f && startedAtBottom) close()
+                            if (verticalDistance > viewConfiguration.touchSlop * 2f) close()
+                            verticalDistance = 0f
                         },
                         onDragCancel = { verticalDistance = 0f }
                     )
@@ -2937,53 +2928,6 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().testTag("app-drawer-search-container"), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(
-                modifier = Modifier.weight(1f).height(46.dp).testTag("drawer-search-pill"),
-                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
-            ) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("⌕", color = Color(0xFFD6AE70), fontSize = 21.sp, lineHeight = 22.sp)
-                    Spacer(Modifier.width(8.dp))
-                    BasicTextField(
-                        value = q,
-                        onValueChange = { q = it },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Cream),
-                        cursorBrush = SolidColor(Color(0xFFD6AE70)),
-                        modifier = Modifier.weight(1f).testTag("drawer-search-field"),
-                        decorationBox = { innerTextField ->
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                if (q.isEmpty()) Text("Buscar aplicaciones", color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
-                                innerTextField()
-                            }
-                        }
-                    )
-                    if (q.isNotEmpty()) {
-                        Box(
-                            Modifier.size(28.dp).clip(RoundedCornerShape(14.dp))
-                                .testTag("drawer-search-clear")
-                                .clickable { q = "" },
-                            contentAlignment = Alignment.Center
-                        ) { Text("×", color = Cream.copy(alpha = 0.78f), fontSize = 19.sp, lineHeight = 20.sp) }
-                    }
-                }
-            }
-            Surface(
-                modifier = Modifier.size(46.dp).testTag("drawer-organize-apps").clickable { showOrganizer = true },
-                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("☷", color = Color(0xFFD6AE70), fontSize = 20.sp,
-                        modifier = Modifier.semantics { contentDescription = "Organizar aplicaciones" })
-                }
-            }
-        }
         Spacer(Modifier.height(8.dp))
         LazyColumn(
             state = drawerListState,
@@ -3054,6 +2998,55 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().testTag("app-drawer-search-container"), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                modifier = Modifier.weight(1f).height(46.dp).testTag("drawer-search-pill"),
+                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+            ) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("⌕", color = Color(0xFFD6AE70), fontSize = 21.sp, lineHeight = 22.sp)
+                    Spacer(Modifier.width(8.dp))
+                    BasicTextField(
+                        value = q,
+                        onValueChange = { q = it },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Cream),
+                        cursorBrush = SolidColor(Color(0xFFD6AE70)),
+                        modifier = Modifier.weight(1f).testTag("drawer-search-field"),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (q.isEmpty()) Text("Buscar aplicaciones", color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
+                                innerTextField()
+                            }
+                        }
+                    )
+                    if (q.isNotEmpty()) {
+                        Box(
+                            Modifier.size(28.dp).clip(RoundedCornerShape(14.dp))
+                                .testTag("drawer-search-clear")
+                                .clickable { q = "" },
+                            contentAlignment = Alignment.Center
+                        ) { Text("×", color = Cream.copy(alpha = 0.78f), fontSize = 19.sp, lineHeight = 20.sp) }
+                    }
+                }
+            }
+            Surface(
+                modifier = Modifier.size(46.dp).testTag("drawer-organize-apps").clickable { showOrganizer = true },
+                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("☷", color = Color(0xFFD6AE70), fontSize = 20.sp,
+                        modifier = Modifier.semantics { contentDescription = "Organizar aplicaciones" })
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         if (showOrganizer) {
             OrganizeAppsDialog(
                 apps = apps,
