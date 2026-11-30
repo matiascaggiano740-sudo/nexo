@@ -1566,7 +1566,7 @@ class HomeNavigationTest {
                 .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
                 .map { it.activityInfo.packageName }.filter { it != activity.packageName }.distinct()
             assertTrue("The two-widget regression test needs two installed launcher apps", launchablePackages.size >= 2)
-            val seededPage = MutableList(28) { "-" }.apply { this[12] = launchablePackages[0]; this[14] = launchablePackages[1] }
+            val seededPage = MutableList(28) { "-" }.apply { this[16] = launchablePackages[0]; this[18] = launchablePackages[1] }
             homePrefs.edit().putString("pages", seededPage.joinToString("|"))
                 .putString("packages", seededPage.joinToString("|"))
                 .putInt("current_page", 0).commit()
@@ -1647,7 +1647,34 @@ class HomeNavigationTest {
                 assertEquals("NEXO must preserve the search provider's distinct visual background", 0xFFDDF3E7.toInt(), (searchText.background as android.graphics.drawable.ColorDrawable).color)
             }
 
-            // The separate bottom-placement regression covers dragging/clamping; here assert add-time widget identity and rendering.
+            // Move the Bible instance to the last legal grid row using a real long-press drag.
+            val rowCount = java.util.concurrent.atomic.AtomicInteger(-1)
+            val cellHeightDp = java.util.concurrent.atomic.AtomicReference(0f)
+            scenario.onActivity { a ->
+                rowCount.set(widgetRowsForHeight(a.widgetHeightDp(bibleId.get()), a.homeCellHeightDp.floatValue))
+                cellHeightDp.set(a.homeCellHeightDp.floatValue)
+            }
+            val bottomRow = HomeGrid.ROW_COUNT - rowCount.get()
+            assertTrue("The widget must fit below the fixed header", bottomRow >= HomeGrid.HEADER_ROWS)
+            val density = activity.resources.displayMetrics.density
+            val verticalDelta = (bottomRow - HomeGrid.HEADER_ROWS) * (cellHeightDp.get() + HOME_GRID_GAP_DP) * density
+            val widgetNode = composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true)
+            val widgetBounds = widgetNode.fetchSemanticsNode().boundsInRoot
+            val origin = widgetBounds.center - widgetBounds.topLeft
+            widgetNode.performTouchInput {
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + androidx.compose.ui.geometry.Offset(0f, verticalDelta * (step / 12f)), 35)
+                up()
+            }
+            val expectedBottomCell = bottomRow * HomeGrid.COLUMN_COUNT
+            composeRule.waitUntil(5_000) {
+                var positioned = false
+                scenario.onActivity { positioned = it.hostedWidgetCells[bibleId.get()] == expectedBottomCell }
+                positioned
+            }
+            val savedShortcuts = homePrefs.getString("pages", "").orEmpty().split("|")
+            assertEquals("The widget drag must preserve the unrelated shortcut at its exact cell", launchablePackages[1], savedShortcuts.getOrNull(18))
             scenario.onActivity {
                 assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
                 assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
