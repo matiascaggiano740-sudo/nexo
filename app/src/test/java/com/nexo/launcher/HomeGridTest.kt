@@ -25,6 +25,39 @@ class HomeGridTest {
     }
 
     @Test
+    fun twoColumnWidgetBlocksOnlyItsRectangleAndLeavesAdjacentCellsUsable() {
+        val placements = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, columnSpan = 2, rows = 2)), quoteVisible = false)
+        assertEquals(8, placements.single().firstCell)
+        assertEquals(setOf(8, 9, 12, 13), placements.single().occupiedCells)
+        assertEquals(listOf(10, 11, 14, 15, 16, 17), HomeGrid.availableAppCells(placements.single().occupiedCells, quoteVisible = false).take(6))
+    }
+
+    @Test
+    fun widgetPlacementCanBeMovedWithoutCoveringAppsOutsideItsRectangle() {
+        val moved = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, columnSpan = 2, rows = 2, preferredCell = 14)), quoteVisible = false)
+        assertEquals(14, moved.single().firstCell)
+        assertEquals(setOf(14, 15, 18, 19), moved.single().occupiedCells)
+        val collision = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, columnSpan = 2, rows = 2, preferredCell = 15)), quoteVisible = false)
+        assertEquals(8, collision.single().firstCell)
+    }
+
+    @Test
+    fun addingWidgetMovesOnlyCollidingAppAndPreservesOtherSavedPositions() {
+        val page = MutableList(28) { "-" }.apply {
+            this[8] = "com.whatsapp"
+            this[9] = "com.treep"
+            this[10] = "com.spotify"
+            this[16] = "com.chrome"
+        }
+        val occupied = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 2, 2)), quoteVisible = false).single().occupiedCells
+        val resolved = HomeGrid.resolveWidgetCollisions(listOf(page), mapOf(0 to occupied), quoteVisible = false).single()
+        assertEquals("com.whatsapp", resolved[11])
+        assertEquals("com.treep", resolved[14])
+        assertEquals("com.spotify", resolved[10])
+        assertEquals("com.chrome", resolved[16])
+    }
+
+    @Test
     fun launcherGridRetainsTheApprovedFourBySevenGeometry() {
         assertEquals(4, HomeGrid.COLUMN_COUNT)
         assertEquals(7, HomeGrid.ROW_COUNT)

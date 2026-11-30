@@ -37,7 +37,8 @@ object LauncherBackup {
                 .put("package", info.provider.packageName)
                 .put("page", activity.hostedWidgetPages[id] ?: 0)
                 .put("heightDp", activity.widgetHeightDp(id))
-                .put("widthSpan", activity.widgetColumnSpan(id)))
+                .put("widthSpan", activity.widgetColumnSpan(id))
+                .put("cell", activity.hostedWidgetCells[id] ?: JSONObject.NULL))
         }
         val categories = context.getSharedPreferences("nexo_app_categories", Context.MODE_PRIVATE)
         val visual = context.getSharedPreferences("nexo", Context.MODE_PRIVATE)
@@ -64,7 +65,7 @@ object LauncherBackup {
             .put("widgets", widgets)
             .put("notes", JSONObject()
                 .put("wallpaper", "Android manages the live system wallpaper; its image is not included. NEXO's overlay preference is included.")
-                .put("widgets", "Widget provider, page, height and supported width span are recorded. Android widget IDs/configuration cannot be transferred; widgets without a matching active instance must be added and configured again."))
+                .put("widgets", "Widget provider, page, grid position, height and supported width span are recorded. Android widget IDs/configuration cannot be transferred; widgets without a matching active instance must be added and configured again."))
             .toString(2)
     }
 

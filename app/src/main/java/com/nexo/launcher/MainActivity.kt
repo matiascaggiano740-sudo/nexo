@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
     val hostedWidgetPages = mutableStateMapOf<Int, Int>()
     val hostedWidgetHeights = mutableStateMapOf<Int, Int>()
     val hostedWidgetSpans = mutableStateMapOf<Int, Int>()
+    val hostedWidgetCells = mutableStateMapOf<Int, Int>()
     val homeCellHeightDp = androidx.compose.runtime.mutableFloatStateOf(72f)
     val homeCellHeightMeasured = androidx.compose.runtime.mutableStateOf(false)
     val availableWidgetProviders = mutableStateListOf<AppWidgetProviderInfo>()
@@ -53,12 +54,13 @@ class MainActivity : ComponentActivity() {
         storedWidgetIds.forEach { id ->
             if (manager.getAppWidgetInfo(id) == null) {
                 widgetHost.deleteAppWidgetId(id)
-                widgetPrefs.edit().remove("height_$id").remove("span_$id").apply()
+                widgetPrefs.edit().remove("height_$id").remove("span_$id").remove("cell_$id").apply()
             } else {
                 hostedWidgetIds.add(id)
                 hostedWidgetPages[id] = storedWidgetPages[id] ?: 0
                 widgetPrefs.getInt("height_$id", -1).takeIf { it > 0 }?.let { hostedWidgetHeights[id] = it }
                 widgetPrefs.getInt("span_$id", -1).takeIf { it in 1..4 }?.let { hostedWidgetSpans[id] = it }
+                widgetPrefs.getInt("cell_$id", -1).takeIf { it >= HomeGrid.HEADER_CELLS }?.let { hostedWidgetCells[id] = it }
             }
         }
         widgetPrefs.edit().putString("ids", hostedWidgetIds.joinToString(","))
@@ -121,9 +123,9 @@ class MainActivity : ComponentActivity() {
     }
 
     fun launchWidgetPicker(page: Int, appCells: Int) {
-        val usedRows = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
-            .sumOf { id -> widgetRowsForHeight(widgetHeightDp(id), homeCellHeightDp.floatValue) }
-        if (usedRows * 4 + appCells + 4 > 28) {
+        val usedWidgetCells = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
+            .sumOf { id -> widgetRowsForHeight(widgetHeightDp(id), homeCellHeightDp.floatValue) * widgetColumnSpan(id) }
+        if (usedWidgetCells + appCells + 4 > HomeGrid.CELL_COUNT) {
             Toast.makeText(this, "Esta página ya no tiene cuatro celdas libres para un widget", Toast.LENGTH_SHORT).show()
             return
         }
@@ -214,8 +216,8 @@ class MainActivity : ComponentActivity() {
         }
         hostedWidgetSpans[id] = defaultWidgetColumnSpan(widgetInfo)
         val candidateIds = hostedWidgetIds.filter { hostedWidgetPages[it] == page } + id
-        val packedRows = widgetRowsForPage(candidateIds, homeCellHeightDp.floatValue)
-        if (packedRows * 4 + pendingWidgetAppCells > 28) {
+        val occupiedCells = candidateIds.sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
+        if (occupiedCells + pendingWidgetAppCells > HomeGrid.CELL_COUNT) {
             hostedWidgetSpans.remove(id)
             Toast.makeText(this, "El widget no entra en las celdas libres de esta página", Toast.LENGTH_LONG).show()
             widgetHost.deleteAppWidgetId(id)
@@ -232,8 +234,8 @@ class MainActivity : ComponentActivity() {
     fun moveWidgetToPage(id: Int, targetPage: Int, totalPages: Int, appCells: Int) {
         if (targetPage !in 0 until totalPages || id !in hostedWidgetIds) return
         val targetIds = hostedWidgetIds.filter { hostedWidgetPages[it] == targetPage && it != id } + id
-        val packedRows = widgetRowsForPage(targetIds, homeCellHeightDp.floatValue)
-        if ((hostedWidgetPages[id] ?: 0) != targetPage && packedRows * 4 + appCells > 28) {
+        val occupiedCells = targetIds.sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
+        if ((hostedWidgetPages[id] ?: 0) != targetPage && occupiedCells + appCells > HomeGrid.CELL_COUNT) {
             Toast.makeText(this, "No hay espacio libre para ese widget en la página", Toast.LENGTH_SHORT).show()
             return
         }
@@ -282,6 +284,7 @@ class MainActivity : ComponentActivity() {
             .putString("pages", hostedWidgetPages.entries.joinToString(",") { "${it.key}:${it.value}" })
         hostedWidgetHeights.forEach { (id, height) -> editor.putInt("height_$id", height) }
         hostedWidgetSpans.forEach { (id, span) -> editor.putInt("span_$id", span) }
+        hostedWidgetCells.forEach { (id, cell) -> editor.putInt("cell_$id", cell) }
         editor.apply()
     }
 
@@ -290,7 +293,8 @@ class MainActivity : ComponentActivity() {
         hostedWidgetPages.remove(id)
         hostedWidgetHeights.remove(id)
         hostedWidgetSpans.remove(id)
-        getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().remove("height_$id").remove("span_$id").apply()
+        hostedWidgetCells.remove(id)
+        getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().remove("height_$id").remove("span_$id").remove("cell_$id").apply()
         widgetHost.deleteAppWidgetId(id)
         persistWidgetState()
     }
@@ -335,6 +339,27 @@ class MainActivity : ComponentActivity() {
         return (totalRows + rowHeight).coerceAtMost(7)
     }
 
+    fun moveWidgetToCell(id: Int, firstCell: Int): Boolean {
+        if (id !in hostedWidgetIds || firstCell < HomeGrid.HEADER_CELLS) return false
+        val page = hostedWidgetPages[id] ?: 0
+        val ids = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
+        val quote = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", "").orEmpty().isNotBlank()
+        val specs = ids.map { widgetId ->
+            HomeWidgetSpec(
+                id = widgetId,
+                columnSpan = widgetColumnSpan(widgetId),
+                rows = widgetRowsForHeight(widgetHeightDp(widgetId), homeCellHeightDp.floatValue),
+                preferredCell = if (widgetId == id) firstCell else hostedWidgetCells[widgetId]
+            )
+        }
+        val placements = HomeGrid.placeWidgets(specs, quoteVisible = quote)
+        val moved = placements.firstOrNull { it.id == id } ?: return false
+        if (moved.firstCell != firstCell) return false
+        placements.forEach { hostedWidgetCells[it.id] = it.firstCell }
+        persistWidgetState()
+        return true
+    }
+
     fun canResizeWidgetWidth(id: Int): Boolean {
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return false
         return info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
@@ -350,8 +375,9 @@ class MainActivity : ComponentActivity() {
         if (next == old) return
         hostedWidgetSpans[id] = next
         val page = hostedWidgetPages[id] ?: 0
-        val pageRows = widgetRowsForPage(hostedWidgetIds.filter { hostedWidgetPages[it] == page }, homeCellHeightDp.floatValue)
-        if (pageRows * 4 + pageCellCount > 28) {
+        val pageCells = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
+            .sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
+        if (pageCells + pageCellCount > HomeGrid.CELL_COUNT) {
             hostedWidgetSpans[id] = old
             Toast.makeText(this, "No hay espacio para cambiar el ancho de este widget", Toast.LENGTH_SHORT).show()
             return
@@ -384,6 +410,7 @@ class MainActivity : ComponentActivity() {
             restoredOrder += match
             hostedWidgetPages[match] = spec.optInt("page", 0).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
             spec.optInt("widthSpan", -1).takeIf { it in 1..4 }?.let { hostedWidgetSpans[match] = it }
+            spec.optInt("cell", -1).takeIf { it >= HomeGrid.HEADER_CELLS }?.let { hostedWidgetCells[match] = it }
             val info = manager.getAppWidgetInfo(match)
             if (info != null && spec.has("heightDp")) {
                 val minimum = info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight.coerceAtLeast(96)
@@ -407,8 +434,9 @@ class MainActivity : ComponentActivity() {
             hostedWidgetPages.remove(id)
             hostedWidgetHeights.remove(id)
             hostedWidgetSpans.remove(id)
+            hostedWidgetCells.remove(id)
             widgetHost.deleteAppWidgetId(id)
-            getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().remove("height_$id").remove("span_$id").apply()
+            getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().remove("height_$id").remove("span_$id").remove("cell_$id").apply()
         }
         hostedWidgetIds.clear()
         hostedWidgetIds.addAll(restoredOrder)
@@ -442,8 +470,9 @@ class MainActivity : ComponentActivity() {
         if (newHeight == oldHeight) return
         hostedWidgetHeights[id] = newHeight
         val page = hostedWidgetPages[id] ?: 0
-        val pageRows = widgetRowsForPage(hostedWidgetIds.filter { hostedWidgetPages[it] == page }, homeCellHeightDp.floatValue)
-        if (pageRows * 4 + appCells > 28) {
+        val pageCells = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
+            .sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
+        if (pageCells + appCells > HomeGrid.CELL_COUNT) {
             hostedWidgetHeights[id] = oldHeight
             Toast.makeText(this, "No hay espacio para cambiar la altura de este widget", Toast.LENGTH_SHORT).show()
             return

@@ -3,7 +3,7 @@ package com.nexo.launcher
 /**
  * Stable 4x7 home-page coordinates used by the launcher.
  * Cells 0..7 are the clock/weather header. Page 1 cells 20..27 hold the quote card.
- * Native widgets reserve complete rows immediately below the header.
+ * Each native widget occupies only its measured rectangular cell span.
  */
 // A missing preference gets a balanced default; any saved user value is intentionally preserved.
 internal const val DEFAULT_HOME_ICON_SCALE = 0.85f
@@ -79,7 +79,94 @@ internal fun widgetSpanHeightDp(rows: Int, cellHeightDp: Float, gapDp: Float = H
     return cellHeightDp.coerceAtLeast(1f) * count + gapDp.coerceAtLeast(0f) * (count - 1)
 }
 
+internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: Int, val preferredCell: Int? = null)
+
+internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val columnSpan: Int, val rows: Int) {
+    val occupiedCells: Set<Int>
+        get() = buildSet {
+            val firstRow = firstCell / HomeGrid.COLUMN_COUNT
+            val firstColumn = firstCell % HomeGrid.COLUMN_COUNT
+            for (row in firstRow until firstRow + rows) {
+                for (column in firstColumn until firstColumn + columnSpan) add(row * HomeGrid.COLUMN_COUNT + column)
+            }
+        }
+}
+
 internal object HomeGrid {
+    /** Pack widget rectangles without reserving unrelated cells in their rows. */
+    fun placeWidgets(
+        widgets: List<HomeWidgetSpec>,
+        quoteVisible: Boolean,
+        firstCell: Int = HEADER_CELLS,
+        cellCount: Int = CELL_COUNT,
+    ): List<HomeWidgetPlacement> {
+        val blocked = mutableSetOf<Int>().apply {
+            addAll(0 until firstCell)
+            if (quoteVisible) addAll((cellCount - QUOTE_CELLS).coerceAtLeast(firstCell) until cellCount)
+        }
+        val result = mutableListOf<HomeWidgetPlacement>()
+        widgets.forEach { widget ->
+            val width = widget.columnSpan.coerceIn(1, COLUMN_COUNT)
+            val height = widget.rows.coerceAtLeast(1)
+            val candidates = listOfNotNull(widget.preferredCell?.takeIf { it in firstCell until cellCount }) + (firstCell until cellCount).toList()
+            val start = candidates.distinct().firstOrNull { candidate ->
+                val row = candidate / COLUMN_COUNT
+                val column = candidate % COLUMN_COUNT
+                column + width <= COLUMN_COUNT && row + height <= ROW_COUNT &&
+                    (row until row + height).all { r ->
+                        (column until column + width).all { c -> r * COLUMN_COUNT + c !in blocked }
+                    }
+            } ?: return@forEach
+            val placement = HomeWidgetPlacement(widget.id, start, width, height)
+            result += placement
+            blocked += placement.occupiedCells
+        }
+        return result
+    }
+
+    fun availableAppCells(widgetCells: Set<Int>, quoteVisible: Boolean, cellCount: Int = CELL_COUNT): List<Int> {
+        val end = if (quoteVisible) (cellCount - QUOTE_CELLS).coerceAtLeast(HEADER_CELLS) else cellCount
+        return (HEADER_CELLS until end).filter { it !in widgetCells }
+    }
+
+    /** Keep every saved app position unless a widget now covers it; move only collisions. */
+    fun resolveWidgetCollisions(
+        pages: List<List<String>>,
+        widgetCellsByPage: Map<Int, Set<Int>>,
+        quoteVisible: Boolean,
+        defaultPackages: List<String> = emptyList(),
+    ): List<List<String>> {
+        val sourcePages = pages.ifEmpty { listOf(emptyList()) }
+        val result = mutableListOf<List<String>>()
+        val seen = mutableSetOf<String>()
+        var carry = emptyList<String>()
+        var pageIndex = 0
+        while (pageIndex < sourcePages.size || carry.isNotEmpty()) {
+            val original = sourcePages.getOrNull(pageIndex).orEmpty()
+            val source = if (pageIndex == 0 && original.isEmpty()) defaultPackages else original
+            val slots = MutableList(CELL_COUNT) { "-" }
+            val available = availableAppCells(widgetCellsByPage[pageIndex].orEmpty(), quoteVisible && pageIndex == 0)
+            val pending = mutableListOf<String>()
+            carry.forEach(pending::add)
+            source.forEachIndexed { index, token ->
+                if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
+                if (index in available && slots[index] == "-") slots[index] = token else pending += token
+            }
+            pending.forEach { token ->
+                val free = available.firstOrNull { slots[it] == "-" }
+                if (free == null) carry += token else slots[free] = token
+            }
+            result += slots
+            pageIndex++
+        }
+        return result
+    }
+
+    fun firstFreeAppCell(page: List<String>, widgetCells: Set<Int>, quoteVisible: Boolean): Int? {
+        val available = availableAppCells(widgetCells, quoteVisible)
+        return available.firstOrNull { page.getOrNull(it).isNullOrBlank() || page.getOrNull(it) == "-" }
+    }
+
     const val COLUMN_COUNT = 4
     const val ROW_COUNT = 7
     const val CELL_COUNT = COLUMN_COUNT * ROW_COUNT

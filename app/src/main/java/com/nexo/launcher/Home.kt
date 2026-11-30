@@ -44,8 +44,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import android.widget.Toast
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -284,6 +282,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     var wallpaperDim by remember { mutableFloatStateOf(ctx.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
 
+    fun widgetPlacementsForPage(page: Int, cellHeightDp: Float = launcherActivity?.homeCellHeightDp?.floatValue ?: 72f): List<HomeWidgetPlacement> {
+        val activity = launcherActivity ?: return emptyList()
+        val specs = activity.hostedWidgetIds.filter { activity.hostedWidgetPages[it] == page }.map { id ->
+            HomeWidgetSpec(id, activity.widgetColumnSpan(id), widgetRowsForHeight(activity.widgetHeightDp(id), cellHeightDp), activity.hostedWidgetCells[id])
+        }
+        return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank())
+    }
+
     fun dropAppOnDock(targetIndex: Int, payload: String) {
         val fromDock = payload.startsWith("dock:")
         val pkg = payload.removePrefix("home:").removePrefix("dock:")
@@ -336,12 +342,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             selectHomePage(targetPage)
             return
         }
-        val widgetCells = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == targetPage }
-            ?.sumOf { id -> widgetRowsForHeight(launcherActivity.widgetHeightDp(id), launcherActivity.homeCellHeightDp.floatValue) * 4 } ?: 0
-        val appStart = (8 + widgetCells).coerceAtMost(28)
-        val appEnd = (28 - if (targetPage == 0) 8 else 0).coerceAtLeast(appStart)
+        val occupiedWidgetCells = widgetPlacementsForPage(targetPage).flatMapTo(mutableSetOf()) { it.occupiedCells }
         while (destination.size < 28) destination.add("-")
-        val free = (appStart until appEnd).firstOrNull { destination.getOrNull(it) == "-" }
+        val free = HomeGrid.firstFreeAppCell(destination, occupiedWidgetCells, quoteVisible = targetPage == 0 && quote.isNotBlank())
         if (free == null) {
             Toast.makeText(ctx, "No hay una celda libre en esa página", Toast.LENGTH_SHORT).show()
             return
@@ -382,12 +385,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             Toast.makeText(ctx, "La aplicación ya está en la página ${existingPage + 1}", Toast.LENGTH_SHORT).show()
             return
         }
-        val occupiedWidgetCells = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == currentPage }
-            ?.sumOf { id -> widgetRowsForHeight(launcherActivity.widgetHeightDp(id), launcherActivity.homeCellHeightDp.floatValue) * 4 } ?: 0
-        val firstAppCell = (8 + occupiedWidgetCells).coerceIn(0, 28)
+        val occupiedWidgetCells = widgetPlacementsForPage(currentPage).flatMapTo(mutableSetOf()) { it.occupiedCells }
         while (page.size < 28) page.add("-")
-        val appEndCell = (28 - if (currentPage == 0) 8 else 0).coerceAtLeast(firstAppCell)
-        val slot = (firstAppCell until appEndCell).firstOrNull { page[it] == "-" }
+        val slot = HomeGrid.firstFreeAppCell(page, occupiedWidgetCells, quoteVisible = currentPage == 0 && quote.isNotBlank())
         if (slot == null) {
             Toast.makeText(ctx, "No hay una celda libre en esta página", Toast.LENGTH_LONG).show()
             return
@@ -652,32 +652,22 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     ) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
             val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == currentPage }.orEmpty()
-            val nativeWidgetRows = launcherActivity?.widgetRowsForPage(
-                pageWidgetIds, launcherActivity.homeCellHeightDp.floatValue
-            ) ?: 0
             val quoteRows = if (currentPage == 0 && quote.isNotBlank()) 2 else 0
-            val quoteItemCount = if (quoteRows > 0) 1 else 0
-            val headerCellCount = 8
-            val widgetCellOffset = nativeWidgetRows * 4
-            val quoteCellCount = quoteRows * 4
-            val firstAppCell = (headerCellCount + widgetCellOffset).coerceAtMost(28)
-            val appEndCell = (28 - quoteCellCount).coerceAtLeast(firstAppCell)
-            val pageCapacity = (appEndCell - firstAppCell).coerceAtLeast(0)
-            val pageAppCellCount = (if (homePackages.isEmpty() && currentPage == 0) defaultHomeApps.size else homePackages.count { it != "-" }) + headerCellCount + quoteCellCount
+            val headerCellCount = HomeGrid.HEADER_CELLS
+            val pageAppCellCount = (if (homePackages.isEmpty() && currentPage == 0) defaultHomeApps.size else homePackages.count { it != "-" }) + headerCellCount + quoteRows * 4
             val widgetLayoutKey = launcherActivity?.hostedWidgetIds?.joinToString(",") { id ->
-                "$id:${launcherActivity.hostedWidgetPages[id] ?: 0}:${launcherActivity.widgetHeightDp(id)}:${launcherActivity.widgetColumnSpan(id)}"
+                "$id:${launcherActivity.hostedWidgetPages[id] ?: 0}:${launcherActivity.widgetHeightDp(id)}:${launcherActivity.widgetColumnSpan(id)}:${launcherActivity.hostedWidgetCells[id]}"
             }.orEmpty()
-            LaunchedEffect(homePages, widgetLayoutKey, apps, dockPackages, launcherActivity?.homeCellHeightDp?.floatValue, launcherActivity?.homeCellHeightMeasured?.value) {
+            LaunchedEffect(homePages, widgetLayoutKey, apps, dockPackages, launcherActivity?.homeCellHeightDp?.floatValue, launcherActivity?.homeCellHeightMeasured?.value, quote) {
                 if (apps.isEmpty() || launcherActivity?.homeCellHeightMeasured?.value != true) return@LaunchedEffect
-                val widgetRowsByPage = launcherActivity?.hostedWidgetIds.orEmpty().groupBy { id ->
-                    launcherActivity?.hostedWidgetPages?.get(id) ?: 0
-                }.mapValues { (_, ids) -> launcherActivity?.widgetRowsForPage(ids, launcherActivity.homeCellHeightDp.floatValue) ?: 0 }
-                val migrated = HomeGrid.normalize(
-                    pages = homePages,
-                    widgetRowsByPage = widgetRowsByPage,
-                    defaultPackages = defaultHomeApps.map { it.pkg },
-                    quoteVisible = quote.isNotBlank(),
-                )
+                val occupiedByPage = launcherActivity.hostedWidgetIds.groupBy { launcherActivity.hostedWidgetPages[it] ?: 0 }
+                    .mapValues { (page, ids) ->
+                        val specs = ids.map { id -> HomeWidgetSpec(id, launcherActivity.widgetColumnSpan(id),
+                            widgetRowsForHeight(launcherActivity.widgetHeightDp(id), launcherActivity.homeCellHeightDp.floatValue),
+                            launcherActivity.hostedWidgetCells[id]) }
+                        HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank()).flatMapTo(mutableSetOf()) { it.occupiedCells }
+                    }
+                val migrated = HomeGrid.resolveWidgetCollisions(homePages, occupiedByPage, quote.isNotBlank(), defaultHomeApps.map { it.pkg })
                 if (migrated != homePages) {
                     homePages = migrated
                     homePackages = migrated.getOrNull(currentPage).orEmpty()
@@ -688,63 +678,51 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val gridGap = 8.dp
+                val cellWidth = ((maxWidth - gridGap * 3) / 4).coerceAtLeast(1.dp)
                 val cellHeight = homeGridCellHeightDp(maxHeight.value, quoteRows > 0, gridGap.value).dp
+                val cellHeightPx = with(LocalDensity.current) { cellHeight.toPx() }
+                val cellWidthPx = with(LocalDensity.current) { cellWidth.toPx() }
+                val gapPx = with(LocalDensity.current) { gridGap.toPx() }
+                val pageSpecs = pageWidgetIds.map { id -> HomeWidgetSpec(id,
+                    launcherActivity?.widgetColumnSpan(id) ?: 4,
+                    widgetRowsForHeight(launcherActivity?.widgetHeightDp(id) ?: 132, cellHeight.value),
+                    launcherActivity?.hostedWidgetCells?.get(id)) }
+                val widgetPlacements = HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0)
+                val occupiedWidgetCells = widgetPlacements.flatMapTo(mutableSetOf()) { it.occupiedCells }
+                val appCellIndices = HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quoteRows > 0)
+                val pageSlots = HomeGrid.resolveWidgetCollisions(
+                    listOf(homePages.getOrNull(currentPage).orEmpty()), mapOf(0 to occupiedWidgetCells), quoteVisible = quoteRows > 0,
+                    defaultPackages = if (currentPage == 0) defaultHomeApps.map { it.pkg } else emptyList()
+                ).firstOrNull().orEmpty()
                 SideEffect {
                     launcherActivity?.let { activity ->
-                        if (kotlin.math.abs(activity.homeCellHeightDp.floatValue - cellHeight.value) > 0.25f) {
-                            activity.homeCellHeightDp.floatValue = cellHeight.value
-                        }
+                        if (kotlin.math.abs(activity.homeCellHeightDp.floatValue - cellHeight.value) > 0.25f) activity.homeCellHeightDp.floatValue = cellHeight.value
                         if (!activity.homeCellHeightMeasured.value) activity.homeCellHeightMeasured.value = true
                     }
                 }
                 val quoteHeight = cellHeight * quoteRows
                 val headerHeight = cellHeight * 2
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    modifier = Modifier.fillMaxSize(),
-                    userScrollEnabled = false,
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalArrangement = Arrangement.spacedBy(gridGap)
-                ) {
-                    items(
-                        count = 1 + pageWidgetIds.size + pageCapacity + quoteItemCount,
-                        key = { index ->
-                            when {
-                                index == 0 -> "home-header-page-$currentPage"
-                                index <= pageWidgetIds.size -> "widget-${pageWidgetIds[index - 1]}"
-                                quoteItemCount > 0 && index == 1 + pageWidgetIds.size + pageCapacity -> "quote-widget-page-0"
-                                else -> "home-cell-$currentPage-${index - 1 - pageWidgetIds.size}"
-                            }
-                        },
-                        span = { index ->
-                            when {
-                                index == 0 || (quoteItemCount > 0 && index == 1 + pageWidgetIds.size + pageCapacity) -> GridItemSpan(maxLineSpan)
-                                index in 1..pageWidgetIds.size -> GridItemSpan(launcherActivity?.widgetColumnSpan(pageWidgetIds[index - 1]) ?: maxLineSpan)
-                                else -> GridItemSpan(1)
-                            }
-                        }
-                    ) { itemIndex ->
-                    if (itemIndex == 0) {
-                        HomeHeader(
-                            now = now,
-                            date = date,
-                            weather = w,
-                            city = city,
-                            modifier = Modifier.fillMaxWidth().height(headerHeight),
-                            onLongPress = { editingHome = true },
-                            onWeatherClick = { editCity = true },
-                            onSettings = { showSettingsDialog = true }
-                        )
-                    } else if (itemIndex <= pageWidgetIds.size) {
-                        val widgetId = pageWidgetIds[itemIndex - 1]
+                val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
+                Box(Modifier.fillMaxSize().onGloballyPositioned { gridCoordinates.value = it }.testTag("home-cell-grid")) {
+                    HomeHeader(
+                        now = now, date = date, weather = w, city = city,
+                        modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
+                        onLongPress = { editingHome = true }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
+                    )
+                    widgetPlacements.forEach { placement ->
+                        val widgetId = placement.id
                         val widgetHostView = remember(widgetId) { launcherActivity?.createWidgetHostView(widgetId) }
                         var showWidgetPageMenu by remember(widgetId) { mutableStateOf(false) }
                         var widgetCoordinates by remember(widgetId) { mutableStateOf<LayoutCoordinates?>(null) }
-                        val widgetRowsHeight = widgetRowsForHeight(launcherActivity?.widgetHeightDp(widgetId) ?: 132, cellHeight.value)
-                        Box(Modifier.fillMaxWidth().height(widgetSpanHeightDp(widgetRowsHeight, cellHeight.value, gridGap.value).dp)
-                            .testTag("home-widget-$widgetId")
-                            .onGloballyPositioned { widgetCoordinates = it }
-                            .pointerInput(widgetId) {
+                        val row = placement.firstCell / HomeGrid.COLUMN_COUNT
+                        val column = placement.firstCell % HomeGrid.COLUMN_COUNT
+                        val x = (cellWidth + gridGap) * column
+                        val y = cellHeight * row + gridGap * (row - 1)
+                        val widgetWidth = cellWidth * placement.columnSpan + gridGap * (placement.columnSpan - 1)
+                        val widgetHeight = widgetSpanHeightDp(placement.rows, cellHeight.value, gridGap.value).dp
+                        Box(Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
+                            .testTag("home-widget-$widgetId").onGloballyPositioned { widgetCoordinates = it }
+                            .pointerInput(widgetId, cellHeight, cellWidth) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                     val startedAt = down.uptimeMillis
@@ -757,222 +735,166 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
                                         change = event.changes.firstOrNull { it.id == down.id } ?: break
                                         val delta = change.position - down.position
-                                        if (!longPressed && delta.getDistance() > slop) {
-                                            cancelled = true
-                                            break
-                                        }
                                         if (!longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
                                             longPressed = true
                                             editingHome = true
                                             editingWidgetDragId = widgetId
                                         }
+                                        if (!longPressed && delta.getDistance() > slop) { cancelled = true; break }
                                         if (longPressed) {
                                             change.consume()
                                             rootPosition = widgetCoordinates?.localToRoot(change.position) ?: change.position
                                         }
                                     }
                                     if (!cancelled && !longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
-                                        longPressed = true
-                                        editingHome = true
-                                        editingWidgetDragId = widgetId
+                                        longPressed = true; editingHome = true; editingWidgetDragId = widgetId
                                     }
                                     if (longPressed) {
                                         if (trashTargetBounds?.contains(rootPosition) == true) launcherActivity?.removeWidget(widgetId)
+                                        else {
+                                            val widgetCoords = widgetCoordinates
+                                            val gridCoords = gridCoordinates.value
+                                            if (widgetCoords != null && gridCoords != null) {
+                                                val pointer = gridCoords.localPositionOf(widgetCoords, change.position)
+                                                val topLeft = pointer - down.position
+                                                val targetColumn = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
+                                                val targetRow = ((topLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                                launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + targetColumn)
+                                            }
+                                        }
                                         editingWidgetDragId = -1
                                     }
                                 }
                             }) {
                             Surface(color = Color.White.copy(alpha = 0.92f), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxSize()) {
-                                if (widgetHostView != null) {
-                                    AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
-                                } else {
-                                    Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-                                        Text("No se pudo mostrar este widget. Quitalo y volvé a agregarlo.", color = Color(0xFF4A433A), textAlign = TextAlign.Center)
-                                    }
+                                if (widgetHostView != null) AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
+                                else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+                                    Text("No se pudo mostrar este widget. Quitalo y volvé a agregarlo.", color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                                 }
                             }
-                            if (editingHome) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp),
-                                shadowElevation = 8.dp, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                            if (editingHome) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                                 Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("↑", color = Color.White) }
                                     Box {
                                         TextButton(onClick = { showWidgetPageMenu = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("Página", color = Color.White, fontSize = 11.sp) }
                                         DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
-                                            homePages.indices.forEach { destination -> DropdownMenuItem(
-                                                text = { Text("Página ${destination + 1}") },
-                                                onClick = { launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, (if (homePages.getOrNull(destination).orEmpty().isEmpty() && destination == 0) defaultHomeApps.size else homePages.getOrNull(destination).orEmpty().count { it != "-" }) + 8 + if (destination == 0) 8 else 0); showWidgetPageMenu = false }
-                                            ) }
+                                            homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text("Página ${destination + 1}") },
+                                                onClick = { launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount); showWidgetPageMenu = false }) }
                                         }
                                     }
                                     TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, -90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("−", color = Color.White) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true,
-                                        onClick = { launcherActivity?.resizeWidgetWidth(widgetId, -1, pageAppCellCount) },
-                                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔−", color = Color.White, fontSize = 10.sp) }
-                                    Box(Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
-                                        .testTag("remove-widget-$widgetId").clickable { launcherActivity?.removeWidget(widgetId) }, contentAlignment = Alignment.Center) {
-                                        Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp)
-                                    }
-                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true,
-                                        onClick = { launcherActivity?.resizeWidgetWidth(widgetId, 1, pageAppCellCount) },
-                                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔+", color = Color.White, fontSize = 10.sp) }
+                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, -1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔−", color = Color.White, fontSize = 10.sp) }
+                                    Box(Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF)).testTag("remove-widget-$widgetId")
+                                        .clickable { launcherActivity?.removeWidget(widgetId) }, contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
+                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, 1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔+", color = Color.White, fontSize = 10.sp) }
                                     TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, 90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("＋", color = Color.White) }
                                     TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("↓", color = Color.White) }
                                 }
                             }
                         }
-                    } else if (quoteItemCount > 0 && itemIndex == 1 + pageWidgetIds.size + pageCapacity) {
-                        Box(Modifier.fillMaxWidth().height(quoteHeight), contentAlignment = Alignment.Center) {
-                            QuoteCard(quote, photo, onClick = { editCard = true },
-                                height = minOf(quoteHeight, 150.dp), modifier = Modifier.fillMaxWidth().testTag("home-quote-card"))
-                            if (editingHome) Surface(
-                                color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
-                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(25.dp)
-                                    .testTag("remove-home-quote").clickable {
-                                        saveQuote(ctx, ""); quote = ""
-                                    }
-                            ) { Box(contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) } }
-                        }
-                    } else {
-                    val index = itemIndex - 1 - pageWidgetIds.size
-                    val logicalIndex = index + firstAppCell
-                    val slot = homeSlots.getOrNull(logicalIndex)
-                    val folderName = slot?.takeIf { it.startsWith("folder:") }?.removePrefix("folder:")
-                    val folderApps = folderName?.let { name -> userFolders.find { it.first == name }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } } }.orEmpty()
-                    val app = slot?.takeUnless { it.startsWith("folder:") }?.let { pkg -> apps.find { it.pkg == pkg } }
-                    val iconSizing = homeIconSizing(cellHeight.value, homeIconScale)
-                    HomeAppCell(
-                        app = app,
-                        folderName = folderName,
-                        folderApps = folderApps,
-                        onFolderClick = { if (folderName != null) openFolder = "user:$folderName" },
-                        index = logicalIndex,
-                        editingHome = editingHome,
-                        cellHeight = cellHeight,
-                        iconSizing = iconSizing,
-                        onLongPress = { editingHome = true },
-                        onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
-                        onRemove = { pkg -> removeHomeItem(pkg) },
-                        trashBounds = trashTargetBounds,
-                        onTrashDrop = { payload ->
-                            removeHomeItem(payload.removePrefix("home:").removePrefix("dock:"))
-                        },
-                        cellBounds = homeCellBounds,
-                        dockCellBounds = dockCellBounds,
-                        pageIndicatorBounds = pageIndicatorBounds,
-                        onCellBoundsChanged = { cellIndex, bounds -> homeCellBounds[cellIndex] = bounds },
-                        onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
-                        onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
-                        onDragPreview = { item, position -> dragPreview = if (item != null && position != null) item to position else null },
-                        onFolderDragPreview = { name, folderItems, position ->
-                            folderDragPreview = if (position == null) null else Triple(name, folderItems, position)
-                        },
-                        isDragged = isHomeItemDragged(
-                            appPackage = app?.pkg,
-                            folderName = folderName,
-                            draggedAppPackage = dragPreview?.first?.pkg,
-                            draggedFolderName = folderDragPreview?.first
-                        ),
-                        onDrop = { payload, targetIndex ->
-                            val fromDock = payload.startsWith("dock:")
-                            val draggedPkg = payload.removePrefix("home:").removePrefix("dock:")
-                            val logicalTargetIndex = targetIndex
-                            val draggedFolderName = draggedPkg.removePrefix("folder:").takeIf { draggedPkg.startsWith("folder:") }
-                            val draggedFolder = draggedFolderName?.let { name -> userFolders.find { it.first == name } }
-                            val draggedAllowed = if (draggedFolderName != null) draggedFolder != null else apps.any { it.pkg == draggedPkg }
-                            if (draggedAllowed && targetIndex in firstAppCell until (firstAppCell + pageCapacity)) {
-                                val pages = homePages.map { it.toMutableList() }.toMutableList()
-                                if (pages.isNotEmpty() && pages[0].isEmpty()) {
-                                    pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
-                                }
-                                while (pages.size <= currentPage) pages.add(mutableListOf())
-                                val dest = pages[currentPage]
-                                while (dest.size <= logicalTargetIndex) dest.add("-")
-
-                                val sourcePage = pages.indexOfFirst { it.contains(draggedPkg) }
-                                var updatedFolders = userFolders
-                                var canApplyDrop = true
-                                val target = dest[logicalTargetIndex]
-                                if (target == draggedPkg) {
-                                    canApplyDrop = false
-                                } else if (target?.startsWith("folder:") == true) {
-                                    val folderName = target.removePrefix("folder:")
-                                    val targetFolder = userFolders.find { it.first == folderName }
-                                    if (targetFolder != null) {
-                                        val addPackages = draggedFolder?.second ?: listOf(draggedPkg)
-                                        updatedFolders = userFolders.mapNotNull { folder ->
-                                            when (folder.first) {
+                    }
+                    appCellIndices.forEach { logicalIndex ->
+                        val row = logicalIndex / HomeGrid.COLUMN_COUNT
+                        val column = logicalIndex % HomeGrid.COLUMN_COUNT
+                        val x = (cellWidth + gridGap) * column
+                        val y = cellHeight * row + gridGap * (row - 1)
+                        val slot = pageSlots.getOrNull(logicalIndex)
+                        val folderName = slot?.takeIf { it.startsWith("folder:") }?.removePrefix("folder:")
+                        val folderApps = folderName?.let { name -> userFolders.find { it.first == name }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } } }.orEmpty()
+                        val app = slot?.takeUnless { it.startsWith("folder:") }?.let { pkg -> apps.find { it.pkg == pkg } }
+                        HomeAppCell(
+                            app = app, folderName = folderName, folderApps = folderApps,
+                            onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
+                            editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale),
+                            onLongPress = { editingHome = true }, onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
+                            onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
+                            onTrashDrop = { payload -> removeHomeItem(payload.removePrefix("home:").removePrefix("dock:")) },
+                            cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
+                            onCellBoundsChanged = { cellIndex, bounds -> homeCellBounds[cellIndex] = bounds },
+                            onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
+                            onPageDrop = { payload, targetIndex -> dropAppOnHomePage(currentPage, payload) },
+                            onDragPreview = { item, position -> dragPreview = if (item != null && position != null) item to position else null },
+                            onFolderDragPreview = { name, folderItems, position -> folderDragPreview = if (position == null) null else Triple(name, folderItems, position) },
+                            isDragged = isHomeItemDragged(app?.pkg, folderName, dragPreview?.first?.pkg, folderDragPreview?.first),
+                            onDrop = { payload, targetIndex ->
+                                val fromDock = payload.startsWith("dock:")
+                                val draggedPkg = payload.removePrefix("home:").removePrefix("dock:")
+                                val draggedFolderName = draggedPkg.removePrefix("folder:").takeIf { draggedPkg.startsWith("folder:") }
+                                val draggedFolder = draggedFolderName?.let { name -> userFolders.find { it.first == name } }
+                                val draggedAllowed = if (draggedFolderName != null) draggedFolder != null else apps.any { it.pkg == draggedPkg }
+                                if (draggedAllowed && targetIndex in appCellIndices) {
+                                    val pages = homePages.map { it.toMutableList() }.toMutableList()
+                                    if (pages.isNotEmpty() && pages[0].isEmpty()) pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
+                                    while (pages.size <= currentPage) pages.add(mutableListOf())
+                                    val dest = pages[currentPage]
+                                    while (dest.size <= targetIndex) dest.add("-")
+                                    val sourcePage = pages.indexOfFirst { it.contains(draggedPkg) }
+                                    var updatedFolders = userFolders
+                                    var canApplyDrop = true
+                                    val target = dest[targetIndex]
+                                    if (target == draggedPkg) canApplyDrop = false
+                                    else if (target?.startsWith("folder:") == true) {
+                                        val folderName = target.removePrefix("folder:")
+                                        val targetFolder = userFolders.find { it.first == folderName }
+                                        if (targetFolder != null) {
+                                            val addPackages = draggedFolder?.second ?: listOf(draggedPkg)
+                                            updatedFolders = userFolders.mapNotNull { folder -> when (folder.first) {
                                                 folderName -> folder.first to (folder.second + addPackages).distinct()
                                                 draggedFolderName -> null
-                                                else -> folder.second.filterNot { it in addPackages }.takeIf { it.isNotEmpty() }?.let { remaining -> folder.first to remaining }
-                                            }
+                                                else -> folder.second.filterNot { it in addPackages }.takeIf { it.isNotEmpty() }?.let { folder.first to it }
+                                            } }
+                                            val removedNames = userFolders.map { it.first }.toSet() - updatedFolders.map { it.first }.toSet()
+                                            val sourceIndex = if (sourcePage >= 0) pages[sourcePage].indexOf(draggedPkg) else -1
+                                            pages.forEach { pageSlots -> pageSlots.indices.forEach { index -> if (pageSlots[index].startsWith("folder:") && pageSlots[index].removePrefix("folder:") in removedNames) pageSlots[index] = "-" } }
+                                            if (sourcePage >= 0 && sourceIndex in pages[sourcePage].indices) pages[sourcePage][sourceIndex] = "-"
                                         }
-                                        val removedNames = userFolders.map { it.first }.toSet() - updatedFolders.map { it.first }.toSet()
-                                        val sourceIndex = if (sourcePage >= 0) pages[sourcePage].indexOf(draggedPkg) else -1
-                                        pages.forEach { page -> page.indices.forEach { index -> if (page[index].startsWith("folder:") && page[index].removePrefix("folder:") in removedNames) page[index] = "-" } }
-                                        if (sourcePage >= 0 && sourceIndex in pages[sourcePage].indices) pages[sourcePage][sourceIndex] = "-"
-                                    }
-                                } else if (target != null && target != "-") {
-                                    val existingApp = apps.firstOrNull { it.pkg == target }
-                                    val draggedApp = apps.firstOrNull { it.pkg == draggedPkg }
-                                    if (draggedFolder != null && existingApp != null) {
-                                        // A folder is a grid item, not an app being added into another folder:
-                                        // dropping it on an app swaps their positions.
-                                        val sourceIndex = if (sourcePage >= 0) pages[sourcePage].indexOf(draggedPkg) else -1
-                                        if (sourceIndex >= 0) {
-                                            pages[sourcePage][sourceIndex] = existingApp.pkg
-                                            dest[logicalTargetIndex] = draggedPkg
-                                        } else {
-                                            canApplyDrop = false
+                                    } else if (target != null && target != "-") {
+                                        val existingApp = apps.firstOrNull { it.pkg == target }
+                                        val draggedApp = apps.firstOrNull { it.pkg == draggedPkg }
+                                        if (draggedFolder != null && existingApp != null) {
+                                            val sourceIndex = if (sourcePage >= 0) pages[sourcePage].indexOf(draggedPkg) else -1
+                                            if (sourceIndex >= 0) { pages[sourcePage][sourceIndex] = existingApp.pkg; dest[targetIndex] = draggedPkg } else canApplyDrop = false
+                                        } else if (existingApp != null && draggedApp != null) {
+                                            var folderName = "Carpeta"; var suffix = 1
+                                            while (updatedFolders.any { it.first == folderName }) { folderName = "Carpeta $suffix"; suffix++ }
+                                            updatedFolders = updatedFolders + (folderName to listOf(existingApp.pkg, draggedApp.pkg).distinct())
+                                            dest[targetIndex] = "folder:$folderName"
+                                            if (sourcePage >= 0) pages[sourcePage][pages[sourcePage].indexOf(draggedPkg)] = "-"
                                         }
-                                    } else if (existingApp != null && draggedApp != null) {
-                                        var folderName = "Carpeta"
-                                        var suffix = 1
-                                        while (updatedFolders.any { it.first == folderName }) { folderName = "Carpeta $suffix"; suffix++ }
-                                        updatedFolders = updatedFolders + (folderName to listOf(existingApp.pkg, draggedApp.pkg).distinct())
-                                        dest[logicalTargetIndex] = "folder:$folderName"
-                                        if (sourcePage >= 0) pages[sourcePage][pages[sourcePage].indexOf(draggedPkg)] = "-"
-                                    }
-                                } else if (sourcePage == currentPage) {
-                                    val sourceIndex = dest.indexOf(draggedPkg)
-                                    if (sourceIndex >= 0) {
-                                        val displaced = dest[logicalTargetIndex]
-                                        dest[logicalTargetIndex] = draggedPkg
-                                        dest[sourceIndex] = displaced ?: "-"
-                                    }
-                                } else if (sourcePage >= 0) {
-                                    val sourceSlots = pages[sourcePage]
-                                    val sourceIndex = sourceSlots.indexOf(draggedPkg)
-                                    val displaced = dest[logicalTargetIndex]
-                                    sourceSlots[sourceIndex] = displaced ?: "-"
-                                    dest[logicalTargetIndex] = draggedPkg
-                                } else {
-                                    dest[logicalTargetIndex] = draggedPkg
-                                }
-
-                                if (canApplyDrop) {
-                                    val updatedPages: List<List<String>> = pages.map { it.toList() }
-                                    val updatedDock = if (fromDock) dockPackages.map { if (it == draggedPkg) "-" else it } else null
-                                    if (commitHomeStructure(ctx, updatedPages, updatedFolders, updatedDock)) {
-                                        userFolders = updatedFolders
-                                        homePages = updatedPages
-                                        homePackages = updatedPages.getOrNull(currentPage).orEmpty()
-                                        if (updatedDock != null) {
-                                            dockPackages = updatedDock
-                                            dock = updatedDock.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
-                                        }
-                                        drawer = false
-                                    } else {
-                                        Toast.makeText(ctx, "No se pudo guardar el movimiento", Toast.LENGTH_SHORT).show()
+                                    } else if (sourcePage == currentPage) {
+                                        val sourceIndex = dest.indexOf(draggedPkg)
+                                        if (sourceIndex >= 0) { val displaced = dest[targetIndex]; dest[targetIndex] = draggedPkg; dest[sourceIndex] = displaced ?: "-" }
+                                    } else if (sourcePage >= 0) {
+                                        val sourceSlots = pages[sourcePage]; val sourceIndex = sourceSlots.indexOf(draggedPkg)
+                                        val displaced = dest[targetIndex]; sourceSlots[sourceIndex] = displaced ?: "-"; dest[targetIndex] = draggedPkg
+                                    } else dest[targetIndex] = draggedPkg
+                                    if (canApplyDrop) {
+                                        val updatedPages: List<List<String>> = pages.map { it.toList() }
+                                        val updatedDock = if (fromDock) dockPackages.map { if (it == draggedPkg) "-" else it } else null
+                                        if (commitHomeStructure(ctx, updatedPages, updatedFolders, updatedDock)) {
+                                            userFolders = updatedFolders; homePages = updatedPages; homePackages = updatedPages.getOrNull(currentPage).orEmpty()
+                                            if (updatedDock != null) { dockPackages = updatedDock; dock = updatedDock.mapNotNull { pkg -> apps.find { it.pkg == pkg } } }
+                                            drawer = false
+                                        } else Toast.makeText(ctx, "No se pudo guardar el movimiento", Toast.LENGTH_SHORT).show()
                                     }
                                 }
+                            },
+                            modifier = Modifier.offset(x = x, y = y).width(cellWidth)
+                        )
+                    }
+                    if (quoteRows > 0) {
+                        val quoteTop = cellHeight * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS) + gridGap * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS - 1)
+                        Box(Modifier.offset(y = quoteTop).fillMaxWidth().height(quoteHeight), contentAlignment = Alignment.Center) {
+                            QuoteCard(quote, photo, onClick = { editCard = true }, height = minOf(quoteHeight, 150.dp), modifier = Modifier.fillMaxWidth().testTag("home-quote-card"))
+                            if (editingHome) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
+                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(25.dp).testTag("remove-home-quote").clickable { saveQuote(ctx, ""); quote = "" }) {
+                                Box(contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
                             }
                         }
-                    )
                     }
                 }
             }
-            }
-
             if (homePages.size > 1) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
@@ -2319,7 +2241,8 @@ private fun HomeAppCell(
     isDragged: Boolean = false,
     trashBounds: ComposeRect? = null,
     onTrashDrop: (String) -> Unit = {},
-    onDrop: (String, Int) -> Unit
+    onDrop: (String, Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val dropTarget = remember(editingHome, index, onDrop) {
         object : DragAndDropTarget {
@@ -2339,7 +2262,7 @@ private fun HomeAppCell(
     val latestOnTrashDrop by rememberUpdatedState(onTrashDrop)
     var layoutCoordinates by remember(index) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
-        Modifier
+        modifier.then(Modifier
             .fillMaxWidth()
             .height(cellHeight)
             .onGloballyPositioned { coordinates ->
@@ -2402,7 +2325,7 @@ private fun HomeAppCell(
                         ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
                 },
                 target = dropTarget
-            ),
+            )),
         contentAlignment = Alignment.Center
     ) {
         if (app != null) {

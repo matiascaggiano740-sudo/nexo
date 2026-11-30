@@ -1573,7 +1573,10 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
-            Log.i("NexoTestEvidence", "WIDGET_PRESENT id=${allocatedId.get()} page=0 provider=${providerPackage.get()}")
+            val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val neighboringCell = composeRule.onNodeWithTag("home-cell-10", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("A 2-column widget must leave the adjacent grid cell available to place an app", !widgetBounds.overlaps(neighboringCell))
+            Log.i("NexoTestEvidence", "WIDGET_PRESENT id=${allocatedId.get()} page=0 provider=${providerPackage.get()} adjacent_cell_available=true")
 
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitUntil(5_000) {
