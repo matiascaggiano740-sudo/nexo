@@ -22,6 +22,7 @@ import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: AppWidgetHost
+    private val hostedWidgetViews = mutableMapOf<Int, AppWidgetHostView>()
     val hostedWidgetIds = mutableStateListOf<Int>()
     val hostedWidgetPages = mutableStateMapOf<Int, Int>()
     val hostedWidgetHeights = mutableStateMapOf<Int, Int>()
@@ -294,6 +295,7 @@ class MainActivity : ComponentActivity() {
         hostedWidgetHeights.remove(id)
         hostedWidgetSpans.remove(id)
         hostedWidgetCells.remove(id)
+        hostedWidgetViews.remove(id)
         getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().remove("height_$id").remove("span_$id").remove("cell_$id").apply()
         widgetHost.deleteAppWidgetId(id)
         persistWidgetState()
@@ -486,12 +488,16 @@ class MainActivity : ComponentActivity() {
         applyWidgetOptions(id)
     }
 
-    fun createWidgetHostView(id: Int): AppWidgetHostView? = runCatching {
-        val manager = AppWidgetManager.getInstance(this)
-        val info = manager.getAppWidgetInfo(id) ?: return null
-        applyWidgetOptions(id)
-        widgetHost.createView(this, id, info).apply { setAppWidget(id, info) }
-    }.getOrNull()
+    fun createWidgetHostView(id: Int): AppWidgetHostView? {
+        hostedWidgetViews[id]?.let { return it }
+        return runCatching {
+            val manager = AppWidgetManager.getInstance(this)
+            val info = manager.getAppWidgetInfo(id) ?: return null
+            applyWidgetOptions(id)
+            // AppWidgetHost.createView binds exactly this ID/provider. Keep its native view tied to that ID.
+            widgetHost.createView(this, id, info).also { hostedWidgetViews[id] = it }
+        }.getOrNull()
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(STATE_PENDING_WIDGET_ID, pendingWidgetId)

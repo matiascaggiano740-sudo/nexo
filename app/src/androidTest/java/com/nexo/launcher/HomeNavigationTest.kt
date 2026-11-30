@@ -1544,6 +1544,158 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded() {
+        val scenario = composeRule.activityRule.scenario
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity = composeRule.activity
+        val homePrefs = activity.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshotPreferences(homePrefs)
+        val widgetPrefs = activity.getSharedPreferences("nexo_widgets", 0)
+        val originalWidgetPrefs = snapshotPreferences(widgetPrefs)
+        val configPrefs = activity.getSharedPreferences("nexo", 0)
+        val originalConfig = snapshotPreferences(configPrefs)
+        val bibleId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val searchId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val bibleView = java.util.concurrent.atomic.AtomicReference<android.appwidget.AppWidgetHostView>()
+        val searchView = java.util.concurrent.atomic.AtomicReference<android.appwidget.AppWidgetHostView>()
+        val bibleLabel = "BIBLE_INSTANCE_${SystemClock.uptimeMillis()}"
+        val searchLabel = "SEARCH_INSTANCE_${SystemClock.uptimeMillis()}"
+        try {
+            configPrefs.edit().putString("quote", "").commit()
+            val launchablePackages = activity.packageManager
+                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.packageName }.filter { it != activity.packageName }.distinct()
+            assertTrue("The two-widget regression test needs two installed launcher apps", launchablePackages.size >= 2)
+            val seededPage = MutableList(28) { "-" }.apply { this[16] = launchablePackages[0]; this[18] = launchablePackages[1] }
+            homePrefs.edit().putString("pages", seededPage.joinToString("|"))
+                .putString("packages", seededPage.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-grid").fetchSemanticsNodes().isNotEmpty() }
+
+            try {
+                instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+                scenario.onActivity { a ->
+                    val manager = android.appwidget.AppWidgetManager.getInstance(a)
+                    val providers = manager.installedProviders
+                    val bibleProvider = providers.firstOrNull { it.provider.className == TestWidgetProvider::class.java.name }
+                    val searchProvider = providers.firstOrNull { it.provider.className == TestSearchWidgetProvider::class.java.name }
+                    assertTrue("The Bible fixture provider must be installed", bibleProvider != null)
+                    assertTrue("The search fixture must be a different Android provider", searchProvider != null)
+                    val host = android.appwidget.AppWidgetHost(a, 0x4E45584F)
+                    val newBibleId = host.allocateAppWidgetId()
+                    val newSearchId = host.allocateAppWidgetId()
+                    bibleId.set(newBibleId); searchId.set(newSearchId)
+                    assertTrue("Android must bind the Bible widget ID to its provider", manager.bindAppWidgetIdIfAllowed(newBibleId, bibleProvider!!.provider))
+                    assertTrue("Android must bind the search widget ID to its provider", manager.bindAppWidgetIdIfAllowed(newSearchId, searchProvider!!.provider))
+                    val testContext = instrumentation.context
+                    val bibleLayout = testContext.resources.getIdentifier("nexo_test_widget", "layout", testContext.packageName)
+                    val searchLayout = testContext.resources.getIdentifier("nexo_search_widget", "layout", testContext.packageName)
+                    val labelViewId = testContext.resources.getIdentifier("test_widget_label", "id", testContext.packageName)
+                    assertTrue("The two RemoteViews fixtures must resolve", bibleLayout != 0 && searchLayout != 0 && labelViewId != 0)
+                    manager.updateAppWidget(newBibleId, android.widget.RemoteViews(testContext.packageName, bibleLayout).apply { setTextViewText(labelViewId, bibleLabel) })
+                    manager.updateAppWidget(newSearchId, android.widget.RemoteViews(testContext.packageName, searchLayout).apply { setTextViewText(labelViewId, searchLabel) })
+                    a.hostedWidgetIds.add(newBibleId)
+                    a.hostedWidgetPages[newBibleId] = 0
+                    a.hostedWidgetSpans[newBibleId] = 2
+                    a.hostedWidgetCells[newBibleId] = 8
+                    bibleView.set(a.createWidgetHostView(newBibleId))
+                    assertTrue("The first widget must have its own native HostView", bibleView.get() != null)
+                }
+            } finally {
+                instrumentation.uiAutomation.dropShellPermissionIdentity()
+            }
+
+            val labelId = instrumentation.context.resources.getIdentifier("test_widget_label", "id", instrumentation.context.packageName)
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(10_000) {
+                var ready = false
+                scenario.onActivity { ready = bibleView.get()?.findViewById<android.widget.TextView>(labelId)?.text == bibleLabel }
+                ready
+            }
+            // Add the search widget only after the Bible RemoteViews are visible, matching the reported flow.
+            scenario.onActivity { a ->
+                a.hostedWidgetIds.add(searchId.get())
+                a.hostedWidgetPages[searchId.get()] = 0
+                a.hostedWidgetSpans[searchId.get()] = 2
+                a.hostedWidgetCells[searchId.get()] = 10
+                searchView.set(a.createWidgetHostView(searchId.get()))
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home-widget-${searchId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(10_000) {
+                var ready = false
+                scenario.onActivity {
+                    ready = bibleView.get()?.findViewById<android.widget.TextView>(labelId)?.text == bibleLabel &&
+                        searchView.get()?.findViewById<android.widget.TextView>(labelId)?.text == searchLabel
+                }
+                ready
+            }
+            scenario.onActivity {
+                val bibleParent = bibleView.get().parent
+                val searchParent = searchView.get().parent
+                assertTrue("Native widget views must mount in different AndroidView containers", bibleParent != null && searchParent != null && bibleParent !== searchParent)
+                val bibleText = bibleView.get().findViewById<android.widget.TextView>(labelId)
+                val searchText = searchView.get().findViewById<android.widget.TextView>(labelId)
+                assertEquals(bibleLabel, bibleText.text)
+                assertEquals(searchLabel, searchText.text)
+                assertEquals("NEXO must preserve the Bible provider's own visual background", 0xFFF3EEE4.toInt(), (bibleText.background as android.graphics.drawable.ColorDrawable).color)
+                assertEquals("NEXO must preserve the search provider's distinct visual background", 0xFFDDF3E7.toInt(), (searchText.background as android.graphics.drawable.ColorDrawable).color)
+            }
+
+            // Drag the first widget to the physical bottom edge, then verify non-overlapping apps stay put.
+            val sourceBounds = composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val bottomCellBounds = composeRule.onNodeWithTag("home-cell-20", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val startPoint = sourceBounds.center - sourceBounds.topLeft
+            val endPoint = bottomCellBounds.topLeft - sourceBounds.topLeft + startPoint
+            composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).performTouchInput {
+                down(startPoint)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(startPoint + (endPoint - startPoint) * (step / 12f), 35)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                var placed = false
+                scenario.onActivity { placed = it.hostedWidgetCells[bibleId.get()] == 20 }
+                placed
+            }
+            val savedAfterMove = homePrefs.getString("pages", "").orEmpty().split("|")
+            assertEquals("Moving a widget must not shift an unrelated app at cell 16", launchablePackages[0], savedAfterMove.getOrNull(16))
+            assertEquals("Moving a widget must not shift an unrelated app at cell 18", launchablePackages[1], savedAfterMove.getOrNull(18))
+            scenario.onActivity {
+                assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
+                assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
+            }
+
+            // Adding/reordering a widget must not recycle a positional Compose AndroidView slot.
+            scenario.onActivity { a -> a.hostedWidgetIds.reverse() }
+            composeRule.waitForIdle()
+            scenario.onActivity { a ->
+                assertTrue("The Bible HostView must remain tied to its widget ID", bibleView.get() === a.createWidgetHostView(bibleId.get()))
+                assertTrue("The search HostView must remain tied to its widget ID", searchView.get() === a.createWidgetHostView(searchId.get()))
+                assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
+                assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
+            }
+        } finally {
+            val ids = listOf(bibleId.get(), searchId.get()).filter { it >= 0 }
+            if (ids.isNotEmpty()) runCatching {
+                scenario.onActivity { a -> ids.forEach { id ->
+                    if (id in a.hostedWidgetIds) a.removeWidget(id)
+                    else android.appwidget.AppWidgetHost(a, 0x4E45584F).deleteAppWidgetId(id)
+                } }
+            }
+            restorePreferences(homePrefs, originalHome)
+            restorePreferences(widgetPrefs, originalWidgetPrefs)
+            restorePreferences(configPrefs, originalConfig)
+            scenario.recreate()
+        }
+    }
+
+    @Test
     fun widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp() {
         val allocatedId = java.util.concurrent.atomic.AtomicInteger(-1)
         val providerPackage = java.util.concurrent.atomic.AtomicReference<String>()

@@ -9,5 +9,13 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/nexo_test_widget" />
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
         </receiver>
+        <receiver
+            android:name="com.nexo.launcher.TestSearchWidgetProvider"
+            android:exported="true"
+            android:label="NEXO search test widget"
+            android:permission="android.permission.BIND_APPWIDGET">
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/nexo_search_widget" />
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

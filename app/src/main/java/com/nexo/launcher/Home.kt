@@ -712,6 +712,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         onLongPress = { editingHome = true }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
                     )
                     widgetPlacements.forEach { placement ->
+                        key(placement.id) {
                         val widgetId = placement.id
                         val widgetHostView = remember(widgetId) { launcherActivity?.createWidgetHostView(widgetId) }
                         var showWidgetPageMenu by remember(widgetId) { mutableStateOf(false) }
@@ -768,11 +769,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     }
                                 }
                             }) {
-                            Surface(color = Color.White.copy(alpha = 0.92f), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxSize()) {
-                                if (widgetHostView != null) AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
-                                else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-                                    Text("No se pudo mostrar este widget. Quitalo y volvé a agregarlo.", color = Color(0xFF4A433A), textAlign = TextAlign.Center)
-                                }
+                            if (widgetHostView != null) {
+                                // Provider RemoteViews own all widget visuals, as in Android's system launcher.
+                                AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
+                            } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+                                Text("No se pudo mostrar este widget. Quitalo y volvé a agregarlo.", color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                             }
                             if (editingHome) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
@@ -798,6 +799,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 contentAlignment = Alignment.Center) {
                                 Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp)
                             }
+                        }
                         }
                     }
                     appCellIndices.forEach { logicalIndex ->
@@ -888,6 +890,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             },
                             modifier = Modifier.offset(x = x, y = y).width(cellWidth)
                         )
+                        }
                     }
                     if (quoteRows > 0) {
                         val quoteTop = cellHeight * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS) + gridGap * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS - 1)
