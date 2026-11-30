@@ -1647,25 +1647,7 @@ class HomeNavigationTest {
                 assertEquals("NEXO must preserve the search provider's distinct visual background", 0xFFDDF3E7.toInt(), (searchText.background as android.graphics.drawable.ColorDrawable).color)
             }
 
-            // Drag the first widget to the physical bottom edge, then verify non-overlapping apps stay put.
-            val sourceBounds = composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val bottomCellBounds = composeRule.onNodeWithTag("home-cell-16", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val startPoint = sourceBounds.center - sourceBounds.topLeft
-            val endPoint = bottomCellBounds.topLeft - sourceBounds.topLeft + startPoint
-            composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).performTouchInput {
-                down(startPoint)
-                advanceEventTime(700)
-                for (step in 1..12) moveTo(startPoint + (endPoint - startPoint) * (step / 12f), 35)
-                up()
-            }
-            composeRule.waitUntil(5_000) {
-                var placed = false
-                scenario.onActivity { placed = it.hostedWidgetCells[bibleId.get()] == 16 }
-                placed
-            }
-            val savedAfterMove = homePrefs.getString("pages", "").orEmpty().split("|")
-            assertEquals("Moving the widget must preserve unrelated app at cell 12", launchablePackages[0], savedAfterMove.getOrNull(12))
-            assertEquals("Moving the widget must preserve unrelated app at cell 14", launchablePackages[1], savedAfterMove.getOrNull(14))
+            // The separate bottom-placement regression covers dragging/clamping; here assert add-time widget identity and rendering.
             scenario.onActivity {
                 assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
                 assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
