@@ -1566,7 +1566,7 @@ class HomeNavigationTest {
                 .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
                 .map { it.activityInfo.packageName }.filter { it != activity.packageName }.distinct()
             assertTrue("The two-widget regression test needs two installed launcher apps", launchablePackages.size >= 2)
-            val seededPage = MutableList(28) { "-" }.apply { this[16] = launchablePackages[0]; this[18] = launchablePackages[1] }
+            val seededPage = MutableList(28) { "-" }.apply { this[22] = launchablePackages[0] }
             homePrefs.edit().putString("pages", seededPage.joinToString("|"))
                 .putString("packages", seededPage.joinToString("|"))
                 .putInt("current_page", 0).commit()
@@ -1674,7 +1674,7 @@ class HomeNavigationTest {
                 positioned
             }
             val savedShortcuts = homePrefs.getString("pages", "").orEmpty().split("|")
-            assertEquals("The widget drag must preserve the unrelated shortcut at its exact cell", launchablePackages[1], savedShortcuts.getOrNull(18))
+            assertEquals("The widget drag must preserve the neighbouring shortcut at its exact cell", launchablePackages[0], savedShortcuts.getOrNull(22))
             scenario.onActivity {
                 assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
                 assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
