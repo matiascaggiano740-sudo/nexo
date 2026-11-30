@@ -566,10 +566,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     }
     LaunchedEffect(photoTick) { photo = withContext(Dispatchers.IO) { loadCardPhoto(ctx) } }
 
-    // The IME owns Back while visible; only intercept it to close the drawer after the keyboard hides.
-    // At the launcher root Back must be consumed, not finish HOME and make Android relaunch it.
-    BackHandler(!drawer && openFolder == null && !editingHome) { }
-    BackHandler(drawer && !WindowInsets.isImeVisible) { drawer = false }
+    // Keep the HOME activity alive at its root; Back closes the drawer only after the IME hides.
+    BackHandler((drawer && !WindowInsets.isImeVisible) || (!drawer && openFolder == null && !editingHome)) {
+        if (drawer) drawer = false
+    }
     BackHandler(openFolder != null) { openFolder = null }
     BackHandler(editingHome && !drawer && openFolder == null) { editingHome = false }
 
