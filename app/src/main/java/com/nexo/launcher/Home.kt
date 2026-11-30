@@ -817,7 +817,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
                             onCellBoundsChanged = { cellIndex, bounds -> homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
-                            onPageDrop = { payload, targetIndex -> dropAppOnHomePage(currentPage, payload) },
+                            onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
                             onDragPreview = { item, position -> dragPreview = if (item != null && position != null) item to position else null },
                             onFolderDragPreview = { name, folderItems, position -> folderDragPreview = if (position == null) null else Triple(name, folderItems, position) },
                             isDragged = isHomeItemDragged(app?.pkg, folderName, dragPreview?.first?.pkg, folderDragPreview?.first),
