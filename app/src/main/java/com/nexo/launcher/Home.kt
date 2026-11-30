@@ -785,12 +785,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     }
                                     TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, -90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("−", color = Color.White) }
                                     TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, -1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔−", color = Color.White, fontSize = 10.sp) }
-                                    Box(Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF)).testTag("remove-widget-$widgetId")
-                                        .clickable { launcherActivity?.removeWidget(widgetId) }, contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
                                     TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, 1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔+", color = Color.White, fontSize = 10.sp) }
                                     TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, 90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("＋", color = Color.White) }
                                     TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("↓", color = Color.White) }
                                 }
+                            }
+                            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).zIndex(2f)
+                                .clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
+                                .testTag("remove-widget-$widgetId").clickable { launcherActivity?.removeWidget(widgetId) },
+                                contentAlignment = Alignment.Center) {
+                                Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp)
                             }
                         }
                     }
