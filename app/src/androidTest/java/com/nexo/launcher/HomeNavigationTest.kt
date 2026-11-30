@@ -1566,7 +1566,7 @@ class HomeNavigationTest {
                 .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
                 .map { it.activityInfo.packageName }.filter { it != activity.packageName }.distinct()
             assertTrue("The two-widget regression test needs two installed launcher apps", launchablePackages.size >= 2)
-            val seededPage = MutableList(28) { "-" }.apply { this[16] = launchablePackages[0]; this[18] = launchablePackages[1] }
+            val seededPage = MutableList(28) { "-" }.apply { this[12] = launchablePackages[0]; this[14] = launchablePackages[1] }
             homePrefs.edit().putString("pages", seededPage.joinToString("|"))
                 .putString("packages", seededPage.joinToString("|"))
                 .putInt("current_page", 0).commit()
@@ -1649,7 +1649,7 @@ class HomeNavigationTest {
 
             // Drag the first widget to the physical bottom edge, then verify non-overlapping apps stay put.
             val sourceBounds = composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val bottomCellBounds = composeRule.onNodeWithTag("home-cell-20", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val bottomCellBounds = composeRule.onNodeWithTag("home-cell-16", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val startPoint = sourceBounds.center - sourceBounds.topLeft
             val endPoint = bottomCellBounds.topLeft - sourceBounds.topLeft + startPoint
             composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).performTouchInput {
@@ -1660,12 +1660,12 @@ class HomeNavigationTest {
             }
             composeRule.waitUntil(5_000) {
                 var placed = false
-                scenario.onActivity { placed = it.hostedWidgetCells[bibleId.get()] == 20 }
+                scenario.onActivity { placed = it.hostedWidgetCells[bibleId.get()] == 16 }
                 placed
             }
             val savedAfterMove = homePrefs.getString("pages", "").orEmpty().split("|")
-            assertEquals("Moving a widget must not shift an unrelated app at cell 16", launchablePackages[0], savedAfterMove.getOrNull(16))
-            assertEquals("Moving a widget must not shift an unrelated app at cell 18", launchablePackages[1], savedAfterMove.getOrNull(18))
+            assertEquals("Moving the widget must preserve unrelated app at cell 12", launchablePackages[0], savedAfterMove.getOrNull(12))
+            assertEquals("Moving the widget must preserve unrelated app at cell 14", launchablePackages[1], savedAfterMove.getOrNull(14))
             scenario.onActivity {
                 assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
                 assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
