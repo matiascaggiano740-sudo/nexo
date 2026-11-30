@@ -22,8 +22,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
-    var homeIntentGeneration by mutableIntStateOf(0)
-        private set
+    val homeIntentGeneration = mutableIntStateOf(0)
     private lateinit var widgetHost: AppWidgetHost
     private val hostedWidgetViews = mutableMapOf<Int, AppWidgetHostView>()
     val hostedWidgetIds = mutableStateListOf<Int>()
@@ -97,7 +96,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            homeIntentGeneration++
+            homeIntentGeneration.intValue++
         }
         applyWallpaperSurface(intent)
     }

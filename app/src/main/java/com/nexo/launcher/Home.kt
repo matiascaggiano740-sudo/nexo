@@ -252,7 +252,7 @@ fun Home() {
             .getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE).coerceIn(0f, 1f))
     }
     var drawer by remember { mutableStateOf(false) }
-    val homeIntentGeneration = launcherActivity?.homeIntentGeneration ?: 0
+    val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
     LaunchedEffect(homeIntentGeneration) {
         if (homeIntentGeneration > 0) drawer = false
     }
