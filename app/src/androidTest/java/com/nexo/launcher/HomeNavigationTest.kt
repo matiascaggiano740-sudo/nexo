@@ -1561,7 +1561,8 @@ class HomeNavigationTest {
                     assertTrue("Android must bind the test widget instance", manager.bindAppWidgetIdIfAllowed(id, provider.provider))
                     activity.hostedWidgetIds.add(id)
                     activity.hostedWidgetPages[id] = 0
-                    activity.hostedWidgetSpans[id] = activity.widgetColumnSpan(id)
+                    activity.hostedWidgetSpans[id] = 2
+                    assertEquals("The app-adjacent widget fixture must use a two-column span", 2, activity.widgetColumnSpan(id))
                     activity.createWidgetHostView(id)
                 }
             } finally {
