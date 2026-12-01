@@ -33,8 +33,8 @@ internal fun localizeUiText(text: String, language: String): String {
             "en" -> "$n result${if (n == "1") "" else "s"}"
             "it" -> "$n risultat${if (n == "1") "o" else "i"}"
             "fr" -> "$n résultat${if (n == "1") "" else "s"}"
-            "ko" -> "결과 $n개"
-            "ja" -> "検索結果 $n件"
+            "ko" -> "결과 ${n}개"
+            "ja" -> "検索結果 ${n}件"
             else -> text
         }
     }
@@ -94,7 +94,7 @@ internal fun localizeUiText(text: String, language: String): String {
             "en" -> "$n option${if (n == "1") "" else "s"}"
             "it" -> "$n opzion${if (n == "1") "e" else "i"}"
             "fr" -> "$n option${if (n == "1") "" else "s"}"
-            "ko" -> "옵션 $n개"
+            "ko" -> "옵션 ${n}개"
             "ja" -> "オプション${n}件"
             else -> text
         }

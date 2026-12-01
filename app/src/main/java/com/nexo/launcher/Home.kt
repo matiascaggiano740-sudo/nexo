@@ -1513,6 +1513,7 @@ private fun HomeHeader(
     onWeatherClick: () -> Unit,
     onSettings: () -> Unit
 ) {
+    val context = LocalContext.current
     BoxWithConstraints(modifier) {
         val clockFontSize = (maxHeight.value * 0.32f).coerceIn(34f, 58f).sp
         Column(Modifier.fillMaxSize().padding(top = 2.dp)) {
@@ -1529,7 +1530,7 @@ private fun HomeHeader(
             Box(
                 Modifier.padding(end = 2.dp).size(42.dp).clip(RoundedCornerShape(16.dp))
                     .background(Color.White.copy(alpha = 0.08f)).testTag("open-nexo-settings")
-                    .semantics { contentDescription = localizeUiText("Ajustes de NEXO", ctx) }
+                    .semantics { contentDescription = localizeUiText("Ajustes de NEXO", context) }
                     .clickable(onClick = onSettings), contentAlignment = Alignment.Center
             ) { Text(localizedUiText("⚙"), color = Color(0xFFD6AE70), fontSize = 20.sp) }
         }
