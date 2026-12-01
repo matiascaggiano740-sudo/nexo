@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
@@ -431,11 +432,13 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.waitForIdle()
         val list = composeRule.onNodeWithTag("app-drawer-list")
-        list.performTouchInput { swipeUp(startY = height * 0.82f, endY = height * 0.38f, durationMillis = 350) }
+        // Establish the scrolled precondition deterministically; device app counts and touch
+        // velocity must not decide whether this regression test exercises the return gesture.
+        list.performScrollToIndex(4)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
 
-        list.performTouchInput { swipeDown(startY = height * 0.38f, endY = height * 0.82f, durationMillis = 350) }
+        list.performTouchInput { swipeDown(startY = height * 0.20f, endY = height * 0.95f, durationMillis = 350) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         composeRule.onNodeWithTag("recent-apps-heading").assertExists()

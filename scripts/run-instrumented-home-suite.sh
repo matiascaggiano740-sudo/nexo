@@ -18,6 +18,14 @@ if [[ "$test_filter" != "nexo-test-isolation-audit" ]]; then
   esac
 fi
 
+# Use a deterministic per-app locale so assertions that intentionally check Spanish copy do not
+# depend on whichever system language the disposable API 35 emulator boots with.
+gradle installDebug --no-daemon
+adb -s "${ANDROID_SERIAL:-emulator-5554}" shell cmd locale set-app-locales com.nexo.launcher --locales es-AR
+app_locales="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell cmd locale get-app-locales com.nexo.launcher | tr -d '\r')"
+printf 'NEXO_TEST_APP_LOCALES=%s\n' "$app_locales" | tee -a "$DIAG/device.txt"
+printf '%s' "$app_locales" | grep -F 'es-AR' >/dev/null
+
 RESULTS='app/build/outputs/androidTest-results/connected/debug'
 REPORTS='app/build/reports/androidTests/connected/debug'
 run_instrumented_filter() {
