@@ -22,6 +22,10 @@ fi
 # depend on whichever system language the disposable API 35 emulator boots with.
 gradle installDebug --no-daemon
 adb -s "${ANDROID_SERIAL:-emulator-5554}" shell cmd locale set-app-locales com.nexo.launcher --locales es-AR
+adb -s "${ANDROID_SERIAL:-emulator-5554}" shell settings put secure show_ime_with_hard_keyboard 1
+ime_hardware_policy="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell settings get secure show_ime_with_hard_keyboard | tr -d '\r')"
+test "$ime_hardware_policy" = '1'
+printf 'NEXO_TEST_IME_WITH_HARD_KEYBOARD=%s\n' "$ime_hardware_policy" | tee -a "$DIAG/device.txt"
 app_locales="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell cmd locale get-app-locales com.nexo.launcher | tr -d '\r')"
 printf 'NEXO_TEST_APP_LOCALES=%s\n' "$app_locales" | tee -a "$DIAG/device.txt"
 printf '%s' "$app_locales" | grep -F 'es-AR' >/dev/null
