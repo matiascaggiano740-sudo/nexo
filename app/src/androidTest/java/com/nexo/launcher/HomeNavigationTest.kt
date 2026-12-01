@@ -168,6 +168,11 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-icon-size-slider").assertExists()
         composeRule.onNodeWithTag("home-icon-size-preview").assertExists()
+        // MainActivity loads installed app icons asynchronously; wait for the preview content
+        // rather than racing settings' first composition against PackageManager.
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithTag("home-icon-preview-app-0-image").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeRule.onNodeWithTag("home-icon-size-slider")
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
@@ -429,19 +434,37 @@ class HomeNavigationTest {
 
     @Test
     fun downwardSwipeInScrolledDrawerScrollsToTopWithoutClosing() {
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
-        composeRule.waitForIdle()
-        val list = composeRule.onNodeWithTag("app-drawer-list")
-        // Establish the scrolled precondition deterministically; device app counts and touch
-        // velocity must not decide whether this regression test exercises the return gesture.
-        list.performScrollToIndex(4)
-        composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalRecents = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
+        val availablePackages = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(12)
+        assertTrue("The drawer scroll test needs enough installed launchable apps to create multiple recent rows", availablePackages.size >= 9)
+        homePrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(availablePackages)).commit()
+        try {
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.waitForIdle()
+            val list = composeRule.onNodeWithTag("app-drawer-list")
+            // Wait until async app loading has rendered the seeded recent rows; only then
+            // scroll to an item index guaranteed by the fixture and exercise the real gesture.
+            composeRule.waitUntil(15_000) {
+                composeRule.onAllNodesWithTag("drawer-recent-app-${availablePackages[5]}").fetchSemanticsNodes().isNotEmpty()
+            }
+            list.performScrollToIndex(2)
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
 
-        list.performTouchInput { swipeDown(startY = height * 0.20f, endY = height * 0.95f, durationMillis = 350) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
-        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            list.performTouchInput { swipeDown(startY = height * 0.20f, endY = height * 0.95f, durationMillis = 350) }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        } finally {
+            if (originalRecents == null) homePrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            else homePrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecents).commit()
+            if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            }
+        }
     }
 
     @Test
