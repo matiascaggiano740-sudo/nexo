@@ -62,7 +62,7 @@ internal fun localizeUiText(text: String, language: String): String {
         "it" -> "Eliminare la pagina ${emptyPage.groupValues[1]}?"
         "fr" -> "Supprimer la page ${emptyPage.groupValues[1]} ?"
         "ko" -> "${emptyPage.groupValues[1]}페이지를 삭제할까요?"
-        "ja" -> "ページ${emptyPage.groupValues[1]}を削除しますか？"
+        "ja" -> "${emptyPage.groupValues[1]}ページを削除しますか？"
         else -> text
     }
     val pageCount = Regex("^Esta página contiene (\\d+) aplicación\\(es\\) y (\\d+) widget\\(s\\)\\. Se quitarán junto con la página\\.$").matchEntire(text)

@@ -1827,9 +1827,20 @@ class HomeNavigationTest {
 
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithTag("remove-widget-${allocatedId.get()}").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithTag("remove-widget-${allocatedId.get()}").performClick()
+            composeRule.onAllNodesWithTag("remove-widget-${allocatedId.get()}").assertCountEquals(0)
+            val trashBounds = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot
+            val currentWidget = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true)
+            val currentBounds = currentWidget.fetchSemanticsNode().boundsInRoot
+            currentWidget.performTouchInput {
+                val origin = currentBounds.center - currentBounds.topLeft
+                val destination = trashBounds.center - currentBounds.topLeft
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
+                up()
+            }
             composeRule.waitUntil(5_000) {
                 allocatedId.get() !in composeRule.activity.hostedWidgetIds &&
                     composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()

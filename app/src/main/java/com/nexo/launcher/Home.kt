@@ -805,12 +805,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↓"), color = Color.White) }
                                 }
                             }
-                            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).zIndex(2f)
-                                .clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
-                                .testTag("remove-widget-$widgetId").clickable { launcherActivity?.removeWidget(widgetId) },
-                                contentAlignment = Alignment.Center) {
-                                Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp)
-                            }
                         }
                         }
                     }
