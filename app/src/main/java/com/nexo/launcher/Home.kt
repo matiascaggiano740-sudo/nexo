@@ -170,6 +170,7 @@ private fun commitHomeStructure(
 @Composable
 fun Home() {
     val ctx = LocalContext.current
+    val uiLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val launcherActivity = ctx as? MainActivity
     var apps by remember { mutableStateOf(emptyList<AppItem>()) }
     var dock by remember { mutableStateOf(emptyList<AppItem>()) }
@@ -227,7 +228,7 @@ fun Home() {
         } else userFolders
         val committedPages = updatedPages.map { it.toList() }
         if (!commitHomeStructure(ctx, committedPages, updatedFolders)) {
-            Toast.makeText(ctx, "No se pudo quitar el elemento del inicio", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, localizedUiText("No se pudo quitar el elemento del inicio", ctx), Toast.LENGTH_SHORT).show()
             return
         }
         userFolders = updatedFolders
@@ -350,7 +351,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         while (destination.size < 28) destination.add("-")
         val free = HomeGrid.firstFreeAppCell(destination, occupiedWidgetCells, quoteVisible = targetPage == 0 && quote.isNotBlank())
         if (free == null) {
-            Toast.makeText(ctx, "No hay una celda libre en esa página", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, localizedUiText("No hay una celda libre en esa página", ctx), Toast.LENGTH_SHORT).show()
             return
         }
         if (sourcePage >= 0 && sourcePage != targetPage) {
@@ -386,14 +387,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             currentPage = existingPage
             homePackages = pages[existingPage]
             drawer = false
-            Toast.makeText(ctx, "La aplicación ya está en la página ${existingPage + 1}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, localizedUiText("La aplicación ya está en la página ${existingPage + 1}", ctx), Toast.LENGTH_SHORT).show()
             return
         }
         val occupiedWidgetCells = widgetPlacementsForPage(currentPage).flatMapTo(mutableSetOf()) { it.occupiedCells }
         while (page.size < 28) page.add("-")
         val slot = HomeGrid.firstFreeAppCell(page, occupiedWidgetCells, quoteVisible = currentPage == 0 && quote.isNotBlank())
         if (slot == null) {
-            Toast.makeText(ctx, "No hay una celda libre en esta página", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, localizedUiText("No hay una celda libre en esta página", ctx), Toast.LENGTH_LONG).show()
             return
         }
         page[slot] = app.pkg
@@ -424,7 +425,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .putInt("current_page", nextCurrentPage)
             .commit()
         if (!saved) {
-            Toast.makeText(ctx, "No se pudo guardar la eliminación de la página", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, localizedUiText("No se pudo guardar la eliminación de la página", ctx), Toast.LENGTH_LONG).show()
             return
         }
         val pageWidgetIds = launcherActivity?.hostedWidgetIds
@@ -461,7 +462,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .putString("packages", savedPages.firstOrNull().orEmpty().joinToString("|"))
             .commit()
         if (!committed) {
-            Toast.makeText(ctx, "No se pudo quitar la aplicación de esta página", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, localizedUiText("No se pudo quitar la aplicación de esta página", ctx), Toast.LENGTH_LONG).show()
             return
         }
         homePages = savedPages
@@ -481,8 +482,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val contents = LauncherBackup.export(ctx, launcherActivity).toByteArray(Charsets.UTF_8)
                 val output = ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo crear el archivo")
                 output.use { it.write(contents) }
-            }.onSuccess { Toast.makeText(ctx, "Respaldo exportado", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(ctx, "No se pudo exportar el respaldo", Toast.LENGTH_LONG).show() }
+            }.onSuccess { Toast.makeText(ctx, localizedUiText("Respaldo exportado", ctx), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(ctx, localizedUiText("No se pudo exportar el respaldo", ctx), Toast.LENGTH_LONG).show() }
         }
     }
     val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -491,7 +492,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val text = LauncherBackup.read(ctx, uri)
                 LauncherBackup.parse(text)
                 pendingImportText = text
-            }.onFailure { Toast.makeText(ctx, it.message ?: "El archivo no es un respaldo válido", Toast.LENGTH_LONG).show() }
+            }.onFailure { Toast.makeText(ctx, localizedUiText(it.message ?: "El archivo no es un respaldo válido", ctx), Toast.LENGTH_LONG).show() }
         }
     }
     LaunchedEffect(iconTheme) {
@@ -589,8 +590,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         homePackages.map { it.takeIf { value -> value != "-" } }
     }
 
-    val date = now.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale("es")))
-        .replaceFirstChar { it.uppercase() }
+    val datePattern = when (uiLocale.language) {
+        "es" -> "EEEE, d 'de' MMMM"
+        "en" -> "EEEE, MMM d"
+        "ko" -> "M월 d일 EEEE"
+        "ja" -> "M月d日 EEEE"
+        else -> "EEEE d MMMM"
+    }
+    val date = now.format(DateTimeFormatter.ofPattern(datePattern, uiLocale))
+        .replaceFirstChar { it.titlecase(uiLocale) }
     val w = weather
 
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
@@ -777,31 +785,31 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 // Provider RemoteViews own all widget visuals, as in Android's system launcher.
                                 AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
                             } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-                                Text("No se pudo mostrar este widget. Quitalo y volvé a agregarlo.", color = Color(0xFF4A433A), textAlign = TextAlign.Center)
+                                Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                             }
                             if (editingHome) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                                 Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("↑", color = Color.White) }
+                                    TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↑"), color = Color.White) }
                                     Box {
-                                        TextButton(onClick = { showWidgetPageMenu = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("Página", color = Color.White, fontSize = 11.sp) }
+                                        TextButton(onClick = { showWidgetPageMenu = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("Página"), color = Color.White, fontSize = 11.sp) }
                                         DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
-                                            homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text("Página ${destination + 1}") },
+                                            homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text(localizedUiText("Página ${destination + 1}")) },
                                                 onClick = { launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount); showWidgetPageMenu = false }) }
                                         }
                                     }
-                                    TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, -90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("−", color = Color.White) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, -1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔−", color = Color.White, fontSize = 10.sp) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, 1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text("↔+", color = Color.White, fontSize = 10.sp) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, 90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("＋", color = Color.White) }
-                                    TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text("↓", color = Color.White) }
+                                    TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, -90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("−"), color = Color.White) }
+                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, -1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text(localizedUiText("↔−"), color = Color.White, fontSize = 10.sp) }
+                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, 1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text(localizedUiText("↔+"), color = Color.White, fontSize = 10.sp) }
+                                    TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, 90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("＋"), color = Color.White) }
+                                    TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↓"), color = Color.White) }
                                 }
                             }
                             Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).zIndex(2f)
                                 .clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
                                 .testTag("remove-widget-$widgetId").clickable { launcherActivity?.removeWidget(widgetId) },
                                 contentAlignment = Alignment.Center) {
-                                Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp)
+                                Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp)
                             }
                         }
                         }
@@ -888,7 +896,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             userFolders = updatedFolders; homePages = updatedPages; homePackages = updatedPages.getOrNull(currentPage).orEmpty()
                                             if (updatedDock != null) { dockPackages = updatedDock; dock = updatedDock.mapNotNull { pkg -> apps.find { it.pkg == pkg } } }
                                             drawer = false
-                                        } else Toast.makeText(ctx, "No se pudo guardar el movimiento", Toast.LENGTH_SHORT).show()
+                                        } else Toast.makeText(ctx, localizedUiText("No se pudo guardar el movimiento", ctx), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             },
@@ -901,7 +909,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             QuoteCard(quote, photo, onClick = { editCard = true }, height = minOf(quoteHeight, 150.dp), modifier = Modifier.fillMaxWidth().testTag("home-quote-card"))
                             if (editingHome) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
                                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(25.dp).testTag("remove-home-quote").clickable { saveQuote(ctx, ""); quote = "" }) {
-                                Box(contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
+                                Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
                             }
                         }
                     }
@@ -934,9 +942,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 ) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text("⌕", color = Color.White, fontSize = 18.sp, lineHeight = 20.sp)
+                        Text(localizedUiText("⌕"), color = Color.White, fontSize = 18.sp, lineHeight = 20.sp)
                         Spacer(Modifier.width(5.dp))
-                        Text("Buscar", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text(localizedUiText("Buscar"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -1032,7 +1040,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 },
                 onWallpaper = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
-                        .onFailure { Toast.makeText(ctx, "No se pudo abrir la selección de fondo", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(ctx, localizedUiText("No se pudo abrir la selección de fondo", ctx), Toast.LENGTH_SHORT).show() }
                 },
                 onAddPage = {
                     val expanded = (homePages + listOf(emptyList())).toMutableList()
@@ -1061,15 +1069,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         ) {
             Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("▤", color = Color.White, fontSize = 16.sp)
-                Text("Soltá para quitar", color = Color.White, fontSize = 12.sp)
+                Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
+                Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
             }
         }
         dragPreview?.let { (item, position) ->
             val density = LocalDensity.current.density
             Image(
                 bitmap = item.icon,
-                contentDescription = "Moviendo ${item.label}",
+                contentDescription = localizeUiText("Moviendo ${item.label}", ctx),
                 modifier = Modifier
                     .offset { IntOffset((position.x - 30.dp.value * density).toInt(), (position.y - 30.dp.value * density).toInt()) }
                     .size(60.dp)
@@ -1104,9 +1112,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     )
     if (showIconThemeDialog) AlertDialog(
         onDismissRequest = { showIconThemeDialog = false },
-        title = { Text("Estilo de iconos") },
+        title = { Text(localizedUiText("Estilo de iconos")) },
         text = { Column {
-            Text("Las imágenes se usan tal como fueron entregadas. Las apps sin una correspondencia identificable conservan el icono original del POCO.", style = MaterialTheme.typography.bodyMedium)
+            Text(localizedUiText("Las imágenes se usan tal como fueron entregadas. Las apps sin una correspondencia identificable conservan el icono original del POCO."), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             IconTheme.entries.forEach { option ->
                 Row(Modifier.fillMaxWidth().testTag("icon-theme-option-${option.key}").clickable {
@@ -1123,11 +1131,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             iconTheme = option
                         }
                     })
-                    Text(option.title, modifier = Modifier.padding(start = 8.dp))
+                    Text(localizedUiText(option.title), modifier = Modifier.padding(start = 8.dp))
                 }
             }
         } },
-        confirmButton = { TextButton(onClick = { showIconThemeDialog = false }) { Text("Cerrar") } }
+        confirmButton = { TextButton(onClick = { showIconThemeDialog = false }) { Text(localizedUiText("Cerrar")) } }
     )
     if (showSettingsDialog) NexoSettingsDialog(
         onDismiss = { showSettingsDialog = false },
@@ -1135,6 +1143,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onIcons = { showSettingsDialog = false; showIconThemeDialog = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
+        onLanguage = { launcherActivity?.openAppLanguageSettings() },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
@@ -1146,25 +1155,25 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
     if (showBackupDialog) AlertDialog(
         onDismissRequest = { showBackupDialog = false },
-        title = { Text("Respaldo de NEXO") },
-        text = { Text("Exporta o restaura páginas, posiciones, carpetas, dock, ciudad, frase, imagen de la tarjeta y categorías manuales. La restauración reemplaza esos datos. Los widgets solo se reasignan si ya existen en este teléfono; los demás habrá que agregarlos y configurarlos. El fondo del sistema no se incluye.") },
+        title = { Text(localizedUiText("Respaldo de NEXO")) },
+        text = { Text(localizedUiText("Exporta o restaura páginas, posiciones, carpetas, dock, ciudad, frase, imagen de la tarjeta y categorías manuales. La restauración reemplaza esos datos. Los widgets solo se reasignan si ya existen en este teléfono; los demás habrá que agregarlos y configurarlos. El fondo del sistema no se incluye.")) },
         confirmButton = { TextButton(onClick = {
             showBackupDialog = false
             exportBackup.launch("NEXO-respaldo.json")
-        }) { Text("Exportar archivo") } },
+        }) { Text(localizedUiText("Exportar archivo")) } },
         dismissButton = { Row {
             TextButton(onClick = {
                 showBackupDialog = false
                 importBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
-            }) { Text("Importar") }
-            TextButton(onClick = { showBackupDialog = false }) { Text("Cancelar") }
+            }) { Text(localizedUiText("Importar")) }
+            TextButton(onClick = { showBackupDialog = false }) { Text(localizedUiText("Cancelar")) }
         } }
     )
     pendingImportText?.let { backupText ->
         AlertDialog(
             onDismissRequest = { pendingImportText = null },
-            title = { Text("¿Restaurar este respaldo?") },
-            text = { Text("Se reemplazarán la distribución del inicio, las carpetas, el dock, la ciudad, la frase, la imagen de tarjeta, las categorías manuales y el conjunto de widgets actuales. Los widgets que no formen parte del respaldo se quitarán. Los que no estén disponibles en este teléfono tendrás que agregarlos y configurarlos de nuevo.") },
+            title = { Text(localizedUiText("¿Restaurar este respaldo?")) },
+            text = { Text(localizedUiText("Se reemplazarán la distribución del inicio, las carpetas, el dock, la ciudad, la frase, la imagen de tarjeta, las categorías manuales y el conjunto de widgets actuales. Los widgets que no formen parte del respaldo se quitarán. Los que no estén disponibles en este teléfono tendrás que agregarlos y configurarlos de nuevo.")) },
             confirmButton = { TextButton(onClick = {
                 runCatching {
                     val saved = LauncherBackup.restore(ctx, LauncherBackup.parse(backupText))
@@ -1186,29 +1195,29 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     photoTick++
                     val widgetCounts = launcherActivity?.restoreWidgetPlacements(saved.widgetSpecs, saved.pages.size) ?: Triple(0, saved.widgetSpecs.length(), 0)
                     pendingImportText = null
-                    Toast.makeText(ctx, "Respaldo restaurado. ${widgetCounts.second} widget(s) hay que agregarlos de nuevo; se quitaron ${widgetCounts.third} widget(s) ajenos al respaldo.", Toast.LENGTH_LONG).show()
-                }.onFailure { Toast.makeText(ctx, it.message ?: "No se pudo restaurar el respaldo", Toast.LENGTH_LONG).show() }
-            }) { Text("Restaurar") } },
-            dismissButton = { TextButton(onClick = { pendingImportText = null }) { Text("Cancelar") } }
+                    Toast.makeText(ctx, localizedUiText("Respaldo restaurado. ${widgetCounts.second} widget(s) hay que agregarlos de nuevo; se quitaron ${widgetCounts.third} widget(s) ajenos al respaldo.", ctx), Toast.LENGTH_LONG).show()
+                }.onFailure { Toast.makeText(ctx, localizedUiText(it.message ?: "No se pudo restaurar el respaldo", ctx), Toast.LENGTH_LONG).show() }
+            }) { Text(localizedUiText("Restaurar")) } },
+            dismissButton = { TextButton(onClick = { pendingImportText = null }) { Text(localizedUiText("Cancelar")) } }
         )
     }
     if (editCity) {
         var t by remember { mutableStateOf(city) }
         AlertDialog(
             onDismissRequest = { editCity = false },
-            title = { Text("Tu ciudad") },
-            text = { OutlinedTextField(t, { t = it }, singleLine = true, placeholder = { Text("Ej: Buenos Aires") }) },
-            confirmButton = { TextButton({ saveCity(ctx, t.trim()); city = t.trim(); weather = null; editCity = false }) { Text("Guardar") } },
-            dismissButton = { TextButton({ editCity = false }) { Text("Cancelar") } },
+            title = { Text(localizedUiText("Tu ciudad")) },
+            text = { OutlinedTextField(t, { t = it }, singleLine = true, placeholder = { Text(localizedUiText("Ej: Buenos Aires")) }) },
+            confirmButton = { TextButton({ saveCity(ctx, t.trim()); city = t.trim(); weather = null; editCity = false }) { Text(localizedUiText("Guardar")) } },
+            dismissButton = { TextButton({ editCity = false }) { Text(localizedUiText("Cancelar")) } },
         )
     }
     if (editCard) {
         var t by remember { mutableStateOf(quote) }
         AlertDialog(
-            onDismissRequest = { editCard = false }, title = { Text("Tu tarjeta") },
-            text = { Column { OutlinedTextField(t, { t = it.take(80) }, label = { Text("Frase (vacía para quitar)") }, modifier = Modifier.fillMaxWidth()); TextButton({ picker.launch(arrayOf("image/*")) }) { Text("Elegir foto de la galería") } } },
-            confirmButton = { TextButton({ val v = t.trim(); saveQuote(ctx, v); quote = v; editCard = false }) { Text("Guardar") } },
-            dismissButton = { TextButton({ editCard = false }) { Text("Cancelar") } },
+            onDismissRequest = { editCard = false }, title = { Text(localizedUiText("Tu tarjeta")) },
+            text = { Column { OutlinedTextField(t, { t = it.take(80) }, label = { Text(localizedUiText("Frase (vacía para quitar)")) }, modifier = Modifier.fillMaxWidth()); TextButton({ picker.launch(arrayOf("image/*")) }) { Text(localizedUiText("Elegir foto de la galería")) } } },
+            confirmButton = { TextButton({ val v = t.trim(); saveQuote(ctx, v); quote = v; editCard = false }) { Text(localizedUiText("Guardar")) } },
+            dismissButton = { TextButton({ editCard = false }) { Text(localizedUiText("Cancelar")) } },
         )
     }
     if (showNewFolder) UserFolderDialog(apps, null, onDismiss = { showNewFolder = false }, onSave = { name, packages ->
@@ -1250,7 +1259,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             else -> -1
         }
         if (folderSlot < 0) {
-            Toast.makeText(ctx, "No hay una celda libre para la carpeta", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, localizedUiText("No hay una celda libre para la carpeta", ctx), Toast.LENGTH_SHORT).show()
         } else {
             targetPage[folderSlot] = "folder:$name"
             val remainingFolders = userFolders.filterNot { it.first == name }.map { folder ->
@@ -1271,7 +1280,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 homePackages = updatedPages.getOrNull(currentPage).orEmpty()
                 showNewFolder = false
             } else {
-                Toast.makeText(ctx, "No se pudo guardar la carpeta", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, localizedUiText("No se pudo guardar la carpeta", ctx), Toast.LENGTH_LONG).show()
             }
         }
     })
@@ -1297,7 +1306,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             homePackages = renamedPages.getOrNull(currentPage).orEmpty()
             folderEditor = null
         } else {
-            Toast.makeText(ctx, "No se pudieron guardar los cambios de la carpeta", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, localizedUiText("No se pudieron guardar los cambios de la carpeta", ctx), Toast.LENGTH_LONG).show()
         }
     }, onDelete = {
         val updated = userFolders.filterNot { it.first == existing.first }
@@ -1308,7 +1317,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             homePackages = changedPages.getOrNull(currentPage).orEmpty()
             folderEditor = null
         } else {
-            Toast.makeText(ctx, "No se pudo eliminar la carpeta", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, localizedUiText("No se pudo eliminar la carpeta", ctx), Toast.LENGTH_LONG).show()
         }
     }) }
     pagePendingDelete?.let { index ->
@@ -1319,16 +1328,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         val hasContent = appCount > 0 || widgetCount > 0
         AlertDialog(
             onDismissRequest = { pagePendingDelete = null },
-            title = { Text("¿Borrar página ${index + 1}?") },
+            title = { Text(localizedUiText("¿Borrar página ${index + 1}?")) },
             text = {
-                Text(if (hasContent) "Esta página contiene $appCount aplicación(es) y $widgetCount widget(s). Se quitarán junto con la página."
-                else "La página está vacía. ¿Querés eliminarla?")
+                Text(localizedUiText(if (hasContent) "Esta página contiene $appCount aplicación(es) y $widgetCount widget(s). Se quitarán junto con la página."
+                else "La página está vacía. ¿Querés eliminarla?"))
             },
             confirmButton = { TextButton(modifier = Modifier.testTag("confirm-delete-home-page"), onClick = {
                 pagePendingDelete = null
                 deleteHomePage(index)
-            }) { Text("Borrar página") } },
-            dismissButton = { TextButton(modifier = Modifier.testTag("cancel-delete-home-page"), onClick = { pagePendingDelete = null }) { Text("Cancelar") } }
+            }) { Text(localizedUiText("Borrar página")) } },
+            dismissButton = { TextButton(modifier = Modifier.testTag("cancel-delete-home-page"), onClick = { pagePendingDelete = null }) { Text(localizedUiText("Cancelar")) } }
         )
     }
     if (showPageManager) PageManagerDialog(homePages, currentPage, launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty(),
@@ -1358,9 +1367,9 @@ private fun UserFolderDialog(
 ) {
     var name by remember(existing) { mutableStateOf(existing?.first.orEmpty()) }
     val selected = remember(existing) { mutableStateListOf<String>().apply { addAll(existing?.second.orEmpty()) } }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing == null) "Nueva carpeta" else "Editar carpeta") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(localizedUiText(if (existing == null) "Nueva carpeta" else "Editar carpeta")) },
         text = { Column {
-            OutlinedTextField(name, { value -> name = value.filter { it != '|' && it != '~' }.take(24) }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("folder-name-field"))
+            OutlinedTextField(name, { value -> name = value.filter { it != '|' && it != '~' }.take(24) }, label = { Text(localizedUiText("Nombre")) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("folder-name-field"))
             Spacer(Modifier.height(8.dp))
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 apps.sortedBy { it.label.lowercase() }.forEach { app ->
@@ -1368,15 +1377,15 @@ private fun UserFolderDialog(
                         .clickable { if (app.pkg in selected) selected.remove(app.pkg) else selected.add(app.pkg) },
                         verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(app.pkg in selected, onCheckedChange = null)
-                        Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(localizedUiText(app.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         } },
-        confirmButton = { TextButton(enabled = name.isNotBlank() && selected.isNotEmpty(), onClick = { onSave(name.trim(), selected.toList()) }) { Text("Guardar") } },
+        confirmButton = { TextButton(enabled = name.isNotBlank() && selected.isNotEmpty(), onClick = { onSave(name.trim(), selected.toList()) }) { Text(localizedUiText("Guardar")) } },
         dismissButton = { Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onDelete != null) TextButton(onClick = onDelete) { Text("Borrar", color = Color(0xFFB3261E)) }
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            if (onDelete != null) TextButton(onClick = onDelete) { Text(localizedUiText("Borrar"), color = Color(0xFFB3261E)) }
+            TextButton(onClick = onDismiss) { Text(localizedUiText("Cancelar")) }
         } })
 }
 
@@ -1385,21 +1394,21 @@ private fun PageManagerDialog(
     pages: List<List<String>>, current: Int, widgetPages: Set<Int>, onDismiss: () -> Unit, onSelect: (Int) -> Unit,
     onMove: (Int, Int) -> Unit, onDelete: (Int) -> Unit
 ) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Páginas de inicio") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(localizedUiText("Páginas de inicio")) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             pages.forEachIndexed { index, page ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { onSelect(index) }, modifier = Modifier.weight(1f)) {
-                        Text("Página ${index + 1}${if (index == current) " · actual" else ""} · ${page.count { it != "-" }} apps", maxLines = 1)
+                        Text(localizedUiText("Página ${index + 1}${if (index == current) " · actual" else ""} · ${page.count { it != "-" }} apps"), maxLines = 1)
                     }
-                    TextButton(enabled = index > 0, onClick = { onMove(index, index - 1) }) { Text("↑") }
-                    TextButton(enabled = index < pages.lastIndex, onClick = { onMove(index, index + 1) }) { Text("↓") }
-                    TextButton(enabled = pages.size > 1, onClick = { onDelete(index) }, modifier = Modifier.testTag("page-manager-delete-$index")) { Text("×") }
+                    TextButton(enabled = index > 0, onClick = { onMove(index, index - 1) }) { Text(localizedUiText("↑")) }
+                    TextButton(enabled = index < pages.lastIndex, onClick = { onMove(index, index + 1) }) { Text(localizedUiText("↓")) }
+                    TextButton(enabled = pages.size > 1, onClick = { onDelete(index) }, modifier = Modifier.testTag("page-manager-delete-$index")) { Text(localizedUiText("×")) }
                 }
             }
-            Text("Al borrar una página también se quitan sus apps y widgets.", style = MaterialTheme.typography.bodySmall)
+            Text(localizedUiText("Al borrar una página también se quitan sus apps y widgets."), style = MaterialTheme.typography.bodySmall)
         } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } })
+        confirmButton = { TextButton(onClick = onDismiss) { Text(localizedUiText("Listo")) } })
 }
 
 @Composable
@@ -1422,12 +1431,12 @@ private fun HomeAppsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Accesos del inicio") },
+        title = { Text(localizedUiText("Accesos del inicio")) },
         text = {
             Column(
                 Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
             ) {
-                Text("Elegí las apps y ordená las seleccionadas con las flechas.")
+                Text(localizedUiText("Elegí las apps y ordená las seleccionadas con las flechas."))
                 Spacer(Modifier.height(10.dp))
 
                 displayedApps.forEach { app ->
@@ -1446,7 +1455,7 @@ private fun HomeAppsDialog(
                         )
 
                         Text(
-                            app.label,
+                            localizedUiText(app.label),
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1460,7 +1469,7 @@ private fun HomeAppsDialog(
                                     selected.add(position - 1, item)
                                 }
                             ) {
-                                Text("↑")
+                                Text(localizedUiText("↑"))
                             }
 
                             TextButton(
@@ -1470,7 +1479,7 @@ private fun HomeAppsDialog(
                                     selected.add(position + 1, item)
                                 }
                             ) {
-                                Text("↓")
+                                Text(localizedUiText("↓"))
                             }
                         }
                     }
@@ -1482,12 +1491,12 @@ private fun HomeAppsDialog(
                 enabled = selected.isNotEmpty(),
                 onClick = { onSave(selected.toList()) }
             ) {
-                Text("Guardar")
+                Text(localizedUiText("Guardar"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(localizedUiText("Cancelar"))
             }
         }
     )
@@ -1509,7 +1518,7 @@ private fun HomeHeader(
         Column(Modifier.fillMaxSize().padding(top = 2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                now.format(DateTimeFormatter.ofPattern("HH:mm")),
+                localizedUiText(now.format(DateTimeFormatter.ofPattern("HH:mm"))),
                 color = Color.White,
                 fontSize = clockFontSize,
                 maxLines = 1,
@@ -1520,11 +1529,11 @@ private fun HomeHeader(
             Box(
                 Modifier.padding(end = 2.dp).size(42.dp).clip(RoundedCornerShape(16.dp))
                     .background(Color.White.copy(alpha = 0.08f)).testTag("open-nexo-settings")
-                    .semantics { contentDescription = "Ajustes de NEXO" }
+                    .semantics { contentDescription = localizeUiText("Ajustes de NEXO", ctx) }
                     .clickable(onClick = onSettings), contentAlignment = Alignment.Center
-            ) { Text("⚙", color = Color(0xFFD6AE70), fontSize = 20.sp) }
+            ) { Text(localizedUiText("⚙"), color = Color(0xFFD6AE70), fontSize = 20.sp) }
         }
-        Text(date, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Surface(
             color = Glass,
@@ -1532,10 +1541,10 @@ private fun HomeHeader(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onWeatherClick)
         ) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(weather?.let { "${it.temp}°" } ?: "--°", color = Color.White, fontSize = 24.sp, fontFamily = FontFamily.Serif)
+                Text(localizedUiText(weather?.let { "${it.temp}°" } ?: "--°"), color = Color.White, fontSize = 24.sp, fontFamily = FontFamily.Serif)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    weather?.let { "${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else "Cargando clima...",
+                    localizedUiText(weather?.let { "${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else "Cargando clima..."),
                     color = Color.White,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -1562,7 +1571,7 @@ fun QuoteCard(
     ) {
         if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99281F18)))))
-        Text(text, color = Color.White, fontSize = 21.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+        Text(localizedUiText(text), color = Color.White, fontSize = 21.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
             lineHeight = 25.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).widthIn(max = 260.dp))
     }
@@ -1611,7 +1620,7 @@ fun FolderIcon(
                 }
             }
         }
-        Text(name, color = Color.White, fontSize = labelFontSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(localizedUiText(name), color = Color.White, fontSize = labelFontSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = labelTopGap)
                 .then(if (testTag == null) Modifier else Modifier.testTag("$testTag-label")))
     }
@@ -1633,7 +1642,7 @@ fun FolderPanel(
                 .pointerInput(Unit) { detectTapGestures { } }.padding(22.dp)
         ) {
             Text(
-                name,
+                localizedUiText(name),
                 color = Brown,
                 fontSize = 25.sp,
                 fontFamily = FontFamily.Serif,
@@ -1733,7 +1742,7 @@ fun AppIcon(
         }
         if (showLabel) {
             Text(
-                app.label,
+                localizedUiText(app.label),
                 color = textColor,
                 fontSize = labelFontSize,
                 maxLines = 1,
@@ -1796,8 +1805,8 @@ private fun HomeEditOverview(
         ) {
             Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("▤", color = Color.White, fontSize = 16.sp)
-                Text("Soltá para quitar", color = Color.White, fontSize = 12.sp)
+                Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
+                Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
             }
         }
         Surface(
@@ -1808,7 +1817,7 @@ private fun HomeEditOverview(
                 .height(44.dp).testTag("finish-home-edit").clickable(onClick = onClose)
         ) {
             Box(Modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                Text("Listo", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Listo"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 12.dp),
@@ -1823,12 +1832,12 @@ private fun HomeEditOverview(
                 }
                 Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.40f))
                     .testTag("add-home-page").clickable(onClick = onAddPage), contentAlignment = Alignment.Center) {
-                    Text("+", color = Color.White, fontSize = 19.sp, lineHeight = 19.sp)
+                    Text(localizedUiText("+"), color = Color.White, fontSize = 19.sp, lineHeight = 19.sp)
                 }
                 if (pages.size > 1) {
                     Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
                         .testTag("edit-delete-page").clickable { onDeletePage(currentPage) }, contentAlignment = Alignment.Center) {
-                        Text("−", color = Color(0xFF343943), fontSize = 18.sp, lineHeight = 18.sp)
+                        Text(localizedUiText("−"), color = Color(0xFF343943), fontSize = 18.sp, lineHeight = 18.sp)
                     }
                 }
             }
@@ -1845,7 +1854,7 @@ private fun HomeEditOverview(
     }
     if (showEffects) AlertDialog(
         onDismissRequest = { showEffects = false },
-        title = { Text("Efectos del fondo") },
+        title = { Text(localizedUiText("Efectos del fondo")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Original" to 0f, "Suave" to 0.10f, "Oscuro" to 0.22f).forEach { (label, value) ->
@@ -1855,12 +1864,12 @@ private fun HomeEditOverview(
                         onEffect(value)
                         showEffects = false
                     }, modifier = Modifier.fillMaxWidth().testTag("wallpaper-effect-${label.lowercase()}")) {
-                        Text(if (kotlin.math.abs(dim - value) < 0.01f) "✓  $label" else label)
+                        Text(localizedUiText(if (kotlin.math.abs(dim - value) < 0.01f) "✓  $label" else label))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { showEffects = false }) { Text("Cerrar") } }
+        confirmButton = { TextButton(onClick = { showEffects = false }) { Text(localizedUiText("Cerrar")) } }
     )
     if (showConfigure) ConfigureHomeDialog(
         onDismiss = { showConfigure = false },
@@ -1898,9 +1907,9 @@ private fun ConfigureHomeDialog(
             shadowElevation = 24.dp
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
-                Text("Configurar inicio", color = Cream, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Configurar inicio"), color = Cream, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(3.dp))
-                Text("Personalizá tu espacio", color = Cream.copy(alpha = 0.62f), fontSize = 12.sp)
+                Text(localizedUiText("Personalizá tu espacio"), color = Cream.copy(alpha = 0.62f), fontSize = 12.sp)
                 Spacer(Modifier.height(16.dp))
                 val actionRows = actions.chunked(2)
                 actionRows.forEachIndexed { rowIndex, rowActions ->
@@ -1929,11 +1938,11 @@ private fun ConfigureHomeActionButton(glyph: String, title: String, tag: String,
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Surface(shape = RoundedCornerShape(50), color = Color(0xFFD6AE70).copy(alpha = 0.13f), modifier = Modifier.size(42.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(glyph, color = Color(0xFFD6AE70), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                    Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
             }
             Spacer(Modifier.height(7.dp))
-            Text(title, color = Cream, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Text(localizedUiText(title), color = Cream, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, lineHeight = 15.sp)
         }
     }
@@ -1943,9 +1952,9 @@ private fun ConfigureHomeActionButton(glyph: String, title: String, tag: String,
 private fun EditToolbarAction(glyph: String, title: String, tag: String, onClick: () -> Unit) {
     Column(Modifier.width(76.dp).fillMaxHeight().testTag(tag).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(glyph, color = Color.White, fontSize = 24.sp, lineHeight = 26.sp)
+        Text(localizedUiText(glyph), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp)
         Spacer(Modifier.height(4.dp))
-        Text(title, color = Color.White, fontSize = 11.sp, maxLines = 1)
+        Text(localizedUiText(title), color = Color.White, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -1996,19 +2005,19 @@ private fun HomeMiniPagePreview(
             color = Color(0xFF292722), shape = RoundedCornerShape(24.dp),
             border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, outline),
             modifier = Modifier.fillMaxSize().semantics {
-                contentDescription = "Página ${index + 1}${if (selected) ", seleccionada" else ""} · ${packages.count { it.isNotBlank() && it != "-" }} apps · ${widgetIds.size} widgets"
+                contentDescription = localizeUiText("Página ${index + 1}${if (selected) ", seleccionada" else ""} · ${packages.count { it.isNotBlank() && it != "-" }} apps · ${widgetIds.size} widgets", context)
             }
         ) {
         Column(
             Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF39352F), Color(0xFF201F1D))))
                 .padding(horizontal = 11.dp, vertical = 9.dp)
         ) {
-            Text("Pantalla ${index + 1}", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("$timeText   ·   $dateText", color = Cream.copy(alpha = 0.7f), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(localizedUiText("Pantalla ${index + 1}"), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(localizedUiText("$timeText   ·   $dateText"), color = Cream.copy(alpha = 0.7f), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(5.dp))
             Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().height(27.dp).clickable(onClick = onClick)) {
                 Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(weatherText, color = Cream, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(localizedUiText(weatherText), color = Cream, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(7.dp))
@@ -2021,8 +2030,8 @@ private fun HomeMiniPagePreview(
                         Image(preview, contentDescription = label, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
                         Row(Modifier.fillMaxSize().padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▦", color = Cream, fontSize = 11.sp)
-                            Text(label, color = Cream, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+                            Text(localizedUiText("▦"), color = Cream, fontSize = 11.sp)
+                            Text(localizedUiText(label), color = Cream, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
                         }
                     }
                 }
@@ -2052,13 +2061,13 @@ private fun HomeMiniPagePreview(
                                         Box(
                                             Modifier.align(Alignment.TopEnd).size(24.dp)
                                                 .testTag("remove-home-app-page-$index-${app.pkg}")
-                                                .semantics { contentDescription = "Quitar ${app.label} de la página ${index + 1}" }
+                                                .semantics { contentDescription = localizeUiText("Quitar ${app.label} de la página ${index + 1}", context) }
                                                 .clickable { onRemoveApp(app.pkg) },
                                             contentAlignment = Alignment.TopEnd
                                         ) {
                                             Surface(color = Color(0xFFB3261E), shape = RoundedCornerShape(50), modifier = Modifier.size(15.dp)) {
                                                 Box(contentAlignment = Alignment.Center) {
-                                                    Text("−", color = Color.White, fontSize = 11.sp, lineHeight = 11.sp)
+                                                    Text(localizedUiText("−"), color = Color.White, fontSize = 11.sp, lineHeight = 11.sp)
                                                 }
                                             }
                                         }
@@ -2080,7 +2089,7 @@ private fun HomeMiniPagePreview(
                                     }
                                     else -> Spacer(Modifier.size(23.dp))
                                 }
-                                if (app != null) Text(app.label, color = Color.White, fontSize = 5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (app != null) Text(localizedUiText(app.label), color = Color.White, fontSize = 5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -2088,16 +2097,16 @@ private fun HomeMiniPagePreview(
             }
             if (index == 0 && quote.isNotBlank()) {
                 Surface(color = Color.White.copy(alpha = 0.10f), shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Text(quote, color = Cream, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                    Text(localizedUiText(quote), color = Cream, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                 }
             }
             Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
                 Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.width(76.dp).height(20.dp).clickable(onClick = onClick)) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Text("⌕", color = Cream.copy(alpha = 0.9f), fontSize = 10.sp)
+                        Text(localizedUiText("⌕"), color = Cream.copy(alpha = 0.9f), fontSize = 10.sp)
                         Spacer(Modifier.width(3.dp))
-                        Text("Buscar", color = Cream.copy(alpha = 0.9f), fontSize = 7.sp)
+                        Text(localizedUiText("Buscar"), color = Cream.copy(alpha = 0.9f), fontSize = 7.sp)
                     }
                 }
             }
@@ -2115,10 +2124,10 @@ private fun HomeMiniPagePreview(
                 onClick = onDeletePage,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).zIndex(2f)
                     .testTag("delete-home-page-$index")
-                    .semantics { contentDescription = "Borrar página ${index + 1}" }
+                    .semantics { contentDescription = localizeUiText("Borrar página ${index + 1}", context) }
             ) {
                 Surface(color = Color(0xFFB3261E), shape = RoundedCornerShape(50), modifier = Modifier.size(28.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Text("×", color = Color.White, fontSize = 18.sp, lineHeight = 18.sp) }
+                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color.White, fontSize = 18.sp, lineHeight = 18.sp) }
                 }
             }
         }
@@ -2154,11 +2163,11 @@ private fun HomeEditActionCard(
         ) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
                 .background(Color(0xFFD6AE70).copy(alpha = if (primary) 0.22f else 0.12f)), contentAlignment = Alignment.Center) {
-                Text(glyph, color = Color(0xFFD6AE70), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(title, color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                Text(subtitle, color = Cream.copy(alpha = 0.70f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, softWrap = true)
+                Text(localizedUiText(title), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(localizedUiText(subtitle), color = Cream.copy(alpha = 0.70f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, softWrap = true)
             }
         }
     }
@@ -2173,6 +2182,7 @@ private fun HomePageIndicator(
     onDrop: (String) -> Unit,
     onBoundsChanged: (Int, ComposeRect) -> Unit
 ) {
+    val context = LocalContext.current
     val target = remember(page, onDrop) {
         object : DragAndDropTarget {
             override fun onDrop(event: DragAndDropEvent): Boolean {
@@ -2187,13 +2197,13 @@ private fun HomePageIndicator(
     Box(Modifier.size(40.dp)
         .onGloballyPositioned { coordinates -> onBoundsChanged(page, coordinates.boundsInRoot()) }
         .testTag(if (selected) "home-page-indicator-selected-$page" else "home-page-indicator-$page")
-        .semantics { contentDescription = if (selected) "Ir a la página ${page + 1}, seleccionada" else "Ir a la página ${page + 1}" }
+        .semantics { contentDescription = localizeUiText(if (selected) "Ir a la página ${page + 1}, seleccionada" else "Ir a la página ${page + 1}", context) }
         .clickable(onClick = onSelect)
         .dragAndDropTarget(
             shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = target
         ), contentAlignment = Alignment.Center) {
-        Text(if (selected) "●" else "○", color = Color.White, fontSize = 12.sp)
+        Text(localizedUiText(if (selected) "●" else "○"), color = Color.White, fontSize = 12.sp)
     }
 }
 
@@ -2223,7 +2233,7 @@ private fun DockCell(
             dragPayload = "dock:${app.pkg}", testTag = "dock-app-${app.pkg}")
         if (editing && app != null) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
             modifier = Modifier.align(Alignment.TopEnd).size(20.dp).clickable { onRemove() }) {
-            Box(contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 15.sp, lineHeight = 15.sp) }
+            Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 15.sp, lineHeight = 15.sp) }
         }
     }
 }
@@ -2354,7 +2364,7 @@ private fun HomeAppCell(
             if (editingHome) {
                 Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
                     modifier = Modifier.align(Alignment.TopEnd).size(22.dp).testTag("home-remove-app-$index-${app.pkg}").clickable { onRemove(app.pkg) }) {
-                    Box(contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 16.sp, lineHeight = 16.sp) }
+                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 16.sp, lineHeight = 16.sp) }
                 }
             }
         } else if (folderName != null) {
@@ -2369,7 +2379,7 @@ private fun HomeAppCell(
             if (editingHome) {
                 Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
                     modifier = Modifier.align(Alignment.TopEnd).size(22.dp).testTag("home-remove-folder-$index-$folderName").clickable { onRemove("folder:$folderName") }) {
-                    Box(contentAlignment = Alignment.Center) { Text("×", color = Color(0xFF343943), fontSize = 16.sp, lineHeight = 16.sp) }
+                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 16.sp, lineHeight = 16.sp) }
                 }
 
             }
@@ -2532,7 +2542,7 @@ internal fun buildDrawerCategories(
 @Composable
 private fun DrawerCategoryTitle(title: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
-        Text(title, color = Cream, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(localizedUiText(title), color = Cream, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
     }
@@ -2554,7 +2564,7 @@ private fun AppWithCategoryMenu(
                 onClick = { expanded = true },
                 contentPadding = PaddingValues(0.dp)
             ) {
-                Text("Mover")
+                Text(localizedUiText("Mover"))
             }
 
             DropdownMenu(
@@ -2567,7 +2577,7 @@ private fun AppWithCategoryMenu(
                     "Comunicación", "Noticias y lectura", "Herramientas", "Otras"
                 ).forEach { name ->
                     DropdownMenuItem(
-                        text = { Text(if (name == category) "✓ $name" else name) },
+                        text = { Text(localizedUiText(if (name == category) "✓ $name" else name)) },
                         onClick = {
                             onCategoryChange(name)
                             expanded = false
@@ -2628,18 +2638,18 @@ private fun WidgetPickerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("NEXO  /  INICIO", color = Color(0xFFD6AE70), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Widgets", color = Cream, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                        Text(localizedUiText("NEXO  /  INICIO"), color = Color(0xFFD6AE70), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(localizedUiText("Widgets"), color = Cream, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Surface(
                         Modifier.size(44.dp).testTag("widget-picker-close").clickable(onClick = onDismiss),
                         color = Color(0xFF29231C), shape = RoundedCornerShape(22.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) { Text("×", color = Cream, fontSize = 25.sp, lineHeight = 26.sp) }
+                        Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Cream, fontSize = 25.sp, lineHeight = 26.sp) }
                     }
                 }
                 Text(
-                    "Elegí algo útil y dale tu lugar en la pantalla.",
+                    localizedUiText("Elegí algo útil y dale tu lugar en la pantalla."),
                     color = Cream.copy(alpha = 0.66f), fontSize = 13.sp,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
                 )
@@ -2650,7 +2660,7 @@ private fun WidgetPickerScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 ) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("⌕", color = Color(0xFFD6AE70), fontSize = 23.sp)
+                        Text(localizedUiText("⌕"), color = Color(0xFFD6AE70), fontSize = 23.sp)
                         Spacer(Modifier.width(10.dp))
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
@@ -2659,12 +2669,12 @@ private fun WidgetPickerScreen(
                             modifier = Modifier.weight(1f).testTag("widget-picker-search"),
                             decorationBox = { inner ->
                                 Box(contentAlignment = Alignment.CenterStart) {
-                                    if (query.isEmpty()) Text("Buscar app o widget", color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
+                                    if (query.isEmpty()) Text(localizedUiText("Buscar app o widget"), color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
                                     inner()
                                 }
                             }
                         )
-                        if (query.isNotEmpty()) Text("×", color = Cream.copy(alpha = 0.72f), fontSize = 20.sp,
+                        if (query.isNotEmpty()) Text(localizedUiText("×"), color = Cream.copy(alpha = 0.72f), fontSize = 20.sp,
                             modifier = Modifier.testTag("widget-picker-clear-search").clickable { query = "" })
                     }
                 }
@@ -2675,7 +2685,7 @@ private fun WidgetPickerScreen(
                     FilterChip(
                         selected = selectedPackage == null,
                         onClick = { selectedPackage = null },
-                        label = { Text("Todo") },
+                        label = { Text(localizedUiText("Todo")) },
                         modifier = Modifier.testTag("widget-app-filter-all"),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF604B2F), selectedLabelColor = Cream,
@@ -2695,7 +2705,7 @@ private fun WidgetPickerScreen(
                         FilterChip(
                             selected = selectedPackage == packageName,
                             onClick = { selectedPackage = if (selectedPackage == packageName) null else packageName },
-                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(localizedUiText(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("widget-app-filter-${packageName.replace('.', '-')}")
                                 .widthIn(max = 148.dp),
                             colors = FilterChipDefaults.filterChipColors(
@@ -2712,8 +2722,8 @@ private fun WidgetPickerScreen(
                 if (visibleProviders.isEmpty()) {
                     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("No encontramos ese widget", color = Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Probá con el nombre de la app.", color = Cream.copy(alpha = 0.62f), fontSize = 13.sp,
+                            Text(localizedUiText("No encontramos ese widget"), color = Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text(localizedUiText("Probá con el nombre de la app."), color = Cream.copy(alpha = 0.62f), fontSize = 13.sp,
                                 modifier = Modifier.padding(top = 5.dp))
                         }
                     }
@@ -2735,11 +2745,11 @@ private fun WidgetPickerScreen(
                                     Modifier.fillMaxWidth().padding(start = 3.dp, top = 5.dp, bottom = 1.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(appLabel.uppercase(Locale.ROOT), color = Color(0xFFD6AE70),
+                                    Text(localizedUiText(appLabel.uppercase(Locale.ROOT)), color = Color(0xFFD6AE70),
                                         fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f).testTag("widget-app-group-${packageName.replace('.', '-')}")
                                     )
-                                    Text("${appProviders.size} ${if (appProviders.size == 1) "opción" else "opciones"}",
+                                    Text(localizedUiText("${appProviders.size} ${if (appProviders.size == 1) "opción" else "opciones"}"),
                                         color = Cream.copy(alpha = 0.50f), fontSize = 11.sp)
                                 }
                             }
@@ -2798,15 +2808,15 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (appIcon != null) Image(appIcon, appLabel, Modifier.fillMaxSize().padding(5.dp), contentScale = ContentScale.Fit)
-                    else Box(contentAlignment = Alignment.Center) { Text("▦", color = Color(0xFFD6AE70), fontSize = 20.sp) }
+                    else Box(contentAlignment = Alignment.Center) { Text(localizedUiText("▦"), color = Color(0xFFD6AE70), fontSize = 20.sp) }
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(label, color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    Text(localizedUiText(label), color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(appLabel, color = Cream.copy(alpha = 0.62f), fontSize = 12.sp,
+                    Text(localizedUiText(appLabel), color = Cream.copy(alpha = 0.62f), fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text("${provider.minWidth} × ${provider.minHeight}", color = Cream.copy(alpha = 0.62f),
+                Text(localizedUiText("${provider.minWidth} × ${provider.minHeight}"), color = Cream.copy(alpha = 0.62f),
                     fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp))
             }
             Surface(
@@ -2816,30 +2826,30 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
                     .testTag("widget-preview-${provider.provider.flattenToString().hashCode()}")
             ) {
                 if (preview != null) {
-                    Image(preview, contentDescription = "Vista previa de $label",
+                    Image(preview, contentDescription = localizedUiText("Vista previa de $label"),
                         modifier = Modifier.fillMaxWidth().padding(6.dp), contentScale = ContentScale.Fit)
                 } else {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         if (appIcon != null) Image(appIcon, appLabel, Modifier.size(44.dp), contentScale = ContentScale.Fit)
-                        else Text("▦", color = Color(0xFF80643F), fontSize = 28.sp)
-                        Text(label, color = Color(0xFF332C22), fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        else Text(localizedUiText("▦"), color = Color(0xFF80643F), fontSize = 28.sp)
+                        Text(localizedUiText(label), color = Color(0xFF332C22), fontSize = 14.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 4.dp))
-                        Text("La app no ofrece imagen previa", color = Color(0xFF71695E), fontSize = 11.sp,
+                        Text(localizedUiText("La app no ofrece imagen previa"), color = Color(0xFF71695E), fontSize = 11.sp,
                             modifier = Modifier.padding(top = 2.dp))
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 3.dp, end = 3.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("Vista previa", color = Cream.copy(alpha = 0.60f), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text(localizedUiText("Vista previa"), color = Cream.copy(alpha = 0.60f), fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Surface(
                     color = Color(0xFFD6AE70), shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.testTag("widget-add-${provider.provider.flattenToString().hashCode()}")
                         .clickable(onClick = onClick)
                 ) {
-                    Text("Agregar  +", color = Color(0xFF201A12), fontSize = 12.sp,
+                    Text(localizedUiText("Agregar  +"), color = Color(0xFF201A12), fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
@@ -2930,10 +2940,10 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Aplicaciones", color = Cream, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Aplicaciones"), color = Cream, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (q.isBlank()) "Tus aplicaciones, ordenadas para encontrarlas rápido"
-                    else "${orderedApps.size} resultado${if (orderedApps.size == 1) "" else "s"}",
+                    localizedUiText(if (q.isBlank()) "Tus aplicaciones, ordenadas para encontrarlas rápido"
+                    else "${orderedApps.size} resultado${if (orderedApps.size == 1) "" else "s"}"),
                     color = Cream.copy(alpha = 0.62f), fontSize = 12.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2953,8 +2963,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 if (visibleRecentApps.isEmpty()) {
                     item(key = "recent-empty") {
                         Text(
-                            if (recentApps.isEmpty()) "Las apps que abras desde NEXO aparecerán aquí."
-                            else "Escribí para buscar entre todas las aplicaciones.",
+                            localizedUiText(if (recentApps.isEmpty()) "Las apps que abras desde NEXO aparecerán aquí."
+                            else "Escribí para buscar entre todas las aplicaciones."),
                             color = Cream.copy(alpha = 0.58f), fontSize = 12.sp,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("recent-apps-empty"),
                             textAlign = TextAlign.Center
@@ -2989,10 +2999,10 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         Modifier.fillMaxWidth().padding(vertical = 36.dp).testTag("drawer-empty-search"),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("⌕", color = Color(0xFFD6AE70), fontSize = 30.sp)
-                        Text("No se encontraron aplicaciones", color = Cream, fontSize = 15.sp,
+                        Text(localizedUiText("⌕"), color = Color(0xFFD6AE70), fontSize = 30.sp)
+                        Text(localizedUiText("No se encontraron aplicaciones"), color = Cream, fontSize = 15.sp,
                             modifier = Modifier.padding(top = 6.dp))
-                        Text("Probá con otro nombre o parte del nombre.", color = Cream.copy(alpha = 0.60f), fontSize = 12.sp,
+                        Text(localizedUiText("Probá con otro nombre o parte del nombre."), color = Cream.copy(alpha = 0.60f), fontSize = 12.sp,
                             modifier = Modifier.padding(top = 3.dp))
                     }
                 }
@@ -3019,7 +3029,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
             ) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("⌕", color = Color(0xFFD6AE70), fontSize = 21.sp, lineHeight = 22.sp)
+                    Text(localizedUiText("⌕"), color = Color(0xFFD6AE70), fontSize = 21.sp, lineHeight = 22.sp)
                     Spacer(Modifier.width(8.dp))
                     BasicTextField(
                         value = q,
@@ -3032,7 +3042,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         modifier = Modifier.weight(1f).testTag("drawer-search-field"),
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
-                                if (q.isEmpty()) Text("Buscar aplicaciones", color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
+                                if (q.isEmpty()) Text(localizedUiText("Buscar aplicaciones"), color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
                                 innerTextField()
                             }
                         }
@@ -3043,7 +3053,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                                 .testTag("drawer-search-clear")
                                 .clickable { q = "" },
                             contentAlignment = Alignment.Center
-                        ) { Text("×", color = Cream.copy(alpha = 0.78f), fontSize = 19.sp, lineHeight = 20.sp) }
+                        ) { Text(localizedUiText("×"), color = Cream.copy(alpha = 0.78f), fontSize = 19.sp, lineHeight = 20.sp) }
                     }
                 }
             }
@@ -3053,8 +3063,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("☷", color = Color(0xFFD6AE70), fontSize = 20.sp,
-                        modifier = Modifier.semantics { contentDescription = "Organizar aplicaciones" })
+                    Text(localizedUiText("☷"), color = Color(0xFFD6AE70), fontSize = 20.sp,
+                        modifier = Modifier.semantics { contentDescription = localizeUiText("Organizar aplicaciones", ctx) })
                 }
             }
         }
@@ -3121,7 +3131,7 @@ private fun OrganizeAppsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Organizar aplicaciones") },
+        title = { Text(localizedUiText("Organizar aplicaciones")) },
         text = {
             Column(
                 Modifier
@@ -3138,7 +3148,7 @@ private fun OrganizeAppsDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            app.label,
+                            localizedUiText(app.label),
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -3149,7 +3159,7 @@ private fun OrganizeAppsDialog(
                                 modifier = Modifier.testTag("organizer-category-${app.pkg}"),
                                 onClick = { expanded = true }
                             ) {
-                                Text(currentCategory, maxLines = 1)
+                                Text(localizedUiText(currentCategory), maxLines = 1)
                             }
 
                             DropdownMenu(
@@ -3159,7 +3169,7 @@ private fun OrganizeAppsDialog(
                                 categoryNames.forEach { name ->
                                     DropdownMenuItem(
                                         modifier = Modifier.testTag("organizer-category-option-$name"),
-                                        text = { Text(name) },
+                                        text = { Text(localizedUiText(name)) },
                                         onClick = {
                                             onCategoryChange(app.pkg, name)
                                             expanded = false
@@ -3174,7 +3184,7 @@ private fun OrganizeAppsDialog(
         },
         confirmButton = {
             TextButton(modifier = Modifier.testTag("organizer-finish"), onClick = onDismiss) {
-                Text("Listo")
+                Text(localizedUiText("Listo"))
             }
         }
     )

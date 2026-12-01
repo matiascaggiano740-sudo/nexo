@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nexo_lock_service_description">NEXO does not access screen content. The service only triggers Android screen locking when you use the double-tap gesture.</string>
+</resources>

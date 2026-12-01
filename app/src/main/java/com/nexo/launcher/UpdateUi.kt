@@ -66,6 +66,7 @@ internal fun NexoSettingsDialog(
     onIcons: () -> Unit,
     onBackup: () -> Unit,
     onUpdates: () -> Unit,
+    onLanguage: () -> Unit,
     previewApps: List<AppItem>,
     homeCellHeightDp: Float,
     iconScale: Float,
@@ -91,12 +92,12 @@ internal fun NexoSettingsDialog(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("NEXO", color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge)
-                        Text("Ajustes", color = Color(0xFFF3EEE4), fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(localizedUiText("NEXO"), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge)
+                        Text(localizedUiText("Ajustes"), color = Color(0xFFF3EEE4), fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     }
-                    TextButton(onClick = { close() }, modifier = Modifier.testTag("close-nexo-settings")) { Text("Listo") }
+                    TextButton(onClick = { close() }, modifier = Modifier.testTag("close-nexo-settings")) { Text(localizedUiText("Listo")) }
                 }
-                Text("Tu inicio, a tu manera.", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium,
+                Text(localizedUiText("Tu inicio, a tu manera."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
                     SettingsSection("APARIENCIA") {
@@ -117,7 +118,10 @@ internal fun NexoSettingsDialog(
                     SettingsSection("ACTUALIZACIONES") {
                         SettingsAction("↻", "Actualizaciones", "Consultá versión y novedades", "Buscar", "settings-updates") { close(onUpdates) }
                     }
-                    Text("Los permisos de Android se solicitan solo cuando activás una función que los necesita.",
+                    SettingsSection("IDIOMA") {
+                        SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language") { close(onLanguage) }
+                    }
+                    Text(localizedUiText("Los permisos de Android se solicitan solo cuando activás una función que los necesita."),
                         color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                 }
@@ -138,8 +142,8 @@ private fun HomeIconSizeSettings(
         Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Tamaño de iconos", color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall)
-        Text("Agrandá o achicá iconos y nombres juntos.", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
+        Text(localizedUiText("Tamaño de iconos"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall)
+        Text(localizedUiText("Agrandá o achicá iconos y nombres juntos."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
         Surface(
             Modifier.fillMaxWidth().testTag("home-icon-size-preview"),
             color = Color(0xFF171411),
@@ -163,7 +167,7 @@ private fun HomeIconSizeSettings(
                                 contentScale = ContentScale.Crop
                             )
                             Text(
-                                app.label, color = Color.White,
+                                localizedUiText(app.label), color = Color.White,
                                 fontSize = sizing.labelFontSizeSp.sp,
                                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -178,12 +182,12 @@ private fun HomeIconSizeSettings(
                     )
                 }
             } else {
-                Text("La vista previa aparece cuando hay aplicaciones disponibles.",
+                Text(localizedUiText("La vista previa aparece cuando hay aplicaciones disponibles."),
                     color = Color(0xFFBDB4A7), modifier = Modifier.padding(16.dp))
             }
         }
         Text(
-            "Vista previa en Inicio: ${sizing.iconSizeDp.toInt()} dp · texto ${sizing.labelFontSizeSp.toInt()} sp",
+            localizedUiText("Vista previa en Inicio: ${sizing.iconSizeDp.toInt()} dp · texto ${sizing.labelFontSizeSp.toInt()} sp"),
             color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("home-icon-size-value")
         )
@@ -194,8 +198,8 @@ private fun HomeIconSizeSettings(
             modifier = Modifier.fillMaxWidth().testTag("home-icon-size-slider")
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Más chicos", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
-            Text("Más grandes", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
+            Text(localizedUiText("Más chicos"), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
+            Text(localizedUiText("Más grandes"), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -203,7 +207,7 @@ private fun HomeIconSizeSettings(
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        Text(title, color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelMedium,
+        Text(localizedUiText(title), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(start = 4.dp))
         Surface(color = Color(0xFF25211C), shape = RoundedCornerShape(22.dp), tonalElevation = 0.dp) {
             Column { content() }
@@ -219,15 +223,15 @@ private fun SettingsAction(glyph: String, title: String, subtitle: String, actio
     ) {
         Surface(color = Color(0xFFD6AE70).copy(alpha = 0.13f), shape = RoundedCornerShape(14.dp), modifier = Modifier.size(42.dp)) {
             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Text(glyph, color = Color(0xFFD6AE70), fontSize = 22.sp)
+                Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 22.sp)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, maxLines = 2, softWrap = true)
-            Text(subtitle, color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall,
+            Text(localizedUiText(title), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, maxLines = 2, softWrap = true)
+            Text(localizedUiText(subtitle), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 3.dp), maxLines = 2, softWrap = true)
         }
-        Text(action, color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge,
+        Text(localizedUiText(action), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -253,14 +257,14 @@ internal fun NexoActionDialog(
             Column(Modifier.padding(22.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 Surface(color = Color(0xFFD6AE70).copy(alpha = 0.13f), shape = RoundedCornerShape(16.dp), modifier = Modifier.size(48.dp)) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(glyph, color = Color(0xFFD6AE70), fontSize = 24.sp)
+                        Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 24.sp)
                     }
                 }
-                Text(title, color = Color(0xFFF3EEE4), style = MaterialTheme.typography.headlineSmall)
-                Text(message, color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium)
+                Text(localizedUiText(title), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.headlineSmall)
+                Text(localizedUiText(message), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    TextButton(onClick = onDismiss) { Text(dismissLabel) }
-                    TextButton(onClick = onConfirm, modifier = Modifier.testTag("nexo-action-confirm")) { Text(confirmLabel) }
+                    TextButton(onClick = onDismiss) { Text(localizedUiText(dismissLabel)) }
+                    TextButton(onClick = onConfirm, modifier = Modifier.testTag("nexo-action-confirm")) { Text(localizedUiText(confirmLabel)) }
                 }
             }
         }
@@ -355,16 +359,16 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
         ?: (result as? UpdateCheckResult.Current)?.installedVersionCode
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Actualizaciones de NEXO") },
+        title = { Text(localizedUiText("Actualizaciones de NEXO")) },
         text = {
             Column {
-                installedCode?.let { Text("Versión instalada: $it", style = MaterialTheme.typography.bodySmall) }
+                installedCode?.let { Text(localizedUiText("Versión instalada: $it"), style = MaterialTheme.typography.bodySmall) }
                 update?.let {
-                    Text("Versión ${it.versionName} · código ${it.versionCode}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                    Text("Publicada: ${it.publishedAt}", style = MaterialTheme.typography.bodySmall)
-                    Text(it.changelog, modifier = Modifier.padding(top = 8.dp))
+                    Text(localizedUiText("Versión ${it.versionName} · código ${it.versionCode}"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                    Text(localizedUiText("Publicada: ${it.publishedAt}"), style = MaterialTheme.typography.bodySmall)
+                    Text(localizedUiText(it.changelog), modifier = Modifier.padding(top = 8.dp))
                 }
-                Text(error ?: message, modifier = Modifier.padding(top = 8.dp), color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                Text(localizedUiText(error ?: message), modifier = Modifier.padding(top = 8.dp), color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 if (busy && update != null) LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).testTag("update-download-progress"))
             }
         },
@@ -382,9 +386,9 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
                     } catch (t: Throwable) { error = t.message ?: "No se pudo preparar la actualización." }
                     finally { busy = false }
                 }
-            }) { Text(if (downloaded == null) "Actualizar ahora" else "Continuar instalación") }
-            else TextButton(enabled = !busy, onClick = ::checkForUpdates) { Text("Buscar actualizaciones") }
+            }) { Text(localizedUiText(if (downloaded == null) "Actualizar ahora" else "Continuar instalación")) }
+            else TextButton(enabled = !busy, onClick = ::checkForUpdates) { Text(localizedUiText("Buscar actualizaciones")) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cerrar") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(localizedUiText("Cerrar")) } }
     )
 }

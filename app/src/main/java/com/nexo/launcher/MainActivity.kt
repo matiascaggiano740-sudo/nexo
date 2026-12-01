@@ -115,6 +115,23 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    fun openAppLanguageSettings() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val languageSettings = Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS).apply {
+                data = android.net.Uri.fromParts("package", packageName, null)
+            }
+            runCatching { startActivity(languageSettings) }.onFailure {
+                Toast.makeText(this, localizedUiText("No se pudieron abrir los ajustes de idioma", this), Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(
+                this,
+                localizedUiText("En Android 12 o anteriores, cambiá el idioma desde los ajustes del sistema.", this),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     fun requestDefaultHomeRole() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             val roles = getSystemService(RoleManager::class.java)
@@ -129,14 +146,14 @@ class MainActivity : ComponentActivity() {
 
     private fun openHomeSettings() {
         runCatching { startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
-            .onFailure { Toast.makeText(this, "No se pudieron abrir las opciones de inicio de Android", Toast.LENGTH_LONG).show() }
+            .onFailure { Toast.makeText(this, localizedUiText("No se pudieron abrir las opciones de inicio de Android", this), Toast.LENGTH_LONG).show() }
     }
 
     fun launchWidgetPicker(page: Int, appCells: Int) {
         val usedWidgetCells = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
             .sumOf { id -> widgetRowsForHeight(widgetHeightDp(id), homeCellHeightDp.floatValue) * widgetColumnSpan(id) }
         if (usedWidgetCells + appCells + 4 > HomeGrid.CELL_COUNT) {
-            Toast.makeText(this, "Esta página ya no tiene cuatro celdas libres para un widget", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, localizedUiText("Esta página ya no tiene cuatro celdas libres para un widget", this), Toast.LENGTH_SHORT).show()
             return
         }
         pendingWidgetPage = page
@@ -153,7 +170,7 @@ class MainActivity : ComponentActivity() {
                 }
         )
         if (availableWidgetProviders.isEmpty()) {
-            Toast.makeText(this, "Android no informó widgets disponibles", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, localizedUiText("Android no informó widgets disponibles", this), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -178,7 +195,7 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivityForResult(bind, REQUEST_BIND) }.onFailure {
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            Toast.makeText(this, "Android no pudo abrir la autorización de este widget", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, localizedUiText("Android no pudo abrir la autorización de este widget", this), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -191,7 +208,7 @@ class MainActivity : ComponentActivity() {
             if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) widgetHost.deleteAppWidgetId(pendingWidgetId)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             if (requestCode == REQUEST_CONFIGURE && resultCode != Activity.RESULT_OK) {
-                Toast.makeText(this, "No se agregó el widget porque se canceló su configuración", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, localizedUiText("No se agregó el widget porque se canceló su configuración", this), Toast.LENGTH_SHORT).show()
             }
             return
         }
@@ -211,7 +228,7 @@ class MainActivity : ComponentActivity() {
         }.onFailure {
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            Toast.makeText(this, "No se pudo abrir la configuración. El widget no se agregó", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, localizedUiText("No se pudo abrir la configuración. El widget no se agregó", this), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -221,7 +238,7 @@ class MainActivity : ComponentActivity() {
         if (widgetInfo == null) {
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            Toast.makeText(this, "Android ya no encuentra ese widget; elegí otro", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, localizedUiText("Android ya no encuentra ese widget; elegí otro", this), Toast.LENGTH_LONG).show()
             return
         }
         hostedWidgetSpans[id] = defaultWidgetColumnSpan(widgetInfo)
@@ -229,7 +246,7 @@ class MainActivity : ComponentActivity() {
         val occupiedCells = candidateIds.sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
         if (occupiedCells + pendingWidgetAppCells > HomeGrid.CELL_COUNT) {
             hostedWidgetSpans.remove(id)
-            Toast.makeText(this, "El widget no entra en las celdas libres de esta página", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, localizedUiText("El widget no entra en las celdas libres de esta página", this), Toast.LENGTH_LONG).show()
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             return
@@ -246,7 +263,7 @@ class MainActivity : ComponentActivity() {
         val targetIds = hostedWidgetIds.filter { hostedWidgetPages[it] == targetPage && it != id } + id
         val occupiedCells = targetIds.sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
         if ((hostedWidgetPages[id] ?: 0) != targetPage && occupiedCells + appCells > HomeGrid.CELL_COUNT) {
-            Toast.makeText(this, "No hay espacio libre para ese widget en la página", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, localizedUiText("No hay espacio libre para ese widget en la página", this), Toast.LENGTH_SHORT).show()
             return
         }
         hostedWidgetPages[id] = targetPage
@@ -394,7 +411,7 @@ class MainActivity : ComponentActivity() {
             .sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
         if (pageCells + pageCellCount > HomeGrid.CELL_COUNT) {
             hostedWidgetSpans[id] = old
-            Toast.makeText(this, "No hay espacio para cambiar el ancho de este widget", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, localizedUiText("No hay espacio para cambiar el ancho de este widget", this), Toast.LENGTH_SHORT).show()
             return
         }
         persistWidgetState()
@@ -489,7 +506,7 @@ class MainActivity : ComponentActivity() {
             .sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
         if (pageCells + appCells > HomeGrid.CELL_COUNT) {
             hostedWidgetHeights[id] = oldHeight
-            Toast.makeText(this, "No hay espacio para cambiar la altura de este widget", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, localizedUiText("No hay espacio para cambiar la altura de este widget", this), Toast.LENGTH_SHORT).show()
             return
         }
         getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().putInt("height_$id", newHeight).apply()
