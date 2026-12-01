@@ -1,4 +1,4 @@
-name: NEXO 1.0.9 signed Release delivery (manual, no publication)
+name: NEXO 1.0.10 signed Release delivery (manual, no publication)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-verify-install:
-    name: Build one signed Release APK and verify 1009 to 1010 in emulator
+    name: Build one signed Release APK and verify 1010 to 1011 in emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -37,20 +37,20 @@ jobs:
           test "$GITHUB_REF_NAME" = 'zapia/launcher-refresh'
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$REQUESTED_SOURCE_COMMIT" = "$GITHUB_SHA"
-          grep -Fx 'VERSION_CODE=1010' version.properties
-          grep -Fx 'VERSION_NAME=1.0.9' version.properties
+          grep -Fx 'VERSION_CODE=1011' version.properties
+          grep -Fx 'VERSION_NAME=1.0.10' version.properties
           test ! -e .github/workflows/release.yml
           echo "SOURCE_COMMIT=$GITHUB_SHA"
-          echo 'PRODUCTION_VERSION=1.0.9/1010'
+          echo 'PRODUCTION_VERSION=1.0.10/1011'
           echo 'PUBLICATION=DISABLED; this workflow only uploads a private CI artifact.'
 
-      - name: Download exact approved 1.0.8/1009 reference
+      - name: Download exact approved 1.0.9/1010 reference
         uses: actions/download-artifact@v6
         with:
-          name: NEXO-1.0.8-1009-Release-cbd1903c72272f3944d7360c4069f2be405892a1
+          name: NEXO-1.0.9-1010-Release-a4db5ccea971530d797343fd67c647a277ce916d
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: 46393653285
+          run-id: 46533667594
           path: reference-input
 
       - name: Verify exact reference identity and signature
@@ -58,13 +58,13 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fx 'applicationId=com.nexo.launcher' reference-input/metadata.txt
-          grep -Fx 'versionCode=1009' reference-input/metadata.txt
-          grep -Fx 'versionName=1.0.8' reference-input/metadata.txt
-          grep -Fx 'apk_sha256=EAC49BDC0E2C226DB0649282E4FBE7629905BFB770E9D6724D2C4D35204A043D' reference-input/metadata.txt
+          grep -Fx 'versionCode=1010' reference-input/metadata.txt
+          grep -Fx 'versionName=1.0.9' reference-input/metadata.txt
+          grep -Fx 'apk_sha256=E73DA96A0645ABD580D7F6DE19CC2FFDB0263953CEBB782DC777C3F1D016747F' reference-input/metadata.txt
           grep -Fx 'signing_certificate_sha256=058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463' reference-input/metadata.txt
-          actual="$(sha256sum reference-input/NEXO-1.0.8-1009-release.apk | awk '{print toupper($1)}')"
-          test "$actual" = 'EAC49BDC0E2C226DB0649282E4FBE7629905BFB770E9D6724D2C4D35204A043D'
-          echo "REFERENCE_APK=$GITHUB_WORKSPACE/reference-input/NEXO-1.0.8-1009-release.apk" >> "$GITHUB_ENV"
+          actual="$(sha256sum reference-input/NEXO-1.0.9-1010-release.apk | awk '{print toupper($1)}')"
+          test "$actual" = 'E73DA96A0645ABD580D7F6DE19CC2FFDB0263953CEBB782DC777C3F1D016747F'
+          echo "REFERENCE_APK=$GITHUB_WORKSPACE/reference-input/NEXO-1.0.9-1010-release.apk" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
         with:
@@ -100,7 +100,7 @@ jobs:
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           test -x "$aapt" && test -x "$apksigner"
           "$aapt" dump badging "$apk" | sed -n '1p' | tee /tmp/nexo-release-badging.txt
-          grep -F "package: name='com.nexo.launcher' versionCode='1010' versionName='1.0.9'" /tmp/nexo-release-badging.txt
+          grep -F "package: name='com.nexo.launcher' versionCode='1011' versionName='1.0.10'" /tmp/nexo-release-badging.txt
           "$apksigner" verify --verbose "$apk"
           signer="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$signer" = '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
@@ -120,13 +120,13 @@ jobs:
             echo 'APK has no bundled native libraries; no ABI-specific native payload to restrict POCO compatibility.'
           fi
           mkdir -p release-delivery
-          cp "$apk" release-delivery/NEXO-1.0.9-1010-release.apk
-          sha256sum release-delivery/NEXO-1.0.9-1010-release.apk | awk '{print toupper($1)}' > release-delivery/SHA256.txt
+          cp "$apk" release-delivery/NEXO-1.0.10-1011-release.apk
+          sha256sum release-delivery/NEXO-1.0.10-1011-release.apk | awk '{print toupper($1)}' > release-delivery/SHA256.txt
           {
             echo "source_commit=$GITHUB_SHA"
             echo 'applicationId=com.nexo.launcher'
-            echo 'versionName=1.0.9'
-            echo 'versionCode=1010'
+            echo 'versionName=1.0.10'
+            echo 'versionCode=1011'
             echo "signing_certificate_sha256=$signer"
             echo "apk_sha256=$(cat release-delivery/SHA256.txt)"
             echo 'build_type=Release'
@@ -144,7 +144,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
 
-      - name: Install exact 1009 then update in place and launch 1010
+      - name: Install exact 1010 then update in place and launch 1011
         uses: reactivecircus/android-emulator-runner@v2
         env:
           CANDIDATE_APK: ${{ env.CANDIDATE_APK }}
@@ -166,7 +166,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo 'emulator_update=PASS; adb install -r 1.0.8/1009 -> 1.0.9/1010' >> release-delivery/metadata.txt
+          echo 'emulator_update=PASS; adb install -r 1.0.9/1010 -> 1.0.10/1011' >> release-delivery/metadata.txt
           echo 'emulator_startup=PASS; resumed activity and running process verified' >> release-delivery/metadata.txt
           echo 'data_safety=PASS; same uid and dataDir; no uninstall or pm clear' >> release-delivery/metadata.txt
           echo 'physical_POCO_test=not performed; no physical device was accessed' >> release-delivery/metadata.txt
@@ -174,7 +174,7 @@ jobs:
       - name: Upload the single verified Release APK and its report (no GitHub Release)
         uses: actions/upload-artifact@v6
         with:
-          name: NEXO-1.0.9-1010-Release-${{ github.sha }}
+          name: NEXO-1.0.10-1011-Release-${{ github.sha }}
           path: release-delivery/
           if-no-files-found: error
           retention-days: 30
