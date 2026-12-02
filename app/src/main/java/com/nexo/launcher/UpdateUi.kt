@@ -71,27 +71,33 @@ internal fun NexoSettingsDialog(
     onIcons: () -> Unit,
     onBackup: () -> Unit,
     onUpdates: () -> Unit,
-    onLanguage: () -> Unit,
     previewApps: List<AppItem>,
     homeCellHeightDp: Float,
     iconScale: Float,
     onIconScaleChange: (Float) -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
+    var languagePickerVisible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
     fun close(after: () -> Unit = onDismiss) {
         visible = false
         scope.launch { delay(180); after() }
     }
-    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    BackHandler(enabled = languagePickerVisible) { languagePickerVisible = false }
+    Dialog(
+        onDismissRequest = { if (languagePickerVisible) languagePickerVisible = false else close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         val contentAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "settings-fade")
         val contentOffset by animateFloatAsState(if (visible) 0f else 18f, tween(180), label = "settings-slide")
         Surface(
             Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha; translationY = contentOffset * density },
             color = Color(0xFF171411), contentColor = Color(0xFFF3EEE4)
         ) {
-            Column(
+            if (languagePickerVisible) {
+                NexoLanguagePanel(onDismiss = { languagePickerVisible = false })
+            } else Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(horizontal = 22.dp, vertical = 12.dp)
             ) {
@@ -124,7 +130,7 @@ internal fun NexoSettingsDialog(
                         SettingsAction("↻", "Actualizaciones", "Consultá versión y novedades", "Buscar", "settings-updates") { close(onUpdates) }
                     }
                     SettingsSection("IDIOMA") {
-                        SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language", onLanguage)
+                        SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language") { languagePickerVisible = true }
                     }
                     Text(localizedUiText("Los permisos de Android se solicitan solo cuando activás una función que los necesita."),
                         color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall,
@@ -136,8 +142,7 @@ internal fun NexoSettingsDialog(
 }
 
 @Composable
-internal fun NexoLanguageDialog(onDismiss: () -> Unit) {
-    BackHandler(enabled = true, onBack = onDismiss)
+private fun NexoLanguagePanel(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val selectedLanguage = if (Build.VERSION.SDK_INT >= 33) {
         context.getSystemService(LocaleManager::class.java).applicationLocales
@@ -163,8 +168,7 @@ internal fun NexoLanguageDialog(onDismiss: () -> Unit) {
             Toast.makeText(context, localizedUiText("No se pudo cambiar el idioma de NEXO", context), Toast.LENGTH_LONG).show()
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize().testTag("language-settings-screen"), color = Color(0xFF171411), contentColor = Color(0xFFF3EEE4)) {
+    Surface(Modifier.fillMaxSize().testTag("language-settings-screen"), color = Color(0xFF171411), contentColor = Color(0xFFF3EEE4)) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(horizontal = 22.dp, vertical = 12.dp)
@@ -224,7 +228,6 @@ internal fun NexoLanguageDialog(onDismiss: () -> Unit) {
                 )
             }
         }
-    }
 }
 
 @Composable

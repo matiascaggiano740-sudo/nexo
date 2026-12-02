@@ -242,7 +242,6 @@ fun Home() {
     var showBackupDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
@@ -290,7 +289,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             openFolder = null
             editingHome = false
             showSettingsDialog = false
-            showLanguageDialog = false
             showIconThemeDialog = false
             showUpdateDialog = false
             showBackupDialog = false
@@ -1150,7 +1148,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onIcons = { showSettingsDialog = false; showIconThemeDialog = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
-        onLanguage = { showLanguageDialog = true },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
@@ -1159,7 +1156,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_icon_scale", homeIconScale).apply()
         }
     )
-    if (showLanguageDialog) NexoLanguageDialog(onDismiss = { showLanguageDialog = false })
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
     if (showBackupDialog) AlertDialog(
         onDismissRequest = { showBackupDialog = false },
