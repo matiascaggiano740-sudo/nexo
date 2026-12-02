@@ -84,7 +84,9 @@ internal fun NexoSettingsDialog(
         visible = false
         scope.launch { delay(180); after() }
     }
-    BackHandler(enabled = languagePickerVisible) { languagePickerVisible = false }
+    BackHandler(enabled = true) {
+        if (languagePickerVisible) languagePickerVisible = false else close()
+    }
     Dialog(
         onDismissRequest = { if (languagePickerVisible) languagePickerVisible = false else close() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
