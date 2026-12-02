@@ -4,6 +4,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.app.LocaleManager
+import android.os.LocaleList
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selectable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -19,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -44,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,13 +126,144 @@ internal fun NexoSettingsDialog(
                         SettingsAction("↻", "Actualizaciones", "Consultá versión y novedades", "Buscar", "settings-updates") { close(onUpdates) }
                     }
                     SettingsSection("IDIOMA") {
-                        SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language") { close(onLanguage) }
+                        SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language", onLanguage)
                     }
                     Text(localizedUiText("Los permisos de Android se solicitan solo cuando activás una función que los necesita."),
                         color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun NexoLanguageDialog(onDismiss: () -> Unit) {
+    BackHandler(enabled = true, onBack = onDismiss)
+    val context = LocalContext.current
+    val selectedLanguage = if (Build.VERSION.SDK_INT >= 33) {
+        context.getSystemService(LocaleManager::class.java).applicationLocales
+            .toLanguageTags().substringBefore(',').substringBefore('-').takeIf(String::isNotBlank)
+    } else null
+    val choices = listOf(
+        "en" to ("English" to "EN"),
+        "es" to ("Español" to "ES"),
+        "fr" to ("Français" to "FR"),
+        "it" to ("Italiano" to "IT"),
+        "ko" to ("한국어" to "KO"),
+        "ja" to ("日本語" to "JA")
+    )
+    fun chooseLanguage(language: String?) {
+        if (Build.VERSION.SDK_INT < 33) {
+            Toast.makeText(context, localizedUiText("En Android 12 o anteriores, cambiá el idioma desde los ajustes del sistema.", context), Toast.LENGTH_LONG).show()
+            return
+        }
+        runCatching {
+            context.getSystemService(LocaleManager::class.java).applicationLocales =
+                if (language == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(language)
+        }.onFailure {
+            Toast.makeText(context, localizedUiText("No se pudo cambiar el idioma de NEXO", context), Toast.LENGTH_LONG).show()
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize().testTag("language-settings-screen"), color = Color(0xFF171411), contentColor = Color(0xFFF3EEE4)) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp).testTag("language-settings-back")
+                    ) {
+                        Text("←", color = Color(0xFFD6AE70), fontSize = 25.sp)
+                    }
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(localizedUiText("NEXO"), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge)
+                        Text(localizedUiText("Idioma de NEXO"), color = Color(0xFFF3EEE4), fontSize = 26.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    }
+                }
+                Text(
+                    localizedUiText("Personalizá el idioma de la experiencia NEXO."),
+                    color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 20.dp)
+                )
+                Text(localizedUiText("IDIOMA"), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                    LanguageChoiceRow(
+                        title = localizedUiText("Predeterminado del sistema"),
+                        subtitle = localizedUiText("Usar el idioma del teléfono"),
+                        code = "OS",
+                        selected = selectedLanguage == null,
+                        tag = "language-option-system",
+                        onClick = { chooseLanguage(null) }
+                    )
+                    HorizontalDivider(color = Color(0xFF3B342B), modifier = Modifier.padding(vertical = 12.dp))
+                    choices.forEach { (tag, label) ->
+                        LanguageChoiceRow(
+                            title = label.first,
+                            subtitle = when (tag) {
+                                "en" -> "United States"
+                                "es" -> "Argentina"
+                                "fr" -> "France"
+                                "it" -> "Italia"
+                                "ko" -> "Korean"
+                                else -> "Japanese"
+                            },
+                            code = label.second,
+                            selected = selectedLanguage == tag,
+                            tag = "language-option-$tag",
+                            onClick = { chooseLanguage(tag) }
+                        )
+                    }
+                }
+                Text(
+                    localizedUiText("El cambio se aplica a NEXO; no modifica el idioma del teléfono."),
+                    color = Color(0xFF8E8578), style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp, bottom = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageChoiceRow(
+    title: String,
+    subtitle: String,
+    code: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(tag)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) Color(0xFF332B20) else Color(0xFF211D18),
+        border = BorderStroke(1.dp, if (selected) Color(0xFFD6AE70) else Color(0xFF39332B))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = if (selected) Color(0xFFD6AE70) else Color(0xFF302A22)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(code, color = if (selected) Color(0xFF211B13) else Color(0xFFD6AE70),
+                        style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(title, color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
+            }
+            if (selected) Text("✓", color = Color(0xFFD6AE70), fontSize = 20.sp, modifier = Modifier.padding(start = 10.dp))
         }
     }
 }

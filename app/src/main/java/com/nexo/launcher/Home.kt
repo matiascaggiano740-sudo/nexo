@@ -242,6 +242,7 @@ fun Home() {
     var showBackupDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
@@ -254,9 +255,6 @@ fun Home() {
     }
     var drawer by remember { mutableStateOf(false) }
     val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
-    LaunchedEffect(homeIntentGeneration) {
-        if (homeIntentGeneration > 0) drawer = false
-    }
                 var editingHome by remember { mutableStateOf(false) }
 var lastPackageRefresh by remember { mutableStateOf(0) }
     var openFolder by remember { mutableStateOf<String?>(null) }
@@ -286,6 +284,21 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var photoTick by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     var wallpaperDim by remember { mutableFloatStateOf(ctx.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
+    LaunchedEffect(homeIntentGeneration) {
+        if (homeIntentGeneration > 0) {
+            drawer = false
+            openFolder = null
+            editingHome = false
+            showSettingsDialog = false
+            showLanguageDialog = false
+            showIconThemeDialog = false
+            showUpdateDialog = false
+            showBackupDialog = false
+            showNewFolder = false
+            showPageManager = false
+            editCard = false
+        }
+    }
 
     fun widgetPlacementsForPage(page: Int, cellHeightDp: Float = launcherActivity?.homeCellHeightDp?.floatValue ?: 72f): List<HomeWidgetPlacement> {
         val activity = launcherActivity ?: return emptyList()
@@ -1137,7 +1150,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onIcons = { showSettingsDialog = false; showIconThemeDialog = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
-        onLanguage = { launcherActivity?.openAppLanguageSettings() },
+        onLanguage = { showLanguageDialog = true },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
@@ -1146,6 +1159,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_icon_scale", homeIconScale).apply()
         }
     )
+    if (showLanguageDialog) NexoLanguageDialog(onDismiss = { showLanguageDialog = false })
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
     if (showBackupDialog) AlertDialog(
         onDismissRequest = { showBackupDialog = false },

@@ -2051,6 +2051,48 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun languageSettingsBackReturnsToLauncherSettingsThenHome() {
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-language").performClick()
+        composeRule.onNodeWithTag("language-settings-screen").assertExists()
+        composeRule.onNodeWithTag("language-option-system").assertExists()
+        composeRule.onNodeWithTag("language-option-en").assertExists()
+        composeRule.onNodeWithTag("language-option-es").assertExists()
+        composeRule.onNodeWithTag("language-option-fr").assertExists()
+        composeRule.onNodeWithTag("language-option-it").assertExists()
+        composeRule.onNodeWithTag("language-option-ko").assertExists()
+        composeRule.onNodeWithTag("language-option-ja").assertExists()
+
+        composeRule.onNodeWithTag("language-settings-back").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("language-settings-screen").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("settings-default-home").assertExists()
+
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("settings-default-home").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("open-nexo-settings").assertExists()
+    }
+
+    @Test
+    fun homeIntentFromLanguageSettingsReturnsToLauncherHome() {
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-language").performClick()
+        composeRule.onNodeWithTag("language-settings-screen").assertExists()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.handleHomeIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("language-settings-screen").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("settings-default-home").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("open-nexo-settings").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
+    }
+
+    @Test
     fun updateCheckerIsReachableFromNexoSettings() {
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitForIdle()
