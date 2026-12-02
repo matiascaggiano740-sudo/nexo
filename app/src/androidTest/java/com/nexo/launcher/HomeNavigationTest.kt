@@ -2053,6 +2053,7 @@ class HomeNavigationTest {
     @Test
     fun languageSettingsBackReturnsToLauncherSettingsThenHome() {
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-language"))
         composeRule.onNodeWithTag("settings-language").performClick()
         composeRule.onNodeWithTag("language-settings-screen").assertExists()
         composeRule.onNodeWithTag("language-option-system").assertExists()
@@ -2079,6 +2080,7 @@ class HomeNavigationTest {
     @Test
     fun homeIntentFromLanguageSettingsReturnsToLauncherHome() {
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-language"))
         composeRule.onNodeWithTag("settings-language").performClick()
         composeRule.onNodeWithTag("language-settings-screen").assertExists()
         composeRule.activityRule.scenario.onActivity { activity ->

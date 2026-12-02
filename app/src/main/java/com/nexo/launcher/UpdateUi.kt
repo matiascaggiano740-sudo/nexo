@@ -110,7 +110,7 @@ internal fun NexoSettingsDialog(
                 }
                 Text(localizedUiText("Tu inicio, a tu manera."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).testTag("settings-content"), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
                     SettingsSection("APARIENCIA") {
                         SettingsAction("◉", "Estilo de iconos", "Elegí el aspecto de tus apps", "Cambiar", "settings-icons") { close(onIcons) }
                         HomeIconSizeSettings(
