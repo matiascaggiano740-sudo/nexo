@@ -9,9 +9,7 @@ import android.os.LocaleList
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.selectable
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
@@ -240,7 +238,7 @@ private fun LanguageChoiceRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(tag)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = if (selected) Color(0xFF332B20) else Color(0xFF211D18),
         border = BorderStroke(1.dp, if (selected) Color(0xFFD6AE70) else Color(0xFF39332B))
