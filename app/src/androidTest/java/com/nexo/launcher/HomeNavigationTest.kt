@@ -376,6 +376,9 @@ class HomeNavigationTest {
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+            composeRule.onNodeWithTag("app-drawer-list").performScrollToNode(
+                hasTestTag("drawer-recent-app-${manualTarget.pkg}")
+            )
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.onNodeWithTag("drawer-recent-app-${manualTarget.pkg}").assertExists()
 
