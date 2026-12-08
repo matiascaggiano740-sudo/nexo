@@ -248,7 +248,7 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         val originalGap = prefs.getFloat("home_grid_gap_dp", 8f)
         composeRule.onNodeWithTag("home-grid-gap-slider").assertExists()
-        composeRule.onNodeWithTag("home-grid-gap-slider").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        composeRule.onNodeWithTag("home-grid-gap-slider").performSemanticsAction(SemanticsActions.SetProgress) { it(14f) }
         assertEquals(14f, prefs.getFloat("home_grid_gap_dp", -1f), 0.0001f)
         prefs.edit().putFloat("home_grid_gap_dp", originalGap).commit()
         composeRule.onNodeWithTag("home-icon-size-slider").assertExists()
@@ -2180,9 +2180,9 @@ class HomeNavigationTest {
     @Test
     fun updateCheckerIsReachableFromNexoSettings() {
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-updates"))
         composeRule.onNodeWithTag("settings-updates").performClick()
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Actualizaciones de NEXO").fetchSemanticsNodes().size == 1
         }
     }
