@@ -242,6 +242,9 @@ fun Home() {
     var showBackupDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showGestureDialog by remember { mutableStateOf(false) }
+    var swipeUpAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_up_action", "drawer") ?: "drawer") }
+    var swipeDownAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_down_action", "none") ?: "none") }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
@@ -251,6 +254,9 @@ fun Home() {
     var homeIconScale by remember {
         mutableFloatStateOf(ctx.getSharedPreferences("nexo_home", 0)
             .getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE).coerceIn(0f, 1f))
+    }
+    var homeGridGapDp by remember {
+        mutableFloatStateOf(ctx.getSharedPreferences("nexo_home", 0).getFloat("home_grid_gap_dp", 8f).coerceIn(4f, 14f))
     }
     var drawer by remember { mutableStateOf(false) }
     val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
@@ -289,6 +295,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             openFolder = null
             editingHome = false
             showSettingsDialog = false
+            showGestureDialog = false
             showIconThemeDialog = false
             showUpdateDialog = false
             showBackupDialog = false
@@ -658,7 +665,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     )
                 }
             }
-            .pointerInput(drawer, editingHome) {
+            .pointerInput(drawer, editingHome, swipeUpAction, swipeDownAction) {
                 if (!drawer && !editingHome) {
                     var verticalDistance = 0f
                     detectVerticalDragGestures(
@@ -667,7 +674,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             change.consume()
                         },
                         onDragEnd = {
-                            if (verticalDistance < -viewConfiguration.touchSlop * 2f) drawer = true
+                            when {
+                                verticalDistance < -viewConfiguration.touchSlop * 2f && swipeUpAction == "drawer" -> drawer = true
+                                verticalDistance > viewConfiguration.touchSlop * 2f && swipeDownAction == "settings" -> showSettingsDialog = true
+                            }
                             verticalDistance = 0f
                         },
                         onDragCancel = { verticalDistance = 0f }
@@ -702,7 +712,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val gridGap = 8.dp
+                val gridGap = homeGridGapDp.dp
                 val cellWidth = ((maxWidth - gridGap * 3) / 4).coerceAtLeast(1.dp)
                 val cellHeight = homeGridCellHeightDp(maxHeight.value, quoteRows > 0, gridGap.value).dp
                 val cellHeightPx = with(LocalDensity.current) { cellHeight.toPx() }
@@ -1148,19 +1158,58 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onIcons = { showSettingsDialog = false; showIconThemeDialog = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
+        onGestures = { showSettingsDialog = false; showGestureDialog = true },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
+        gridGapDp = homeGridGapDp,
+        onGridGapChange = { gap ->
+            homeGridGapDp = gap.coerceIn(4f, 14f)
+            ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_grid_gap_dp", homeGridGapDp).apply()
+        },
         onIconScaleChange = { scale ->
             homeIconScale = scale.coerceIn(0f, 1f)
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_icon_scale", homeIconScale).apply()
         }
     )
+    if (showGestureDialog) AlertDialog(
+        onDismissRequest = { showGestureDialog = false },
+        title = { Text(localizedUiText("Gestos de Inicio")) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(localizedUiText("Deslizá hacia arriba"), style = MaterialTheme.typography.titleSmall)
+            listOf("drawer" to "Abrir cajón", "none" to "No hacer nada").forEach { (value, label) ->
+                Row(Modifier.fillMaxWidth().testTag("gesture-up-$value").clickable {
+                    swipeUpAction = value
+                    ctx.getSharedPreferences("nexo_home", 0).edit().putString("swipe_up_action", value).apply()
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = swipeUpAction == value, onClick = {
+                        swipeUpAction = value
+                        ctx.getSharedPreferences("nexo_home", 0).edit().putString("swipe_up_action", value).apply()
+                    })
+                    Text(localizedUiText(label))
+                }
+            }
+            Text(localizedUiText("Deslizá hacia abajo"), style = MaterialTheme.typography.titleSmall)
+            listOf("settings" to "Abrir ajustes", "none" to "No hacer nada").forEach { (value, label) ->
+                Row(Modifier.fillMaxWidth().testTag("gesture-down-$value").clickable {
+                    swipeDownAction = value
+                    ctx.getSharedPreferences("nexo_home", 0).edit().putString("swipe_down_action", value).apply()
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = swipeDownAction == value, onClick = {
+                        swipeDownAction = value
+                        ctx.getSharedPreferences("nexo_home", 0).edit().putString("swipe_down_action", value).apply()
+                    })
+                    Text(localizedUiText(label))
+                }
+            }
+        } },
+        confirmButton = { TextButton(onClick = { showGestureDialog = false }) { Text(localizedUiText("Listo")) } }
+    )
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
     if (showBackupDialog) AlertDialog(
         onDismissRequest = { showBackupDialog = false },
         title = { Text(localizedUiText("Respaldo de NEXO")) },
-        text = { Text(localizedUiText("Exporta o restaura páginas, posiciones, carpetas, dock, ciudad, frase, imagen de la tarjeta y categorías manuales. La restauración reemplaza esos datos. Los widgets solo se reasignan si ya existen en este teléfono; los demás habrá que agregarlos y configurarlos. El fondo del sistema no se incluye.")) },
+        text = { Text(localizedUiText("Incluye páginas, posiciones, carpetas, dock, ciudad, frase, imagen, categorías, apps ocultas, separación y gestos. Restaurar reemplaza esos ajustes y la distribución del inicio. Los widgets solo se reasignan si ya existen en este teléfono; los demás hay que agregarlos y configurarlos. El fondo del sistema no se incluye.")) },
         confirmButton = { TextButton(onClick = {
             showBackupDialog = false
             exportBackup.launch("NEXO-respaldo.json")
@@ -1177,7 +1226,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         AlertDialog(
             onDismissRequest = { pendingImportText = null },
             title = { Text(localizedUiText("¿Restaurar este respaldo?")) },
-            text = { Text(localizedUiText("Se reemplazarán la distribución del inicio, las carpetas, el dock, la ciudad, la frase, la imagen de tarjeta, las categorías manuales y el conjunto de widgets actuales. Los widgets que no formen parte del respaldo se quitarán. Los que no estén disponibles en este teléfono tendrás que agregarlos y configurarlos de nuevo.")) },
+            text = { Text(localizedUiText("Se reemplazarán la distribución del inicio, las carpetas, el dock, la ciudad, la frase, la imagen, las categorías, las apps ocultas, la separación, los gestos y el conjunto de widgets actuales. Los widgets que no estén en el respaldo se quitarán. Los que no estén disponibles en este teléfono habrá que agregarlos y configurarlos de nuevo.")) },
             confirmButton = { TextButton(onClick = {
                 runCatching {
                     val saved = LauncherBackup.restore(ctx, LauncherBackup.parse(backupText))
@@ -1194,6 +1243,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                     userFolders = saved.folders
                     homeIconScale = saved.homeIconScale
+                    homeGridGapDp = ctx.getSharedPreferences("nexo_home", 0).getFloat("home_grid_gap_dp", 8f).coerceIn(4f, 14f)
+                    swipeUpAction = ctx.getSharedPreferences("nexo_home", 0).getString("swipe_up_action", "drawer") ?: "drawer"
+                    swipeDownAction = ctx.getSharedPreferences("nexo_home", 0).getString("swipe_down_action", "none") ?: "none"
                     city = saved.city
                     quote = saved.quote
                     photoTick++
@@ -2869,6 +2921,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
     val drawerListState = rememberLazyListState()
     var showOrganizer by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    var hiddenPackages by remember(ctx) { mutableStateOf(readHiddenAppPackages(ctx)) }
     val configuration = LocalConfiguration.current
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var recentPackages by remember(ctx) {
@@ -2895,18 +2948,19 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
     val imeVisible = WindowInsets.isImeVisible
     LaunchedEffect(q) { drawerListState.scrollToItem(0) }
 
-    val appByPackage = remember(apps) { apps.associateBy { it.pkg } }
-    val orderedApps = remember(apps, q, recentPackages) {
+    val visibleApps = remember(apps, hiddenPackages) { apps.filterNot { it.pkg in hiddenPackages } }
+    val appByPackage = remember(visibleApps) { visibleApps.associateBy { it.pkg } }
+    val orderedApps = remember(visibleApps, q, recentPackages) {
         rankDrawerAppEntries(
-            apps.map { DrawerAppEntry(it.pkg, it.label) },
+            visibleApps.map { DrawerAppEntry(it.pkg, it.label) },
             q,
             recentPackages
         ).mapNotNull { appByPackage[it.packageName] }
     }
-    val categoryGroups = remember(apps, playCategories, manualCategories) {
-        buildDrawerCategories(apps, playCategories, manualCategories)
+    val categoryGroups = remember(visibleApps, playCategories, manualCategories) {
+        buildDrawerCategories(visibleApps, playCategories, manualCategories)
     }
-    val recentApps = remember(apps, recentPackages) {
+    val recentApps = remember(visibleApps, recentPackages) {
         recentPackages.mapNotNull(appByPackage::get)
     }
     val recentLimit = if (configuration.screenHeightDp < 720) 4 else 6
@@ -3086,6 +3140,12 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         .apply()
                     manualCategories = manualCategories + (pkg to name)
                 },
+                hiddenPackages = hiddenPackages,
+                onHiddenChange = { pkg, hide ->
+                    val next = if (hide) hiddenPackages + pkg else hiddenPackages - pkg
+                    if (writeHiddenAppPackages(ctx, next)) hiddenPackages = next
+                    else Toast.makeText(ctx, localizedUiText("No se pudo guardar la visibilidad de la aplicación", ctx), Toast.LENGTH_SHORT).show()
+                },
                 onDismiss = { showOrganizer = false }
             )
         }
@@ -3126,6 +3186,8 @@ private fun OrganizeAppsDialog(
     playCategories: Map<String, String>,
     manualCategories: Map<String, String>,
     onCategoryChange: (String, String) -> Unit,
+    hiddenPackages: Set<String>,
+    onHiddenChange: (String, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val categoryNames = listOf(
@@ -3182,6 +3244,12 @@ private fun OrganizeAppsDialog(
                                     )
                                 }
                             }
+                        }
+                        TextButton(
+                            modifier = Modifier.testTag("organizer-visibility-${app.pkg}"),
+                            onClick = { onHiddenChange(app.pkg, app.pkg !in hiddenPackages) }
+                        ) {
+                            Text(localizedUiText(if (app.pkg in hiddenPackages) "Mostrar" else "Ocultar"), maxLines = 1)
                         }
                     }
                 }

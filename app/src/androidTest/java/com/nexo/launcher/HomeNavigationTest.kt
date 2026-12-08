@@ -132,22 +132,48 @@ class HomeNavigationTest {
                 .putString("pages", "${List(8) { "-" }.joinToString("|")}|folder:BackedUp")
                 .putString("packages", "${List(8) { "-" }.joinToString("|")}|folder:BackedUp")
                 .putString("user_folders", "[{\"name\":\"BackedUp\",\"packages\":[\"com.example.saved\"]}]")
-                .putString("dock_packages", "one|two|three|four").commit()
+                .putString("dock_packages", "one|two|three|four")
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, setOf("com.example.secret"))
+                .putFloat("home_grid_gap_dp", 12f)
+                .putString("swipe_up_action", "none")
+                .putString("swipe_down_action", "settings").commit()
             val backup = LauncherBackup.export(composeRule.activity, composeRule.activity)
             val backupRoot = LauncherBackup.parse(backup)
             assertEquals("Backup stays at its existing format version", 1, backupRoot.getInt("version"))
             assertEquals("Exported backup contains the selected home icon scale", 0.37, backupRoot.getJSONObject("settings").getDouble("homeIconScale"), 0.0001)
+            val backupSettings = backupRoot.getJSONObject("settings")
+            assertEquals(setOf("com.example.secret"), (0 until backupSettings.getJSONArray("hiddenApps").length()).map { backupSettings.getJSONArray("hiddenApps").getString(it) }.toSet())
+            assertEquals(12.0, backupSettings.getDouble("homeGridGapDp"), 0.0001)
+            assertEquals("none", backupSettings.getString("swipeUpAction"))
+            assertEquals("settings", backupSettings.getString("swipeDownAction"))
 
-            home.edit().putFloat("home_icon_scale", 0.91f).commit()
+            home.edit().putFloat("home_icon_scale", 0.91f)
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, setOf("com.example.other"))
+                .putFloat("home_grid_gap_dp", 5f).commit()
             val restored = LauncherBackup.restore(composeRule.activity, backupRoot)
             assertEquals("Restore result exposes the scale for immediate Compose refresh", 0.37f, restored.homeIconScale, 0.0001f)
             assertEquals("Scale is persisted with restored Home settings", 0.37f, home.getFloat("home_icon_scale", -1f), 0.0001f)
+            assertEquals(setOf("com.example.secret"), home.getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet()))
+            assertEquals(12f, home.getFloat("home_grid_gap_dp", -1f), 0.0001f)
+            assertEquals("none", home.getString("swipe_up_action", null))
+            assertEquals("settings", home.getString("swipe_down_action", null))
             assertTrue("Folder shortcut position is restored", home.getString("pages", "").orEmpty().contains("folder:BackedUp"))
             assertTrue("Folder member metadata is restored", home.getString("user_folders", "").orEmpty().contains("com.example.saved"))
 
-            val legacy = LauncherBackup.parse(backup).apply { getJSONObject("settings").remove("homeIconScale") }
-            home.edit().putFloat("home_icon_scale", 0.62f).commit()
+            val legacy = LauncherBackup.parse(backup).apply {
+                getJSONObject("settings").remove("homeIconScale")
+                getJSONObject("settings").remove("hiddenApps")
+                getJSONObject("settings").remove("homeGridGapDp")
+                getJSONObject("settings").remove("swipeUpAction")
+                getJSONObject("settings").remove("swipeDownAction")
+            }
+            home.edit().putFloat("home_icon_scale", 0.62f).putFloat("home_grid_gap_dp", 6f)
+                .putString("swipe_up_action", "drawer").putString("swipe_down_action", "none")
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, setOf("com.example.keep-hidden")).commit()
             val legacyRestored = LauncherBackup.restore(composeRule.activity, legacy)
+            assertEquals(6f, home.getFloat("home_grid_gap_dp", -1f), 0.0001f)
+            assertEquals("none", home.getString("swipe_down_action", null))
+            assertEquals(setOf("com.example.keep-hidden"), home.getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet()))
             assertEquals("Older version-1 backups without icon scale preserve the current scale", 0.62f,
                 legacyRestored.homeIconScale, 0.0001f)
             assertEquals(0.62f, home.getFloat("home_icon_scale", -1f), 0.0001f)
@@ -161,11 +187,70 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun drawerOrganizerCanHideAndRestoreAnAppWithoutUninstallingIt() {
+        val context = composeRule.activity
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val hiddenBefore = readHiddenAppPackages(context)
+        val candidate = requireNotNull(loadApps(context).firstOrNull { it.pkg !in hiddenBefore })
+        try {
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("organizer-app-${candidate.pkg}").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${candidate.pkg}"))
+            composeRule.onNodeWithTag("organizer-visibility-${candidate.pkg}").performClick()
+            assertTrue(candidate.pkg in readHiddenAppPackages(context))
+            composeRule.onNodeWithTag("organizer-finish").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(candidate.label)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-empty-search").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("drawer-app-${candidate.pkg}").assertCountEquals(0)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("organizer-app-${candidate.pkg}").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${candidate.pkg}"))
+            composeRule.onNodeWithTag("organizer-visibility-${candidate.pkg}").performClick()
+            assertTrue(candidate.pkg !in readHiddenAppPackages(context))
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun swipeGesturePreferencesChooseSupportedHomeActions() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        try {
+            prefs.edit().putString("swipe_up_action", "none").commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-gestures"))
+            composeRule.onNodeWithTag("settings-gestures").performClick()
+            composeRule.onNodeWithTag("gesture-up-drawer").performClick()
+            assertEquals("drawer", prefs.getString("swipe_up_action", null))
+            composeRule.onNodeWithText("Listo").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun iconSizeSettingsPreviewAndPersistTheSelectedScale() {
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val original = prefs.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE)
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitForIdle()
+        val originalGap = prefs.getFloat("home_grid_gap_dp", 8f)
+        composeRule.onNodeWithTag("home-grid-gap-slider").assertExists()
+        composeRule.onNodeWithTag("home-grid-gap-slider").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        assertEquals(14f, prefs.getFloat("home_grid_gap_dp", -1f), 0.0001f)
+        prefs.edit().putFloat("home_grid_gap_dp", originalGap).commit()
         composeRule.onNodeWithTag("home-icon-size-slider").assertExists()
         composeRule.onNodeWithTag("home-icon-size-preview").assertExists()
         // MainActivity loads installed app icons asynchronously; wait for the preview content

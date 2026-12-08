@@ -4,9 +4,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import java.util.Locale
+import java.text.Normalizer
 
 internal const val RECENT_APPS_PREFERENCE = "recent_app_packages"
 internal const val MAX_RECENT_APP_PACKAGES = 12
+internal const val HIDDEN_APP_PACKAGES_PREFERENCE = "hidden_app_packages"
+
+internal fun normalizedDrawerSearchText(text: String): String = Normalizer.normalize(
+    text.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD
+).replace(Regex("\\p{M}+"), "")
+
+internal fun readHiddenAppPackages(context: Context): Set<String> = context
+    .getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
+    .getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet())
+    .orEmpty().toSet()
+
+internal fun writeHiddenAppPackages(context: Context, packages: Set<String>): Boolean = context
+    .getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
+    .edit().putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, packages.toSet()).commit()
 
 internal data class DrawerAppEntry(val packageName: String, val label: String)
 
@@ -48,20 +63,20 @@ internal fun rankDrawerAppEntries(
     query: String,
     recentPackages: List<String> = emptyList()
 ): List<DrawerAppEntry> {
-    val normalizedQuery = query.trim().lowercase(Locale.ROOT)
+    val normalizedQuery = normalizedDrawerSearchText(query)
     val recentOrder = recentPackages.withIndex().associate { it.value to it.index }
     if (normalizedQuery.isEmpty()) {
         return entries.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }
     return entries.asSequence()
         .filter { entry ->
-            entry.label.lowercase(Locale.ROOT).contains(normalizedQuery) ||
-                entry.packageName.lowercase(Locale.ROOT).contains(normalizedQuery)
+            normalizedDrawerSearchText(entry.label).contains(normalizedQuery) ||
+                normalizedDrawerSearchText(entry.packageName).contains(normalizedQuery)
         }
         .sortedWith(
             compareBy<DrawerAppEntry> { entry ->
-                val label = entry.label.lowercase(Locale.ROOT)
-                val packageName = entry.packageName.lowercase(Locale.ROOT)
+                val label = normalizedDrawerSearchText(entry.label)
+                val packageName = normalizedDrawerSearchText(entry.packageName)
                 when {
                     label == normalizedQuery -> 0
                     label.startsWith(normalizedQuery) -> 1

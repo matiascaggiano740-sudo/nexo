@@ -261,6 +261,14 @@ class HomeGridTest {
     }
 
     @Test
+    fun drawerSearchIgnoresAccentsWithoutDroppingMatches() {
+        val apps = listOf(DrawerAppEntry("pkg.camera", "Cámara"), DrawerAppEntry("pkg.calculator", "Calculadora"))
+        assertEquals(listOf("Cámara"), rankDrawerAppEntries(apps, "camara").map { it.label })
+        assertEquals(listOf("Cámara"), rankDrawerAppEntries(apps, "CÁMARA").map { it.label })
+        assertEquals("Camara", normalizedDrawerSearchText("  CÁMARA  "))
+    }
+
+    @Test
     fun unfilteredDrawerCatalogIsAlphabeticalAndIncludesEveryInstalledEntry() {
         val entries = listOf(DrawerAppEntry("pkg.z", "Zoom"), DrawerAppEntry("pkg.a", "alpha"), DrawerAppEntry("pkg.m", "Maps"))
         assertEquals(listOf("alpha", "Maps", "Zoom"), rankDrawerAppEntries(entries, "").map { it.label })

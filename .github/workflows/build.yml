@@ -16,6 +16,12 @@ on:
       - app/src/main/java/com/nexo/launcher/Home.kt
       - app/src/main/java/com/nexo/launcher/HomeGrid.kt
       - app/src/main/java/com/nexo/launcher/DrawerRecents.kt
+      - app/src/main/java/com/nexo/launcher/UpdateUi.kt
+      - app/src/main/java/com/nexo/launcher/LauncherBackup.kt
+      - app/src/main/java/com/nexo/launcher/LocalizationSettings.kt
+      - app/src/main/java/com/nexo/launcher/Localization.kt
+      - .github/workflows/release-delivery.yml
+      - scripts/release-upgrade-smoke-1012-1013.sh
       - app/src/test/java/com/nexo/launcher/HomeGridTest.kt
       - app/src/main/java/com/nexo/launcher/MainActivity.kt
       - app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt

@@ -71,9 +71,12 @@ internal fun NexoSettingsDialog(
     onIcons: () -> Unit,
     onBackup: () -> Unit,
     onUpdates: () -> Unit,
+    onGestures: () -> Unit,
     previewApps: List<AppItem>,
     homeCellHeightDp: Float,
     iconScale: Float,
+    gridGapDp: Float,
+    onGridGapChange: (Float) -> Unit,
     onIconScaleChange: (Float) -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
@@ -121,9 +124,12 @@ internal fun NexoSettingsDialog(
                             iconScale = iconScale,
                             onIconScaleChange = onIconScaleChange
                         )
+                        HomeGridSpacingSettings(gridGapDp, onGridGapChange)
+                        Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                     }
                     SettingsSection("LAUNCHER") {
                         SettingsAction("⌂", "Launcher predeterminado", "Elegí qué inicio abre Android", "Abrir", "settings-default-home") { close(onDefaultHome) }
+                        SettingsAction("↕", "Gestos de Inicio", "Configurá los deslizamientos verticales", "Cambiar", "settings-gestures") { close(onGestures) }
                     }
                     SettingsSection("RESPALDO") {
                         SettingsAction("▤", "Copia de seguridad", "Guardá o restaurá tu inicio", "Abrir", "settings-backup") { close(onBackup) }
@@ -268,6 +274,17 @@ private fun LanguageChoiceRow(
             }
             if (selected) Text("✓", color = Color(0xFFD6AE70), fontSize = 20.sp, modifier = Modifier.padding(start = 10.dp))
         }
+    }
+}
+
+@Composable
+private fun HomeGridSpacingSettings(gapDp: Float, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+        Text(localizedUiText("Separación de la cuadrícula"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall)
+        Text(localizedUiText("Ajustá el espacio entre apps y widgets."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
+        Slider(value = gapDp, onValueChange = onChange, valueRange = 4f..14f, steps = 4,
+            modifier = Modifier.fillMaxWidth().testTag("home-grid-gap-slider"))
+        Text(localizedUiText("Separación actual: ${gapDp.toInt()} dp"), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
     }
 }
 

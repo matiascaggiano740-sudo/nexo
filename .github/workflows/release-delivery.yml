@@ -1,4 +1,4 @@
-name: NEXO 1.0.11 signed APK artifact (manual, no publication)
+name: NEXO 1.0.12 signed APK artifact (manual, no publication)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-verify-install:
-    name: Build Release, verify identity and update 1011 to 1012 in emulator
+    name: Build Release, verify identity and update 1012 to 1013 in emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -37,10 +37,10 @@ jobs:
           test "$GITHUB_REF_NAME" = 'zapia/launcher-refresh'
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$REQUESTED_SOURCE_COMMIT" = "$GITHUB_SHA"
-          grep -Fx 'VERSION_CODE=1012' version.properties
-          grep -Fx 'VERSION_NAME=1.0.11' version.properties
+          grep -Fx 'VERSION_CODE=1013' version.properties
+          grep -Fx 'VERSION_NAME=1.0.12' version.properties
           echo "SOURCE_COMMIT=$GITHUB_SHA"
-          echo 'APK_IDENTITY=com.nexo.launcher 1.0.11/1012'
+          echo 'APK_IDENTITY=com.nexo.launcher 1.0.12/1013'
           echo 'PUBLICATION=not performed; this workflow uploads only a GitHub Actions artifact.'
 
       - uses: actions/setup-java@v6
@@ -62,23 +62,23 @@ jobs:
           printf '%s' "$NEXO_KEYSTORE_BASE64" | base64 --decode > nexo-release-final.p12
           chmod 600 nexo-release-final.p12
 
-      - name: Build same-certificate 1.0.10/1011 emulator reference
+      - name: Build same-certificate 1.0.11/1012 emulator reference
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          gradle assembleDebug --no-daemon -Pnexo.test.versionCode=1011 -Pnexo.test.versionName=1.0.10 -Pnexo.test.signDebugWithRelease=true
+          gradle assembleDebug --no-daemon -Pnexo.test.versionCode=1012 -Pnexo.test.versionName=1.0.11 -Pnexo.test.signDebugWithRelease=true
           mkdir -p release-delivery
-          cp app/build/outputs/apk/debug/app-debug.apk release-delivery/NEXO-1.0.10-1011-reference.apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-delivery/NEXO-1.0.11-1012-reference.apk
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$aapt" dump badging release-delivery/NEXO-1.0.10-1011-reference.apk | grep -F "package: name='com.nexo.launcher' versionCode='1011' versionName='1.0.10'"
-          signer="$("$apksigner" verify --print-certs release-delivery/NEXO-1.0.10-1011-reference.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          "$aapt" dump badging release-delivery/NEXO-1.0.11-1012-reference.apk | grep -F "package: name='com.nexo.launcher' versionCode='1012' versionName='1.0.11'"
+          signer="$("$apksigner" verify --print-certs release-delivery/NEXO-1.0.11-1012-reference.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$signer" = '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
           echo "REFERENCE_CERTIFICATE=$signer"
-          echo 'REFERENCE_SOURCE=version-1011 test reference built from the requested source with permanent NEXO signing certificate.'
+          echo 'REFERENCE_SOURCE=version-1012 test reference built from the requested source with permanent NEXO signing certificate.'
 
       - name: Build and verify the production Release APK
         env:
@@ -93,7 +93,7 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           test -x "$aapt" && test -x "$apksigner"
-          "$aapt" dump badging "$apk" | tee release-delivery/badging.txt | grep -F "package: name='com.nexo.launcher' versionCode='1012' versionName='1.0.11'"
+          "$aapt" dump badging "$apk" | tee release-delivery/badging.txt | grep -F "package: name='com.nexo.launcher' versionCode='1013' versionName='1.0.12'"
           "$apksigner" verify --verbose "$apk"
           signer="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$signer" = '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
@@ -104,13 +104,13 @@ jobs:
           if grep -Eq 'nexo\.test\.|127\.0\.0\.1|10\.0\.2\.2|allowCleartext=true|allowLoopbackHttp=true' "$build_config"; then
             echo 'ERROR: test-only configuration leaked into Release BuildConfig.' >&2; exit 1
           fi
-          cp "$apk" release-delivery/NEXO-1.0.11-1012-release.apk
-          sha256sum release-delivery/NEXO-1.0.11-1012-release.apk | awk '{print toupper($1)}' > release-delivery/SHA256.txt
+          cp "$apk" release-delivery/NEXO-1.0.12-1013-release.apk
+          sha256sum release-delivery/NEXO-1.0.12-1013-release.apk | awk '{print toupper($1)}' > release-delivery/SHA256.txt
           {
             echo "source_commit=$GITHUB_SHA"
             echo 'applicationId=com.nexo.launcher'
-            echo 'versionName=1.0.11'
-            echo 'versionCode=1012'
+            echo 'versionName=1.0.12'
+            echo 'versionCode=1013'
             echo "signing_certificate_sha256=$signer"
             echo "apk_sha256=$(cat release-delivery/SHA256.txt)"
             echo 'build_type=Release'
@@ -126,11 +126,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
 
-      - name: Install 1011 reference and update in place to Release 1012
+      - name: Install 1012 reference and update in place to Release 1013
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          CANDIDATE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.11-1012-release.apk
-          REFERENCE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.10-1011-reference.apk
+          CANDIDATE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.12-1013-release.apk
+          REFERENCE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.11-1012-reference.apk
           EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
         with:
           api-level: 35
@@ -142,13 +142,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 900
-          script: bash scripts/release-upgrade-smoke-1011-1012.sh
+          script: bash scripts/release-upgrade-smoke-1012-1013.sh
 
       - name: Record the verified in-place update
         shell: bash
         run: |
           set -euo pipefail
-          echo 'emulator_update=PASS; adb install -r 1.0.10/1011 -> 1.0.11/1012' >> release-delivery/metadata.txt
+          echo 'emulator_update=PASS; adb install -r 1.0.11/1012 -> 1.0.12/1013' >> release-delivery/metadata.txt
           echo 'uid_and_dataDir=unchanged; no uninstall, pm clear, or user-data wipe' >> release-delivery/metadata.txt
           echo 'release_signature=PASS; expected permanent NEXO certificate verified' >> release-delivery/metadata.txt
           echo 'physical_POCO_test=not performed; no physical device was accessed' >> release-delivery/metadata.txt
@@ -156,9 +156,9 @@ jobs:
       - name: Upload only the verified APK and evidence (no GitHub Release)
         uses: actions/upload-artifact@v6
         with:
-          name: NEXO-1.0.11-1012-Release-${{ github.sha }}
+          name: NEXO-1.0.12-1013-Release-${{ github.sha }}
           path: |
-            release-delivery/NEXO-1.0.11-1012-release.apk
+            release-delivery/NEXO-1.0.12-1013-release.apk
             release-delivery/SHA256.txt
             release-delivery/metadata.txt
             release-delivery/badging.txt
