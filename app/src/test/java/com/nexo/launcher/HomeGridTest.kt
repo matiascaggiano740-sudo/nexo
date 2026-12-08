@@ -265,7 +265,7 @@ class HomeGridTest {
         val apps = listOf(DrawerAppEntry("pkg.camera", "Cámara"), DrawerAppEntry("pkg.calculator", "Calculadora"))
         assertEquals(listOf("Cámara"), rankDrawerAppEntries(apps, "camara").map { it.label })
         assertEquals(listOf("Cámara"), rankDrawerAppEntries(apps, "CÁMARA").map { it.label })
-        assertEquals("Camara", normalizedDrawerSearchText("  CÁMARA  "))
+        assertEquals("camara", normalizedDrawerSearchText("  CÁMARA  "))
     }
 
     @Test
