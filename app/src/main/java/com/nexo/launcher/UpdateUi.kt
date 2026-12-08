@@ -284,7 +284,7 @@ private fun HomeGridSpacingSettings(gapDp: Float, onChange: (Float) -> Unit) {
         Text(localizedUiText("Ajustá el espacio entre apps y widgets."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
         Slider(value = gapDp, onValueChange = onChange, valueRange = 4f..14f, steps = 4,
             modifier = Modifier.fillMaxWidth().testTag("home-grid-gap-slider"))
-        Text(localizedUiText("Separación actual: ${gapDp.toInt()} dp"), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
+        Text("${localizedUiText("Separación actual")}: ${gapDp.toInt()} dp", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
     }
 }
 
