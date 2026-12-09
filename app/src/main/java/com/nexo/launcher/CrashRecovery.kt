@@ -34,8 +34,9 @@ internal object CrashRecovery {
 
     fun beginStartup(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val priorLaunchWasInterrupted = prefs.getBoolean(ACTIVE_KEY, false) || prefs.getBoolean(STARTUP_KEY, false)
-        val failures = prefs.getInt(STARTUP_FAILURES_KEY, 0) + if (priorLaunchWasInterrupted) 1 else 0
+        // Count only an explicitly unfinished cold-start marker; ordinary process reuse, activity recreation,
+        // and switching back from Settings are not treated as crashes.
+        val failures = prefs.getInt(STARTUP_FAILURES_KEY, 0) + if (prefs.getBoolean(STARTUP_KEY, false)) 1 else 0
         prefs.edit().putInt(STARTUP_FAILURES_KEY, failures.coerceAtMost(10)).putBoolean(STARTUP_KEY, true).putBoolean(ACTIVE_KEY, true).commit()
         return failures.coerceAtMost(10)
     }

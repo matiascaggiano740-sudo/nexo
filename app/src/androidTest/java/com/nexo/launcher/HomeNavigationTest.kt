@@ -2213,17 +2213,20 @@ class HomeNavigationTest {
         assertEquals(originalPage.coerceAtLeast(0), homePrefs.getInt("current_page", 0))
         assertEquals(originalGap, homePrefs.getFloat("home_grid_gap_dp", 8f), 0.001f)
         assertEquals(null, CrashRecovery.readIncident(context))
+        context.getSharedPreferences("nexo_recovery", 0).edit().putBoolean("process_active", false).putBoolean("startup_in_progress", false).putInt("startup_failures", 0).commit()
     }
 
     @Test
     fun diagnosticsSettingsEntryShowsLocalIncidentHistory() {
         val prefs = composeRule.activity.getSharedPreferences("nexo_recovery", 0)
+        val originalReport = prefs.getString("last_report", null)
         prefs.edit().putString("last_report", "REPARACIÓN DE PRUEBA · datos locales").commit()
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-diagnostics"))
         composeRule.onNodeWithTag("settings-diagnostics").performClick()
         composeRule.onNodeWithText("REPARACIÓN DE PRUEBA · datos locales").assertExists()
         composeRule.onNodeWithText("Cerrar").performClick()
+        if (originalReport == null) prefs.edit().remove("last_report").commit() else prefs.edit().putString("last_report", originalReport).commit()
     }
 
     @Test

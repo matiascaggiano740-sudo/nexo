@@ -143,6 +143,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         CrashRecovery.markActive(this, true)
+        // A crash card may be the first frame of a new process. Clear startup state only after
+        // the minimal recovery activity has actually reached RESUMED.
+        if (recoveryIncident.value == null) CrashRecovery.completeStartup(this)
     }
 
     override fun onStop() {
