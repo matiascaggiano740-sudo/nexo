@@ -2201,9 +2201,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithText("Simulated test incident").assertExists()
         composeRule.onNodeWithText("Reparar NEXO").performClick()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("Revisión terminada").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("REPARACIÓN COMPLETADA · Comprobaciones terminadas").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Apps instaladas, widgets y sus IDs: no se tocaron.").assertExists()
+        composeRule.onNodeWithText("No se modificaron IDs ni enlaces", substring = true).assertExists()
         composeRule.onNodeWithText("Abrir NEXO").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("crash-recovery-screen").fetchSemanticsNodes().isEmpty()

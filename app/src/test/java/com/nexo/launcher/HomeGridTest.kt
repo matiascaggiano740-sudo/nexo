@@ -42,6 +42,49 @@ class HomeGridTest {
     }
 
     @Test
+    fun availableCellSearchIsAlwaysBoundedToTheActualGridEvenForInvalidInput() {
+        val all = (-10..HomeGrid.CELL_COUNT + 10).toSet()
+        assertEquals(emptyList<Int>(), HomeGrid.availableAppCells(all, quoteVisible = false, cellCount = Int.MAX_VALUE))
+        assertEquals(emptyList<Int>(), HomeGrid.availableAppCells(all, quoteVisible = true, cellCount = -1))
+        val mostlyFull = all - 13
+        assertEquals(listOf(13), HomeGrid.availableAppCells(mostlyFull, quoteVisible = false))
+        assertTrue(HomeGrid.availableAppCells(emptySet(), quoteVisible = false).size <= HomeGrid.CELL_COUNT)
+        assertTrue(HomeGrid.availableAppCells(emptySet(), quoteVisible = true).size <= HomeGrid.CELL_COUNT)
+    }
+
+    @Test
+    fun invalidWidgetDimensionsAreRejectedBeforeAnyGridAllocation() {
+        val specs = listOf(
+            HomeWidgetSpec(1, columnSpan = 0, rows = 1),
+            HomeWidgetSpec(2, columnSpan = 5, rows = 1),
+            HomeWidgetSpec(3, columnSpan = 1, rows = Int.MAX_VALUE),
+            HomeWidgetSpec(4, columnSpan = 1, rows = -1),
+        )
+        assertTrue(HomeGrid.placeWidgets(specs, quoteVisible = false).isEmpty())
+        val hugeCellCount = HomeGrid.placeWidgets(specs, quoteVisible = false, cellCount = Int.MAX_VALUE)
+        assertTrue(hugeCellCount.isEmpty())
+    }
+
+    @Test
+    fun repeatedAvailabilityQueriesRemainBoundedAndDeterministic() {
+        var last = emptyList<Int>()
+        repeat(10_000) {
+            last = HomeGrid.availableAppCells(setOf(8, 9, 10), quoteVisible = it % 2 == 0)
+            assertTrue(last.size <= HomeGrid.CELL_COUNT)
+        }
+        assertEquals(HomeGrid.availableAppCells(setOf(8, 9, 10), quoteVisible = false), last)
+    }
+
+    @Test
+    fun normalizeRejectsHugeWidgetRowsWithoutLoopingOrLosingApps() {
+        val packages = (0 until 60).map { "package.$it" }
+        val result = HomeGrid.normalize(listOf(packages), mapOf(0 to Int.MAX_VALUE), packages, quoteVisible = true)
+        assertEquals(packages, visibleTokens(result))
+        assertTrue(result.size >= 1)
+        assertTrue(result.all { it.size == HomeGrid.CELL_COUNT })
+    }
+
+    @Test
     fun widgetDragSnapsToTheLowestLegalRowAndClampsAtTheRightEdge() {
         assertEquals(20, HomeGrid.clampWidgetCell(32, columnSpan = 2, rows = 2, quoteVisible = false))
         assertEquals(24, HomeGrid.clampWidgetCell(32, columnSpan = 2, rows = 1, quoteVisible = false))
@@ -102,6 +145,40 @@ class HomeGridTest {
         assertEquals(apps, resolved.flatMap { page -> page.filter { it != "-" } })
         assertEquals(apps.toSet(), resolved.flatMap { page -> page.filter { it != "-" } }.toSet())
         assertEquals(List(HomeGrid.CELL_COUNT) { "-" }, resolved.first())
+    }
+
+    @Test
+    fun corruptWidgetPageIndicesCannotMaterializeUnnecessaryPages() {
+        val apps = (0 until 30).map { "pkg.$it" }
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            apps.take(20).forEachIndexed { index, pkg -> this[HomeGrid.HEADER_CELLS + index] = pkg }
+        }
+        val blocked = (HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT).toSet()
+        val corruptWidgetPages = (1..128).associateWith { blocked }
+
+        val result = HomeGrid.resolveWidgetCollisions(listOf(page), corruptWidgetPages, quoteVisible = false)
+
+        assertEquals("Only source data plus actual app overflow creates pages", 2, result.size)
+        assertEquals(apps, result.flatMap { row -> row.filter { it != "-" } })
+    }
+
+    @Test
+    fun oomsIncidentSignatureGetsARegressionForCorruptWidgetPageAndBoundedCellSearch() {
+        // Mirrors the OOM call path: Home composition -> widget collision resolution -> available cells.
+        val apps = (0 until 60).map { "com.example.$it" }
+        val fullPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            apps.take(20).forEachIndexed { index, pkg -> this[HomeGrid.HEADER_CELLS + index] = pkg }
+        }
+        val allAppCells = (HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT).toSet()
+        val result = HomeGrid.resolveWidgetCollisions(
+            listOf(fullPage), mapOf(0 to allAppCells, 1 to allAppCells, 2 to allAppCells, 3 to allAppCells), quoteVisible = false
+        )
+        assertEquals(apps.take(20), result.flatMap { row -> row.filter { it != "-" } })
+        repeat(10_000) {
+            val cells = HomeGrid.availableAppCells(allAppCells - 13, quoteVisible = false)
+            assertEquals(listOf(13), cells)
+            assertTrue(cells.size <= HomeGrid.CELL_COUNT)
+        }
     }
 
     @Test

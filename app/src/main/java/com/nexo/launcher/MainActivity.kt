@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                 if (incident != null) {
                     CrashRecoveryScreen(incident) {
                         recoveryIncident.value = null
-                        CrashRecovery.markActive(this, true)
+                        CrashRecovery.markActive(this, false)
                         recreate()
                     }
                 } else Home()

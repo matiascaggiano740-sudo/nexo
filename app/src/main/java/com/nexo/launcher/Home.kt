@@ -722,13 +722,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     launcherActivity?.widgetColumnSpan(id) ?: 4,
                     widgetRowsForHeight(launcherActivity?.widgetHeightDp(id) ?: 132, cellHeight.value),
                     launcherActivity?.hostedWidgetCells?.get(id)) }
-                val widgetPlacements = HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0)
-                val occupiedWidgetCells = widgetPlacements.flatMapTo(mutableSetOf()) { it.occupiedCells }
-                val appCellIndices = HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quoteRows > 0)
-                val pageSlots = HomeGrid.resolveWidgetCollisions(
-                    listOf(homePages.getOrNull(currentPage).orEmpty()), mapOf(0 to occupiedWidgetCells), quoteVisible = quoteRows > 0,
-                    defaultPackages = if (currentPage == 0) defaultHomeApps.map { it.pkg } else emptyList()
-                ).firstOrNull().orEmpty()
+                val widgetPlacements = remember(pageSpecs, quoteRows) { HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0) }
+                val occupiedWidgetCells = remember(widgetPlacements) { widgetPlacements.flatMapTo(mutableSetOf()) { it.occupiedCells } }
+                val appCellIndices = remember(occupiedWidgetCells, quoteRows) { HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quoteRows > 0) }
+                val pageSlots = remember(homePages, currentPage, occupiedWidgetCells, quoteRows, defaultHomeApps) {
+                    HomeGrid.resolveWidgetCollisions(
+                        listOf(homePages.getOrNull(currentPage).orEmpty()), mapOf(0 to occupiedWidgetCells), quoteVisible = quoteRows > 0,
+                        defaultPackages = if (currentPage == 0) defaultHomeApps.map { it.pkg } else emptyList()
+                    ).firstOrNull().orEmpty()
+                }
                 SideEffect {
                     launcherActivity?.let { activity ->
                         if (kotlin.math.abs(activity.homeCellHeightDp.floatValue - cellHeight.value) > 0.25f) activity.homeCellHeightDp.floatValue = cellHeight.value

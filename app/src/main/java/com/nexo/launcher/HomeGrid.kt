@@ -63,31 +63,38 @@ internal const val HOME_GRID_GAP_DP = 8f
 /** Derive widget row occupancy from the live measured launcher grid, never an assumed 100dp cell. */
 internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, gapDp: Float = HOME_GRID_GAP_DP): Float {
     val lineGaps = if (firstPage) 4 else 5
-    return ((availableHeightDp.coerceAtLeast(0f) - gapDp.coerceAtLeast(0f) * lineGaps) / HomeGrid.ROW_COUNT)
-        .coerceAtLeast(1f)
+    val safeHeight = if (availableHeightDp.isFinite()) availableHeightDp.coerceIn(0f, 10_000f) else 0f
+    val safeGap = if (gapDp.isFinite()) gapDp.coerceIn(0f, 100f) else HOME_GRID_GAP_DP
+    return ((safeHeight - safeGap * lineGaps) / HomeGrid.ROW_COUNT).coerceIn(1f, 1_000f)
 }
 
 internal fun widgetRowsForHeight(heightDp: Int, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
-    val cell = cellHeightDp.coerceAtLeast(1f)
-    val gap = gapDp.coerceAtLeast(0f)
-    val wanted = heightDp.coerceAtLeast(1).toFloat()
-    return kotlin.math.ceil((wanted + gap) / (cell + gap)).toInt().coerceAtLeast(1)
+    val cell = if (cellHeightDp.isFinite()) cellHeightDp.coerceIn(1f, 1_000f) else 1f
+    val gap = if (gapDp.isFinite()) gapDp.coerceIn(0f, 100f) else 0f
+    val wanted = heightDp.coerceIn(1, 100_000).toFloat()
+    return kotlin.math.ceil((wanted + gap) / (cell + gap)).toInt().coerceIn(1, HomeGrid.ROW_COUNT)
 }
 
 internal fun widgetSpanHeightDp(rows: Int, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Float {
-    val count = rows.coerceAtLeast(1)
-    return cellHeightDp.coerceAtLeast(1f) * count + gapDp.coerceAtLeast(0f) * (count - 1)
+    val count = rows.coerceIn(1, HomeGrid.ROW_COUNT)
+    val cell = if (cellHeightDp.isFinite()) cellHeightDp.coerceIn(1f, 1_000f) else 1f
+    val gap = if (gapDp.isFinite()) gapDp.coerceIn(0f, 100f) else 0f
+    return cell * count + gap * (count - 1)
 }
 
 internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: Int, val preferredCell: Int? = null)
 
 internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val columnSpan: Int, val rows: Int) {
     val occupiedCells: Set<Int>
-        get() = buildSet {
+        get() {
+            if (firstCell !in 0 until HomeGrid.CELL_COUNT || columnSpan !in 1..HomeGrid.COLUMN_COUNT || rows !in 1..HomeGrid.ROW_COUNT) return emptySet()
             val firstRow = firstCell / HomeGrid.COLUMN_COUNT
             val firstColumn = firstCell % HomeGrid.COLUMN_COUNT
-            for (row in firstRow until firstRow + rows) {
-                for (column in firstColumn until firstColumn + columnSpan) add(row * HomeGrid.COLUMN_COUNT + column)
+            if (firstColumn + columnSpan > HomeGrid.COLUMN_COUNT || firstRow + rows > HomeGrid.ROW_COUNT) return emptySet()
+            return buildSet(rows * columnSpan) {
+                for (row in firstRow until firstRow + rows) {
+                    for (column in firstColumn until firstColumn + columnSpan) add(row * HomeGrid.COLUMN_COUNT + column)
+                }
             }
         }
 }
@@ -95,44 +102,53 @@ internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val col
 internal object HomeGrid {
     /** Pack widget rectangles without reserving unrelated cells in their rows. */
     fun placeWidgets(
-        widgets: List<HomeWidgetSpec>,
-        quoteVisible: Boolean,
-        firstCell: Int = HEADER_CELLS,
-        cellCount: Int = CELL_COUNT,
+        widgets: List<HomeWidgetSpec>, quoteVisible: Boolean,
+        firstCell: Int = HEADER_CELLS, cellCount: Int = CELL_COUNT,
     ): List<HomeWidgetPlacement> {
-        val blocked = mutableSetOf<Int>().apply {
-            addAll(0 until firstCell)
-            if (quoteVisible) addAll((cellCount - QUOTE_CELLS).coerceAtLeast(firstCell) until cellCount)
-        }
-        val result = mutableListOf<HomeWidgetPlacement>()
-        widgets.forEach { widget ->
-            val width = widget.columnSpan.coerceIn(1, COLUMN_COUNT)
-            val height = widget.rows.coerceAtLeast(1)
-            val candidates = listOfNotNull(widget.preferredCell?.takeIf { it in firstCell until cellCount }) + (firstCell until cellCount).toList()
-            val start = candidates.distinct().firstOrNull { candidate ->
-                val row = candidate / COLUMN_COUNT
-                val column = candidate % COLUMN_COUNT
-                column + width <= COLUMN_COUNT && row + height <= ROW_COUNT &&
-                    (row until row + height).all { r ->
-                        (column until column + width).all { c -> r * COLUMN_COUNT + c !in blocked }
-                    }
-            } ?: return@forEach
-            val placement = HomeWidgetPlacement(widget.id, start, width, height)
-            result += placement
-            blocked += placement.occupiedCells
+        if (cellCount != CELL_COUNT || firstCell !in 0..CELL_COUNT) return emptyList()
+        val occupied = BooleanArray(CELL_COUNT)
+        for (cell in 0 until firstCell) occupied[cell] = true
+        if (quoteVisible) for (cell in (CELL_COUNT - QUOTE_CELLS).coerceAtLeast(firstCell) until CELL_COUNT) occupied[cell] = true
+        val result = ArrayList<HomeWidgetPlacement>(minOf(widgets.size, CELL_COUNT))
+        for (widget in widgets) {
+            val width = widget.columnSpan; val height = widget.rows
+            if (width !in 1..COLUMN_COUNT || height !in 1..ROW_COUNT) continue
+            val preferred = widget.preferredCell?.takeIf { it in firstCell until CELL_COUNT }
+            var chosen = -1
+            for (pass in 0..1) {
+                val from = if (pass == 0 && preferred != null) preferred else firstCell
+                val until = if (pass == 0 && preferred != null) preferred + 1 else CELL_COUNT
+                for (candidate in from until until) {
+                    val row = candidate / COLUMN_COUNT; val column = candidate % COLUMN_COUNT
+                    if (column + width > COLUMN_COUNT || row + height > ROW_COUNT) continue
+                    var free = true
+                    for (r in row until row + height) for (c in column until column + width) if (occupied[r * COLUMN_COUNT + c]) free = false
+                    if (free) { chosen = candidate; break }
+                }
+                if (chosen >= 0) break
+            }
+            if (chosen < 0) continue
+            val placement = HomeWidgetPlacement(widget.id, chosen, width, height)
+            result.add(placement)
+            placement.occupiedCells.forEach { occupied[it] = true }
         }
         return result
     }
 
+    /** Returns no more than the 28 real cells, independent of caller-supplied geometry. */
     fun availableAppCells(widgetCells: Set<Int>, quoteVisible: Boolean, cellCount: Int = CELL_COUNT): List<Int> {
-        val end = if (quoteVisible) (cellCount - QUOTE_CELLS).coerceAtLeast(HEADER_CELLS) else cellCount
-        return (HEADER_CELLS until end).filter { it !in widgetCells }
+        if (cellCount != CELL_COUNT) return emptyList()
+        val end = (if (quoteVisible) CELL_COUNT - QUOTE_CELLS else CELL_COUNT).coerceIn(HEADER_CELLS, CELL_COUNT)
+        val cells = ArrayList<Int>(end - HEADER_CELLS)
+        for (cell in HEADER_CELLS until end) if (cell !in widgetCells) cells.add(cell)
+        return cells
     }
 
     /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
     fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
-        val width = columnSpan.coerceIn(1, COLUMN_COUNT)
-        val height = rows.coerceAtLeast(1)
+        if (columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
+        val width = columnSpan
+        val height = rows
         val lastGridRow = ROW_COUNT - height
         val lastUnreservedRow = if (quoteVisible) ROW_COUNT - QUOTE_ROWS - height else lastGridRow
         val lastRow = minOf(lastGridRow, lastUnreservedRow)
@@ -149,31 +165,32 @@ internal object HomeGrid {
         quoteVisible: Boolean,
         defaultPackages: List<String> = emptyList(),
     ): List<List<String>> {
+        // Only persisted pages are allowed to contribute widget reservations. A corrupt widget
+        // page index must never force construction of thousands/millions of empty result pages.
         val sourcePages = pages.ifEmpty { listOf(emptyList()) }
-        val result = mutableListOf<List<String>>()
-        val seen = mutableSetOf<String>()
-        var carry = emptyList<String>()
+        val result = ArrayList<List<String>>(sourcePages.size)
+        val seen = HashSet<String>()
+        var carry = ArrayDeque<String>()
         var pageIndex = 0
         while (pageIndex < sourcePages.size || carry.isNotEmpty()) {
             val original = sourcePages.getOrNull(pageIndex).orEmpty()
             val source = if (pageIndex == 0 && original.isEmpty()) defaultPackages else original
+            // New overflow pages have no registered widgets; ignore corrupt out-of-range widget page IDs.
+            val occupied = if (pageIndex < sourcePages.size) widgetCellsByPage[pageIndex].orEmpty() else emptySet()
+            val available = availableAppCells(occupied, quoteVisible && pageIndex == 0)
             val slots = MutableList(CELL_COUNT) { "-" }
-            val available = availableAppCells(widgetCellsByPage[pageIndex].orEmpty(), quoteVisible && pageIndex == 0)
-            val pending = mutableListOf<String>()
-            pending.addAll(carry)
-            // Consume the previous page's overflow before collecting this page's remainder.
-            // Keeping the old list here duplicates carried apps on every blocked page and can
-            // grow without bound until the launcher runs out of memory.
-            carry = emptyList()
+            val pending = ArrayDeque<String>()
+            if (carry.isNotEmpty()) { pending.addAll(carry); carry.clear() }
             source.forEachIndexed { index, token ->
                 if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
-                if (index in available && slots[index] == "-") slots[index] = token else pending += token
+                if (index in available && slots[index] == "-") slots[index] = token else pending.addLast(token)
             }
-            pending.forEach { token ->
+            while (pending.isNotEmpty()) {
+                val token = pending.removeFirst()
                 val free = available.firstOrNull { slots[it] == "-" }
-                if (free == null) carry += token else slots[free] = token
+                if (free == null) carry.addLast(token) else slots[free] = token
             }
-            result += slots
+            result.add(slots)
             pageIndex++
         }
         return result
@@ -205,16 +222,20 @@ internal object HomeGrid {
         val sourcePages = pages.ifEmpty { listOf(emptyList()) }
         val normalizedPages = mutableListOf<List<String>>()
         val seenTokens = mutableSetOf<String>()
-        var carry = emptyList<String>()
+        var carry = mutableListOf<String>()
         var pageIndex = 0
 
         while (pageIndex < sourcePages.size || carry.isNotEmpty()) {
             val savedPage = sourcePages.getOrNull(pageIndex).orEmpty()
             val source = if (pageIndex == 0 && savedPage.isEmpty()) defaultPackages else savedPage
-            val widgetRows = (widgetRowsByPage[pageIndex] ?: 0).coerceAtLeast(0)
-            val firstAvailable = (HEADER_CELLS + widgetRows * COLUMN_COUNT).coerceIn(0, CELL_COUNT)
             val reservedQuoteCells = if (pageIndex == 0 && quoteVisible) QUOTE_CELLS else 0
-            val endAvailable = (CELL_COUNT - reservedQuoteCells).coerceAtLeast(firstAvailable)
+            val lastUsableCell = CELL_COUNT - reservedQuoteCells
+            val maxWidgetRows = ((lastUsableCell - HEADER_CELLS) / COLUMN_COUNT).coerceAtLeast(0)
+            // Persisted widget rows are untrusted; cap them to a grid-derived legal span before arithmetic.
+            val rawWidgetRows = if (pageIndex < sourcePages.size) widgetRowsByPage[pageIndex] ?: 0 else 0
+            val widgetRows = rawWidgetRows.coerceIn(0, maxWidgetRows)
+            val firstAvailable = (HEADER_CELLS + widgetRows * COLUMN_COUNT).coerceIn(HEADER_CELLS, lastUsableCell)
+            val endAvailable = lastUsableCell.coerceAtLeast(firstAvailable)
             val slots = MutableList(CELL_COUNT) { "-" }
 
             val uniqueSource = source.mapIndexed { slot, token ->
@@ -222,7 +243,7 @@ internal object HomeGrid {
                 else slot to token
             }
             val tokens = uniqueSource.map { it.second }.filter { it.isNotBlank() && it != "-" }
-            val hasReservedCellConflict = uniqueSource.any { (slot, token) ->
+            val hasReservedCellConflict = rawWidgetRows != widgetRows || uniqueSource.any { (slot, token) ->
                 token.isNotBlank() && token != "-" && slot !in firstAvailable until endAvailable
             }
             val remaining = mutableListOf<String>()
