@@ -42,8 +42,8 @@ internal object CrashRecovery {
     fun completeStartup(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(STARTUP_KEY, false).putInt(STARTUP_FAILURES_KEY, 0).putBoolean(ACTIVE_KEY, true).commit()
     }
-    fun wasActive(context: Context): Boolean = runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ACTIVE_KEY, false) }.getOrDefault(false)
-    fun markActive(context: Context, active: Boolean) { runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ACTIVE_KEY, active).commit() } }
+    fun wasActive(context: Context): Boolean = try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ACTIVE_KEY, false) } catch (_: Exception) { false }
+    fun markActive(context: Context, active: Boolean) { try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ACTIVE_KEY, active).commit() } catch (_: Exception) { /* Keep launcher usable; a failed marker is not a recovery decision. */ } }
     internal fun startupFailureCount(context: Context): Int = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(STARTUP_FAILURES_KEY, 0)
     internal fun reportSummary(context: Context): String = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("last_report", "Sin reparaciones registradas en este dispositivo.") ?: "Sin reparaciones registradas en este dispositivo."
     internal fun incidentHistorySummary(context: Context): String {
@@ -75,27 +75,40 @@ internal object CrashRecovery {
     }
 
     fun detectInvalidStartupState(context: Context): CrashIncident? {
-        val home = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
-        val raw = home.getString("pages", null) ?: return null
-        if (raw.length > 80_000) return CrashIncident(System.currentTimeMillis().toString(), "IllegalStateException", "La distribución guardada excede el tamaño validado para el inicio; se aisló sin modificar el original.", "at com.nexo.launcher.HomeGrid.normalize", "Distribución persistida", "Validación de páginas antes de iniciar")
-        val count = raw.count { it == '~' } + 1
-        if (count > RecoveryMaintenance.MAX_PAGES_TO_REPAIR) return CrashIncident(System.currentTimeMillis().toString(), "IllegalStateException", "La configuración contiene $count páginas y no se cargará automáticamente para evitar bloqueo; los datos originales siguen guardados.", "at com.nexo.launcher.HomeGrid.normalize", "Distribución persistida", "Validación de cantidad de páginas")
+        val raw = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE).getString("pages", null) ?: return null
+        fun invalid(reason: String) = CrashIncident(System.currentTimeMillis().toString(), "IllegalStateException", reason, "at com.nexo.launcher.HomeGrid.normalize", "Distribución persistida", "Validación previa de páginas")
+        if (raw.length > RecoveryMaintenance.MAX_SERIALIZED_LAYOUT_BYTES) return invalid("La distribución supera el tamaño seguro y se aisló sin modificar el original.")
+        var pages = 1; var slots = 1; var tokenLength = 0
+        for (ch in raw) {
+            when (ch) {
+                '~' -> { if (slots != HomeGrid.CELL_COUNT) return invalid("Una página tiene $slots celdas serializadas; se conservó intacta y no se cargó."); pages++; slots = 1; tokenLength = 0 }
+                '|' -> { if (tokenLength > RecoveryMaintenance.MAX_APP_TOKEN_LENGTH) return invalid("Una referencia excede el tamaño seguro; se conservó intacta."); slots++; tokenLength = 0 }
+                else -> { tokenLength++; if (tokenLength > RecoveryMaintenance.MAX_APP_TOKEN_LENGTH) return invalid("Una referencia excede el tamaño seguro; se conservó intacta.") }
+            }
+            if (pages > RecoveryMaintenance.MAX_PAGES_TO_REPAIR) return invalid("La configuración contiene más páginas que el rango de validación; original preservado y carga aislada.")
+            if (slots > HomeGrid.CELL_COUNT) return invalid("Una página contiene más de 28 celdas; se conservó intacta y no se cargó.")
+        }
+        if (slots != HomeGrid.CELL_COUNT) return invalid("La última página no tiene 28 celdas; se aisló sin sobrescribir.")
         return null
     }
 
     private fun addIncidentToLocalHistory(context: Context, incident: CrashIncident, component: String, operation: String) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val old = runCatching { org.json.JSONArray(prefs.getString("incident_history", "[]")) }.getOrElse { org.json.JSONArray() }
-        val next = org.json.JSONArray()
-        for (i in (old.length() - 9).coerceAtLeast(0) until old.length()) next.put(old.optJSONObject(i))
-        next.put(JSONObject().put("date", incident.occurredAt).put("version", BuildConfig.VERSION_NAME)
-            .put("component", component).put("operation", operation).put("exception", incident.exceptionType)
-            .put("message", incident.message.take(240)).put("recovery", "Pendiente"))
-        prefs.edit().putString("incident_history", next.toString().take(5_000)).commit()
+        try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val stored = prefs.getString("incident_history", "[]").orEmpty()
+            val old = if (stored.length <= 5_000) try { org.json.JSONArray(stored) } catch (_: Exception) { org.json.JSONArray() } else org.json.JSONArray()
+            val next = org.json.JSONArray()
+            val start = (old.length() - 9).coerceAtLeast(0)
+        for (i in start until old.length()) old.optJSONObject(i)?.let(next::put)
+            next.put(JSONObject().put("date", incident.occurredAt.take(64)).put("version", BuildConfig.VERSION_NAME.take(24))
+                .put("component", component.take(80)).put("operation", operation.take(100)).put("exception", incident.exceptionType.take(100))
+                .put("message", incident.message.take(180)).put("recovery", "Pendiente"))
+            prefs.edit().putString("incident_history", next.toString().take(5_000)).commit()
+        } catch (_: Exception) { /* Local diagnostics are best effort; the crash handler remains chained. */ }
     }
 
     internal fun writeIncident(context: Context, incident: CrashIncident) {
-        runCatching {
+        try {
             val boundedStack = incident.stack.take(2_000)
         val component = when {
                 boundedStack.contains("HomeGrid") -> "HomeGrid / cuadrícula"
@@ -117,29 +130,32 @@ internal object CrashRecovery {
             temp.writeText(json.toString(), Charsets.UTF_8)
             if (!temp.renameTo(file)) { file.writeText(json.toString(), Charsets.UTF_8); temp.delete() }
             addIncidentToLocalHistory(context, incident, component, operation)
-        }
+        } catch (_: Exception) { /* A diagnostic write failure must not affect the launcher. */ }
     }
 
     fun finishRepair(context: Context, incident: CrashIncident?, result: RepairResult) {
         val report = JSONObject().put("date", System.currentTimeMillis()).put("version", BuildConfig.VERSION_NAME)
-            .put("exception", incident?.exceptionType ?: "No capturada")
-            .put("component", incident?.component ?: "Desconocido")
-            .put("operation", incident?.operation ?: "Proceso de inicio")
-            .put("status", result.summary).put("checks", org.json.JSONArray().apply {
-                result.checks.forEach { put(JSONObject().put("label", it.label).put("detail", it.detail.take(500)).put("ok", it.ok)) }
-            }).toString().take(6_000)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(ACTIVE_KEY, true).putBoolean(STARTUP_KEY, false).putInt(STARTUP_FAILURES_KEY, 0).putString("last_report", report).commit()
-        File(context.filesDir, INCIDENT_FILE).delete()
+            .put("exception", incident?.exceptionType?.take(120) ?: "No capturada")
+            .put("component", incident?.component?.take(80) ?: "Desconocido")
+            .put("operation", incident?.operation?.take(100) ?: "Proceso de inicio")
+            .put("status", result.summary.take(160)).put("checks", org.json.JSONArray().apply {
+                result.checks.take(11).forEach { put(JSONObject().put("label", it.label.take(80)).put("detail", it.detail.take(240)).put("ok", it.ok)) }
+            }).toString().take(4_500)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val history = try { org.json.JSONArray(prefs.getString("incident_history", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+        val reportCommitted = prefs.edit().putBoolean(ACTIVE_KEY, true).putBoolean(STARTUP_KEY, false).putInt(STARTUP_FAILURES_KEY, 0).putString("last_report", report).commit()
+        if (result.completed) File(context.filesDir, INCIDENT_FILE).delete()
+        val historyText = prefs.getString("incident_history", "[]").orEmpty()
+        val history = if (historyText.length <= 5_000) try { org.json.JSONArray(historyText) } catch (_: Exception) { org.json.JSONArray() } else org.json.JSONArray()
         val updated = org.json.JSONArray()
-        for (i in (history.length() - 1).coerceAtLeast(0) until history.length()) {
-            val item = history.optJSONObject(i) ?: continue
-            item.put("recovery", result.summary)
-            updated.put(item)
+        if (history.length() > 0) {
+            val item = history.optJSONObject(history.length() - 1)
+            if (item != null) {
+                item.put("recovery", result.summary.take(160))
+                for (i in 0 until history.length() - 1) history.optJSONObject(i)?.let(updated::put)
+                updated.put(item)
+            }
         }
-        prefs.edit().putString("incident_history", updated.toString().take(5_000)).apply()
+        if (reportCommitted) prefs.edit().putString("incident_history", updated.toString().take(5_000)).commit()
     }
 
     private class RecoveryExceptionHandler(private val context: Context, private val delegate: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
@@ -160,9 +176,9 @@ internal data class RepairResult(val checks: List<RepairCheck>, val summary: Str
 /** Local repair has a deliberately narrow scope: preferences/grid only, not Kotlin code or widgets. */
 internal object RecoveryMaintenance {
     internal const val MAX_PAGES_TO_REPAIR = 256
+    internal const val MAX_SERIALIZED_LAYOUT_BYTES = 80_000
     private const val MAX_TOKENS_TO_REPAIR = MAX_PAGES_TO_REPAIR * HomeGrid.CELL_COUNT
-    private const val MAX_APP_TOKEN_LENGTH = 512
-    private const val MAX_APP_TOKEN_LENGTH = 512
+    internal const val MAX_APP_TOKEN_LENGTH = 512
 
     suspend fun repair(context: Context, incident: CrashIncident?, onProgress: suspend (String) -> Unit): RepairResult {
         val checks = ArrayList<RepairCheck>(11)
@@ -176,7 +192,7 @@ internal object RecoveryMaintenance {
         }
         val home = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
         val rawPages = withContext(Dispatchers.IO) { home.getString("pages", null) }
-        val currentPage = runCatching { home.getInt("current_page", 0) }.getOrDefault(0)
+        val currentPage = try { home.getInt("current_page", 0) } catch (_: Exception) { 0 }
         var repairedPages: String? = null
 
         runCheck(1, "INICIANDO DIAGNÓSTICO LOCAL") {
@@ -206,16 +222,18 @@ internal object RecoveryMaintenance {
             RepairCheck("Dimensiones", "Spans/filas imposibles ${if (invalidRejected) "rechazados" else "no rechazados"} antes de reservar celdas.", invalidRejected)
         }
         runCheck(6, "COMPROBANDO INTEGRIDAD DE PREFERENCIAS") {
-            val gap = try { home.getFloat("home_grid_gap_dp", 8f) } catch (_: ClassCastException) { Float.NaN }
-            val scale = try { home.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE) } catch (_: ClassCastException) { Float.NaN }
-            RepairCheck("Preferencias", "gap=$gap; escala=$scale; cualquier dato incompatible se repara solo con respaldo.", true)
+            val gap = try { home.getFloat("home_grid_gap_dp", 8f) } catch (_: ClassCastException) { malformedPreferences = true; Float.NaN }
+            val scale = try { home.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE) } catch (_: ClassCastException) { malformedPreferences = true; Float.NaN }
+            RepairCheck("Preferencias", "gap=$gap; escala=$scale; tipo de dato incompatible=${malformedPreferences}.", true)
         }
         runCheck(7, "VALIDANDO REFERENCIAS APPWIDGET") {
             val raw = context.getSharedPreferences("nexo_widgets", Context.MODE_PRIVATE).getString("ids", "").orEmpty()
             if (raw.length > 4_096) return@runCheck RepairCheck("AppWidget", "Registro demasiado grande: aislado, sin borrar IDs.", false)
             val ids = raw.split(',').asSequence().take(129).mapNotNull { it.toIntOrNull() }.toList()
             val valid = ids.size == ids.toSet().size && ids.size <= 128
-            RepairCheck("AppWidget", "${ids.size} IDs leídos; ${if (valid) "sin duplicados ni recuento desmesurado" else "registro anómalo aislado, sin eliminar IDs"}.", valid)
+            val providerChecks = ids.take(128).map { id -> try { android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(id) != null } catch (_: RuntimeException) { false } }
+            val allProvidersResolve = providerChecks.all { it }
+            RepairCheck("AppWidget", "${ids.size} IDs únicos=${ids.size == ids.toSet().size}; providers disponibles=${providerChecks.count { it }}/${providerChecks.size}. No se eliminaron bindings.", valid && allProvidersResolve)
         }
         runCheck(8, "ANALIZANDO CRECIMIENTO DE RECURSOS") {
             val occupied = setOf(8, 9, 10)
@@ -224,14 +242,32 @@ internal object RecoveryMaintenance {
         }
         runCheck(9, "EJECUTANDO REPARACIONES SEGURAS") {
             val editor = home.edit(); var changed = false; var backedUp = false
-            val oldGap = try { home.getFloat("home_grid_gap_dp", 8f) } catch (_: ClassCastException) { Float.NaN }
-            if (!oldGap.isFinite() || oldGap !in 4f..14f) { editor.putFloat("home_grid_gap_dp", if (oldGap.isFinite()) oldGap.coerceIn(4f, 14f) else 8f); changed = true }
-            val oldScale = try { home.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE) } catch (_: ClassCastException) { Float.NaN }
-            if (!oldScale.isFinite() || oldScale !in 0f..1f) { editor.putFloat("home_icon_scale", if (oldScale.isFinite()) oldScale.coerceIn(0f, 1f) else DEFAULT_HOME_ICON_SCALE); changed = true }
-            val oldUp = try { home.getString("swipe_up_action", "drawer") } catch (_: ClassCastException) { null }
-            if (oldUp !in setOf("drawer", "none")) { editor.putString("swipe_up_action", "drawer"); changed = true }
-            val oldDown = try { home.getString("swipe_down_action", "none") } catch (_: ClassCastException) { null }
-            if (oldDown !in setOf("settings", "none")) { editor.putString("swipe_down_action", "none"); changed = true }
+            val gapValue = home.all["home_grid_gap_dp"]
+            val oldGap = gapValue as? Float
+            if (oldGap == null || !oldGap.isFinite() || oldGap !in 4f..14f) {
+                if (gapValue == null || gapValue is Float) editor.putFloat("home_grid_gap_dp", oldGap?.takeIf { it.isFinite() }?.coerceIn(4f, 14f) ?: 8f)
+                else malformedPreferences = true
+                changed = true
+            }
+            val scaleValue = home.all["home_icon_scale"]
+            val oldScale = scaleValue as? Float
+            if (oldScale == null || !oldScale.isFinite() || oldScale !in 0f..1f) {
+                if (scaleValue == null || scaleValue is Float) editor.putFloat("home_icon_scale", oldScale?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: DEFAULT_HOME_ICON_SCALE)
+                else malformedPreferences = true
+                changed = true
+            }
+            val upValue = home.all["swipe_up_action"]
+            val oldUp = upValue as? String
+            if (oldUp !in setOf("drawer", "none")) {
+                if (upValue == null || upValue is String) editor.putString("swipe_up_action", "drawer") else malformedPreferences = true
+                changed = true
+            }
+            val downValue = home.all["swipe_down_action"]
+            val oldDown = downValue as? String
+            if (oldDown !in setOf("settings", "none")) {
+                if (downValue == null || downValue is String) editor.putString("swipe_down_action", "none") else malformedPreferences = true
+                changed = true
+            }
             val proposal = repairedPages
             if (proposal != null && rawPages != null && proposal != rawPages) {
                 val backupOk = try {
@@ -239,7 +275,6 @@ internal object RecoveryMaintenance {
                     val temp = File(context.filesDir, "nexo_pages_backup.tmp")
                     val backup = File(context.filesDir, "nexo_pages_backup.json")
                     temp.writeText(json, Charsets.UTF_8)
-                    if (backup.exists()) backup.delete()
                     backedUp = temp.renameTo(backup)
                     if (!backedUp) temp.delete()
                     backedUp
@@ -253,10 +288,11 @@ internal object RecoveryMaintenance {
             val detail = when {
                 !saved -> "Persistencia no confirmada; origen conservado."
                 proposal != null && proposal != rawPages -> if (backedUp) "Distribución reescrita tras respaldo local confirmado." else "Distribución no reescrita: no se pudo confirmar el respaldo previo."
+                changed && malformedPreferences -> "Escritura parcial evitada: una preferencia tiene un tipo incompatible; origen preservado."
                 changed -> "Preferencias fuera de rango corregidas y escritura confirmada."
                 else -> "No hubo ajustes recuperables; no se cambió ningún dato."
             }
-            RepairCheck("Reparación local", detail, saved && (proposal == null || proposal == rawPages || backedUp))
+            RepairCheck("Reparación local", detail, saved && !malformedPreferences && (proposal == null || proposal == rawPages || backedUp))
         }
         runCheck(10, "VERIFICANDO RESULTADOS") {
             val current = withContext(Dispatchers.IO) { home.getString("pages", null) }
@@ -266,46 +302,71 @@ internal object RecoveryMaintenance {
         runCheck(11, "CONFIRMANDO INTEGRIDAD Y DATOS PRESERVADOS") {
             RepairCheck("Datos", "No se modificaron app installations, carpetas, launcher predeterminado, widget IDs ni respaldos existentes.", true)
         }
-        val complete = checks.size == 11 && checks.all { it.ok }
+        val complete = checks.size == 11 && checks.all { it.ok } && checks.none { it.label == "Incidente" && incident?.exceptionType == "java.lang.OutOfMemoryError" }
         val summary = if (complete) "REPARACIÓN COMPLETADA · Comprobaciones terminadas" else "REPARACIÓN PARCIAL · Revisá los puntos pendientes; no se declara corregido lo que no se verificó"
         return RepairResult(checks.toList(), summary, complete)
     }
 
     internal fun repairSavedPages(serialized: String?): String? {
-        if (serialized.isNullOrBlank() || serialized.length > 80_000) return null
-        val pages = serialized.split('~')
-        if (pages.isEmpty() || pages.size > MAX_PAGES_TO_REPAIR) return null
-        if (pages.any { page -> page.split('|').any { it.length > MAX_APP_TOKEN_LENGTH } }) return null
-        if (pages.any { page -> page.split('|').any { it.length > MAX_APP_TOKEN_LENGTH } }) return null
-        val parsed = pages.map { it.split('|') }
-        val tokens = ArrayList<Triple<Int, Int, String>>()
-        val seen = HashSet<String>()
-        var malformed = parsed.any { it.size != HomeGrid.CELL_COUNT }
-        parsed.forEachIndexed { page, slots ->
-            slots.forEachIndexed { cell, token ->
-                if (token.isBlank() || token == "-") return@forEachIndexed
-                if (!seen.add(token)) { malformed = true; return@forEachIndexed }
-                if (cell < HomeGrid.HEADER_CELLS) malformed = true
-                if (tokens.size >= MAX_TOKENS_TO_REPAIR) return null
-                tokens.add(Triple(page, cell, token))
-            }
+        if (serialized.isNullOrBlank() || serialized.length > MAX_SERIALIZED_LAYOUT_BYTES) return null
+        val sourcePages = ArrayList<List<String>>(minOf(MAX_PAGES_TO_REPAIR, 16))
+        val current = ArrayList<String>(HomeGrid.CELL_COUNT)
+        val token = StringBuilder()
+        var tokenCount = 0
+        var malformed = false
+        var seen = HashSet<String>()
+        fun commitToken() {
+            val value = token.toString()
+            token.setLength(0)
+            if (value.isNotBlank() && value != "-") {
+                tokenCount++
+                if (tokenCount > MAX_TOKENS_TO_REPAIR || value.length > MAX_APP_TOKEN_LENGTH) { malformed = true; return }
+                if (!seen.add(value)) malformed = true
+                current.add(value)
+            } else current.add("-")
+            if (current.size > HomeGrid.CELL_COUNT) malformed = true
         }
-        if (!malformed) return null
-        val result = MutableList(parsed.size) { MutableList(HomeGrid.CELL_COUNT) { "-" } }
-        tokens.forEach { (p, cell, token) ->
-            if (p in result.indices && cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT && result[p][cell] == "-") result[p][cell] = token
-            else {
-                var targetPage = -1; var targetCell = -1
-                for (pi in result.indices) {
-                    for (ci in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) if (result[pi][ci] == "-") { targetPage = pi; targetCell = ci; break }
-                    if (targetPage >= 0) break
+        fun commitPage(): Boolean {
+            commitToken()
+            if (current.size != HomeGrid.CELL_COUNT) malformed = true
+            if (sourcePages.size >= MAX_PAGES_TO_REPAIR) return false
+            sourcePages.add(current.toList())
+            current.clear()
+            return true
+        }
+        for (ch in serialized) {
+            when (ch) {
+                '|' -> commitToken()
+                '~' -> if (!commitPage()) return null
+                else -> {
+                    if (token.length >= MAX_APP_TOKEN_LENGTH + 1) return null
+                    token.append(ch)
                 }
-                if (targetPage < 0) return null // Preserve source; never delete a page or item to force a repair.
-                result[targetPage][targetCell] = token
             }
         }
+        if (!commitPage()) return null
+        if (!malformed) return null
+        val seenTokens = HashSet<String>()
+        val result = ArrayList<MutableList<String>>(sourcePages.size)
+        repeat(sourcePages.size) { result.add(MutableList(HomeGrid.CELL_COUNT) { "-" }) }
+        val pending = ArrayDeque<String>()
+        sourcePages.forEachIndexed { pageIndex, page ->
+            page.forEachIndexed { cell, value ->
+                if (value.isBlank() || value == "-" || !seenTokens.add(value)) return@forEachIndexed
+                if (cell >= HomeGrid.HEADER_CELLS && cell < HomeGrid.CELL_COUNT && result[pageIndex][cell] == "-") result[pageIndex][cell] = value
+                else pending.addLast(value)
+            }
+        }
+        // The caller may only commit this proposal after preserving the exact original bytes.
+        for (pageIndex in result.indices) {
+            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) {
+                if (result[pageIndex][cell] == "-" && pending.isNotEmpty()) result[pageIndex][cell] = pending.removeFirst()
+            }
+        }
+        if (pending.isNotEmpty()) return null // Do not drop pages/items to force a repair.
         return result.joinToString("~") { it.joinToString("|") }
     }
+
 }
 
 @Composable

@@ -699,9 +699,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 if (apps.isEmpty() || launcherActivity?.homeCellHeightMeasured?.value != true) return@LaunchedEffect
                 val occupiedByPage = launcherActivity.hostedWidgetIds.groupBy { launcherActivity.hostedWidgetPages[it] ?: 0 }
                     .mapValues { (page, ids) ->
-                        val specs = ids.map { id -> HomeWidgetSpec(id, launcherActivity.widgetColumnSpan(id),
+                        val specs = ids.take(128).map { id -> HomeWidgetSpec(id, launcherActivity.widgetColumnSpan(id).coerceIn(1, 4),
                             widgetRowsForHeight(launcherActivity.widgetHeightDp(id), launcherActivity.homeCellHeightDp.floatValue),
-                            launcherActivity.hostedWidgetCells[id]) }
+                            launcherActivity.hostedWidgetCells[id]?.takeIf { it in 0 until HomeGrid.CELL_COUNT }) }
                         HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank()).flatMapTo(mutableSetOf()) { it.occupiedCells }
                     }
                 val migrated = HomeGrid.resolveWidgetCollisions(homePages, occupiedByPage, quote.isNotBlank(), defaultHomeApps.map { it.pkg })
@@ -720,10 +720,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val cellHeightPx = with(LocalDensity.current) { cellHeight.toPx() }
                 val cellWidthPx = with(LocalDensity.current) { cellWidth.toPx() }
                 val gapPx = with(LocalDensity.current) { gridGap.toPx() }
-                val pageSpecs = pageWidgetIds.map { id -> HomeWidgetSpec(id,
-                    launcherActivity?.widgetColumnSpan(id) ?: 4,
+                val pageSpecs = pageWidgetIds.take(128).map { id -> HomeWidgetSpec(id,
+                    (launcherActivity?.widgetColumnSpan(id) ?: 4).coerceIn(1, 4),
                     widgetRowsForHeight(launcherActivity?.widgetHeightDp(id) ?: 132, cellHeight.value),
-                    launcherActivity?.hostedWidgetCells?.get(id)) }
+                    launcherActivity?.hostedWidgetCells?.get(id)?.takeIf { it in 0 until HomeGrid.CELL_COUNT }) }
                 val widgetPlacements = remember(pageSpecs, quoteRows) { HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0) }
                 val occupiedWidgetCells = remember(widgetPlacements) { widgetPlacements.flatMapTo(mutableSetOf()) { it.occupiedCells } }
                 val appCellIndices = remember(occupiedWidgetCells, quoteRows) { HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quoteRows > 0) }

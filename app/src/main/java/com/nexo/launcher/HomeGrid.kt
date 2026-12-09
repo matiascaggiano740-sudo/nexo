@@ -257,9 +257,10 @@ internal object HomeGrid {
             val slots = MutableList(CELL_COUNT) { "-" }
             val pending = ArrayDeque<String>()
             if (carry.isNotEmpty()) { pending.addAll(carry); carry.clear() }
+            val reflowPage = source.size != CELL_COUNT || savedRows != rows
             source.forEachIndexed { index, token ->
                 if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
-                if (savedRows == rows && index in first until endCell && slots[index] == "-") slots[index] = token
+                if (!reflowPage && index in first until endCell && slots[index] == "-") slots[index] = token
                 else pending.addLast(token)
             }
             while (pending.isNotEmpty()) {

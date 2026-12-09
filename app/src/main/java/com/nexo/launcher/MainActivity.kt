@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private var activeWidgetOperationId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var widgetRequestInProgress: Boolean = false
     private var pendingWidgetAppCells: Int = 0
+    private var pendingWidgetOperationId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
 
     private val recoveryIncident = androidx.compose.runtime.mutableStateOf<CrashIncident?>(null)
 
@@ -47,16 +48,23 @@ class MainActivity : ComponentActivity() {
         val startupFailures = CrashRecovery.beginStartup(this)
         if (startupFailures >= 2 && CrashRecovery.readIncident(this) == null) CrashRecovery.writeInterruptedIncident(this)
         CrashRecovery.install(this)
-        recoveryIncident.value = CrashRecovery.readIncident(this)
+        recoveryIncident.value = CrashRecovery.readIncident(this) ?: CrashRecovery.detectInvalidStartupState(this)
         savedInstanceState?.let { state ->
             pendingWidgetId = state.getInt(STATE_PENDING_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             pendingWidgetPage = state.getInt(STATE_PENDING_WIDGET_PAGE, 0)
             pendingWidgetAppCells = state.getInt(STATE_PENDING_WIDGET_APP_CELLS, 0)
+            pendingWidgetOperationId = state.getInt(STATE_PENDING_WIDGET_OPERATION, AppWidgetManager.INVALID_APPWIDGET_ID)
+            if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                // Android may recreate the Activity during external bind/configure. Resume the same op token; do not allocate a second ID.
+                widgetOperationGeneration = pendingWidgetOperationId
+                activeWidgetOperationId = pendingWidgetOperationId
+                widgetRequestInProgress = true
+            }
         }
         enableEdgeToEdge()
         applyWallpaperSurface(intent)
         if (recoveryIncident.value != null || startupFailures >= 2) {
-            if (recoveryIncident.value == null) recoveryIncident.value = CrashRecovery.readIncident(this)
+            if (recoveryIncident.value == null) recoveryIncident.value = CrashRecovery.readIncident(this) ?: CrashIncident("Hora no disponible", "Inicio interrumpido repetidamente", "La inicialización de NEXO no terminó en dos aperturas consecutivas. Se inició el modo de recuperación y se mantuvieron los datos originales.", "", "Inicio seguro", "Arranque mínimo")
             setContent {
                 MaterialTheme(colorScheme = darkColorScheme(
                     primary = Color(0xFFD6AE70), onPrimary = Color(0xFF211B13),
@@ -77,8 +85,10 @@ class MainActivity : ComponentActivity() {
         }
         widgetHost = AppWidgetHost(this, HOST_ID)
         val widgetPrefs = getSharedPreferences("nexo_widgets", MODE_PRIVATE)
-        val storedWidgetIds = widgetPrefs.getString("ids", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
-        val storedWidgetPages = widgetPrefs.getString("pages", "").orEmpty().split(",").mapNotNull { entry ->
+        val rawWidgetIds = widgetPrefs.getString("ids", "").orEmpty()
+        val storedWidgetIds = if (rawWidgetIds.length <= 4_096) rawWidgetIds.split(",").asSequence().take(129).mapNotNull { it.toIntOrNull() }.distinct().take(128).toList() else emptyList()
+        val rawWidgetPages = widgetPrefs.getString("pages", "").orEmpty()
+        val storedWidgetPages = (if (rawWidgetPages.length <= 4_096) rawWidgetPages else "").split(",").asSequence().take(128).mapNotNull { entry ->
             val parts = entry.split(":")
             if (parts.size != 2) null else parts[0].toIntOrNull()?.let { id -> parts[1].toIntOrNull()?.let { id to it } }
         }.toMap()
@@ -135,7 +145,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         if (::widgetHost.isInitialized) widgetHost.stopListening()
-        CrashRecovery.markActive(this, false)
         super.onStop()
     }
 
@@ -206,6 +215,7 @@ class MainActivity : ComponentActivity() {
         }
         pendingWidgetPage = page
         pendingWidgetAppCells = appCells
+        pendingWidgetOperationId = ++widgetOperationGeneration
         val manager = AppWidgetManager.getInstance(this)
         availableWidgetProviders.clear()
         availableWidgetProviders.addAll(
@@ -228,6 +238,7 @@ class MainActivity : ComponentActivity() {
 
     fun selectWidgetProvider(info: AppWidgetProviderInfo) {
         if (widgetRequestInProgress || info !in availableWidgetProviders) return
+        if (pendingWidgetOperationId != widgetOperationGeneration) return
         widgetRequestInProgress = true
         widgetOperationGeneration++
         val operationGeneration = widgetOperationGeneration
@@ -235,6 +246,7 @@ class MainActivity : ComponentActivity() {
         val id = try { widgetHost.allocateAppWidgetId() } catch (error: RuntimeException) {
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("No se pudo reservar el identificador del widget", this), Toast.LENGTH_LONG).show()
             return
         }
@@ -246,6 +258,7 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             return
         }
         if (allowed) {
@@ -260,6 +273,7 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("Android no pudo abrir la autorización de este widget", this), Toast.LENGTH_LONG).show()
         }
     }
@@ -274,6 +288,7 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             return
         }
         if (resultCode != Activity.RESULT_OK || id == AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -281,6 +296,7 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             if (requestCode == REQUEST_CONFIGURE && resultCode != Activity.RESULT_OK) {
                 Toast.makeText(this, localizedUiText("No se agregó el widget porque se canceló su configuración", this), Toast.LENGTH_SHORT).show()
             }
@@ -304,6 +320,7 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("No se pudo abrir la configuración. El widget no se agregó", this), Toast.LENGTH_LONG).show()
         }
     }
@@ -316,12 +333,16 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("Android ya no encuentra ese widget; elegí otro", this), Toast.LENGTH_LONG).show()
             return
         }
-        hostedWidgetSpans[id] = defaultWidgetColumnSpan(widgetInfo)
         val candidateIds = hostedWidgetIds.filter { hostedWidgetPages[it] == page } + id
-        val occupiedCells = candidateIds.sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
+        val uniqueCandidateIds = candidateIds.distinct()
+        val occupiedCells = uniqueCandidateIds.sumOf { candidateId ->
+            val candidateSpan = if (candidateId == id) defaultWidgetColumnSpan(widgetInfo) else widgetColumnSpan(candidateId)
+            widgetRowsForHeight(widgetHeightDp(candidateId), homeCellHeightDp.floatValue) * candidateSpan
+        }
         if (occupiedCells + pendingWidgetAppCells > HomeGrid.CELL_COUNT) {
             hostedWidgetSpans.remove(id)
             Toast.makeText(this, localizedUiText("El widget no entra en las celdas libres de esta página", this), Toast.LENGTH_LONG).show()
@@ -329,8 +350,10 @@ class MainActivity : ComponentActivity() {
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
             widgetRequestInProgress = false
             activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             return
         }
+        hostedWidgetSpans[id] = defaultWidgetColumnSpan(widgetInfo)
         if (id !in hostedWidgetIds) hostedWidgetIds.add(id)
         hostedWidgetPages[id] = pendingWidgetPage
         applyWidgetOptions(id)
@@ -338,6 +361,7 @@ class MainActivity : ComponentActivity() {
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
         widgetRequestInProgress = false
         activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
     }
 
     fun moveWidgetToPage(id: Int, targetPage: Int, totalPages: Int, appCells: Int) {
@@ -611,6 +635,7 @@ class MainActivity : ComponentActivity() {
         outState.putInt(STATE_PENDING_WIDGET_ID, pendingWidgetId)
         outState.putInt(STATE_PENDING_WIDGET_PAGE, pendingWidgetPage)
         outState.putInt(STATE_PENDING_WIDGET_APP_CELLS, pendingWidgetAppCells)
+        outState.putInt(STATE_PENDING_WIDGET_OPERATION, pendingWidgetOperationId)
         super.onSaveInstanceState(outState)
     }
 
@@ -626,5 +651,6 @@ class MainActivity : ComponentActivity() {
         private const val STATE_PENDING_WIDGET_ID = "nexo.pendingWidgetId"
         private const val STATE_PENDING_WIDGET_PAGE = "nexo.pendingWidgetPage"
         private const val STATE_PENDING_WIDGET_APP_CELLS = "nexo.pendingWidgetAppCells"
+        private const val STATE_PENDING_WIDGET_OPERATION = "nexo.pendingWidgetOperation"
     }
 }
