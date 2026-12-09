@@ -194,6 +194,7 @@ internal object RecoveryMaintenance {
         val rawPages = withContext(Dispatchers.IO) { home.getString("pages", null) }
         val currentPage = try { home.getInt("current_page", 0) } catch (_: Exception) { 0 }
         var repairedPages: String? = null
+        var malformedPreferences = false
 
         runCheck(1, "INICIANDO DIAGNÓSTICO LOCAL") {
             RepairCheck("Incidente", incident?.let { "${it.exceptionType}: ${it.message.take(180)}" } ?: "No hay traza técnica; no se atribuye causa.", true)
