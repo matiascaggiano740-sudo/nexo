@@ -37,8 +37,14 @@ class MainActivity : ComponentActivity() {
     private var pendingWidgetPage: Int = 0
     private var pendingWidgetAppCells: Int = 0
 
+    private val recoveryIncident = androidx.compose.runtime.mutableStateOf<CrashIncident?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val wasActive = CrashRecovery.wasActive(this)
+        if (wasActive && CrashRecovery.readIncident(this) == null) CrashRecovery.writeInterruptedIncident(this)
+        CrashRecovery.install(this)
+        recoveryIncident.value = CrashRecovery.readIncident(this)
         savedInstanceState?.let { state ->
             pendingWidgetId = state.getInt(STATE_PENDING_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             pendingWidgetPage = state.getInt(STATE_PENDING_WIDGET_PAGE, 0)
@@ -46,6 +52,24 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         applyWallpaperSurface(intent)
+        if (recoveryIncident.value != null) {
+            setContent {
+                MaterialTheme(colorScheme = darkColorScheme(
+                    primary = Color(0xFFD6AE70), onPrimary = Color(0xFF211B13),
+                    secondary = Color(0xFFC8AA7C), onSecondary = Color(0xFF211B13),
+                    background = Color(0xFF171411), onBackground = Color(0xFFF3EEE4),
+                    surface = Color(0xFF25211C), onSurface = Color(0xFFF3EEE4),
+                    surfaceVariant = Color(0xFF332E27), onSurfaceVariant = Color(0xFFD1C7B8)
+                )) {
+                    CrashRecoveryScreen(recoveryIncident.value) {
+                        recoveryIncident.value = null
+                        CrashRecovery.markActive(this, false)
+                        recreate()
+                    }
+                }
+            }
+            return
+        }
         widgetHost = AppWidgetHost(this, HOST_ID)
         val widgetPrefs = getSharedPreferences("nexo_widgets", MODE_PRIVATE)
         val storedWidgetIds = widgetPrefs.getString("ids", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
@@ -82,8 +106,28 @@ class MainActivity : ComponentActivity() {
                     surfaceVariant = Color(0xFF332E27),
                     onSurfaceVariant = Color(0xFFD1C7B8)
                 )
-            ) { Home() }
+            ) {
+                val incident = recoveryIncident.value
+                if (incident != null) {
+                    CrashRecoveryScreen(incident) {
+                        recoveryIncident.value = null
+                        CrashRecovery.markActive(this, true)
+                        recreate()
+                    }
+                } else Home()
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CrashRecovery.markActive(this, true)
+    }
+
+    override fun onStop() {
+        if (::widgetHost.isInitialized) widgetHost.stopListening()
+        CrashRecovery.markActive(this, false)
+        super.onStop()
     }
 
     /** Always use Android's live system wallpaper, whether NEXO was opened as HOME or by its app icon. */
@@ -108,11 +152,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (::widgetHost.isInitialized) widgetHost.startListening()
-    }
-
-    override fun onStop() {
-        if (::widgetHost.isInitialized) widgetHost.stopListening()
-        super.onStop()
     }
 
     fun openAppLanguageSettings() {

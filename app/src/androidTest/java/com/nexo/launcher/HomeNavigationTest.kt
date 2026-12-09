@@ -2188,6 +2188,33 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData() {
+        val context = composeRule.activity
+        val homePrefs = context.getSharedPreferences("nexo_home", 0)
+        val originalPages = homePrefs.getString("pages", null)
+        val originalPage = homePrefs.getInt("current_page", 0)
+        val originalGap = homePrefs.getFloat("home_grid_gap_dp", 8f)
+        CrashRecovery.writeIncident(context, CrashIncident("test-time", "java.lang.OutOfMemoryError", "Simulated test incident", "test stack"))
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.onNodeWithTag("crash-recovery-screen").assertExists()
+        composeRule.onNodeWithText("Simulated test incident").assertExists()
+        composeRule.onNodeWithText("Reparar NEXO").performClick()
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithText("Revisión terminada").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Apps instaladas, widgets y sus IDs: no se tocaron.").assertExists()
+        composeRule.onNodeWithText("Abrir NEXO").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("crash-recovery-screen").fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(originalPages, homePrefs.getString("pages", null))
+        assertEquals(originalPage.coerceAtLeast(0), homePrefs.getInt("current_page", 0))
+        assertEquals(originalGap, homePrefs.getFloat("home_grid_gap_dp", 8f), 0.001f)
+        assertEquals(null, CrashRecovery.readIncident(context))
+    }
+
+    @Test
     fun androidCanResolveNexoAsAHomeActivityWithoutChangingTheDefault() {
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val handlers = composeRule.activity.packageManager.queryIntentActivities(
