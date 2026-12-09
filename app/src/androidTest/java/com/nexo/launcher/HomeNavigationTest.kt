@@ -2204,7 +2204,7 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithText("Reparación completa").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("REPARACIÓN COMPLETADA", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("No se modificaron instalaciones, carpetas, launcher predeterminado, widget IDs ni respaldos existentes.").assertExists()
+        composeRule.onNodeWithText("NEXO no cambia el launcher predeterminado. Si una verificación falla, conserva los datos originales y lo indica; no declara corregido el código Kotlin.", substring = true).assertExists()
         composeRule.onNodeWithText("Abrir NEXO").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("crash-recovery-screen").fetchSemanticsNodes().isEmpty()
