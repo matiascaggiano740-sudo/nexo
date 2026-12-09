@@ -45,10 +45,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val startupFailures = CrashRecovery.beginStartup(this)
+        val isLauncherEntry = intent?.action == Intent.ACTION_MAIN && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.hasCategory(Intent.CATEGORY_LAUNCHER))
+        val startupFailures = if (savedInstanceState == null && isLauncherEntry) CrashRecovery.beginStartup(this) else CrashRecovery.startupFailureCount(this)
         if (startupFailures >= 2 && CrashRecovery.readIncident(this) == null) CrashRecovery.writeInterruptedIncident(this)
         CrashRecovery.install(this)
-        recoveryIncident.value = CrashRecovery.readIncident(this) ?: CrashRecovery.detectInvalidStartupState(this)
+        recoveryIncident.value = CrashRecovery.readIncident(this)
         savedInstanceState?.let { state ->
             pendingWidgetId = state.getInt(STATE_PENDING_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             pendingWidgetPage = state.getInt(STATE_PENDING_WIDGET_PAGE, 0)
@@ -145,7 +146,7 @@ class MainActivity : ComponentActivity() {
         CrashRecovery.markActive(this, true)
         // A crash card may be the first frame of a new process. Clear startup state only after
         // the minimal recovery activity has actually reached RESUMED.
-        if (recoveryIncident.value == null) CrashRecovery.completeStartup(this)
+        if (recoveryIncident.value == null && intent?.action == Intent.ACTION_MAIN && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.hasCategory(Intent.CATEGORY_LAUNCHER))) CrashRecovery.completeStartup(this)
     }
 
     override fun onStop() {
