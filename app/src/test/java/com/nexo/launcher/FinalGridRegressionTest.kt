@@ -50,4 +50,15 @@ class FinalGridRegressionTest {
         assertEquals(apps, result.flatten().filter { it != "-" })
         assertTrue(result.all { it.size == HomeGrid.CELL_COUNT })
     }
+
+    @Test fun invalidOrOverlappingSavedPagesAreNeverDroppedToForceRepair() {
+        val malformed = "top|only|two"
+        assertNull(RecoveryMaintenance.repairSavedPages(malformed))
+        assertNull(RecoveryMaintenance.repairSavedPages("x".repeat(RecoveryMaintenance.MAX_SERIALIZED_LAYOUT_BYTES + 1)))
+        val duplicate = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            this[0] = "app.a"; this[1] = "app.b"; this[HomeGrid.HEADER_CELLS] = "app.a"
+        }.joinToString("|")
+        val repaired = RecoveryMaintenance.repairSavedPages(duplicate)
+        assertTrue(repaired == null || repaired.split('|').count { it == "app.a" } == 1)
+    }
 }

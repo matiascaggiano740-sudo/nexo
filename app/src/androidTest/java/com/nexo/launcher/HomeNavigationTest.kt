@@ -2194,7 +2194,7 @@ class HomeNavigationTest {
         val originalPages = homePrefs.getString("pages", null)
         val originalPage = homePrefs.getInt("current_page", 0)
         val originalGap = homePrefs.getFloat("home_grid_gap_dp", 8f)
-        CrashRecovery.writeIncident(context, CrashIncident("test-time", "java.lang.OutOfMemoryError", "Simulated test incident", "test stack", "Test", "Prueba"))
+        CrashRecovery.writeIncident(context, CrashIncident("test-time", "java.lang.IllegalStateException", "Simulated test incident", "test stack", "Test", "Prueba"))
 
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithTag("crash-recovery-screen").assertExists()

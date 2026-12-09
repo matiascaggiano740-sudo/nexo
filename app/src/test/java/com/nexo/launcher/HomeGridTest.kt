@@ -76,6 +76,16 @@ class HomeGridTest {
     }
 
     @Test
+    fun normalizePreservesValidSavedPagePositionsAndReflowsMalformedPage() {
+        val valid = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.valid" }
+        val untouched = HomeGrid.normalize(listOf(valid), emptyMap(), emptyList())
+        assertEquals("app.valid", untouched.single()[8])
+        val malformed = listOf("app.one", "app.two")
+        val reflowed = HomeGrid.normalize(listOf(malformed), emptyMap(), emptyList(), quoteVisible = false)
+        assertEquals(listOf("app.one", "app.two"), reflowed.single().drop(HomeGrid.HEADER_CELLS).filter { it != "-" })
+    }
+
+    @Test
     fun normalizeRejectsHugeWidgetRowsWithoutLoopingOrLosingApps() {
         val packages = (0 until 60).map { "package.$it" }
         val result = HomeGrid.normalize(listOf(packages), mapOf(0 to Int.MAX_VALUE), packages, quoteVisible = true)

@@ -86,7 +86,9 @@ class MainActivity : ComponentActivity() {
         widgetHost = AppWidgetHost(this, HOST_ID)
         val widgetPrefs = getSharedPreferences("nexo_widgets", MODE_PRIVATE)
         val rawWidgetIds = widgetPrefs.getString("ids", "").orEmpty()
-        val storedWidgetIds = if (rawWidgetIds.length <= 4_096) rawWidgetIds.split(",").asSequence().take(129).mapNotNull { it.toIntOrNull() }.distinct().take(128).toList() else emptyList()
+        val rawIdsValid = rawWidgetIds.length <= 4_096
+        val parsedWidgetIds = if (rawIdsValid) rawWidgetIds.split(",").asSequence().take(129).mapNotNull { it.toIntOrNull() }.toList() else emptyList()
+        val storedWidgetIds = if (rawIdsValid && parsedWidgetIds.size <= 128 && parsedWidgetIds.size == parsedWidgetIds.toSet().size) parsedWidgetIds else emptyList()
         val rawWidgetPages = widgetPrefs.getString("pages", "").orEmpty()
         val storedWidgetPages = (if (rawWidgetPages.length <= 4_096) rawWidgetPages else "").split(",").asSequence().take(128).mapNotNull { entry ->
             val parts = entry.split(":")

@@ -75,8 +75,17 @@ internal object CrashRecovery {
     }
 
     fun detectInvalidStartupState(context: Context): CrashIncident? {
+        fun invalid(reason: String, component: String = "Distribución persistida", operation: String = "Validación previa al inicio") =
+            CrashIncident(System.currentTimeMillis().toString(), "IllegalStateException", reason, "at com.nexo.launcher.HomeGrid.normalize", component, operation)
+        val widgetPrefs = context.getSharedPreferences("nexo_widgets", Context.MODE_PRIVATE)
+        val rawWidgetIds = widgetPrefs.getString("ids", "").orEmpty()
+        if (rawWidgetIds.length > 4_096) return invalid("El registro de widgets excede el tamaño validado; se aisló sin modificar IDs.", "AppWidget", "Lectura del registro de widgets")
+        val widgetIds = rawWidgetIds.split(',').asSequence().take(129).mapNotNull { it.toIntOrNull() }.toList()
+        if (widgetIds.size > 128 || widgetIds.size != widgetIds.toSet().size) return invalid("El registro de widgets contiene recuento excesivo o IDs repetidos; no se modificó.", "AppWidget", "Validación de IDs")
+        val manager = try { android.appwidget.AppWidgetManager.getInstance(context) } catch (_: RuntimeException) { null }
+        if (manager != null && widgetIds.any { id -> try { manager.getAppWidgetInfo(id) == null } catch (_: RuntimeException) { true } })
+            return invalid("Hay referencias AppWidget que Android no resuelve; quedaron aisladas y no se borraron.", "AppWidget", "Validación de provider")
         val raw = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE).getString("pages", null) ?: return null
-        fun invalid(reason: String) = CrashIncident(System.currentTimeMillis().toString(), "IllegalStateException", reason, "at com.nexo.launcher.HomeGrid.normalize", "Distribución persistida", "Validación previa de páginas")
         if (raw.length > RecoveryMaintenance.MAX_SERIALIZED_LAYOUT_BYTES) return invalid("La distribución supera el tamaño seguro y se aisló sin modificar el original.")
         var pages = 1; var slots = 1; var tokenLength = 0
         for (ch in raw) {
@@ -175,8 +184,10 @@ internal data class RepairResult(val checks: List<RepairCheck>, val summary: Str
 
 /** Local repair has a deliberately narrow scope: preferences/grid only, not Kotlin code or widgets. */
 internal object RecoveryMaintenance {
-    internal const val MAX_PAGES_TO_REPAIR = 256
+    // Recovery scans at most 80 KiB of serialized layout; page count is derived from the minimum
+    // valid 4x7 encoding (28 one-character cells plus 27 separators), not an arbitrary page cap.
     internal const val MAX_SERIALIZED_LAYOUT_BYTES = 80_000
+    internal const val MAX_PAGES_TO_REPAIR = MAX_SERIALIZED_LAYOUT_BYTES / (HomeGrid.CELL_COUNT * 2 - 1)
     private const val MAX_TOKENS_TO_REPAIR = MAX_PAGES_TO_REPAIR * HomeGrid.CELL_COUNT
     internal const val MAX_APP_TOKEN_LENGTH = 512
 
@@ -207,7 +218,6 @@ internal object RecoveryMaintenance {
             when {
                 rawPages == null -> RepairCheck("Páginas", "No existe distribución serializada para validar.", true)
                 rawPages.length > MAX_SERIALIZED_LAYOUT_BYTES -> RepairCheck("Páginas", "Tamaño excesivo: datos aislados y originales preservados; reparación manual requerida.", false)
-                rawPages.count { it == '~' } + 1 > MAX_PAGES_TO_REPAIR -> RepairCheck("Páginas", "Demasiadas páginas para tratar con seguridad; no se eliminaron.", false)
                 else -> {
                     repairedPages = repairSavedPages(rawPages)
                     RepairCheck("Páginas", if (repairedPages == null) "Estructura válida o defecto no reparable de forma segura; original intacto." else "Se calculó una distribución corregida sin sobrescribir el origen.", true)
@@ -260,14 +270,12 @@ internal object RecoveryMaintenance {
             val upValue = home.all["swipe_up_action"]
             val oldUp = upValue as? String
             if (oldUp !in setOf("drawer", "none")) {
-                if (upValue == null || upValue is String) editor.putString("swipe_up_action", "drawer") else malformedPreferences = true
-                changed = true
+                if (upValue == null || upValue is String) { editor.putString("swipe_up_action", "drawer"); changed = true } else malformedPreferences = true
             }
             val downValue = home.all["swipe_down_action"]
             val oldDown = downValue as? String
             if (oldDown !in setOf("settings", "none")) {
-                if (downValue == null || downValue is String) editor.putString("swipe_down_action", "none") else malformedPreferences = true
-                changed = true
+                if (downValue == null || downValue is String) { editor.putString("swipe_down_action", "none"); changed = true } else malformedPreferences = true
             }
             val proposal = repairedPages
             if (proposal != null && rawPages != null && proposal != rawPages) {
@@ -297,7 +305,7 @@ internal object RecoveryMaintenance {
         }
         runCheck(10, "VERIFICANDO RESULTADOS") {
             val current = withContext(Dispatchers.IO) { home.getString("pages", null) }
-            val valid = current == null || current.length <= MAX_SERIALIZED_LAYOUT_BYTES && current.count { it == '~' } + 1 <= MAX_PAGES_TO_REPAIR && current.split('~').all { it.split('|').size == HomeGrid.CELL_COUNT }
+            val valid = current == null || validateSerializedLayout(current)
             RepairCheck("Verificación", if (valid) "Distribución dentro del formato validado." else "La verificación posterior falló; reparación incompleta.", valid)
         }
         runCheck(11, "CONFIRMANDO INTEGRIDAD Y DATOS PRESERVADOS") {
@@ -306,6 +314,23 @@ internal object RecoveryMaintenance {
         val complete = checks.size == 11 && checks.all { it.ok } && checks.none { it.label == "Incidente" && incident?.exceptionType == "java.lang.OutOfMemoryError" }
         val summary = if (complete) "REPARACIÓN COMPLETADA · Comprobaciones terminadas" else "REPARACIÓN PARCIAL · Revisá los puntos pendientes; no se declara corregido lo que no se verificó"
         return RepairResult(checks.toList(), summary, complete)
+    }
+
+    internal fun validateSerializedLayout(serialized: String): Boolean {
+        if (serialized.length > MAX_SERIALIZED_LAYOUT_BYTES) return false
+        var pages = 1; var slots = 1; var tokenLength = 0
+        for (ch in serialized) {
+            when (ch) {
+                '|' -> { if (tokenLength > MAX_APP_TOKEN_LENGTH) return false; slots++; tokenLength = 0 }
+                '~' -> {
+                    if (tokenLength > MAX_APP_TOKEN_LENGTH || slots != HomeGrid.CELL_COUNT) return false
+                    pages++; slots = 1; tokenLength = 0
+                }
+                else -> { tokenLength++; if (tokenLength > MAX_APP_TOKEN_LENGTH) return false }
+            }
+            if (slots > HomeGrid.CELL_COUNT || pages > MAX_PAGES_TO_REPAIR) return false
+        }
+        return tokenLength <= MAX_APP_TOKEN_LENGTH && slots == HomeGrid.CELL_COUNT
     }
 
     internal fun repairSavedPages(serialized: String?): String? {
