@@ -32,7 +32,7 @@ class FinalGridRegressionTest {
         assertEquals(1, valid.size) // Invalid preferred coordinate falls back to a legal cell.
         assertTrue(valid.single().firstCell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT)
         assertTrue(HomeGrid.placeWidgets(invalid, false, cellCount = Int.MAX_VALUE).isEmpty())
-        assertNull(HomeGrid.clampWidgetCell(-20, 2, 2, false))
+        assertTrue(requireNotNull(HomeGrid.clampWidgetCell(-20, 2, 2, false)) in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT)
         assertNull(HomeGrid.clampWidgetCell(8, 2, Int.MAX_VALUE, false))
     }
 

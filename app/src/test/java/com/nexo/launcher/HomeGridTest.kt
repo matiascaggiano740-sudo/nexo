@@ -169,7 +169,7 @@ class HomeGridTest {
         val result = HomeGrid.resolveWidgetCollisions(listOf(page), corruptWidgetPages, quoteVisible = false)
 
         assertEquals(apps.take(20), result.flatMap { row -> row.filter { it != "-" } })
-        assertTrue(result.size <= 2)
+        assertEquals(1, result.size)
     }
 
     @Test

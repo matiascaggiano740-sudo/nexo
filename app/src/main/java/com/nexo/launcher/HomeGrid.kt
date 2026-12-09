@@ -110,8 +110,6 @@ internal object HomeGrid {
         for (cell in 0 until firstCell.coerceAtMost(CELL_COUNT)) occupied[cell] = true
         if (quoteVisible) for (cell in (CELL_COUNT - QUOTE_CELLS).coerceAtLeast(firstCell) until CELL_COUNT) occupied[cell] = true
         if (widgets.size > CELL_COUNT) return emptyList()
-        val seenWidgetIds = HashSet<Int>(widgets.size)
-        for (widget in widgets) if (!seenWidgetIds.add(widget.id)) return emptyList()
         val result = ArrayList<HomeWidgetPlacement>(widgets.size)
         for (widget in widgets) {
             val width = widget.columnSpan; val height = widget.rows
@@ -166,7 +164,7 @@ internal object HomeGrid {
 
     /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
     fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
-        if (firstCell < 0 || columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
+        if (columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
         val width = columnSpan
         val height = rows
         val lastGridRow = ROW_COUNT - height
