@@ -27,9 +27,10 @@ class FinalGridRegressionTest {
 
     @Test fun widgetSpecsRejectImpossibleSpansPositionsAndRows() {
         val invalid = listOf(HomeWidgetSpec(1, 0, 1), HomeWidgetSpec(2, 5, 1), HomeWidgetSpec(3, 1, Int.MAX_VALUE))
-        val placed = HomeGrid.placeWidgets(invalid, false)
-        assertEquals(1, placed.size) // Only the widget with valid dimensions is placed; its invalid preferred cell is ignored.
-        assertTrue(placed.single().firstCell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT)
+        assertTrue(HomeGrid.placeWidgets(invalid, false).isEmpty())
+        val valid = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(9, 1, 1, -1)), false)
+        assertEquals(1, valid.size) // Invalid preferred coordinate falls back to a legal cell.
+        assertTrue(valid.single().firstCell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT)
         assertTrue(HomeGrid.placeWidgets(invalid, false, cellCount = Int.MAX_VALUE).isEmpty())
         assertNull(HomeGrid.clampWidgetCell(-20, 2, 2, false))
         assertNull(HomeGrid.clampWidgetCell(8, 2, Int.MAX_VALUE, false))

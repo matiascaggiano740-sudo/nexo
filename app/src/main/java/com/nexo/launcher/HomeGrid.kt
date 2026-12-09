@@ -107,13 +107,13 @@ internal object HomeGrid {
     ): List<HomeWidgetPlacement> {
         if (cellCount != CELL_COUNT || firstCell !in 0..CELL_COUNT) return emptyList()
         val occupied = BooleanArray(CELL_COUNT)
-        for (cell in 0 until firstCell) occupied[cell] = true
+        for (cell in 0 until firstCell.coerceAtMost(CELL_COUNT)) occupied[cell] = true
         if (quoteVisible) for (cell in (CELL_COUNT - QUOTE_CELLS).coerceAtLeast(firstCell) until CELL_COUNT) occupied[cell] = true
-        val result = ArrayList<HomeWidgetPlacement>(minOf(widgets.size, CELL_COUNT))
-        val seenWidgetIds = HashSet<Int>(minOf(widgets.size, CELL_COUNT))
-        for (widgetIndex in 0 until minOf(widgets.size, CELL_COUNT)) {
-            val widget = widgets[widgetIndex]
-            if (!seenWidgetIds.add(widget.id)) continue
+        if (widgets.size > CELL_COUNT) return emptyList()
+        val seenWidgetIds = HashSet<Int>(widgets.size)
+        for (widget in widgets) if (!seenWidgetIds.add(widget.id)) return emptyList()
+        val result = ArrayList<HomeWidgetPlacement>(widgets.size)
+        for (widget in widgets) {
             val width = widget.columnSpan; val height = widget.rows
             if (width !in 1..COLUMN_COUNT || height !in 1..ROW_COUNT) continue
             val preferred = widget.preferredCell?.takeIf { it in firstCell until CELL_COUNT }
@@ -166,13 +166,13 @@ internal object HomeGrid {
 
     /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
     fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
-        if (firstCell !in 0 until CELL_COUNT || columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
+        if (firstCell < 0 || columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
         val width = columnSpan
         val height = rows
         val lastGridRow = ROW_COUNT - height
         val lastUnreservedRow = if (quoteVisible) ROW_COUNT - QUOTE_ROWS - height else lastGridRow
         val lastRow = minOf(lastGridRow, lastUnreservedRow)
-        if (lastRow < HEADER_ROWS || firstCell !in 0 until CELL_COUNT) return null
+        if (lastRow < HEADER_ROWS) return null
         val requestedRow = Math.floorDiv(firstCell, COLUMN_COUNT).coerceIn(HEADER_ROWS, lastRow)
         val requestedColumn = Math.floorMod(firstCell, COLUMN_COUNT).coerceIn(0, COLUMN_COUNT - width)
         return requestedRow * COLUMN_COUNT + requestedColumn

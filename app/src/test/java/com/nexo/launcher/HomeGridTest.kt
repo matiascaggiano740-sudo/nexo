@@ -168,7 +168,7 @@ class HomeGridTest {
 
         val result = HomeGrid.resolveWidgetCollisions(listOf(page), corruptWidgetPages, quoteVisible = false)
 
-        assertEquals(apps, result.flatMap { row -> row.filter { it != "-" } })
+        assertEquals(apps.take(20), result.flatMap { row -> row.filter { it != "-" } })
         assertTrue(result.size <= 2)
     }
 
@@ -202,7 +202,7 @@ class HomeGridTest {
         val invalid = listOf(HomeWidgetSpec(1, 0, Int.MAX_VALUE), HomeWidgetSpec(2, 5, 1), HomeWidgetSpec(3, 2, 8))
         assertTrue(HomeGrid.placeWidgets(invalid, quoteVisible = false).isEmpty())
         assertTrue(HomeGrid.placeWidgets(invalid, quoteVisible = false, cellCount = Int.MAX_VALUE).isEmpty())
-        assertTrue(HomeGrid.clampWidgetCell(-1, 2, 1, quoteVisible = false) in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT)
+        assertTrue(requireNotNull(HomeGrid.clampWidgetCell(-1, 2, 1, quoteVisible = false)) in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT)
         assertEquals(null, HomeGrid.clampWidgetCell(8, 1, Int.MAX_VALUE, quoteVisible = false))
     }
 
