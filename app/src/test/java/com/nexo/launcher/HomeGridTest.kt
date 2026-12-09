@@ -84,6 +84,27 @@ class HomeGridTest {
     }
 
     @Test
+    fun widgetCollisionOverflowMovesForwardWithoutDuplicatingCarryOrGrowingForever() {
+        val apps = listOf("com.example.one", "com.example.two", "com.example.three")
+        val firstPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            apps.forEachIndexed { index, pkg -> this[HomeGrid.HEADER_CELLS + index] = pkg }
+        }
+        // A widget layout can temporarily cover every app cell on the first page.
+        val blocked = (HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT).toSet()
+
+        val resolved = HomeGrid.resolveWidgetCollisions(
+            pages = listOf(firstPage),
+            widgetCellsByPage = mapOf(0 to blocked),
+            quoteVisible = false,
+        )
+
+        assertEquals("Overflow must fit on the next available page", 2, resolved.size)
+        assertEquals(apps, resolved.flatMap { page -> page.filter { it != "-" } })
+        assertEquals(apps.toSet(), resolved.flatMap { page -> page.filter { it != "-" } }.toSet())
+        assertEquals(List(HomeGrid.CELL_COUNT) { "-" }, resolved.first())
+    }
+
+    @Test
     fun launcherGridRetainsTheApprovedFourBySevenGeometry() {
         assertEquals(4, HomeGrid.COLUMN_COUNT)
         assertEquals(7, HomeGrid.ROW_COUNT)

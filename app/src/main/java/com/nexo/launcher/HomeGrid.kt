@@ -160,7 +160,11 @@ internal object HomeGrid {
             val slots = MutableList(CELL_COUNT) { "-" }
             val available = availableAppCells(widgetCellsByPage[pageIndex].orEmpty(), quoteVisible && pageIndex == 0)
             val pending = mutableListOf<String>()
-            carry.forEach(pending::add)
+            pending.addAll(carry)
+            // Consume the previous page's overflow before collecting this page's remainder.
+            // Keeping the old list here duplicates carried apps on every blocked page and can
+            // grow without bound until the launcher runs out of memory.
+            carry = emptyList()
             source.forEachIndexed { index, token ->
                 if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
                 if (index in available && slots[index] == "-") slots[index] = token else pending += token
