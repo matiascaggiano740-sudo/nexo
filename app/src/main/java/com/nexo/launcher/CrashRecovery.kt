@@ -229,8 +229,8 @@ internal object RecoveryMaintenance {
             RepairCheck("Ocupación", "Máscara de 28 posiciones; páginas llenas producen ${full.cells().size} espacios disponibles.", full.cells().isEmpty())
         }
         runCheck(5, "VALIDANDO DIMENSIONES DE WIDGETS") {
-            val invalidRejected = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 0, Int.MAX_VALUE)), false).isEmpty() && HomeGrid.clampWidgetCell(8, 1, Int.MAX_VALUE, false) == null
-            RepairCheck("Dimensiones", "Spans/filas imposibles ${if (invalidRejected) "rechazados" else "no rechazados"} antes de reservar celdas.", invalidRejected)
+            val impossibleRejected = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 0, Int.MAX_VALUE)), false).isEmpty() && HomeGrid.clampWidgetCell(8, 1, Int.MAX_VALUE, false) == null
+            RepairCheck("Dimensiones", "Spans y filas imposibles se rechazan antes de reservar celdas.", impossibleRejected)
         }
         runCheck(6, "COMPROBANDO INTEGRIDAD DE PREFERENCIAS") {
             val gap = try { home.getFloat("home_grid_gap_dp", 8f) } catch (_: ClassCastException) { malformedPreferences = true; Float.NaN }

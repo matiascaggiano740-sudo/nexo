@@ -166,13 +166,13 @@ internal object HomeGrid {
 
     /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
     fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
-        if (columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
+        if (firstCell !in 0 until CELL_COUNT || columnSpan !in 1..COLUMN_COUNT || rows !in 1..ROW_COUNT) return null
         val width = columnSpan
         val height = rows
         val lastGridRow = ROW_COUNT - height
         val lastUnreservedRow = if (quoteVisible) ROW_COUNT - QUOTE_ROWS - height else lastGridRow
         val lastRow = minOf(lastGridRow, lastUnreservedRow)
-        if (lastRow < HEADER_ROWS) return null
+        if (lastRow < HEADER_ROWS || firstCell !in 0 until CELL_COUNT) return null
         val requestedRow = Math.floorDiv(firstCell, COLUMN_COUNT).coerceIn(HEADER_ROWS, lastRow)
         val requestedColumn = Math.floorMod(firstCell, COLUMN_COUNT).coerceIn(0, COLUMN_COUNT - width)
         return requestedRow * COLUMN_COUNT + requestedColumn
@@ -257,7 +257,9 @@ internal object HomeGrid {
             val slots = MutableList(CELL_COUNT) { "-" }
             val pending = ArrayDeque<String>()
             if (carry.isNotEmpty()) { pending.addAll(carry); carry.clear() }
-            val reflowPage = source.size != CELL_COUNT || savedRows != rows
+            val savedPageStructureValid = source.size == CELL_COUNT && savedRows == rows &&
+                source.indices.all { index -> source[index].isNotBlank() && (source[index] == "-" || index >= HEADER_CELLS && index in first until endCell) }
+            val reflowPage = !savedPageStructureValid
             source.forEachIndexed { index, token ->
                 if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
                 if (!reflowPage && index in first until endCell && slots[index] == "-") slots[index] = token
