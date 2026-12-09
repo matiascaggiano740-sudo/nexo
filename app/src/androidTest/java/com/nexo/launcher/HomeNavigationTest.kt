@@ -2194,16 +2194,17 @@ class HomeNavigationTest {
         val originalPages = homePrefs.getString("pages", null)
         val originalPage = homePrefs.getInt("current_page", 0)
         val originalGap = homePrefs.getFloat("home_grid_gap_dp", 8f)
-        CrashRecovery.writeIncident(context, CrashIncident("test-time", "java.lang.OutOfMemoryError", "Simulated test incident", "test stack"))
+        CrashRecovery.writeIncident(context, CrashIncident("test-time", "java.lang.OutOfMemoryError", "Simulated test incident", "test stack", "Test", "Prueba"))
 
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithTag("crash-recovery-screen").assertExists()
         composeRule.onNodeWithText("Simulated test incident").assertExists()
         composeRule.onNodeWithText("Reparar NEXO").performClick()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("REPARACIÓN COMPLETADA · Comprobaciones terminadas").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Reparación completa").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("REPARACIÓN COMPLETADA", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("No se modificaron IDs ni enlaces", substring = true).assertExists()
+        composeRule.onNodeWithText("No se modificaron instalaciones, carpetas, launcher predeterminado, widget IDs ni respaldos existentes.").assertExists()
         composeRule.onNodeWithText("Abrir NEXO").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("crash-recovery-screen").fetchSemanticsNodes().isEmpty()
@@ -2212,6 +2213,29 @@ class HomeNavigationTest {
         assertEquals(originalPage.coerceAtLeast(0), homePrefs.getInt("current_page", 0))
         assertEquals(originalGap, homePrefs.getFloat("home_grid_gap_dp", 8f), 0.001f)
         assertEquals(null, CrashRecovery.readIncident(context))
+    }
+
+    @Test
+    fun diagnosticsSettingsEntryShowsLocalIncidentHistory() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_recovery", 0)
+        prefs.edit().putString("last_report", "REPARACIÓN DE PRUEBA · datos locales").commit()
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-diagnostics"))
+        composeRule.onNodeWithTag("settings-diagnostics").performClick()
+        composeRule.onNodeWithText("REPARACIÓN DE PRUEBA · datos locales").assertExists()
+        composeRule.onNodeWithText("Cerrar").performClick()
+    }
+
+    @Test
+    fun recoveryStartupCounterDoesNotEnterSafeModeAfterCleanLaunch() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_recovery", 0)
+        val before = prefs.getInt("startup_failures", 0)
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-cell-grid").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, prefs.getInt("startup_failures", 0))
+        assertTrue(before >= 0)
     }
 
     @Test

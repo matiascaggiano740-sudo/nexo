@@ -243,6 +243,7 @@ fun Home() {
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showGestureDialog by remember { mutableStateOf(false) }
+    var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var swipeUpAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_up_action", "drawer") ?: "drawer") }
     var swipeDownAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_down_action", "none") ?: "none") }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
@@ -296,6 +297,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             editingHome = false
             showSettingsDialog = false
             showGestureDialog = false
+            showDiagnosticsDialog = false
             showIconThemeDialog = false
             showUpdateDialog = false
             showBackupDialog = false
@@ -690,8 +692,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             val quoteRows = if (currentPage == 0 && quote.isNotBlank()) 2 else 0
             val headerCellCount = HomeGrid.HEADER_CELLS
             val pageAppCellCount = (if (homePackages.isEmpty() && currentPage == 0) defaultHomeApps.size else homePackages.count { it != "-" }) + headerCellCount + quoteRows * 4
-            val widgetLayoutKey = launcherActivity?.hostedWidgetIds?.joinToString(",") { id ->
-                "$id:${launcherActivity.hostedWidgetPages[id] ?: 0}:${launcherActivity.widgetHeightDp(id)}:${launcherActivity.widgetColumnSpan(id)}:${launcherActivity.hostedWidgetCells[id]}"
+            val widgetLayoutKey = launcherActivity?.hostedWidgetIds?.take(128)?.joinToString(",") { id ->
+                "$id:${launcherActivity.hostedWidgetPages[id]?.coerceIn(0, 256) ?: 0}:${launcherActivity.widgetHeightDp(id).coerceIn(1, 100_000)}:${launcherActivity.widgetColumnSpan(id).coerceIn(1, 4)}:${launcherActivity.hostedWidgetCells[id]?.coerceIn(0, HomeGrid.CELL_COUNT - 1) ?: -1}"
             }.orEmpty()
             LaunchedEffect(homePages, widgetLayoutKey, apps, dockPackages, launcherActivity?.homeCellHeightDp?.floatValue, launcherActivity?.homeCellHeightMeasured?.value, quote) {
                 if (apps.isEmpty() || launcherActivity?.homeCellHeightMeasured?.value != true) return@LaunchedEffect
@@ -1160,6 +1162,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onIcons = { showSettingsDialog = false; showIconThemeDialog = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
+        onDiagnostics = { showSettingsDialog = false; showDiagnosticsDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
@@ -1173,6 +1176,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             homeIconScale = scale.coerceIn(0f, 1f)
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_icon_scale", homeIconScale).apply()
         }
+    )
+    if (showDiagnosticsDialog) AlertDialog(
+        onDismissRequest = { showDiagnosticsDialog = false },
+        title = { Text(localizedUiText("Diagnóstico de NEXO")) },
+        text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { Text(CrashRecovery.reportSummary(ctx)); Spacer(Modifier.height(8.dp)); Text(CrashRecovery.incidentHistorySummary(ctx), style = MaterialTheme.typography.bodySmall) } },
+        confirmButton = { TextButton(onClick = { showDiagnosticsDialog = false }) { Text(localizedUiText("Cerrar")) } }
     )
     if (showGestureDialog) AlertDialog(
         onDismissRequest = { showGestureDialog = false },

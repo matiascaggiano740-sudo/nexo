@@ -35,14 +35,17 @@ class MainActivity : ComponentActivity() {
     val availableWidgetProviders = mutableStateListOf<AppWidgetProviderInfo>()
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var pendingWidgetPage: Int = 0
+    private var widgetOperationGeneration: Int = 0
+    private var activeWidgetOperationId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var widgetRequestInProgress: Boolean = false
     private var pendingWidgetAppCells: Int = 0
 
     private val recoveryIncident = androidx.compose.runtime.mutableStateOf<CrashIncident?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val wasActive = CrashRecovery.wasActive(this)
-        if (wasActive && CrashRecovery.readIncident(this) == null) CrashRecovery.writeInterruptedIncident(this)
+        val startupFailures = CrashRecovery.beginStartup(this)
+        if (startupFailures >= 2 && CrashRecovery.readIncident(this) == null) CrashRecovery.writeInterruptedIncident(this)
         CrashRecovery.install(this)
         recoveryIncident.value = CrashRecovery.readIncident(this)
         savedInstanceState?.let { state ->
@@ -52,7 +55,8 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         applyWallpaperSurface(intent)
-        if (recoveryIncident.value != null) {
+        if (recoveryIncident.value != null || startupFailures >= 2) {
+            if (recoveryIncident.value == null) recoveryIncident.value = CrashRecovery.readIncident(this)
             setContent {
                 MaterialTheme(colorScheme = darkColorScheme(
                     primary = Color(0xFFD6AE70), onPrimary = Color(0xFF211B13),
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 )) {
                     CrashRecoveryScreen(recoveryIncident.value) {
                         recoveryIncident.value = null
+                        CrashRecovery.completeStartup(this)
                         CrashRecovery.markActive(this, false)
                         recreate()
                     }
@@ -111,10 +116,14 @@ class MainActivity : ComponentActivity() {
                 if (incident != null) {
                     CrashRecoveryScreen(incident) {
                         recoveryIncident.value = null
-                        CrashRecovery.markActive(this, false)
+                        CrashRecovery.completeStartup(this)
+                        CrashRecovery.markActive(this, true)
                         recreate()
                     }
-                } else Home()
+                } else {
+                    androidx.compose.runtime.LaunchedEffect(Unit) { CrashRecovery.completeStartup(this@MainActivity) }
+                    Home()
+                }
             }
         }
     }
@@ -218,12 +227,27 @@ class MainActivity : ComponentActivity() {
     }
 
     fun selectWidgetProvider(info: AppWidgetProviderInfo) {
-        if (info !in availableWidgetProviders) return
+        if (widgetRequestInProgress || info !in availableWidgetProviders) return
+        widgetRequestInProgress = true
+        widgetOperationGeneration++
+        val operationGeneration = widgetOperationGeneration
         availableWidgetProviders.clear()
-        val id = widgetHost.allocateAppWidgetId()
+        val id = try { widgetHost.allocateAppWidgetId() } catch (error: RuntimeException) {
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            Toast.makeText(this, localizedUiText("No se pudo reservar el identificador del widget", this), Toast.LENGTH_LONG).show()
+            return
+        }
         pendingWidgetId = id
+        activeWidgetOperationId = operationGeneration
         val manager = AppWidgetManager.getInstance(this)
-        val allowed = runCatching { manager.bindAppWidgetIdIfAllowed(id, info.provider) }.getOrDefault(false)
+        val allowed = try { manager.bindAppWidgetIdIfAllowed(id, info.provider) } catch (error: RuntimeException) {
+            widgetHost.deleteAppWidgetId(id)
+            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            return
+        }
         if (allowed) {
             launchConfiguration(id)
             return
@@ -234,6 +258,8 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivityForResult(bind, REQUEST_BIND) }.onFailure {
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("Android no pudo abrir la autorización de este widget", this), Toast.LENGTH_LONG).show()
         }
     }
@@ -243,9 +269,18 @@ class MainActivity : ComponentActivity() {
         val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
             ?: pendingWidgetId
         if (requestCode !in setOf(REQUEST_BIND, REQUEST_CONFIGURE)) return
+        if (!widgetRequestInProgress || activeWidgetOperationId != widgetOperationGeneration || pendingWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID || id != pendingWidgetId || id in hostedWidgetIds) {
+            if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && pendingWidgetId !in hostedWidgetIds) widgetHost.deleteAppWidgetId(pendingWidgetId)
+            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+            return
+        }
         if (resultCode != Activity.RESULT_OK || id == AppWidgetManager.INVALID_APPWIDGET_ID) {
             if (pendingWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) widgetHost.deleteAppWidgetId(pendingWidgetId)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             if (requestCode == REQUEST_CONFIGURE && resultCode != Activity.RESULT_OK) {
                 Toast.makeText(this, localizedUiText("No se agregó el widget porque se canceló su configuración", this), Toast.LENGTH_SHORT).show()
             }
@@ -267,6 +302,8 @@ class MainActivity : ComponentActivity() {
         }.onFailure {
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("No se pudo abrir la configuración. El widget no se agregó", this), Toast.LENGTH_LONG).show()
         }
     }
@@ -277,6 +314,8 @@ class MainActivity : ComponentActivity() {
         if (widgetInfo == null) {
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             Toast.makeText(this, localizedUiText("Android ya no encuentra ese widget; elegí otro", this), Toast.LENGTH_LONG).show()
             return
         }
@@ -288,6 +327,8 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, localizedUiText("El widget no entra en las celdas libres de esta página", this), Toast.LENGTH_LONG).show()
             widgetHost.deleteAppWidgetId(id)
             pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+            widgetRequestInProgress = false
+            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
             return
         }
         if (id !in hostedWidgetIds) hostedWidgetIds.add(id)
@@ -295,6 +336,8 @@ class MainActivity : ComponentActivity() {
         applyWidgetOptions(id)
         persistWidgetState()
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        widgetRequestInProgress = false
+        activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
     }
 
     fun moveWidgetToPage(id: Int, targetPage: Int, totalPages: Int, appCells: Int) {

@@ -110,7 +110,10 @@ internal object HomeGrid {
         for (cell in 0 until firstCell) occupied[cell] = true
         if (quoteVisible) for (cell in (CELL_COUNT - QUOTE_CELLS).coerceAtLeast(firstCell) until CELL_COUNT) occupied[cell] = true
         val result = ArrayList<HomeWidgetPlacement>(minOf(widgets.size, CELL_COUNT))
-        for (widget in widgets) {
+        val seenWidgetIds = HashSet<Int>(minOf(widgets.size, CELL_COUNT))
+        for (widgetIndex in 0 until minOf(widgets.size, CELL_COUNT)) {
+            val widget = widgets[widgetIndex]
+            if (!seenWidgetIds.add(widget.id)) continue
             val width = widget.columnSpan; val height = widget.rows
             if (width !in 1..COLUMN_COUNT || height !in 1..ROW_COUNT) continue
             val preferred = widget.preferredCell?.takeIf { it in firstCell until CELL_COUNT }
@@ -135,14 +138,31 @@ internal object HomeGrid {
         return result
     }
 
-    /** Returns no more than the 28 real cells, independent of caller-supplied geometry. */
-    fun availableAppCells(widgetCells: Set<Int>, quoteVisible: Boolean, cellCount: Int = CELL_COUNT): List<Int> {
-        if (cellCount != CELL_COUNT) return emptyList()
-        val end = (if (quoteVisible) CELL_COUNT - QUOTE_CELLS else CELL_COUNT).coerceIn(HEADER_CELLS, CELL_COUNT)
-        val cells = ArrayList<Int>(end - HEADER_CELLS)
-        for (cell in HEADER_CELLS until end) if (cell !in widgetCells) cells.add(cell)
-        return cells
+    /** Small immutable bitset: exactly 28 possible slots, not an input-sized collection. */
+    data class AppCellMask internal constructor(private val freeBits: Int, val endCell: Int) {
+        operator fun contains(cell: Int): Boolean = cell in HEADER_CELLS until endCell && (freeBits and (1 shl cell)) != 0
+        fun firstFree(occupiedSlots: BooleanArray): Int? {
+            if (occupiedSlots.size != CELL_COUNT) return null
+            for (cell in HEADER_CELLS until endCell) if (contains(cell) && !occupiedSlots[cell]) return cell
+            return null
+        }
+        fun cells(): List<Int> {
+            val result = ArrayList<Int>(endCell - HEADER_CELLS)
+            for (cell in HEADER_CELLS until endCell) if (contains(cell)) result.add(cell)
+            return result
+        }
     }
+
+    fun availableAppCellMask(widgetCells: Set<Int>, quoteVisible: Boolean, cellCount: Int = CELL_COUNT): AppCellMask {
+        if (cellCount != CELL_COUNT) return AppCellMask(0, HEADER_CELLS)
+        val end = (if (quoteVisible) CELL_COUNT - QUOTE_CELLS else CELL_COUNT).coerceIn(HEADER_CELLS, CELL_COUNT)
+        var freeBits = 0
+        for (cell in HEADER_CELLS until end) if (cell !in widgetCells) freeBits = freeBits or (1 shl cell)
+        return AppCellMask(freeBits, end)
+    }
+
+    fun availableAppCells(widgetCells: Set<Int>, quoteVisible: Boolean, cellCount: Int = CELL_COUNT): List<Int> =
+        availableAppCellMask(widgetCells, quoteVisible, cellCount).cells()
 
     /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
     fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
@@ -177,18 +197,20 @@ internal object HomeGrid {
             val source = if (pageIndex == 0 && original.isEmpty()) defaultPackages else original
             // New overflow pages have no registered widgets; ignore corrupt out-of-range widget page IDs.
             val occupied = if (pageIndex < sourcePages.size) widgetCellsByPage[pageIndex].orEmpty() else emptySet()
-            val available = availableAppCells(occupied, quoteVisible && pageIndex == 0)
+            val available = availableAppCellMask(occupied, quoteVisible && pageIndex == 0)
             val slots = MutableList(CELL_COUNT) { "-" }
+            val occupiedSlots = BooleanArray(CELL_COUNT)
+            occupied.forEach { if (it in 0 until CELL_COUNT) occupiedSlots[it] = true }
             val pending = ArrayDeque<String>()
             if (carry.isNotEmpty()) { pending.addAll(carry); carry.clear() }
             source.forEachIndexed { index, token ->
                 if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
-                if (index in available && slots[index] == "-") slots[index] = token else pending.addLast(token)
+                if (index in available && slots[index] == "-") { slots[index] = token; occupiedSlots[index] = true } else pending.addLast(token)
             }
             while (pending.isNotEmpty()) {
                 val token = pending.removeFirst()
-                val free = available.firstOrNull { slots[it] == "-" }
-                if (free == null) carry.addLast(token) else slots[free] = token
+                val free = available.firstFree(occupiedSlots)
+                if (free == null) carry.addLast(token) else { slots[free] = token; occupiedSlots[free] = true }
             }
             result.add(slots)
             pageIndex++
@@ -220,49 +242,35 @@ internal object HomeGrid {
         quoteVisible: Boolean = true,
     ): List<List<String>> {
         val sourcePages = pages.ifEmpty { listOf(emptyList()) }
-        val normalizedPages = mutableListOf<List<String>>()
-        val seenTokens = mutableSetOf<String>()
-        var carry = mutableListOf<String>()
+        val result = ArrayList<List<String>>(sourcePages.size)
+        val seen = HashSet<String>()
+        var carry = ArrayDeque<String>()
         var pageIndex = 0
-
         while (pageIndex < sourcePages.size || carry.isNotEmpty()) {
-            val savedPage = sourcePages.getOrNull(pageIndex).orEmpty()
-            val source = if (pageIndex == 0 && savedPage.isEmpty()) defaultPackages else savedPage
-            val reservedQuoteCells = if (pageIndex == 0 && quoteVisible) QUOTE_CELLS else 0
-            val lastUsableCell = CELL_COUNT - reservedQuoteCells
-            val maxWidgetRows = ((lastUsableCell - HEADER_CELLS) / COLUMN_COUNT).coerceAtLeast(0)
-            // Persisted widget rows are untrusted; cap them to a grid-derived legal span before arithmetic.
-            val rawWidgetRows = if (pageIndex < sourcePages.size) widgetRowsByPage[pageIndex] ?: 0 else 0
-            val widgetRows = rawWidgetRows.coerceIn(0, maxWidgetRows)
-            val firstAvailable = (HEADER_CELLS + widgetRows * COLUMN_COUNT).coerceIn(HEADER_CELLS, lastUsableCell)
-            val endAvailable = lastUsableCell.coerceAtLeast(firstAvailable)
+            val source = if (pageIndex == 0 && sourcePages[0].isEmpty()) defaultPackages else sourcePages.getOrNull(pageIndex).orEmpty()
+            val quoteCells = if (pageIndex == 0 && quoteVisible) QUOTE_CELLS else 0
+            val endCell = CELL_COUNT - quoteCells
+            val maxRows = ((endCell - HEADER_CELLS) / COLUMN_COUNT).coerceAtLeast(0)
+            val savedRows = if (pageIndex < sourcePages.size) widgetRowsByPage[pageIndex] ?: 0 else 0
+            val rows = savedRows.coerceIn(0, maxRows)
+            val first = (HEADER_CELLS + rows * COLUMN_COUNT).coerceIn(HEADER_CELLS, endCell)
             val slots = MutableList(CELL_COUNT) { "-" }
-
-            val uniqueSource = source.mapIndexed { slot, token ->
-                if (token.isNotBlank() && token != "-" && !seenTokens.add(token)) slot to "-"
-                else slot to token
+            val pending = ArrayDeque<String>()
+            if (carry.isNotEmpty()) { pending.addAll(carry); carry.clear() }
+            source.forEachIndexed { index, token ->
+                if (token.isBlank() || token == "-" || !seen.add(token)) return@forEachIndexed
+                if (savedRows == rows && index in first until endCell && slots[index] == "-") slots[index] = token
+                else pending.addLast(token)
             }
-            val tokens = uniqueSource.map { it.second }.filter { it.isNotBlank() && it != "-" }
-            val hasReservedCellConflict = rawWidgetRows != widgetRows || uniqueSource.any { (slot, token) ->
-                token.isNotBlank() && token != "-" && slot !in firstAvailable until endAvailable
+            while (pending.isNotEmpty()) {
+                val token = pending.removeFirst()
+                val free = (first until endCell).firstOrNull { slots[it] == "-" }
+                if (free == null) carry.addLast(token) else slots[free] = token
             }
-            val remaining = mutableListOf<String>()
-
-            if (carry.isNotEmpty() || hasReservedCellConflict) {
-                (carry + tokens).forEach { token ->
-                    val free = (firstAvailable until endAvailable).firstOrNull { slots[it] == "-" }
-                    if (free == null) remaining += token else slots[free] = token
-                }
-            } else {
-                uniqueSource.forEach { (slot, token) ->
-                    if (slot in 0 until CELL_COUNT && token.isNotBlank() && token != "-") slots[slot] = token
-                }
-            }
-
-            carry = remaining
-            normalizedPages += slots
+            result.add(slots)
             pageIndex++
         }
-        return normalizedPages
+        return result
     }
+
 }

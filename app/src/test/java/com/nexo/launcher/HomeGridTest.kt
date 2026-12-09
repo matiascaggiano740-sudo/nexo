@@ -182,6 +182,21 @@ class HomeGridTest {
     }
 
     @Test
+    fun crashRegressionMaskAndInvalidLayoutInputsStayBounded() {
+        val occupied = (HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT).toSet() - 13
+        repeat(10_000) {
+            val mask = HomeGrid.availableAppCellMask(occupied, quoteVisible = false)
+            assertEquals(listOf(13), mask.cells())
+            assertTrue(mask.cells().size <= HomeGrid.CELL_COUNT)
+        }
+        val invalid = listOf(HomeWidgetSpec(1, 0, Int.MAX_VALUE), HomeWidgetSpec(2, 5, 1), HomeWidgetSpec(3, 2, 8))
+        assertTrue(HomeGrid.placeWidgets(invalid, quoteVisible = false).isEmpty())
+        assertTrue(HomeGrid.placeWidgets(invalid, quoteVisible = false, cellCount = Int.MAX_VALUE).isEmpty())
+        assertEquals(null, HomeGrid.clampWidgetCell(-1, 2, 1, quoteVisible = false))
+        assertEquals(null, HomeGrid.clampWidgetCell(8, 1, Int.MAX_VALUE, quoteVisible = false))
+    }
+
+    @Test
     fun launcherGridRetainsTheApprovedFourBySevenGeometry() {
         assertEquals(4, HomeGrid.COLUMN_COUNT)
         assertEquals(7, HomeGrid.ROW_COUNT)

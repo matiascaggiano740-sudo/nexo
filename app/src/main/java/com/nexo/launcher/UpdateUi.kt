@@ -71,6 +71,7 @@ internal fun NexoSettingsDialog(
     onIcons: () -> Unit,
     onBackup: () -> Unit,
     onUpdates: () -> Unit,
+    onDiagnostics: () -> Unit,
     onGestures: () -> Unit,
     previewApps: List<AppItem>,
     homeCellHeightDp: Float,
@@ -136,6 +137,7 @@ internal fun NexoSettingsDialog(
                     }
                     SettingsSection("ACTUALIZACIONES") {
                         SettingsAction("↻", "Actualizaciones", "Consultá versión y novedades", "Buscar", "settings-updates") { close(onUpdates) }
+                        SettingsAction("⌁", "Diagnóstico de NEXO", "Incidentes y última reparación, solo en este teléfono", "Ver", "settings-diagnostics") { close(onDiagnostics) }
                     }
                     SettingsSection("IDIOMA") {
                         SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language") { languagePickerVisible = true }

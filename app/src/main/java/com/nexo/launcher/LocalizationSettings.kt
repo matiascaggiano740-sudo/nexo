@@ -3,6 +3,7 @@ package com.nexo.launcher
 /** Labels used by settings cards and small system messages. */
 internal val settingsTranslations: Map<String, Map<String, String>> = mapOf(
     "en" to mapOf(
+        "Diagnóstico de NEXO" to "NEXO diagnostics", "Incidentes y última reparación, solo en este teléfono" to "Incidents and latest repair, on this device only",
         "APARIENCIA" to "APPEARANCE", "Gestos de Inicio" to "Home gestures", "Configurá los deslizamientos verticales" to "Configure vertical swipes", "Deslizá hacia arriba" to "Swipe up", "Deslizá hacia abajo" to "Swipe down", "Abrir cajón" to "Open app drawer", "Abrir ajustes" to "Open settings", "No hacer nada" to "Do nothing", "Ocultar" to "Hide", "Mostrar" to "Show", "Separación de la cuadrícula" to "Grid spacing", "Separación actual" to "Current spacing", "Ajustá el espacio entre apps y widgets." to "Adjust the space between apps and widgets.", "No se pudo guardar la visibilidad de la aplicación" to "Could not save app visibility", "LAUNCHER" to "LAUNCHER", "RESPALDO" to "BACKUP", "ACTUALIZACIONES" to "UPDATES",
         "Carpeta" to "Folder", "Estilo de iconos" to "Icon style", "Elegí el aspecto de tus apps" to "Choose how your apps look",
         "Cambiar" to "Change", "Launcher predeterminado" to "Default launcher", "Elegí qué inicio abre Android" to "Choose which Home screen Android opens",
@@ -40,6 +41,7 @@ internal val settingsTranslations: Map<String, Map<String, String>> = mapOf(
         "El archivo no es un respaldo válido" to "This file isn't a valid backup"
     ),
     "it" to mapOf(
+        "Diagnóstico de NEXO" to "Diagnostica NEXO", "Incidentes y última reparación, solo en este teléfono" to "Incidenti e ultima riparazione, solo su questo telefono",
         "APARIENCIA" to "ASPETTO", "Gestos de Inicio" to "Gesti della Home", "Configurá los deslizamientos verticales" to "Configura gli scorrimenti verticali", "Deslizá hacia arriba" to "Scorri verso l’alto", "Deslizá hacia abajo" to "Scorri verso il basso", "Abrir cajón" to "Apri il cassetto app", "Abrir ajustes" to "Apri impostazioni", "No hacer nada" to "Non fare nulla", "Ocultar" to "Nascondi", "Mostrar" to "Mostra", "Separación de la cuadrícula" to "Spaziatura della griglia", "Separación actual" to "Spaziatura attuale", "Ajustá el espacio entre apps y widgets." to "Regola lo spazio tra app e widget.", "No se pudo guardar la visibilidad de la aplicación" to "Impossibile salvare la visibilità dell’app", "LAUNCHER" to "LAUNCHER", "RESPALDO" to "BACKUP", "ACTUALIZACIONES" to "AGGIORNAMENTI",
         "Carpeta" to "Cartella", "Estilo de iconos" to "Stile delle icone", "Elegí el aspecto de tus apps" to "Scegli l'aspetto delle app",
         "Cambiar" to "Cambia", "Launcher predeterminado" to "Launcher predefinito", "Elegí qué inicio abre Android" to "Scegli quale Home apre Android",
@@ -64,6 +66,7 @@ internal val settingsTranslations: Map<String, Map<String, String>> = mapOf(
         "El archivo no es un respaldo válido" to "Il file non è un backup valido"
     ),
     "fr" to mapOf(
+        "Diagnóstico de NEXO" to "Diagnostic NEXO", "Incidentes y última reparación, solo en este teléfono" to "Incidents et dernière réparation, uniquement sur ce téléphone",
         "APARIENCIA" to "APPARENCE", "Gestos de Inicio" to "Gestes de l’accueil", "Configurá los deslizamientos verticales" to "Configurer les balayages verticaux", "Deslizá hacia arriba" to "Balayer vers le haut", "Deslizá hacia abajo" to "Balayer vers le bas", "Abrir cajón" to "Ouvrir le tiroir d’apps", "Abrir ajustes" to "Ouvrir les paramètres", "No hacer nada" to "Ne rien faire", "Ocultar" to "Masquer", "Mostrar" to "Afficher", "Separación de la cuadrícula" to "Espacement de la grille", "Separación actual" to "Espacement actuel", "Ajustá el espacio entre apps y widgets." to "Régler l’espace entre les applications et widgets.", "No se pudo guardar la visibilidad de la aplicación" to "Impossible d’enregistrer la visibilité de l’application", "LAUNCHER" to "LANCEUR", "RESPALDO" to "SAUVEGARDE", "ACTUALIZACIONES" to "MISES À JOUR",
         "Carpeta" to "Dossier", "Estilo de iconos" to "Style des icônes", "Elegí el aspecto de tus apps" to "Choisir l'apparence des applications",
         "Cambiar" to "Modifier", "Launcher predeterminado" to "Lanceur par défaut", "Elegí qué inicio abre Android" to "Choisir l'écran d'accueil ouvert par Android",
@@ -88,6 +91,7 @@ internal val settingsTranslations: Map<String, Map<String, String>> = mapOf(
         "El archivo no es un respaldo válido" to "Ce fichier n'est pas une sauvegarde valide"
     ),
     "ko" to mapOf(
+        "Diagnóstico de NEXO" to "NEXO 진단", "Incidentes y última reparación, solo en este teléfono" to "이 기기에만 저장된 문제 및 최근 복구 기록",
         "APARIENCIA" to "모양", "Gestos de Inicio" to "홈 제스처", "Configurá los deslizamientos verticales" to "세로 스와이프 설정", "Deslizá hacia arriba" to "위로 스와이프", "Deslizá hacia abajo" to "아래로 스와이프", "Abrir cajón" to "앱 서랍 열기", "Abrir ajustes" to "설정 열기", "No hacer nada" to "동작 안 함", "Ocultar" to "숨기기", "Mostrar" to "표시", "Separación de la cuadrícula" to "그리드 간격", "Separación actual" to "현재 간격", "Ajustá el espacio entre apps y widgets." to "앱과 위젯 사이 간격 조절", "No se pudo guardar la visibilidad de la aplicación" to "앱 표시 설정을 저장할 수 없습니다", "LAUNCHER" to "런처", "RESPALDO" to "백업", "ACTUALIZACIONES" to "업데이트",
         "Carpeta" to "폴더", "Estilo de iconos" to "아이콘 스타일", "Elegí el aspecto de tus apps" to "앱 모양 선택",
         "Cambiar" to "변경", "Launcher predeterminado" to "기본 런처", "Elegí qué inicio abre Android" to "Android에서 열 홈 화면 선택",
@@ -112,6 +116,7 @@ internal val settingsTranslations: Map<String, Map<String, String>> = mapOf(
         "El archivo no es un respaldo válido" to "올바른 백업 파일이 아닙니다"
     ),
     "ja" to mapOf(
+        "Diagnóstico de NEXO" to "NEXO診断", "Incidentes y última reparación, solo en este teléfono" to "この端末内のみの不具合と最新の修復記録",
         "APARIENCIA" to "外観", "Gestos de Inicio" to "ホームジェスチャー", "Configurá los deslizamientos verticales" to "上下スワイプを設定", "Deslizá hacia arriba" to "上にスワイプ", "Deslizá hacia abajo" to "下にスワイプ", "Abrir cajón" to "アプリ一覧を開く", "Abrir ajustes" to "設定を開く", "No hacer nada" to "何もしない", "Ocultar" to "非表示", "Mostrar" to "表示", "Separación de la cuadrícula" to "グリッドの間隔", "Separación actual" to "現在の間隔", "Ajustá el espacio entre apps y widgets." to "アプリとウィジェットの間隔を調整", "No se pudo guardar la visibilidad de la aplicación" to "アプリの表示設定を保存できませんでした", "LAUNCHER" to "ランチャー", "RESPALDO" to "バックアップ", "ACTUALIZACIONES" to "アップデート",
         "Carpeta" to "フォルダ", "Estilo de iconos" to "アイコンのスタイル", "Elegí el aspecto de tus apps" to "アプリの外観を選択",
         "Cambiar" to "変更", "Launcher predeterminado" to "デフォルトのランチャー", "Elegí qué inicio abre Android" to "Androidで開くホーム画面を選択",
