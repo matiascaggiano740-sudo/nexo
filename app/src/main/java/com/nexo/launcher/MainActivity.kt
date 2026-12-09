@@ -75,10 +75,14 @@ class MainActivity : ComponentActivity() {
                     surfaceVariant = Color(0xFF332E27), onSurfaceVariant = Color(0xFFD1C7B8)
                 )) {
                     CrashRecoveryScreen(recoveryIncident.value) {
-                        recoveryIncident.value = null
                         CrashRecovery.completeStartup(this)
                         CrashRecovery.markActive(this, false)
-                        recreate()
+                        finish()
+                        startActivity(Intent(this, MainActivity::class.java).apply {
+                            action = Intent.ACTION_MAIN
+                            addCategory(Intent.CATEGORY_LAUNCHER)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        })
                     }
                 }
             }
