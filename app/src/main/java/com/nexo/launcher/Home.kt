@@ -309,12 +309,18 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
     }
 
+    fun appCellsForPage(page: Int): Set<Int> {
+        val saved = homePages.getOrNull(page).orEmpty()
+        val source = if (page == 0 && saved.isEmpty()) List(8) { "-" } + defaultHomeApps.map { it.pkg } else saved
+        return source.mapIndexedNotNull { index, token -> index.takeIf { index in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT && token.isNotBlank() && token != "-" } }.toSet()
+    }
+
     fun widgetPlacementsForPage(page: Int, cellHeightDp: Float = launcherActivity?.homeCellHeightDp?.floatValue ?: 72f): List<HomeWidgetPlacement> {
         val activity = launcherActivity ?: return emptyList()
         val specs = activity.hostedWidgetIds.filter { activity.hostedWidgetPages[it] == page }.map { id ->
             HomeWidgetSpec(id, activity.widgetColumnSpan(id), widgetRowsForHeight(activity.widgetHeightDp(id), cellHeightDp), activity.hostedWidgetCells[id])
         }
-        return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank())
+        return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank(), reservedCells = appCellsForPage(page))
     }
 
     fun dropAppOnDock(targetIndex: Int, payload: String) {
@@ -687,24 +693,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             val widgetLayoutKey = launcherActivity?.hostedWidgetIds?.take(128)?.joinToString(",") { id ->
                 "$id:${launcherActivity.hostedWidgetPages[id]?.coerceIn(0, 256) ?: 0}:${launcherActivity.widgetHeightDp(id).coerceIn(1, 100_000)}:${launcherActivity.widgetColumnSpan(id).coerceIn(1, 4)}:${launcherActivity.hostedWidgetCells[id]?.coerceIn(0, HomeGrid.CELL_COUNT - 1) ?: -1}"
             }.orEmpty()
-            LaunchedEffect(homePages, widgetLayoutKey, apps, dockPackages, launcherActivity?.homeCellHeightDp?.floatValue, launcherActivity?.homeCellHeightMeasured?.value, quote) {
-                if (apps.isEmpty() || launcherActivity?.homeCellHeightMeasured?.value != true) return@LaunchedEffect
-                val occupiedByPage = launcherActivity.hostedWidgetIds.groupBy { launcherActivity.hostedWidgetPages[it] ?: 0 }
-                    .mapValues { (page, ids) ->
-                        val specs = ids.take(128).map { id -> HomeWidgetSpec(id, launcherActivity.widgetColumnSpan(id).coerceIn(1, 4),
-                            widgetRowsForHeight(launcherActivity.widgetHeightDp(id), launcherActivity.homeCellHeightDp.floatValue),
-                            launcherActivity.hostedWidgetCells[id]?.takeIf { it in 0 until HomeGrid.CELL_COUNT }) }
-                        HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank()).flatMapTo(mutableSetOf()) { it.occupiedCells }
-                    }
-                val migrated = HomeGrid.resolveWidgetCollisions(homePages, occupiedByPage, quote.isNotBlank(), defaultHomeApps.map { it.pkg })
-                if (migrated != homePages) {
-                    homePages = migrated
-                    homePackages = migrated.getOrNull(currentPage).orEmpty()
-                    ctx.getSharedPreferences("nexo_home", 0).edit()
-                        .putString("packages", migrated.firstOrNull().orEmpty().joinToString("|"))
-                        .putString("pages", migrated.joinToString("~") { it.joinToString("|") }).apply()
-                }
-            }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val gridGap = homeGridGapDp.dp
                 val cellWidth = ((maxWidth - gridGap * 3) / 4).coerceAtLeast(1.dp)
@@ -716,14 +704,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     (launcherActivity?.widgetColumnSpan(id) ?: 4).coerceIn(1, 4),
                     widgetRowsForHeight(launcherActivity?.widgetHeightDp(id) ?: 132, cellHeight.value),
                     launcherActivity?.hostedWidgetCells?.get(id)?.takeIf { it in 0 until HomeGrid.CELL_COUNT }) }
-                val widgetPlacements = remember(pageSpecs, quoteRows) { HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0) }
+                val widgetPlacements = remember(pageSpecs, quoteRows, homePages, currentPage) {
+                    HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0, reservedCells = appCellsForPage(currentPage))
+                }
                 val occupiedWidgetCells = remember(widgetPlacements) { widgetPlacements.flatMapTo(mutableSetOf()) { it.occupiedCells } }
                 val appCellIndices = remember(occupiedWidgetCells, quoteRows) { HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quoteRows > 0) }
-                val pageSlots = remember(homePages, currentPage, occupiedWidgetCells, quoteRows, defaultHomeApps) {
-                    HomeGrid.resolveWidgetCollisions(
-                        listOf(homePages.getOrNull(currentPage).orEmpty()), mapOf(0 to occupiedWidgetCells), quoteVisible = quoteRows > 0,
-                        defaultPackages = if (currentPage == 0) defaultHomeApps.map { it.pkg } else emptyList()
-                    ).firstOrNull().orEmpty()
+                val pageSlots = remember(homePages, currentPage, defaultHomeApps) {
+                    val saved = homePages.getOrNull(currentPage).orEmpty()
+                    if (saved.isEmpty() && currentPage == 0) List(8) { "-" } + defaultHomeApps.map { it.pkg } + List((HomeGrid.CELL_COUNT - 8 - defaultHomeApps.size).coerceAtLeast(0)) { "-" }
+                    else List(HomeGrid.CELL_COUNT) { index -> saved.getOrNull(index)?.takeIf(String::isNotBlank) ?: "-" }
                 }
                 SideEffect {
                     launcherActivity?.let { activity ->
