@@ -45,6 +45,22 @@ class HomeNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @org.junit.After
+    fun resetTransientActivityStateBetweenTests() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        runCatching {
+            instrumentation.runOnMainSync {
+                val activity = composeRule.activity
+                activity.currentFocus?.clearFocus()
+                (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            SystemClock.sleep(150)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }.onFailure { Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
+    }
+
     private fun snapshotPreferences(prefs: android.content.SharedPreferences): Map<String, Any?> = prefs.all.toMap()
 
     private fun restorePreferences(prefs: android.content.SharedPreferences, snapshot: Map<String, Any?>) {
