@@ -69,13 +69,12 @@ internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, 
 }
 
 internal fun widgetColumnsForProvider(info: android.appwidget.AppWidgetProviderInfo, cellWidthDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
-    val targetColumns = runCatching { info.targetCellWidth }.getOrDefault(0)
     val cell = if (cellWidthDp.isFinite()) cellWidthDp.coerceIn(1f, 1_000f) else 1f
-    val minimumWidth = info.minResizeWidth.takeIf { it > 0 } ?: info.minWidth.coerceAtLeast(1)
-    val minColumns = kotlin.math.ceil((minimumWidth + gapDp) / (cell + gapDp)).toInt().coerceAtLeast(1)
-    val desiredColumns = if (targetColumns > 0) targetColumns else minColumns
-    // Keep the provider's actual minimum visible to fit-checks; impossible >4 spans are rejected there.
-    return maxOf(minColumns, desiredColumns).coerceAtLeast(1)
+    fun columns(widthDp: Int): Int = kotlin.math.ceil((widthDp.coerceAtLeast(1) + gapDp) / (cell + gapDp)).toInt().coerceAtLeast(1)
+    val providerMinimum = columns(info.minWidth.takeIf { it > 0 } ?: info.minResizeWidth.coerceAtLeast(1))
+    val resizeMinimum = info.minResizeWidth.takeIf { it > 0 }?.let(::columns) ?: providerMinimum
+    val target = runCatching { info.targetCellWidth }.getOrDefault(0).takeIf { it > 0 } ?: providerMinimum
+    return maxOf(providerMinimum, resizeMinimum, target)
 }
 
 internal fun widgetRowsForHeight(heightDp: Int, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
@@ -96,9 +95,10 @@ internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: I
 
 internal fun providerWidgetHeightDp(info: android.appwidget.AppWidgetProviderInfo, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
     val targetRows = runCatching { info.targetCellHeight }.getOrDefault(0)
-    val minimumHeight = info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight.coerceAtLeast(1)
-    val targetHeight = if (targetRows > 0) widgetSpanHeightDp(targetRows, cellHeightDp, gapDp).toInt().coerceAtLeast(1) else minimumHeight
-    return maxOf(minimumHeight, targetHeight)
+    val providerMinimumHeight = info.minHeight.takeIf { it > 0 } ?: info.minResizeHeight.coerceAtLeast(1)
+    val resizeMinimumHeight = info.minResizeHeight.takeIf { it > 0 } ?: providerMinimumHeight
+    val targetHeight = if (targetRows > 0) widgetSpanHeightDp(targetRows, cellHeightDp, gapDp).toInt().coerceAtLeast(1) else providerMinimumHeight
+    return maxOf(providerMinimumHeight, resizeMinimumHeight, targetHeight)
 }
 
 internal data class HomePageTransfer(val pages: List<List<String>>, val selectedPage: Int, val removedSourcePage: Int?)
