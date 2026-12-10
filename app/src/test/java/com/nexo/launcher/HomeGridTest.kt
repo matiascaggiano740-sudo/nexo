@@ -51,6 +51,18 @@ class HomeGridTest {
     }
 
     @Test
+    fun emptyPageCleanupKeepsPageZeroAndPreservesWidgetPages() {
+        val pages = listOf(List(HomeGrid.CELL_COUNT) { "-" }, List(HomeGrid.CELL_COUNT) { "-" },
+            MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.keep" })
+        val (cleaned, current) = removeEmptyNonFirstPages(pages, widgetPages = setOf(1), currentPage = 2)
+        assertEquals(3, cleaned.size)
+        assertEquals(2, current)
+        val (withoutBlank, remapped) = removeEmptyNonFirstPages(pages, currentPage = 1)
+        assertEquals(2, withoutBlank.size)
+        assertEquals(1, remapped)
+    }
+
+    @Test
     fun fullDestinationCreatesOneNewPageInsteadOfRelocatingAppToAnExistingPage() {
         val fullFirst = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
             for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = "app.$cell"
@@ -82,6 +94,16 @@ class HomeGridTest {
         val result = requireNotNull(HomeGrid.moveTokenToPage(listOf(first, second), "app.moving", 0, mapOf(0 to occupied), false))
         assertEquals("app.moving", result.pages[0][10])
         assertEquals("-", result.pages[0][8])
+    }
+
+    @Test
+    fun placingWidgetsNeverMovesAnAppAndOnlyReservesTheirActualCells() {
+        val appCells = setOf(8, 10, 14)
+        val widget = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 1, 1)), quoteVisible = false, reservedCells = appCells).single()
+        assertEquals("Widget must skip saved app cells", 9, widget.firstCell)
+        assertEquals(appCells, appCells)
+        val available = HomeGrid.availableAppCells(widget.occupiedCells, quoteVisible = false)
+        assertTrue("Apps in non-overlapped cells remain usable", 10 in available && 14 in available)
     }
 
     @Test
