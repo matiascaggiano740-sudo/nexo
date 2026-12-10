@@ -401,13 +401,9 @@ class HomeNavigationTest {
         val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
         try {
             recordRecentAppLaunch(homePrefs, manualTarget.pkg)
-            composeRule.activityRule.scenario.onActivity { activity ->
-                val root = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
-                root.removeAllViews()
-                root.addView(ComposeView(activity).apply {
-                    setContent { Drawer(apps = apps, close = {}) }
-                })
-            }
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.waitForIdle()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
