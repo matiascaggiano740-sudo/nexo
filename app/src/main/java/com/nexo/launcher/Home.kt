@@ -780,8 +780,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .onGloballyPositioned { homeSurfaceCoordinates = it }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    awaitPointerEventScope {
-                        var sawActiveDrag = false
+                    var sawActiveDrag = false
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull() ?: continue
@@ -816,7 +815,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 homeDragPointerPosition = null
                                 break
                             }
-                        }
                     }
                 }
             }
