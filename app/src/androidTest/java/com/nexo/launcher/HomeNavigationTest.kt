@@ -1277,18 +1277,36 @@ class HomeNavigationTest {
 
     @Test
     fun realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation() {
-        val activity = composeRule.activity
+        var activity = composeRule.activity
         val prefs = activity.getSharedPreferences("nexo_widgets", 0)
         val originalIds = prefs.getString("ids", null)
-        val originalPages = prefs.getString("pages", null)
-        val originalCurrentPage = activity.getSharedPreferences("nexo_home", 0).getInt("current_page", 0)
+        val originalWidgetPages = prefs.getString("pages", null)
+        val homePrefs = activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = homePrefs.getString("pages", null)
+        val originalPackages = homePrefs.getString("packages", null)
+        val originalCurrentPage = homePrefs.getInt("current_page", 0)
+        val emptyTestPage = List(HomeGrid.CELL_COUNT) { "-" }
+        homePrefs.edit().putString("pages", emptyTestPage.joinToString("|"))
+            .putString("packages", emptyTestPage.joinToString("|")).putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        activity = composeRule.activity
         val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+        val metrics = activity.resources.displayMetrics
+        val gridWidthDp = metrics.widthPixels / metrics.density - 48f
+        val cellWidthDp = ((gridWidthDp - HOME_GRID_GAP_DP * 3f) / HomeGrid.COLUMN_COUNT).coerceAtLeast(40f)
+        val cellHeightDp = activity.homeCellHeightDp.floatValue.coerceAtLeast(60f)
         val provider = manager.installedProviders
-            .filter { it.provider.packageName != activity.packageName && it.configure == null }
+            .filter { it.configure == null && it.provider.packageName != activity.packageName }
+            .filter { info ->
+                val columns = widgetColumnsForProvider(info, cellWidthDp)
+                val targetRows = runCatching { info.targetCellHeight }.getOrDefault(0)
+                val minimumRows = widgetRowsForHeight(providerWidgetHeightDp(info, cellHeightDp), cellHeightDp)
+                columns in 1..HomeGrid.COLUMN_COUNT && maxOf(targetRows, minimumRows) in 1..HomeGrid.ROW_COUNT
+            }
             .sortedBy { it.provider.flattenToString() }
             .firstOrNull()
-        assertTrue("The emulator must expose at least one real installed widget provider without a configuration activity", provider != null)
-        val selectedProvider = provider ?: error("No real installed widget provider available")
+        assertTrue("The emulator must expose a real unconfigured provider whose declared minimum fits the 4×7 grid", provider != null)
+        val selectedProvider = provider ?: error("No compatible real installed widget provider available")
         val widgetId = java.util.concurrent.atomic.AtomicInteger(-1)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var shellPermissionAdopted = false
@@ -1337,9 +1355,12 @@ class HomeNavigationTest {
             }
             val edit = prefs.edit()
             if (originalIds == null) edit.remove("ids") else edit.putString("ids", originalIds)
-            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalWidgetPages == null) edit.remove("pages") else edit.putString("pages", originalWidgetPages)
             edit.commit()
-            composeRule.activity.getSharedPreferences("nexo_home", 0).edit().putInt("current_page", originalCurrentPage).commit()
+            val homeRestore = composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            if (originalPages == null) homeRestore.remove("pages") else homeRestore.putString("pages", originalPages)
+            if (originalPackages == null) homeRestore.remove("packages") else homeRestore.putString("packages", originalPackages)
+            homeRestore.putInt("current_page", originalCurrentPage).commit()
             runCatching { composeRule.activityRule.scenario.recreate() }
         }
     }
