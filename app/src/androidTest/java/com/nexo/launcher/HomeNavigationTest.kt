@@ -1007,7 +1007,7 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun fullDestinationPageRejectsFolderMoveWithoutChangingEitherPage() {
+    fun fullDestinationPageCreatesAnotherPageForFolderWithoutChangingEitherPage() {
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val originalPages = prefs.getString("pages", null)
         val originalPackages = prefs.getString("packages", null)
@@ -1039,11 +1039,12 @@ class HomeNavigationTest {
             }
             composeRule.waitForIdle()
             val after = prefs.getString("pages", "").orEmpty().split("~").map { it.split("|") }
-            assertEquals("A full target page must reject the move without losing the source folder", "folder:FullPageAudit", after[0][8])
-            assertEquals("A full target page must remain unchanged", originalSecondPage, after[1])
-            assertEquals("Folder token must not be duplicated on failed move", 1,
+            assertEquals("The first page remains present", 1, after.size)
+            assertEquals("The existing full page must remain unchanged", originalSecondPage, after[1])
+            assertEquals("The folder must move to a newly created page", "folder:FullPageAudit", after[2][8])
+            assertEquals("Folder token must not be duplicated", 1,
                 after.sumOf { page -> page.count { it == "folder:FullPageAudit" } })
-            assertEquals("Folder members must remain unchanged on rejected move", "[{\"name\":\"FullPageAudit\",\"packages\":[\"installed.member\"]}]",
+            assertEquals("Folder members remain unchanged when moved to another page", "[{\"name\":\"FullPageAudit\",\"packages\":[\"installed.member\"]}]",
                 prefs.getString("user_folders", ""))
         } finally {
             val edit = prefs.edit()
@@ -1384,10 +1385,10 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").getOrNull(1)?.split("|")?.getOrNull(8) == "-"
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").size == 1
         }
         val pages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").map { it.split("|") }
-        assertEquals("The created-page app is removed", "-", pages[1][8])
+        assertEquals("The emptied created page is removed", 1, pages.size)
         assertEquals("Home is unchanged", homeApp, pages[0][8])
     }
 
@@ -1956,14 +1957,16 @@ class HomeNavigationTest {
             composeRule.waitUntil(5_000) {
                 val saved = homePrefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|").orEmpty()
                 saved.getOrNull(8) == launchablePackages[0] && saved.getOrNull(10) == launchablePackages[1] &&
-                    saved.getOrNull(9) == launchablePackages[2] && saved.getOrNull(24) != launchablePackages[2]
+                    saved.getOrNull(24) == launchablePackages[2]
             }
             composeRule.waitForIdle()
-            assertEquals("Apps outside the widget footprint must keep their exact cells", launchablePackages[0],
+            assertEquals("Apps keep their saved cells instead of reflowing around widgets", launchablePackages[0],
                 homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[8])
-            assertEquals("The second non-colliding app must keep its exact cell", launchablePackages[1],
+            assertEquals("The second app keeps its exact saved cell", launchablePackages[1],
                 homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[10])
-            Log.i("NexoTestEvidence", "WIDGET_BOTTOM id=${allocatedId.get()} cell=${bottomCell.get()} noncolliding_apps_preserved=true")
+            assertEquals("The third app keeps its exact saved cell", launchablePackages[2],
+                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[24])
+            Log.i("NexoTestEvidence", "WIDGET_BOTTOM id=${allocatedId.get()} cell=${bottomCell.get()} app_positions_preserved=true")
 
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitUntil(5_000) {
