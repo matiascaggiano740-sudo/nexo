@@ -401,12 +401,11 @@ class HomeNavigationTest {
         val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
         try {
             recordRecentAppLaunch(homePrefs, manualTarget.pkg)
-            val refreshedDrawer = Drawer(apps = apps, close = {})
             composeRule.activityRule.scenario.onActivity { activity ->
                 val root = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
                 root.removeAllViews()
                 root.addView(ComposeView(activity).apply {
-                    setContent { refreshedDrawer }
+                    setContent { Drawer(apps = apps, close = {}) }
                 })
             }
             composeRule.waitForIdle()
