@@ -84,6 +84,8 @@ internal fun widgetSpanHeightDp(rows: Int, cellHeightDp: Float, gapDp: Float = H
 
 internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: Int, val preferredCell: Int? = null)
 
+internal data class HomePageTransfer(val pages: List<List<String>>, val selectedPage: Int, val removedSourcePage: Int?)
+
 internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val columnSpan: Int, val rows: Int) {
     val occupiedCells: Set<Int>
         get() {
@@ -100,6 +102,43 @@ internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val col
 }
 
 internal object HomeGrid {
+    /** Move one app/folder token to a legal cell, preserving intentional blank pages. */
+    fun moveTokenToPage(
+        pages: List<List<String>>,
+        token: String,
+        targetPage: Int,
+        widgetCellsByPage: Map<Int, Set<Int>>,
+        quoteVisible: Boolean,
+    ): HomePageTransfer? {
+        if (token.isBlank() || pages.isEmpty() || pages.size > 256 || targetPage !in 0..pages.size) return null
+        val mutable = pages.map { page -> MutableList(CELL_COUNT) { page.getOrNull(it)?.takeIf(String::isNotBlank) ?: "-" } }.toMutableList()
+        if (targetPage == mutable.size) mutable.add(MutableList(CELL_COUNT) { "-" })
+        val sourcePage = mutable.indexOfFirst { token in it }
+        var selected = targetPage
+        var destination = mutable[selected]
+        if (sourcePage == targetPage) return HomePageTransfer(mutable.map { it.toList() }, selected, null)
+        var occupied = widgetCellsByPage[selected].orEmpty()
+        var free = availableAppCellMask(occupied, quoteVisible && selected == 0).firstFree(BooleanArray(CELL_COUNT) { destination[it] != "-" })
+        if (free == null) {
+            // Do not silently move the shortcut into an existing page. Create a fresh page instead.
+            mutable.add(MutableList(CELL_COUNT) { "-" })
+            selected = mutable.lastIndex
+            destination = mutable[selected]
+            occupied = emptySet()
+            free = availableAppCellMask(occupied, quoteVisible = false).firstFree(BooleanArray(CELL_COUNT) { destination[it] != "-" })
+        }
+        if (free == null) return null
+        if (sourcePage >= 0) mutable[sourcePage][mutable[sourcePage].indexOf(token)] = "-"
+        destination[free] = token
+        var removedSource: Int? = null
+        if (sourcePage > 0 && sourcePage != targetPage && mutable[sourcePage].all { it == "-" } && widgetCellsByPage[sourcePage].isNullOrEmpty()) {
+            mutable.removeAt(sourcePage)
+            removedSource = sourcePage
+            if (sourcePage < selected) selected--
+        }
+        return HomePageTransfer(mutable.map { it.toList() }, selected, removedSource)
+    }
+
     /** Pack widget rectangles without reserving unrelated cells in their rows. */
     fun placeWidgets(
         widgets: List<HomeWidgetSpec>, quoteVisible: Boolean,
@@ -161,6 +200,15 @@ internal object HomeGrid {
 
     fun availableAppCells(widgetCells: Set<Int>, quoteVisible: Boolean, cellCount: Int = CELL_COUNT): List<Int> =
         availableAppCellMask(widgetCells, quoteVisible, cellCount).cells()
+
+    /** Place actual widget rectangles first, then confirm remaining app cells without area heuristics. */
+    fun widgetLayoutFits(widgets: List<HomeWidgetSpec>, appCellsNeeded: Int, quoteVisible: Boolean): Boolean {
+        if (appCellsNeeded < 0 || widgets.size > CELL_COUNT) return false
+        val placed = placeWidgets(widgets, quoteVisible = quoteVisible)
+        if (placed.size != widgets.size) return false
+        val occupied = placed.flatMapTo(mutableSetOf()) { it.occupiedCells }
+        return availableAppCells(occupied, quoteVisible).size >= appCellsNeeded
+    }
 
     /** Snap an out-of-bounds drag to the nearest legal grid cell, including the last screen row. */
     fun clampWidgetCell(firstCell: Int, columnSpan: Int, rows: Int, quoteVisible: Boolean): Int? {
