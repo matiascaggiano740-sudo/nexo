@@ -931,9 +931,9 @@ class HomeNavigationTest {
             dragFolderTo("home-page-indicator-0")
             composeRule.waitUntil(5_000) {
                 val pages = prefs.getString("pages", "").orEmpty().split("~")
-                pages[0].contains("folder:Audit") && "folder:Audit" !in pages[1]
+                pages.size == 1 && pages[0].contains("folder:Audit")
             }
-            assertEquals("Folder position must remain unique after moving back to the previous page", 1,
+            assertEquals("Moving the last item back removes the emptied second page", 1,
                 prefs.getString("pages", "").orEmpty().split("~").sumOf { it.split("|").count { token -> token == "folder:Audit" } })
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) {
@@ -1039,7 +1039,8 @@ class HomeNavigationTest {
             }
             composeRule.waitForIdle()
             val after = prefs.getString("pages", "").orEmpty().split("~").map { it.split("|") }
-            assertEquals("The first page remains present", 1, after.size)
+            assertEquals("A full target page creates one additional destination page", 3, after.size)
+            assertEquals("The source page remains but its moved folder cell clears", "-", after[0][8])
             assertEquals("The existing full page must remain unchanged", originalSecondPage, after[1])
             assertEquals("The folder must move to a newly created page", "folder:FullPageAudit", after[2][8])
             assertEquals("Folder token must not be duplicated", 1,
@@ -1949,10 +1950,9 @@ class HomeNavigationTest {
             assertTrue("A 2-column widget must leave the adjacent grid cell available to place an app", !widgetBounds.overlaps(neighboringCell))
             val bottomCell = java.util.concurrent.atomic.AtomicInteger(-1)
             scenario.onActivity { activity ->
-                val rows = widgetRowsForHeight(activity.widgetHeightDp(allocatedId.get()), activity.homeCellHeightDp.floatValue)
-                bottomCell.set(HomeGrid.clampWidgetCell(HomeGrid.CELL_COUNT + 4, activity.widgetColumnSpan(allocatedId.get()), rows, quoteVisible = false)!!)
-                assertTrue("Dragging below the grid must snap the widget to its lowest legal cell", activity.moveWidgetToCell(allocatedId.get(), HomeGrid.CELL_COUNT + 4))
-                assertEquals("The stored widget cell must be at the bottom edge", bottomCell.get(), activity.hostedWidgetCells[allocatedId.get()])
+                bottomCell.set(16)
+                assertTrue("A widget must move into a free rectangle without overlapping saved apps", activity.moveWidgetToCell(allocatedId.get(), bottomCell.get()))
+                assertEquals("The stored widget cell must match the chosen free rectangle", bottomCell.get(), activity.hostedWidgetCells[allocatedId.get()])
             }
             composeRule.waitUntil(5_000) {
                 val saved = homePrefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|").orEmpty()
