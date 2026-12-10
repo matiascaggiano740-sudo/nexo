@@ -156,13 +156,15 @@ private fun commitHomeStructure(
     ctx: android.content.Context,
     pages: List<List<String>>,
     folders: List<Pair<String, List<String>>>,
-    dockPackages: List<String>? = null
+    dockPackages: List<String>? = null,
+    currentPage: Int? = null
 ): Boolean {
     val editor = ctx.getSharedPreferences("nexo_home", 0).edit()
         .putString("user_folders", serializeUserFolders(folders))
         .putString("pages", pages.joinToString("~") { it.joinToString("|") })
         .putString("packages", pages.firstOrNull().orEmpty().joinToString("|"))
     dockPackages?.let { editor.putString("dock_packages", it.joinToString("|")) }
+    currentPage?.let { editor.putInt("current_page", it) }
     return editor.commit()
 }
 
@@ -349,50 +351,34 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         val fromDock = payload.startsWith("dock:")
         val token = payload.removePrefix("home:").removePrefix("dock:")
         val isFolder = token.startsWith("folder:") && userFolders.any { it.first == token.removePrefix("folder:") }
-        if ((!isFolder && apps.none { it.pkg == token }) || targetPage !in homePages.indices) return
+        if ((!isFolder && apps.none { it.pkg == token }) || targetPage !in 0..homePages.size) return
         val pages = homePages.map { it.toMutableList() }.toMutableList()
         if (pages.isNotEmpty() && pages[0].isEmpty()) pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
-        val sourcePage = pages.indexOfFirst { token in it }
-        val destination = pages[targetPage]
-        if (token in destination) {
-            if (sourcePage >= 0 && sourcePage != targetPage) {
-                val duplicateIndex = pages[sourcePage].indexOf(token)
-                if (duplicateIndex >= 0) pages[sourcePage][duplicateIndex] = "-"
-                val saved = pages.map { it.toList() }
-                ctx.getSharedPreferences("nexo_home", 0).edit()
-                    .putString("packages", saved.firstOrNull().orEmpty().joinToString("|"))
-                    .putString("pages", saved.joinToString("~") { it.joinToString("|") }).apply()
-                homePages = saved
-            }
-            selectHomePage(targetPage)
+        val widgetCells = (0 until homePages.size).associateWith { page ->
+            widgetPlacementsForPage(page).flatMapTo(mutableSetOf()) { it.occupiedCells }
+        }
+        val transfer = HomeGrid.moveTokenToPage(
+            pages = pages,
+            token = token,
+            targetPage = targetPage,
+            widgetCellsByPage = widgetCells,
+            quoteVisible = quote.isNotBlank(),
+        )
+        if (transfer == null) {
+            Toast.makeText(ctx, localizedUiText("No hay una celda libre en esa página para ubicar la aplicación sin tapar widgets", ctx), Toast.LENGTH_SHORT).show()
             return
         }
-        val occupiedWidgetCells = widgetPlacementsForPage(targetPage).flatMapTo(mutableSetOf()) { it.occupiedCells }
-        while (destination.size < 28) destination.add("-")
-        val free = HomeGrid.firstFreeAppCell(destination, occupiedWidgetCells, quoteVisible = targetPage == 0 && quote.isNotBlank())
-        if (free == null) {
-            Toast.makeText(ctx, localizedUiText("No hay una celda libre en esa página", ctx), Toast.LENGTH_SHORT).show()
+        val updatedDock = if (fromDock) dockPackages.map { if (it == token) "-" else it } else null
+        if (!commitHomeStructure(ctx, transfer.pages, userFolders, updatedDock, transfer.selectedPage)) {
+            Toast.makeText(ctx, localizedUiText("No se pudo guardar el movimiento", ctx), Toast.LENGTH_SHORT).show()
             return
         }
-        if (sourcePage >= 0 && sourcePage != targetPage) {
-            val sourceIndex = pages[sourcePage].indexOf(token)
-            if (sourceIndex >= 0) pages[sourcePage][sourceIndex] = "-"
-        }
-        destination[free] = token
-        val saved = pages.map { it.toList() }
-        val currentPrefs = ctx.getSharedPreferences("nexo_home", 0).edit()
-            .putString("packages", saved.firstOrNull().orEmpty().joinToString("|"))
-            .putString("pages", saved.joinToString("~") { it.joinToString("|") })
-            .putInt("current_page", targetPage).commit()
-        if (!currentPrefs) return
-        homePages = saved
-        currentPage = targetPage
-        homePackages = saved[targetPage]
-        if (fromDock) {
-            dockPackages = dockPackages.map { if (it == token) "-" else it }
-            dock = dockPackages.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
-            ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", dockPackages.joinToString("|")).apply()
-        }
+        transfer.removedSourcePage?.let { launcherActivity?.deleteWidgetPage(it) }
+        homePages = transfer.pages
+        currentPage = transfer.selectedPage
+        homePackages = transfer.pages.getOrNull(currentPage).orEmpty()
+        updatedDock?.let { dockPackages = it; dock = it.mapNotNull { pkg -> apps.find { app -> app.pkg == pkg } } }
+        drawer = false
     }
 
     fun addAppToCurrentHome(app: AppItem) {
@@ -412,18 +398,24 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
         val occupiedWidgetCells = widgetPlacementsForPage(currentPage).flatMapTo(mutableSetOf()) { it.occupiedCells }
         while (page.size < 28) page.add("-")
-        val slot = HomeGrid.firstFreeAppCell(page, occupiedWidgetCells, quoteVisible = currentPage == 0 && quote.isNotBlank())
+        var targetPage = currentPage
+        var slot = HomeGrid.firstFreeAppCell(page, occupiedWidgetCells, quoteVisible = currentPage == 0 && quote.isNotBlank())
         if (slot == null) {
-            Toast.makeText(ctx, localizedUiText("No hay una celda libre en esta página", ctx), Toast.LENGTH_LONG).show()
+            val newPage = MutableList(HomeGrid.CELL_COUNT) { "-" }
+            pages.add(newPage)
+            targetPage = pages.lastIndex
+            slot = HomeGrid.firstFreeAppCell(newPage, emptySet(), quoteVisible = false)
+        }
+        if (slot == null) return
+        pages[targetPage][slot] = app.pkg
+        val saved = pages.map { it.toList() }
+        if (!commitHomeStructure(ctx, saved, userFolders, currentPage = targetPage)) {
+            Toast.makeText(ctx, localizedUiText("No se pudo guardar la aplicación en Inicio", ctx), Toast.LENGTH_SHORT).show()
             return
         }
-        page[slot] = app.pkg
-        val saved = pages.map { it.toList() }
         homePages = saved
+        currentPage = targetPage
         homePackages = saved.getOrNull(currentPage).orEmpty()
-        ctx.getSharedPreferences("nexo_home", 0).edit()
-            .putString("pages", saved.joinToString("~") { it.joinToString("|") })
-            .putString("packages", saved.firstOrNull().orEmpty().joinToString("|")).apply()
         drawer = false
     }
 
@@ -934,7 +926,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
-            if (homePages.size > 1) {
+            run {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -949,6 +941,20 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onBoundsChanged = { target, bounds -> pageIndicatorBounds[target] = bounds }
                         )
                     }
+                    HomePageIndicator(
+                        page = homePages.size,
+                        selected = false,
+                        isAddPage = true,
+                        onSelect = {
+                            val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
+                            if (commitHomeStructure(ctx, expanded, userFolders, currentPage = expanded.lastIndex)) {
+                                homePages = expanded
+                                selectHomePage(expanded.lastIndex)
+                            }
+                        },
+                        onDrop = { payload -> dropAppOnHomePage(homePages.size, payload) },
+                        onBoundsChanged = { target, bounds -> pageIndicatorBounds[target] = bounds }
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -1062,13 +1068,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         .onFailure { Toast.makeText(ctx, localizedUiText("No se pudo abrir la selección de fondo", ctx), Toast.LENGTH_SHORT).show() }
                 },
                 onAddPage = {
-                    val expanded = (homePages + listOf(emptyList())).toMutableList()
+                    val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
                     val newPage = expanded.lastIndex
-                    ctx.getSharedPreferences("nexo_home", 0).edit()
-                        .putString("pages", expanded.joinToString("~") { it.joinToString("|") })
-                        .putInt("current_page", newPage).apply()
-                    homePages = expanded
-                    selectHomePage(newPage)
+                    if (commitHomeStructure(ctx, expanded, userFolders, currentPage = newPage)) {
+                        homePages = expanded
+                        selectHomePage(newPage)
+                    }
                 },
                 onFolder = { showNewFolder = true },
                 onIcons = { showIconThemeDialog = true },
@@ -2248,7 +2253,8 @@ private fun HomePageIndicator(
     selected: Boolean,
     onSelect: () -> Unit,
     onDrop: (String) -> Unit,
-    onBoundsChanged: (Int, ComposeRect) -> Unit
+    onBoundsChanged: (Int, ComposeRect) -> Unit,
+    isAddPage: Boolean = false
 ) {
     val context = LocalContext.current
     val target = remember(page, onDrop) {
@@ -2265,13 +2271,13 @@ private fun HomePageIndicator(
     Box(Modifier.size(40.dp)
         .onGloballyPositioned { coordinates -> onBoundsChanged(page, coordinates.boundsInRoot()) }
         .testTag(if (selected) "home-page-indicator-selected-$page" else "home-page-indicator-$page")
-        .semantics { contentDescription = localizeUiText(if (selected) "Ir a la página ${page + 1}, seleccionada" else "Ir a la página ${page + 1}", context) }
+        .semantics { contentDescription = localizeUiText(if (isAddPage) "Crear página ${page + 1}" else if (selected) "Ir a la página ${page + 1}, seleccionada" else "Ir a la página ${page + 1}", context) }
         .clickable(onClick = onSelect)
         .dragAndDropTarget(
             shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = target
         ), contentAlignment = Alignment.Center) {
-        Text(localizedUiText(if (selected) "●" else "○"), color = Color.White, fontSize = 12.sp)
+        Text(localizedUiText(if (isAddPage) "+" else if (selected) "●" else "○"), color = Color.White, fontSize = if (isAddPage) 18.sp else 12.sp)
     }
 }
 
