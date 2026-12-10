@@ -2206,12 +2206,16 @@ class HomeNavigationTest {
         }
         composeRule.onNodeWithText("NEXO no cambia el launcher predeterminado. Si una verificación falla, conserva los datos originales y lo indica; no declara corregido el código Kotlin.", substring = true).assertExists()
         composeRule.onNodeWithText("Abrir NEXO").performClick()
+        val resumedLauncher = java.util.concurrent.atomic.AtomicBoolean(false)
         composeRule.waitUntil(10_000) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
-                    .any { it is MainActivity && it !== context }
+                resumedLauncher.set(
+                    androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                        .any { it is MainActivity && it !== context }
+                )
             }
+            resumedLauncher.get()
         }
         assertEquals(originalPages, homePrefs.getString("pages", null))
         assertEquals(originalPage.coerceAtLeast(0), homePrefs.getInt("current_page", 0))
