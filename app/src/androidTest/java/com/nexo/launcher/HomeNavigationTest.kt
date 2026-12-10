@@ -1950,7 +1950,7 @@ class HomeNavigationTest {
             assertTrue("A 2-column widget must leave the adjacent grid cell available to place an app", !widgetBounds.overlaps(neighboringCell))
             val bottomCell = java.util.concurrent.atomic.AtomicInteger(-1)
             scenario.onActivity { activity ->
-                bottomCell.set(16)
+                bottomCell.set(14)
                 assertTrue("A widget must move into a free rectangle without overlapping saved apps", activity.moveWidgetToCell(allocatedId.get(), bottomCell.get()))
                 assertEquals("The stored widget cell must match the chosen free rectangle", bottomCell.get(), activity.hostedWidgetCells[allocatedId.get()])
             }
