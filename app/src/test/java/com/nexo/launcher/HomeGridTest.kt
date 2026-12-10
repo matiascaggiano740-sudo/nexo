@@ -25,6 +25,76 @@ class HomeGridTest {
     }
 
     @Test
+    fun movingFromSecondPageToFirstUsesRealWidgetCellsAndRemovesOnlyTheEmptiedSource() {
+        val first = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.first" }
+        val second = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.moving" }
+        val occupied = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(7, 2, 2)), quoteVisible = false).single().occupiedCells
+        val result = requireNotNull(HomeGrid.moveTokenToPage(listOf(first, second), "app.moving", 0, mapOf(0 to occupied), quoteVisible = false))
+        assertEquals(1, result.pages.size)
+        assertEquals(0, result.selectedPage)
+        assertEquals(1, result.removedSourcePage)
+        assertEquals("app.moving", result.pages.single()[10])
+        assertEquals("app.first", result.pages.single()[8])
+    }
+
+    @Test
+    fun intentionallyCreatedEmptyPageStaysAndDraggingToEndCreatesPage() {
+        val first = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.one" }
+        val blank = List(HomeGrid.CELL_COUNT) { "-" }
+        val retained = requireNotNull(HomeGrid.moveTokenToPage(listOf(first, blank), "app.one", 1, emptyMap(), false))
+        assertEquals(2, retained.pages.size)
+        assertEquals(1, retained.selectedPage)
+        assertEquals(null, retained.removedSourcePage)
+        val created = requireNotNull(HomeGrid.moveTokenToPage(listOf(first), "app.one", 1, emptyMap(), false))
+        assertEquals(2, created.pages.size)
+        assertEquals("app.one", created.pages[1][8])
+    }
+
+    @Test
+    fun fullDestinationCreatesOneNewPageInsteadOfRelocatingAppToAnExistingPage() {
+        val fullFirst = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = "app.$cell"
+        }
+        val source = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.moving" }
+        val existingThird = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.keep" }
+        val result = requireNotNull(HomeGrid.moveTokenToPage(listOf(fullFirst, source, existingThird), "app.moving", 0, emptyMap(), false))
+        assertEquals(4, result.pages.size)
+        assertEquals("app.keep", result.pages[2][8])
+        assertEquals("app.moving", result.pages[3][8])
+        assertEquals(3, result.selectedPage)
+    }
+
+    @Test
+    fun movingLastAppDoesNotDeletePageThatStillOwnsWidgetCells() {
+        val first = List(HomeGrid.CELL_COUNT) { "-" }
+        val second = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.moving" }
+        val widgetCells = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(9, 1, 1)), false).single().occupiedCells
+        val result = requireNotNull(HomeGrid.moveTokenToPage(listOf(first, second), "app.moving", 0, mapOf(1 to widgetCells), false))
+        assertEquals(2, result.pages.size)
+        assertEquals(null, result.removedSourcePage)
+    }
+
+    @Test
+    fun widgetRectangleBlocksOnlyItsCellsWhenMovingIntoPage() {
+        val first = List(HomeGrid.CELL_COUNT) { "-" }
+        val second = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.moving" }
+        val occupied = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 2, 2)), false).single().occupiedCells
+        val result = requireNotNull(HomeGrid.moveTokenToPage(listOf(first, second), "app.moving", 0, mapOf(0 to occupied), false))
+        assertEquals("app.moving", result.pages[0][10])
+        assertEquals("-", result.pages[0][8])
+    }
+
+    @Test
+    fun widgetCapacityUsesActualRectanglesAndRejectsAWidgetThatCannotFit() {
+        val small = listOf(HomeWidgetSpec(1, columnSpan = 1, rows = 1))
+        val large = listOf(HomeWidgetSpec(2, columnSpan = 4, rows = 5))
+        assertTrue(HomeGrid.widgetLayoutFits(small, appCellsNeeded = 18, quoteVisible = false))
+        assertTrue(!HomeGrid.widgetLayoutFits(large, appCellsNeeded = 10, quoteVisible = true))
+        val twoSmall = listOf(HomeWidgetSpec(1, 1, 1), HomeWidgetSpec(2, 1, 1))
+        assertTrue(HomeGrid.widgetLayoutFits(twoSmall, appCellsNeeded = 17, quoteVisible = false))
+    }
+
+    @Test
     fun twoColumnWidgetBlocksOnlyItsRectangleAndLeavesAdjacentCellsUsable() {
         val placements = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, columnSpan = 2, rows = 2)), quoteVisible = false)
         assertEquals(8, placements.single().firstCell)
