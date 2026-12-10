@@ -513,7 +513,7 @@ class MainActivity : ComponentActivity() {
         val targetCell = HomeGrid.clampWidgetCell(firstCell, moving.columnSpan, moving.rows, quote) ?: return false
         val placements = HomeGrid.placeWidgets(specs.map { spec ->
             if (spec.id == id) spec.copy(preferredCell = targetCell) else spec
-        }, quoteVisible = quote)
+        }, quoteVisible = quote, reservedCells = savedAppCellsForPage(page))
         val moved = placements.firstOrNull { it.id == id } ?: return false
         if (moved.firstCell != targetCell) return false
         placements.forEach { hostedWidgetCells[it.id] = it.firstCell }
