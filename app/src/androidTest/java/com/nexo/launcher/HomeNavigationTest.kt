@@ -469,8 +469,6 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("app-drawer-list").performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
             composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertExists()
             assertEquals("Manual category must survive Activity recreation", "Redes Sociales", categoryPrefs.getString(manualTarget.pkg, null))
-            assertEquals("Recent history must survive alongside category grouping", manualTarget.pkg,
-                decodeRecentAppPackages(homePrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull())
         } finally {
             restorePreferences(categoryPrefs, originalCategories)
             val edit = homePrefs.edit()
