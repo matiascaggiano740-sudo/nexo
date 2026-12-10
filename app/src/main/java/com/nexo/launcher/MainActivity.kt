@@ -377,8 +377,7 @@ class MainActivity : ComponentActivity() {
             val savedApps = if (page < pageCount) savedAppCellsForPage(page) else emptySet()
             val widgetCellCount = HomeGrid.placeWidgets(specs, quoteVisible, reservedCells = savedApps)
             if (widgetCellCount.size != specs.size) continue
-            val appCount = if (page < pageCount) savedApps.size else 0
-            if (HomeGrid.widgetLayoutFits(specs, appCount, quoteVisible, savedApps)) {
+            if (HomeGrid.widgetLayoutFits(specs, 0, quoteVisible, savedApps)) {
                 chosenPage = page
                 break
             }
