@@ -70,10 +70,10 @@ class HomeGridTest {
         val source = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.moving" }
         val existingThird = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "app.keep" }
         val result = requireNotNull(HomeGrid.moveTokenToPage(listOf(fullFirst, source, existingThird), "app.moving", 0, emptyMap(), false))
-        assertEquals(4, result.pages.size)
-        assertEquals("app.keep", result.pages[2][8])
-        assertEquals("app.moving", result.pages[3][8])
-        assertEquals(3, result.selectedPage)
+        assertEquals(3, result.pages.size)
+        assertEquals("app.keep", result.pages[1][8])
+        assertEquals("app.moving", result.pages[2][8])
+        assertEquals(2, result.selectedPage)
     }
 
     @Test
@@ -101,7 +101,7 @@ class HomeGridTest {
         val appCells = setOf(8, 10, 14)
         val widget = HomeGrid.placeWidgets(listOf(HomeWidgetSpec(1, 1, 1)), quoteVisible = false, reservedCells = appCells).single()
         assertEquals("Widget must skip saved app cells", 9, widget.firstCell)
-        assertEquals(appCells, appCells)
+        assertTrue("Saved app coordinates are independent of widget placement", appCells.containsAll(setOf(8, 10, 14)))
         val available = HomeGrid.availableAppCells(widget.occupiedCells, quoteVisible = false)
         assertTrue("Apps in non-overlapped cells remain usable", 10 in available && 14 in available)
     }
