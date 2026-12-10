@@ -229,12 +229,7 @@ fun Home() {
             userFolders.filterNot { it.first == token.removePrefix("folder:") }
         } else userFolders
         val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
-        val (cleanedPages, remappedCurrentPage) = HomeGrid.removeEmptyNonFirstPages(updatedPages, widgetPages, currentPage)
-        // Removing an icon is not a page-transfer gesture: preserve explicitly created empty pages.
-        val committedPages = if (updatedPages[sourcePage].all { it == "-" } && sourcePage > 0 && sourcePage !in widgetPages) {
-            cleanedPages
-        } else updatedPages.map { it.toList() }
-        val committedCurrentPage = if (committedPages.size == updatedPages.size) currentPage else remappedCurrentPage
+        val (committedPages, committedCurrentPage) = HomeGrid.removeEmptyNonFirstPages(updatedPages, widgetPages, currentPage)
         if (!commitHomeStructure(ctx, committedPages, updatedFolders, currentPage = committedCurrentPage)) {
             Toast.makeText(ctx, localizedUiText("No se pudo quitar el elemento del inicio", ctx), Toast.LENGTH_SHORT).show()
             return
