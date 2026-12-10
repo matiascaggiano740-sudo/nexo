@@ -86,6 +86,20 @@ internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: I
 
 internal data class HomePageTransfer(val pages: List<List<String>>, val selectedPage: Int, val removedSourcePage: Int?)
 
+internal fun removeEmptyNonFirstPages(pages: List<List<String>>, widgetPages: Set<Int> = emptySet(), currentPage: Int = 0): Pair<List<List<String>>, Int> {
+    val kept = pages.mapIndexedNotNull { index, page ->
+        if (index > 0 && page.all { it.isBlank() || it == "-" } && index !in widgetPages) null else page
+    }.ifEmpty { listOf(List(HomeGrid.CELL_COUNT) { "-" }) }
+    var nextPage = 0
+    var newIndex = 0
+    for (oldIndex in pages.indices) {
+        val removed = oldIndex > 0 && pages[oldIndex].all { it.isBlank() || it == "-" } && oldIndex !in widgetPages
+        if (oldIndex == currentPage) nextPage = newIndex.coerceAtMost(kept.lastIndex)
+        if (!removed) newIndex++
+    }
+    return kept to nextPage.coerceIn(0, kept.lastIndex)
+}
+
 internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val columnSpan: Int, val rows: Int) {
     val occupiedCells: Set<Int>
         get() {
@@ -131,7 +145,7 @@ internal object HomeGrid {
         if (sourcePage >= 0) mutable[sourcePage][mutable[sourcePage].indexOf(token)] = "-"
         destination[free] = token
         var removedSource: Int? = null
-        if (sourcePage > 0 && sourcePage != targetPage && mutable[sourcePage].all { it == "-" } && widgetCellsByPage[sourcePage].isNullOrEmpty()) {
+        if (sourcePage > 0 && sourcePage != selected && mutable[sourcePage].all { it == "-" } && widgetCellsByPage[sourcePage].isNullOrEmpty()) {
             mutable.removeAt(sourcePage)
             removedSource = sourcePage
             if (sourcePage < selected) selected--
@@ -143,11 +157,13 @@ internal object HomeGrid {
     fun placeWidgets(
         widgets: List<HomeWidgetSpec>, quoteVisible: Boolean,
         firstCell: Int = HEADER_CELLS, cellCount: Int = CELL_COUNT,
+        reservedCells: Set<Int> = emptySet(),
     ): List<HomeWidgetPlacement> {
         if (cellCount != CELL_COUNT || firstCell !in 0..CELL_COUNT) return emptyList()
         val occupied = BooleanArray(CELL_COUNT)
         for (cell in 0 until firstCell.coerceAtMost(CELL_COUNT)) occupied[cell] = true
         if (quoteVisible) for (cell in (CELL_COUNT - QUOTE_CELLS).coerceAtLeast(firstCell) until CELL_COUNT) occupied[cell] = true
+        reservedCells.forEach { cell -> if (cell in firstCell until CELL_COUNT) occupied[cell] = true }
         if (widgets.size > CELL_COUNT) return emptyList()
         val result = ArrayList<HomeWidgetPlacement>(widgets.size)
         for (widget in widgets) {
@@ -202,11 +218,11 @@ internal object HomeGrid {
         availableAppCellMask(widgetCells, quoteVisible, cellCount).cells()
 
     /** Place actual widget rectangles first, then confirm remaining app cells without area heuristics. */
-    fun widgetLayoutFits(widgets: List<HomeWidgetSpec>, appCellsNeeded: Int, quoteVisible: Boolean): Boolean {
+    fun widgetLayoutFits(widgets: List<HomeWidgetSpec>, appCellsNeeded: Int, quoteVisible: Boolean, reservedAppCells: Set<Int> = emptySet()): Boolean {
         if (appCellsNeeded < 0 || widgets.size > CELL_COUNT) return false
-        val placed = placeWidgets(widgets, quoteVisible = quoteVisible)
+        val placed = placeWidgets(widgets, quoteVisible = quoteVisible, reservedCells = reservedAppCells)
         if (placed.size != widgets.size) return false
-        val occupied = placed.flatMapTo(mutableSetOf()) { it.occupiedCells }
+        val occupied = reservedAppCells.toMutableSet().apply { addAll(placed.flatMap { it.occupiedCells }) }
         return availableAppCells(occupied, quoteVisible).size >= appCellsNeeded
     }
 
