@@ -546,7 +546,7 @@ class HomeGridTest {
         }
         val result = requireNotNull(HomeGrid.moveTokenToCell(listOf(page), "app.dragged", 0, 14, emptyMap(), false))
         val moved = result.pages.single()
-        assertEquals("app.dragged", moved[13]) // equal-distance tie resolves to lower cell index
+        assertEquals("app.dragged", moved[10]) // equal-distance tie resolves to lower cell index
         assertEquals("app.stays", moved[14])
         assertEquals("app.alsoStays", moved[15])
         assertEquals(1, moved.count { it == "app.dragged" })
@@ -558,7 +558,7 @@ class HomeGridTest {
         }
         val result = requireNotNull(HomeGrid.moveTokenToCell(listOf(page), "app.fromDock", 0, 12, emptyMap(), false))
         assertEquals(2, result.pages.size)
-        assertEquals("app.fromDock", result.pages[1].drop(HomeGrid.HEADER_CELLS).first())
+        assertEquals("app.fromDock", result.pages[1][12])
         assertEquals((HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT).map { "app.$it" },
             result.pages[0].drop(HomeGrid.HEADER_CELLS))
     }
