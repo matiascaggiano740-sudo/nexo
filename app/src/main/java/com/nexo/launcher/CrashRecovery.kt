@@ -143,7 +143,8 @@ internal object CrashRecovery {
         } catch (_: Exception) { /* A diagnostic write failure must not affect the launcher. */ }
     }
 
-    fun finishRepair(context: Context, incident: CrashIncident?, result: RepairResult) {
+    fun finishRepair(context: Context, incident: CrashIncident?, result: RepairResult): Boolean {
+        if (!result.completed || result.checks.isEmpty() || result.checks.any { !it.ok }) return false
         val report = JSONObject().put("date", System.currentTimeMillis()).put("version", BuildConfig.VERSION_NAME)
             .put("exception", incident?.exceptionType?.take(120) ?: "No capturada")
             .put("component", incident?.component?.take(80) ?: "Desconocido")
@@ -152,20 +153,27 @@ internal object CrashRecovery {
                 result.checks.take(11).forEach { put(JSONObject().put("label", it.label.take(80)).put("detail", it.detail.take(240)).put("ok", it.ok)) }
             }).toString().take(4_500)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val reportCommitted = prefs.edit().putBoolean(ACTIVE_KEY, true).putBoolean(STARTUP_KEY, false).putInt(STARTUP_FAILURES_KEY, 0).putString("last_report", report).commit()
-        if (result.completed) File(context.filesDir, INCIDENT_FILE).delete()
+        val incidentReportSaved = try {
+            prefs.edit().putBoolean(ACTIVE_KEY, true).putBoolean(STARTUP_KEY, false)
+                .putInt(STARTUP_FAILURES_KEY, 0).putString("last_report", report).commit()
+        } catch (_: Exception) { false }
+        if (!incidentReportSaved) return false
+
         val historyText = prefs.getString("incident_history", "[]").orEmpty()
         val history = if (historyText.length <= 5_000) try { org.json.JSONArray(historyText) } catch (_: Exception) { org.json.JSONArray() } else org.json.JSONArray()
         val updated = org.json.JSONArray()
-        if (history.length() > 0) {
-            val item = history.optJSONObject(history.length() - 1)
-            if (item != null) {
-                item.put("recovery", result.summary.take(160))
-                for (i in 0 until history.length() - 1) history.optJSONObject(i)?.let(updated::put)
-                updated.put(item)
-            }
+        for (i in 0 until history.length()) history.optJSONObject(i)?.let { item ->
+            if (i == history.length() - 1) item.put("recovery", result.summary.take(160))
+            updated.put(item)
         }
-        if (reportCommitted) prefs.edit().putString("incident_history", updated.toString().take(5_000)).commit()
+        val incidentHistorySaved = try {
+            prefs.edit().putString("incident_history", updated.toString().take(5_000)).commit()
+        } catch (_: Exception) { false }
+        if (!incidentHistorySaved) return false
+
+        val incidentFile = File(context.filesDir, INCIDENT_FILE)
+        val incidentFileRemoved = try { !incidentFile.exists() || incidentFile.delete() } catch (_: Exception) { false }
+        return incidentReportSaved && incidentHistorySaved && incidentFileRemoved
     }
 
     private class RecoveryExceptionHandler(private val context: Context, private val delegate: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
@@ -439,16 +447,26 @@ internal fun CrashRecoveryScreen(incident: CrashIncident?, onRecovered: () -> Un
                     if (repairing || finished) return@Button
                     repairing = true; log.clear(); checks = emptyList(); summary = ""
                     scope.launch {
-                        val result = RecoveryMaintenance.repair(context, incident) { entry ->
-                            if (log.size >= 48) log.removeAt(0)
-                            log.add("[RUN] $entry")
+                        try {
+                            val result = RecoveryMaintenance.repair(context, incident) { entry ->
+                                if (log.size >= 48) log.removeAt(0)
+                                log.add("[RUN] $entry")
+                            }
+                            checks = result.checks
+                            result.checks.forEach { if (log.size < 48) log.add("${if (it.ok) "[OK]" else "[WARN]"} ${it.label}") }
+                            val finalized = result.completed && withContext(Dispatchers.IO) {
+                                CrashRecovery.finishRepair(context, incident, result)
+                            }
+                            finished = finalized
+                            summary = if (result.completed && !finalized)
+                                "Las comprobaciones terminaron, pero no se pudo guardar todo el informe de recuperación. El incidente se conserva; no se declara completa."
+                            else result.summary
+                        } catch (error: Exception) {
+                            summary = "La reparación se interrumpió (${error.javaClass.simpleName}). Se conservaron los datos y el incidente."
+                            finished = false
+                        } finally {
+                            repairing = false
                         }
-                        checks = result.checks
-                        result.checks.forEach { if (log.size < 48) log.add("${if (it.ok) "[OK]" else "[WARN]"} ${it.label}") }
-                        summary = result.summary
-                        finished = result.completed
-                        if (result.completed) withContext(Dispatchers.IO) { CrashRecovery.finishRepair(context, incident, result) }
-                        repairing = false
                     }
                 }, modifier = Modifier.weight(1f).height(52.dp), enabled = !repairing && !finished, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6AE70), contentColor = Color(0xFF211B13)), shape = RoundedCornerShape(13.dp)) {
                     if (repairing) CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = Color(0xFF211B13)) else Text(if (finished) "Reparación completa" else "Reparar NEXO", fontWeight = FontWeight.SemiBold)
