@@ -68,6 +68,13 @@ internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, 
     return ((safeHeight - safeGap * lineGaps) / HomeGrid.ROW_COUNT).coerceIn(1f, 1_000f)
 }
 
+internal fun widgetColumnsForProvider(info: android.appwidget.AppWidgetProviderInfo, cellWidthDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
+    val targetColumns = runCatching { info.targetCellWidth }.getOrDefault(0)
+    if (targetColumns > 0) return targetColumns.coerceIn(1, HomeGrid.COLUMN_COUNT)
+    val cell = if (cellWidthDp.isFinite()) cellWidthDp.coerceIn(1f, 1_000f) else 1f
+    return kotlin.math.ceil((info.minWidth.coerceAtLeast(1) + gapDp) / (cell + gapDp)).toInt().coerceIn(1, HomeGrid.COLUMN_COUNT)
+}
+
 internal fun widgetRowsForHeight(heightDp: Int, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
     val cell = if (cellHeightDp.isFinite()) cellHeightDp.coerceIn(1f, 1_000f) else 1f
     val gap = if (gapDp.isFinite()) gapDp.coerceIn(0f, 100f) else 0f
@@ -83,6 +90,12 @@ internal fun widgetSpanHeightDp(rows: Int, cellHeightDp: Float, gapDp: Float = H
 }
 
 internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: Int, val preferredCell: Int? = null)
+
+internal fun providerWidgetHeightDp(info: android.appwidget.AppWidgetProviderInfo, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
+    val targetRows = runCatching { info.targetCellHeight }.getOrDefault(0)
+    return if (targetRows > 0) widgetSpanHeightDp(targetRows, cellHeightDp, gapDp).toInt().coerceAtLeast(1)
+    else info.minHeight.coerceAtLeast(1)
+}
 
 internal data class HomePageTransfer(val pages: List<List<String>>, val selectedPage: Int, val removedSourcePage: Int?)
 
@@ -116,6 +129,16 @@ internal data class HomeWidgetPlacement(val id: Int, val firstCell: Int, val col
 }
 
 internal object HomeGrid {
+    /** Remove only empty non-first pages that carry no widget, remapping the selected page. */
+    fun removeEmptyNonFirstPages(pages: List<List<String>>, widgetPages: Set<Int>, currentPage: Int): Pair<List<List<String>>, Int> {
+        val kept = pages.mapIndexedNotNull { index, page ->
+            if (index > 0 && page.all { it.isBlank() || it == "-" } && index !in widgetPages) null else page
+        }.ifEmpty { listOf(List(CELL_COUNT) { "-" }) }
+        val next = pages.indices.take(currentPage.coerceAtMost(pages.lastIndex).coerceAtLeast(0))
+            .count { index -> !(index > 0 && pages[index].all { it.isBlank() || it == "-" } && index !in widgetPages) }
+        return kept to next.coerceIn(0, kept.lastIndex)
+    }
+
     /** Move one app/folder token to a legal cell, preserving intentional blank pages. */
     fun moveTokenToPage(
         pages: List<List<String>>,
