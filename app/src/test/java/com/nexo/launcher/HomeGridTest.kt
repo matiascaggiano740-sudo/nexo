@@ -537,4 +537,43 @@ class HomeGridTest {
         assertEquals(500f, pageWithQuote * 7 + 8f * 4, 0.01f)
         assertEquals(500f, pageWithoutQuote * 7 + 8f * 5, 0.01f)
     }
+
+    @Test fun movingToDesiredCellChoosesNearestFreeAndPreservesOtherTokens() {
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            this[8] = "app.dragged"
+            this[14] = "app.stays"
+            this[15] = "app.alsoStays"
+        }
+        val result = requireNotNull(HomeGrid.moveTokenToCell(listOf(page), "app.dragged", 0, 14, emptyMap(), false))
+        val moved = result.pages.single()
+        assertEquals("app.dragged", moved[13]) // equal-distance tie resolves to lower cell index
+        assertEquals("app.stays", moved[14])
+        assertEquals("app.alsoStays", moved[15])
+        assertEquals(1, moved.count { it == "app.dragged" })
+    }
+
+    @Test fun fullDesiredPageCreatesNewPageWithoutMovingApps() {
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = "app.$cell"
+        }
+        val result = requireNotNull(HomeGrid.moveTokenToCell(listOf(page), "app.fromDock", 0, 12, emptyMap(), false))
+        assertEquals(2, result.pages.size)
+        assertEquals("app.fromDock", result.pages[1].drop(HomeGrid.HEADER_CELLS).first())
+        assertEquals((HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT).map { "app.$it" },
+            result.pages[0].drop(HomeGrid.HEADER_CELLS))
+    }
+
+    @Test fun emptyPageRemovalIsExplicitAndPreservesIntentionalEmptyPages() {
+        val first = MutableList(HomeGrid.CELL_COUNT) { "-" }
+        val intentional = MutableList(HomeGrid.CELL_COUNT) { "-" }
+        val kept = HomeGrid.removeEmptyPageAt(listOf(first, intentional), -1, emptySet(), 1)
+        assertEquals(2, kept.first.size)
+        val removed = HomeGrid.removeEmptyPageAt(listOf(first, intentional), 1, emptySet(), 1)
+        assertEquals(1, removed.first.size)
+        val widgetKept = HomeGrid.removeEmptyPageAt(listOf(first, intentional), 1, setOf(1), 1)
+        assertEquals(2, widgetKept.first.size)
+        val pageZero = HomeGrid.removeEmptyPageAt(listOf(first), 0, emptySet(), 0)
+        assertEquals(1, pageZero.first.size)
+    }
+
 }
