@@ -228,13 +228,15 @@ fun Home() {
         val updatedFolders = if (token.startsWith("folder:")) {
             userFolders.filterNot { it.first == token.removePrefix("folder:") }
         } else userFolders
-        val committedPages = updatedPages.map { it.toList() }
-        if (!commitHomeStructure(ctx, committedPages, updatedFolders)) {
+        val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
+        val (committedPages, remappedCurrentPage) = HomeGrid.removeEmptyNonFirstPages(updatedPages, widgetPages, currentPage)
+        if (!commitHomeStructure(ctx, committedPages, updatedFolders, currentPage = remappedCurrentPage)) {
             Toast.makeText(ctx, localizedUiText("No se pudo quitar el elemento del inicio", ctx), Toast.LENGTH_SHORT).show()
             return
         }
         userFolders = updatedFolders
         homePages = committedPages
+        currentPage = remappedCurrentPage
         homePackages = committedPages.getOrNull(currentPage).orEmpty()
     }
     var folderEditor by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
@@ -559,11 +561,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         val updatedPages = homePages.map { page -> page.map { token ->
                             if (token == changedPackage || (token.startsWith("folder:") && token.removePrefix("folder:") in removedFolders)) "-" else token
                         } }
+                        val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
+                        val (cleanedPages, remappedCurrentPage) = HomeGrid.removeEmptyNonFirstPages(updatedPages, widgetPages, currentPage)
                         val updatedDock = dockPackages.map { if (it == changedPackage) "-" else it }
-                        if (commitHomeStructure(ctx, updatedPages, updatedFolders, updatedDock)) {
+                        if (commitHomeStructure(ctx, cleanedPages, updatedFolders, updatedDock, remappedCurrentPage)) {
                             userFolders = updatedFolders
-                            homePages = updatedPages
-                            homePackages = updatedPages.getOrNull(currentPage).orEmpty()
+                            homePages = cleanedPages
+                            currentPage = remappedCurrentPage
+                            homePackages = cleanedPages.getOrNull(currentPage).orEmpty()
                             dockPackages = updatedDock
                             dock = updatedDock.mapNotNull { pkg -> latest.find { it.pkg == pkg } }
                         }
@@ -1050,7 +1055,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 onWidget = {
                     val quoteArea = if (currentPage == 0 && quote.isNotBlank()) 8 else 0
                     val count = (if (homePages.getOrNull(currentPage).orEmpty().isEmpty() && currentPage == 0) defaultHomeApps.size else homePages.getOrNull(currentPage).orEmpty().count { it != "-" }) + 8 + quoteArea
-                    launcherActivity?.launchWidgetPicker(currentPage, count)
+                    launcherActivity?.launchWidgetPicker(currentPage, count, appCellsForPage(currentPage))
                 },
                 onWallpaper = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
