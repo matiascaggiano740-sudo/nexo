@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
     val hostedWidgetCells = mutableStateMapOf<Int, Int>()
     val homeCellHeightDp = androidx.compose.runtime.mutableFloatStateOf(72f)
     val homeCellHeightMeasured = androidx.compose.runtime.mutableStateOf(false)
+    val widgetLayoutGeneration = androidx.compose.runtime.mutableIntStateOf(0)
     val availableWidgetProviders = mutableStateListOf<AppWidgetProviderInfo>()
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var pendingWidgetPage: Int = 0
@@ -346,57 +347,103 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun persistWidget(id: Int) {
-        val page = pendingWidgetPage
         val widgetInfo = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
         if (widgetInfo == null) {
-            widgetHost.deleteAppWidgetId(id)
-            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            widgetRequestInProgress = false
-            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
-            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
-            Toast.makeText(this, localizedUiText("Android ya no encuentra ese widget; elegí otro", this), Toast.LENGTH_LONG).show()
+            rejectPendingWidget(id, "Android ya no encuentra ese widget; elegí otro")
             return
         }
-        val candidateIds = (hostedWidgetIds.filter { hostedWidgetPages[it] == page } + id).distinct()
-        val candidateSpecs = candidateIds.map { candidateId ->
-            HomeWidgetSpec(candidateId,
-                if (candidateId == id) defaultWidgetColumnSpan(widgetInfo) else widgetColumnSpan(candidateId),
-                widgetRowsForHeight(widgetHeightDp(candidateId), homeCellHeightDp.floatValue),
-                if (candidateId == id) null else hostedWidgetCells[candidateId])
-        }
-        val quoteVisible = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
-        val appCellsNeeded = (pendingWidgetAppCells - HomeGrid.HEADER_CELLS - if (quoteVisible) HomeGrid.QUOTE_CELLS else 0).coerceAtLeast(0)
-        if (!HomeGrid.widgetLayoutFits(candidateSpecs, appCellsNeeded, quoteVisible, savedAppCellsForPage(page))) {
-            hostedWidgetSpans.remove(id)
-            Toast.makeText(this, localizedUiText("El widget no entra en las celdas libres de esta página", this), Toast.LENGTH_LONG).show()
-            widgetHost.deleteAppWidgetId(id)
-            pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-            widgetRequestInProgress = false
-            activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
-            pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+        val minimumColumns = defaultWidgetColumnSpan(widgetInfo)
+        val minimumHeightDp = providerWidgetHeightDp(widgetInfo, homeCellHeightDp.floatValue)
+        val targetRows = runCatching { widgetInfo.targetCellHeight }.getOrDefault(0)
+        val cellHeight = homeCellHeightDp.floatValue.coerceAtLeast(1f)
+        val dpMinimumRows = kotlin.math.ceil((minimumHeightDp + HOME_GRID_GAP_DP) / (cellHeight + HOME_GRID_GAP_DP)).toInt()
+        val minimumRows = maxOf(targetRows, dpMinimumRows).coerceAtLeast(1)
+        if (minimumColumns !in 1..HomeGrid.COLUMN_COUNT || minimumRows !in 1..HomeGrid.ROW_COUNT) {
+            rejectPendingWidget(id, "El tamaño mínimo del proveedor excede la grilla 4×7")
             return
         }
-        hostedWidgetSpans[id] = defaultWidgetColumnSpan(widgetInfo)
+
+        val currentPage = pendingWidgetPage
+        val pageCount = getSharedPreferences("nexo_home", MODE_PRIVATE).getString("pages", "").orEmpty().split("~").size.coerceAtLeast(1)
+        val start = currentPage.coerceIn(0, pageCount - 1)
+        val candidatePages = (start until pageCount).toList() + pageCount
+        var chosenPage: Int? = null
+        for (page in candidatePages) {
+            val existingIds = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
+            val specs = (existingIds.map { existingId ->
+                HomeWidgetSpec(existingId, widgetColumnSpan(existingId), widgetRowsForHeight(widgetHeightDp(existingId), homeCellHeightDp.floatValue), hostedWidgetCells[existingId])
+            } + HomeWidgetSpec(id, minimumColumns, minimumRows)).toList()
+            val quoteVisible = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
+            val savedApps = if (page < pageCount) savedAppCellsForPage(page) else emptySet()
+            val widgetCellCount = HomeGrid.placeWidgets(specs, quoteVisible, reservedCells = savedApps)
+            if (widgetCellCount.size != specs.size) continue
+            val appCount = if (page < pageCount) savedApps.size else 0
+            if (HomeGrid.widgetLayoutFits(specs, appCount, quoteVisible, savedApps)) {
+                chosenPage = page
+                break
+            }
+        }
+        if (chosenPage == null) {
+            rejectPendingWidget(id, "No hay ninguna página donde quepa el widget sin mover apps ni tapar accesos")
+            return
+        }
+
+        if (chosenPage == pageCount) {
+            val home = getSharedPreferences("nexo_home", MODE_PRIVATE)
+            val oldRaw = home.getString("pages", "").orEmpty()
+            val basePages = if (oldRaw.isBlank()) listOf(List(HomeGrid.CELL_COUNT) { "-" }) else oldRaw.split("~").map { it.split("|") }
+            val expanded = basePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
+            if (!home.edit().putString("pages", expanded.joinToString("~") { it.joinToString("|") })
+                    .putString("packages", expanded.firstOrNull().orEmpty().joinToString("|")).commit()) {
+                rejectPendingWidget(id, "No se pudo guardar una página nueva para el widget")
+                return
+            }
+        }
+        hostedWidgetSpans[id] = minimumColumns
+        hostedWidgetHeights[id] = minimumHeightDp
         if (id !in hostedWidgetIds) hostedWidgetIds.add(id)
-        hostedWidgetPages[id] = pendingWidgetPage
+        hostedWidgetPages[id] = chosenPage
         applyWidgetOptions(id)
         persistWidgetState()
+        pendingWidgetPage = chosenPage
+        getSharedPreferences("nexo_home", MODE_PRIVATE).edit().putInt("current_page", chosenPage).commit()
+        widgetLayoutGeneration.intValue++
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
         widgetRequestInProgress = false
         activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
         pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
     }
 
+    private fun rejectPendingWidget(id: Int, message: String) {
+        hostedWidgetSpans.remove(id)
+        hostedWidgetHeights.remove(id)
+        hostedWidgetPages.remove(id)
+        hostedWidgetCells.remove(id)
+        hostedWidgetIds.remove(id)
+        hostedWidgetViews.remove(id)
+        if (id != AppWidgetManager.INVALID_APPWIDGET_ID) runCatching { widgetHost.deleteAppWidgetId(id) }
+        pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        widgetRequestInProgress = false
+        activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
+        Toast.makeText(this, localizedUiText(message, this), Toast.LENGTH_LONG).show()
+    }
+
     fun moveWidgetToPage(id: Int, targetPage: Int, totalPages: Int, appCells: Int) {
         if (targetPage !in 0 until totalPages || id !in hostedWidgetIds) return
         val targetIds = hostedWidgetIds.filter { hostedWidgetPages[it] == targetPage && it != id } + id
-        val occupiedCells = targetIds.sumOf { widgetRowsForHeight(widgetHeightDp(it), homeCellHeightDp.floatValue) * widgetColumnSpan(it) }
-        if ((hostedWidgetPages[id] ?: 0) != targetPage && occupiedCells + appCells > HomeGrid.CELL_COUNT) {
-            Toast.makeText(this, localizedUiText("No hay espacio libre para ese widget en la página", this), Toast.LENGTH_SHORT).show()
+        val quote = targetPage == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
+        val apps = savedAppCellsForPage(targetPage)
+        val specs = targetIds.map { widgetId -> HomeWidgetSpec(widgetId, widgetColumnSpan(widgetId),
+            widgetRowsForHeight(widgetHeightDp(widgetId), homeCellHeightDp.floatValue), hostedWidgetCells[widgetId]) }
+        if (!HomeGrid.widgetLayoutFits(specs, apps.size, quote, apps)) {
+            Toast.makeText(this, localizedUiText("No hay un rectángulo libre para ese widget en la página", this), Toast.LENGTH_SHORT).show()
             return
         }
         hostedWidgetPages[id] = targetPage
         persistWidgetState()
+        applyWidgetOptions(id)
+        widgetLayoutGeneration.intValue++
     }
 
     fun reorderWidget(id: Int, direction: Int) {
@@ -624,7 +671,7 @@ class MainActivity : ComponentActivity() {
 
     fun canResizeWidget(id: Int): Boolean {
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return false
-        return info.minResizeHeight > 0 || info.maxResizeHeight > 0
+        return info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
     }
 
     fun resizeWidget(id: Int, deltaDp: Int, appCells: Int) {
