@@ -1626,6 +1626,26 @@ class HomeNavigationTest {
         val movedPackage = appPackage!!
         assertTrue("Moved app must no longer be on page 1", movedPackage !in pages[0])
         assertTrue("Moved app must be on page 2", movedPackage in pages[1])
+
+        val pageTwoApp = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
+        val firstIndicator = composeRule.onNodeWithTag("home-page-indicator-0", useUnmergedTree = true)
+        val firstTarget = firstIndicator.fetchSemanticsNode().boundsInRoot.center
+        composeRule.onNodeWithTag("home-page-app").performTouchInput {
+            val origin = pageTwoApp.center - pageTwoApp.topLeft
+            val destination = firstTarget - pageTwoApp.topLeft
+            down(origin)
+            advanceEventTime(700)
+            for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+            up()
+        }
+        composeRule.waitUntil(5_000) {
+            val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
+            saved.size == 1 && saved[0].contains(movedPackage) &&
+                composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 0
+        }
+        val returnedPages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
+        assertEquals("Moving the last app back removes only the now-empty second page", 1, returnedPages.size)
+        assertTrue("The app remains on the first page after transfer", movedPackage in returnedPages[0])
     }
 
     @Test
