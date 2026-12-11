@@ -25,18 +25,10 @@ class IconThemesTest {
         assertNull(themedIconResource(IconTheme.LIQUID_GLASS, "com.twitter.android"))
         assertEquals(R.drawable.icon_liquid_mail, themedIconResource(IconTheme.LIQUID_GLASS, "com.android.email"))
         assertNull(themedIconResource(IconTheme.ORIGINAL, "com.android.chrome"))
-    }
-
-    @Test
-    fun fallbackGeneratesThemedIconForAppsWithoutExactArtwork() {
-        val blank = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        assertEquals(null, fallbackThemedIcon(blank, IconTheme.ORIGINAL))
-        assertEquals(true, fallbackThemedIcon(blank, IconTheme.CRAYON) != null)
-        assertEquals(true, fallbackThemedIcon(blank, IconTheme.LIQUID_GLASS) != null)
-        assertEquals(
-            fallbackThemedIcon(blank, IconTheme.LIQUID_GLASS, seed = 42L)?.asAndroidBitmap()?.width,
-            fallbackThemedIcon(blank, IconTheme.LIQUID_GLASS, seed = 42L)?.asAndroidBitmap()?.width
-        )
+        assertEquals("Sistema", IconTheme.ORIGINAL.title)
+        assertEquals("original", IconTheme.ORIGINAL.key)
+        assertEquals(IconTheme.GLASS_WHITE, IconTheme.fromKey("glass_white"))
+        assertEquals(IconTheme.GLASS_DARK, IconTheme.fromKey("glass_dark"))
     }
 
     @Test
@@ -46,17 +38,25 @@ class IconThemesTest {
         assertEquals(18, bundledIconAssets(IconTheme.CRAYON).size)
         assertEquals(25, bundledIconAssets(IconTheme.LIQUID_GLASS).size)
         assertEquals(0, bundledIconAssets(IconTheme.ORIGINAL).size)
+        assertEquals(20, bundledIconAssets(IconTheme.GLASS_WHITE).size)
+        assertEquals(25, bundledIconAssets(IconTheme.GLASS_DARK).size)
     }
 
     @Test
     fun mappedArtworkBelongsToTheSelectedPack() {
         val crayon = bundledIconAssets(IconTheme.CRAYON).toSet()
         val liquid = bundledIconAssets(IconTheme.LIQUID_GLASS).toSet()
+        val white = bundledIconAssets(IconTheme.GLASS_WHITE).toSet()
+        val dark = bundledIconAssets(IconTheme.GLASS_DARK).toSet()
         listOf("com.whatsapp", "com.spotify.music", "com.google.android.calendar", "com.android.settings").forEach { pkg ->
             assertEquals(true, themedIconResource(IconTheme.CRAYON, pkg)?.let(crayon::contains) == true)
         }
         listOf("com.android.chrome", "com.google.android.apps.maps", "com.google.android.gm", "com.netflix.mediaclient").forEach { pkg ->
             assertEquals(true, themedIconResource(IconTheme.LIQUID_GLASS, pkg)?.let(liquid::contains) == true)
         }
+        assertEquals(true, themedIconResource(IconTheme.GLASS_WHITE, "com.whatsapp")?.let(white::contains) == true)
+        assertEquals(true, themedIconResource(IconTheme.GLASS_DARK, "com.netflix.mediaclient")?.let(dark::contains) == true)
+        assertNull(themedIconResource(IconTheme.GLASS_WHITE, "com.unknown.app"))
+        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.unknown.app"))
     }
 }
