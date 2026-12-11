@@ -38,6 +38,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +86,7 @@ internal fun NexoSettingsDialog(
 ) {
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
     fun close(after: () -> Unit = onDismiss) {
@@ -150,6 +152,9 @@ internal fun NexoSettingsDialog(
                         SettingsAction("↻", "Actualizaciones", "Consultá versión y novedades", "Buscar", "settings-updates") { close(onUpdates) }
                         SettingsAction("⌁", "Diagnóstico de NEXO", "Incidentes y última reparación, solo en este teléfono", "Ver", "settings-diagnostics") { close(onDiagnostics) }
                     }
+                    SettingsSection("COMUNIDAD") {
+                        SettingsAction("✉", "Comentarios", "Contame qué te gusta y qué mejorarías", "Escribir", "settings-comments") { showComments = true }
+                    }
                     SettingsSection("IDIOMA") {
                         SettingsAction("文", "Idioma de NEXO", "Elegí el idioma del launcher", "Cambiar", "settings-language") { languagePickerVisible = true }
                     }
@@ -159,7 +164,35 @@ internal fun NexoSettingsDialog(
                 }
             }
         }
+        if (showComments) NexoCommentsDialog(onDismiss = { showComments = false })
     }
+}
+
+@Composable
+fun NexoCommentsDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var texto by remember { mutableStateOf("") }
+    var tipo by remember { mutableStateOf("Mejora") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Comentarios NEXO") },
+        text = {
+            Column {
+                Text("La estética de NEXO no se toca. Contame qué opción, efecto o arreglo te serviría.")
+                OutlinedTextField(texto, { texto = it }, label = { Text("Tu comentario") }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val asunto = "Comentario NEXO - $tipo"
+                val cuerpo = "Comentario:\n$texto\n\nVersión: 1.0.15"
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info.budashop@gmail.com?subject=${Uri.encode(asunto)}&body=${Uri.encode(cuerpo)}"))
+                runCatching { ctx.startActivity(intent) }
+                onDismiss()
+            }) { Text("Enviar por mail") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
 }
 
 @Composable
@@ -468,12 +501,14 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
             try {
                 result = manager.check()
                 update = (result as? UpdateCheckResult.Available)?.update
-                message = if (update == null) "NEXO ya está actualizado." else "Hay una actualización disponible."
+                val installed = runCatching { manager.installedVersionCode() }.getOrDefault(-1L)
+                message = if (update == null) "Tenés la versión $installed. NEXO ya está actualizado." else "Hay una actualización disponible."
             } catch (t: Throwable) {
+                val installed = runCatching { manager.installedVersionCode() }.getOrDefault(-1L)
                 if (t is NoPublishedNexoReleaseException) {
                     error = null
-                    result = runCatching { UpdateCheckResult.Current(manager.installedVersionCode()) }.getOrNull()
-                    message = "Todavía no hay una actualización pública de NEXO. Cuando publiquemos una, aparecerá aquí."
+                    result = runCatching { UpdateCheckResult.Current(installed) }.getOrNull()
+                    message = "Zapia todavía no publicó una versión nueva en GitHub. Tenés la $installed. Cuando la publique, va a aparecer acá."
                 } else error = t.message ?: "No se pudo consultar el servidor."
             } finally { busy = false }
         }
