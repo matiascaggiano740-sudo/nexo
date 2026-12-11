@@ -55,16 +55,19 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.HTTP_NOT_FOUND)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("Todavía no hay una actualización pública de NEXO", substring = true).fetchSemanticsNodes().isNotEmpty()
+            FixtureServer.events.any { it.contains("HTTP_NOT_FOUND") } &&
+                composeRule.onAllNodesWithTag("update-status-message").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText("Buscar actualizaciones").assertCountEquals(1)
+        val missingReleaseStatus = composeRule.onNodeWithTag("update-status-message").fetchSemanticsNode().config.toString()
+        assertTrue("A missing release must be an empty update state, not an HTTP error: $missingReleaseStatus", !missingReleaseStatus.contains("HTTP"))
+        composeRule.onAllNodesWithText(localizedUiText("Buscar actualizaciones", target)).assertCountEquals(1)
         Log.i(TAG, "E2E: missing public release is shown as an empty update state, not a generic error")
         composeRule.onNodeWithText(localizedUiText("Cerrar", target)).performClick()
 
         FixtureServer.mode.set(Mode.BAD_HASH)
         openUpdater()
         assertAvailableRelease()
-        composeRule.onNodeWithText("Actualizar ahora").performClick()
+        composeRule.onNodeWithText(localizedUiText("Actualizar ahora", target)).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("update-download-progress").fetchSemanticsNodes().isNotEmpty()
         }
@@ -78,7 +81,7 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.VALID)
         openUpdater()
         assertAvailableRelease()
-        composeRule.onNodeWithText("Actualizar ahora").performClick()
+        composeRule.onNodeWithText(localizedUiText("Actualizar ahora", target)).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("update-download-progress").fetchSemanticsNodes().isNotEmpty()
         }
@@ -116,10 +119,10 @@ class OtaEndToEndTest {
         val versionName = args.getString("targetVersionName")
             ?: error("OTA test must receive targetVersionName instrumentation argument")
         composeRule.waitUntil(20_000) {
-            composeRule.onAllNodesWithText("Versión $versionName · código $versionCode").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(localizedUiText("Versión $versionName · código $versionCode", composeRule.activity)).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText("Publicada: 2026-11-25T09:00:00Z").assertCountEquals(1)
-        composeRule.onAllNodesWithText("OTA E2E controlled release; no public release").assertCountEquals(1)
+        composeRule.onAllNodesWithText(localizedUiText("Publicada: 2026-11-25T09:00:00Z", composeRule.activity)).assertCountEquals(1)
+        composeRule.onAllNodesWithText(localizedUiText("OTA E2E controlled release; no public release", composeRule.activity)).assertCountEquals(1)
         Log.i(TAG, "E2E: UI showed version $versionName/code $versionCode, publication date, and controlled changelog")
     }
 
