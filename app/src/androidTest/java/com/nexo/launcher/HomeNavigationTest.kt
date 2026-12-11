@@ -263,7 +263,8 @@ class HomeNavigationTest {
             prefs.edit().putString("swipe_up_action", "none").commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-gestures"))
             composeRule.onNodeWithTag("settings-gestures").performClick()
             composeRule.onNodeWithTag("gesture-up-drawer").performClick()
@@ -282,6 +283,7 @@ class HomeNavigationTest {
     fun iconSizeSettingsPreviewAndPersistTheSelectedScale() {
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val original = prefs.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE)
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitForIdle()
         val originalGap = prefs.getFloat("home_grid_gap_dp", 8f)
@@ -363,7 +365,8 @@ class HomeNavigationTest {
         try {
             prefs.edit().putFloat("home_icon_scale", 0.78f).commit()
             composeRule.activityRule.scenario.recreate()
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.waitForIdle()
             val cellHeight = composeRule.activity.homeCellHeightDp.floatValue
             val expected = homeIconSizing(cellHeight, 0.78f)
@@ -1244,6 +1247,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.onAllNodesWithTag("settings-lock").assertCountEquals(0)
         composeRule.onNodeWithTag("settings-default-home").assertExists()
@@ -2225,6 +2229,7 @@ class HomeNavigationTest {
 
     @Test
     fun languageSettingsBackReturnsToLauncherSettingsThenHome() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-language"))
         composeRule.onNodeWithTag("settings-language").performClick()
@@ -2247,11 +2252,13 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("settings-default-home").fetchSemanticsNodes().isEmpty()
         }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").assertExists()
     }
 
     @Test
     fun homeIntentFromLanguageSettingsReturnsToLauncherHome() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-language"))
         composeRule.onNodeWithTag("settings-language").performClick()
@@ -2263,12 +2270,14 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("language-settings-screen").fetchSemanticsNodes().isEmpty() &&
                 composeRule.onAllNodesWithTag("settings-default-home").fetchSemanticsNodes().isEmpty()
         }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").assertExists()
         composeRule.onNodeWithTag("home-surface").assertExists()
     }
 
     @Test
     fun updateCheckerIsReachableFromNexoSettings() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-updates"))
         composeRule.onNodeWithTag("settings-updates").performClick()
@@ -2319,6 +2328,7 @@ class HomeNavigationTest {
         val prefs = composeRule.activity.getSharedPreferences("nexo_recovery", 0)
         val originalReport = prefs.getString("last_report", null)
         prefs.edit().putString("last_report", "REPARACIÓN DE PRUEBA · datos locales").commit()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-diagnostics"))
         composeRule.onNodeWithTag("settings-diagnostics").performClick()
