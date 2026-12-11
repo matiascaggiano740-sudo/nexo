@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-verify-install:
-    name: Build Release, verify identity and update 1014 to 1016 in emulator
+    name: Build Release, verify identity and update 1015 to 1016 in emulator
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -62,23 +62,23 @@ jobs:
           printf '%s' "$NEXO_KEYSTORE_BASE64" | base64 --decode > nexo-release-final.p12
           chmod 600 nexo-release-final.p12
 
-      - name: Build same-certificate 1.0.13/1014 emulator reference
+      - name: Build same-certificate 1.0.14/1015 emulator reference
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          gradle assembleDebug --no-daemon -Pnexo.test.versionCode=1014 -Pnexo.test.versionName=1.0.13 -Pnexo.test.signDebugWithRelease=true
+          gradle assembleDebug --no-daemon -Pnexo.test.versionCode=1015 -Pnexo.test.versionName=1.0.14 -Pnexo.test.signDebugWithRelease=true
           mkdir -p release-delivery
-          cp app/build/outputs/apk/debug/app-debug.apk release-delivery/NEXO-1.0.13-1014-reference.apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-delivery/NEXO-1.0.14-1015-reference.apk
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$aapt" dump badging release-delivery/NEXO-1.0.13-1014-reference.apk | grep -F "package: name='com.nexo.launcher' versionCode='1014' versionName='1.0.13'"
-          signer="$("$apksigner" verify --print-certs release-delivery/NEXO-1.0.13-1014-reference.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          "$aapt" dump badging release-delivery/NEXO-1.0.14-1015-reference.apk | grep -F "package: name='com.nexo.launcher' versionCode='1015' versionName='1.0.14'"
+          signer="$("$apksigner" verify --print-certs release-delivery/NEXO-1.0.14-1015-reference.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$signer" = '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
           echo "REFERENCE_CERTIFICATE=$signer"
-          echo 'REFERENCE_SOURCE=version-1014/1.0.13 reference built from the requested source with permanent NEXO signing certificate.'
+          echo 'REFERENCE_SOURCE=version-1015/1.0.14 reference built from the requested source with permanent NEXO signing certificate.'
 
       - name: Build and verify the production Release APK
         env:
@@ -126,11 +126,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
 
-      - name: Install 1014 reference and update in place to Release 1016
+      - name: Install 1015 reference and update in place to Release 1016
         uses: reactivecircus/android-emulator-runner@v2
         env:
           CANDIDATE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.15-1016-release.apk
-          REFERENCE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.13-1014-reference.apk
+          REFERENCE_APK: ${{ github.workspace }}/release-delivery/NEXO-1.0.14-1015-reference.apk
           EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
         with:
           api-level: 35
@@ -142,13 +142,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 900
-          script: bash scripts/release-upgrade-smoke-1014-1016.sh
+          script: bash scripts/release-upgrade-smoke-1015-1016.sh
 
       - name: Record the verified in-place update
         shell: bash
         run: |
           set -euo pipefail
-          echo 'emulator_update=PASS; adb install -r 1.0.13/1014 -> 1.0.15/1016' >> release-delivery/metadata.txt
+          echo 'emulator_update=PASS; adb install -r 1.0.14/1015 -> 1.0.15/1016' >> release-delivery/metadata.txt
           echo 'uid_and_dataDir=unchanged; no uninstall, pm clear, or user-data wipe' >> release-delivery/metadata.txt
           echo 'release_signature=PASS; expected permanent NEXO certificate verified' >> release-delivery/metadata.txt
           echo 'physical_POCO_test=not performed; no physical device was accessed' >> release-delivery/metadata.txt
