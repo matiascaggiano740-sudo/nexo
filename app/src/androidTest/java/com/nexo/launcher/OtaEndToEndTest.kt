@@ -37,8 +37,14 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.HTTP_ERROR)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("503", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Actualizaciones de NEXO").fetchSemanticsNodes().isNotEmpty()
         }
+        val firstText = composeRule.onAllNodesWithText("Actualizaciones de NEXO").fetchSemanticsNodes().joinToString("\n") { it.config.toString() }
+        Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_DIALOG=$firstText")
+        val serverEvents = FixtureServer.events.toList()
+        Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_SERVER_EVENTS=$serverEvents")
+        assertTrue("Updater dialog must surface server-side HTTP 503. dialog=$firstText server=$serverEvents",
+            firstText.contains("503") && serverEvents.any { it.contains("HTTP_ERROR") })
         composeRule.onAllNodesWithText("503", substring = true).assertCountEquals(1)
         composeRule.onNodeWithText("Cerrar").assertExists()
         Log.i(TAG, "E2E: UI surfaced HTTP 503 from controlled manifest endpoint")
@@ -138,7 +144,8 @@ class OtaEndToEndTest {
 
         private object FixtureServer {
             val mode = AtomicReference(Mode.HTTP_ERROR)
-            private var server: ServerSocket? = null
+            val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+        private var server: ServerSocket? = null
             private var thread: Thread? = null
             private lateinit var apk: ByteArray
             private lateinit var goodHash: String
@@ -148,7 +155,8 @@ class OtaEndToEndTest {
                 goodHash = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02X".format(it) }
                 server = ServerSocket(8765)
                 thread = Thread({ serve() }, "nexo-ota-fixture-server").apply { isDaemon = true; start() }
-                Log.i(TAG, "E2E endpoint started on loopback; APK bytes=${apk.size}; sha256=$goodHash")
+                events.clear()
+            Log.i(TAG, "E2E endpoint started on loopback; APK bytes=${apk.size}; sha256=$goodHash")
             }
 
             @Synchronized fun stop() {
@@ -172,6 +180,7 @@ class OtaEndToEndTest {
                     val request = reader.readLine().orEmpty()
                     while (reader.readLine()?.isNotEmpty() == true) { }
                     val path = request.split(' ').getOrNull(1).orEmpty()
+                    events.add("${mode.get()} $request")
                     Log.i(TAG, "E2E endpoint request: $request; mode=${mode.get()}")
                     when {
                         path.startsWith("/repos/matiascaggiano740-sudo/nexo/releases/latest") -> {
