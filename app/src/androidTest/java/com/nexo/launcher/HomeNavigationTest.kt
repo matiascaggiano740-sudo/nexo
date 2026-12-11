@@ -751,11 +751,7 @@ class HomeNavigationTest {
         assertTrue("Need a real launcher app after changing Home pages", target != null)
         val selectedTarget = target ?: error("No launcher app available")
         try {
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.onNodeWithTag("add-home-page").performClick()
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.onNodeWithTag("finish-home-edit").performClick()
@@ -872,11 +868,7 @@ class HomeNavigationTest {
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-clock").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.onNodeWithTag("edit-configure").performClick()
             composeRule.onNodeWithTag("configure-home-folder").performClick()
             composeRule.onNodeWithTag("folder-name-field").performTextInput("Audit")
@@ -1004,12 +996,8 @@ class HomeNavigationTest {
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-TrashAudit").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
-            composeRule.waitForIdle()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-            composeRule.onNodeWithTag("settings-edit-home").performClick()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
             val folder = composeRule.onNodeWithTag("home-folder-TrashAudit")
             val bounds = folder.fetchSemanticsNode().boundsInRoot
             val trash = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
@@ -1221,11 +1209,7 @@ class HomeNavigationTest {
 
     @Test
     fun homeEditUsesLivePocoStyleOverlayAndNoDoubleTapLock() {
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-edit-overlay").assertExists()
@@ -1280,11 +1264,7 @@ class HomeNavigationTest {
         visual.edit().putString("quote", "Mi frase personal").commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-quote-card").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("remove-home-quote").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("remove-home-quote").performClick()
         composeRule.waitForIdle()
@@ -1457,11 +1437,7 @@ class HomeNavigationTest {
             .putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-select-page-1").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).performClick()
@@ -1485,11 +1461,7 @@ class HomeNavigationTest {
             .putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
         val node = composeRule.onNodeWithTag("home-page-app")
         val source = node.fetchSemanticsNode().boundsInRoot
@@ -1522,11 +1494,7 @@ class HomeNavigationTest {
             .putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$packageName", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-remove-app-8-$packageName", useUnmergedTree = true).performClick()
         composeRule.waitUntil(5_000) {
@@ -1553,10 +1521,7 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         val appNode = composeRule.onNodeWithTag("home-page-app")
         val bounds = appNode.fetchSemanticsNode().boundsInRoot
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
+        appNode.performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
         val target = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
         appNode.performTouchInput {
@@ -1578,7 +1543,7 @@ class HomeNavigationTest {
 
 
     @Test
-    fun longPressingHomeAppDoesNotEnterEditModeNorLaunchIt() {
+    fun longPressingHomeAppEntersPocoEditModeWithoutLaunchingIt() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val appPackage = composeRule.activity.packageManager
             .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -1597,19 +1562,12 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
         }
 
-        val dragPosition = java.util.concurrent.atomic.AtomicReference<androidx.compose.ui.geometry.Offset?>(null)
-        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput {
-            val origin = center
-            down(origin)
-            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 50)
-            moveTo(origin + androidx.compose.ui.geometry.Offset(24f, 0f), 40)
-            dragPosition.set(origin + androidx.compose.ui.geometry.Offset(24f, 0f))
-            cancel()
-        }
+        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick() }
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("home-edit-overlay").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(0)
+        composeRule.onNodeWithTag("finish-home-edit").assertExists()
+        composeRule.onNodeWithTag("home-trash-target").assertExists()
         assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
     }
 
     @Test
@@ -1629,11 +1587,7 @@ class HomeNavigationTest {
 
     @Test
     fun emptyPageCanBeDeletedFromLiveEditMode() {
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("add-home-page").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
         composeRule.onNodeWithTag("edit-delete-page").performClick()
@@ -1807,11 +1761,7 @@ class HomeNavigationTest {
             .putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-delete-page").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
@@ -2074,11 +2024,7 @@ class HomeNavigationTest {
                 homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[24])
             Log.i("NexoTestEvidence", "WIDGET_BOTTOM id=${allocatedId.get()} cell=${bottomCell.get()} app_positions_preserved=true")
 
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty()
             }
@@ -2178,11 +2124,7 @@ class HomeNavigationTest {
         composeRule.activity.getSharedPreferences("nexo_home", 0).edit().putInt("current_page", 1).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-delete-page").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
@@ -2215,11 +2157,7 @@ class HomeNavigationTest {
 
     @Test
     fun newPageStaysEmptyAndPagesCanBeSelectedIndependently() {
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("add-home-page").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
         composeRule.onNodeWithTag("edit-select-page-0").performClick()
@@ -2249,11 +2187,7 @@ class HomeNavigationTest {
 
     @Test
     fun iconPackSelectionIsReachableFromHomeEdit() {
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         val previousTheme = savedIconTheme(composeRule.activity)
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithText("Iconos").performClick()
