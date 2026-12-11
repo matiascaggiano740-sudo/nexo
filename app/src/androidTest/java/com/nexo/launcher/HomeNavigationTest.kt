@@ -45,6 +45,28 @@ class HomeNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    /** BACK handled by NEXO itself on the Activity thread. */
+    private fun pressBackInNexo() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+    }
+
+    /** System BACK via UiAutomation, for the IME or another resumed app. */
+    private fun pressSystemBack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        val down = android.view.KeyEvent(
+            downTime, downTime, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK, 0
+        ).apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+        check(instrumentation.uiAutomation.injectInputEvent(down, true)) { "System input did not deliver BACK DOWN" }
+        SystemClock.sleep(120)
+        val up = android.view.KeyEvent(
+            downTime, SystemClock.uptimeMillis(), android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK, 0
+        ).apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+        check(instrumentation.uiAutomation.injectInputEvent(up, true)) { "System input did not deliver BACK UP" }
+    }
+
     @org.junit.After
     fun resetTransientActivityStateBetweenTests() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -471,7 +493,7 @@ class HomeNavigationTest {
             }
             composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").assertCountEquals(1)
             composeRule.onNodeWithTag("drawer-search-clear").performClick()
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            pressSystemBack()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("app-drawer-surface").assertExists()
 
@@ -584,7 +606,7 @@ class HomeNavigationTest {
         val activity = composeRule.activity
         composeRule.onNodeWithTag("open-app-drawer").assertExists()
 
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        pressBackInNexo()
         composeRule.waitForIdle()
 
         assertTrue("Back on the launcher root must not finish the HOME activity", !activity.isFinishing)
@@ -598,7 +620,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("open-app-drawer").performClick()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
 
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        pressBackInNexo()
         composeRule.waitForIdle()
 
         assertTrue("Closing the app drawer must keep the launcher activity alive", !activity.isFinishing)
@@ -634,7 +656,7 @@ class HomeNavigationTest {
         assertTrue("Results must remain visible above the IME: result=$resultBounds imeTop=$imeTopInWindow", resultBounds.bottom <= imeTopInWindow + 2)
         assertTrue("The list must retain usable height with the IME open: $listBounds", listBounds.height > 0f)
 
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        pressSystemBack()
         composeRule.waitUntil(10_000) {
             android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
         }
@@ -657,7 +679,7 @@ class HomeNavigationTest {
             android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
         }
         composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        pressBackInNexo()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
     }
@@ -703,7 +725,7 @@ class HomeNavigationTest {
             // Return through Android's real Back navigation from the launched target app. An
             // external am-start of MainActivity changes its launch Intent and breaks the
             // ActivityScenario lifecycle monitor that owns the test Activity.
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            pressSystemBack()
             val nexoActivity = awaitTopResumedPackage("com.nexo.launcher")
             assertTrue("Back from the selected app must return NEXO to the foreground. top=${topResumedActivityRecord()}",
                 nexoActivity != null)
@@ -741,7 +763,7 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag("drawer-app-${selectedTarget.activityInfo.packageName}").fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithTag("drawer-app-${selectedTarget.activityInfo.packageName}").assertExists()
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            pressSystemBack()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("drawer-search-field").assertExists()
             // Leave the app drawer open: sending Back again would test the system's
@@ -1285,16 +1307,11 @@ class HomeNavigationTest {
         val originalPages = homePrefs.getString("pages", null)
         val originalPackages = homePrefs.getString("packages", null)
         val originalCurrentPage = homePrefs.getInt("current_page", 0)
-        // Fill every app cell on page 0. The picker must still open, and the widget
-        // placement must use the already-empty next page without moving those apps.
-        val installedApps = activity.packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
-        ).mapNotNull { it.activityInfo?.packageName }
-            .filterNot { it == activity.packageName || it == "${activity.packageName}.test" }
-            .distinct().sorted()
-        assertTrue("The emulator must provide enough installed apps to fill a Home page", installedApps.size >= HomeGrid.CELL_COUNT - HomeGrid.HEADER_CELLS)
+        // Page fullness is token-based: savedAppCellsForPage() counts any non-"-" token
+        // as an occupied cell. Use synthetic tokens, as in the full-destination folder test,
+        // so the fixture does not depend on how many apps the emulator ships.
         val fullFirstPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
-            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = installedApps[cell - HomeGrid.HEADER_CELLS]
+            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = "occupied.$cell"
         }
         val emptyNextPage = List(HomeGrid.CELL_COUNT) { "-" }
         homePrefs.edit().putString("pages", listOf(fullFirstPage, emptyNextPage).joinToString("~") { it.joinToString("|") })
