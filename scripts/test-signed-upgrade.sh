@@ -3,7 +3,7 @@ set -euo pipefail
 
 : "${GITHUB_WORKSPACE:?}" "${RUNNER_TEMP:?}" "${EXPECTED_CERT_SHA256:?}" "${NEXO_STORE_PASSWORD:?}" "${NEXO_KEY_PASSWORD:?}"
 ref_dir="$GITHUB_WORKSPACE/reference-input"
-reference="$ref_dir/NEXO-recovery-1.0.5.apk"
+reference="$ref_dir/NEXO-1.0.14-1015-release.apk"
 candidate="$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk"
 test_apk="$GITHUB_WORKSPACE/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 signed_test="$RUNNER_TEMP/nexo-upgrade-test-instrumentation.apk"
@@ -25,9 +25,9 @@ APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V 
 echo 'Reference metadata:' | tee "$summary"
 cat "$ref_dir/metadata.txt" | tee -a "$summary"
 reference_hash="$(sha256sum "$reference" | awk '{print toupper($1)}')"
-test "$reference_hash" = '4BDD61D6B11ACEDC0A681C7734F8629D43BB835B28601B467BEB4DDCF6267792'
+test "$reference_hash" = '6E59CD51F9CE172EC4FC5CACA86B3896E5791F0812F003EFFA43C0BFF13FDDCF'
 reference_identity="$("$AAPT" dump badging "$reference" | sed -n '1p')"
-echo "$reference_identity" | grep -F "package: name='com.nexo.launcher' versionCode='1006' versionName='1.0.5'"
+echo "$reference_identity" | grep -F "package: name='com.nexo.launcher' versionCode='1015' versionName='1.0.14'"
 certificate_from_signing_output() {
   printf '%s\n' "$1" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]'
 }
@@ -35,21 +35,21 @@ reference_signing="$("$APKSIGNER" verify --verbose --print-certs "$reference")"
 test "$(certificate_from_signing_output "$reference_signing")" = "$EXPECTED_CERT_SHA256"
 
 candidate_identity="$("$AAPT" dump badging "$candidate" | sed -n '1p')"
-echo "$candidate_identity" | grep -F "package: name='com.nexo.launcher' versionCode='1007' versionName='1.0.6'"
+echo "$candidate_identity" | grep -F "package: name='com.nexo.launcher' versionCode='1016' versionName='1.0.15'"
 candidate_signing="$("$APKSIGNER" verify --verbose --print-certs "$candidate")"
 test "$(certificate_from_signing_output "$candidate_signing")" = "$EXPECTED_CERT_SHA256"
 candidate_hash="$(sha256sum "$candidate" | awk '{print toupper($1)}')"
-echo "PREINSTALL_IDENTITY=PASS reference=1.0.5/1006 hash=$reference_hash candidate=1.0.6/1007 hash=$candidate_hash package=com.nexo.launcher certificate_sha256=$EXPECTED_CERT_SHA256" | tee -a "$summary"
+echo "PREINSTALL_IDENTITY=PASS reference=1.0.14/1015 hash=$reference_hash candidate=1.0.15/1016 hash=$candidate_hash package=com.nexo.launcher certificate_sha256=$EXPECTED_CERT_SHA256" | tee -a "$summary"
 
 # Fresh disposable CI emulator: first install baseline, then replace it in-place. Never uninstall or clear data.
 install_reference="$(adb install "$reference")"
 printf '%s\n' "$install_reference" | tee -a "$summary"
 printf '%s\n' "$install_reference" | grep -F 'Success'
 pre_dump="$(adb shell dumpsys package com.nexo.launcher | tr -d '\r')"
-printf '%s\n' "$pre_dump" | grep -E 'versionCode=1006([[:space:]]|$)'
-printf '%s\n' "$pre_dump" | grep -F 'versionName=1.0.5'
+printf '%s\n' "$pre_dump" | grep -E 'versionCode=1015([[:space:]]|$)'
+printf '%s\n' "$pre_dump" | grep -F 'versionName=1.0.14'
 printf '%s\n' "$pre_dump" | grep -F 'com.nexo.launcher'
-echo 'REFERENCE_INSTALLED=PASS package=com.nexo.launcher versionCode=1006' | tee -a "$summary"
+echo 'REFERENCE_INSTALLED=PASS package=com.nexo.launcher versionCode=1015' | tee -a "$summary"
 
 "$APKSIGNER" sign --ks "$GITHUB_WORKSPACE/nexo-release-final.p12" --ks-type PKCS12 \
   --ks-pass env:NEXO_STORE_PASSWORD --key-pass env:NEXO_KEY_PASSWORD \
@@ -75,15 +75,15 @@ install_update="$(adb install -r "$candidate")"
 printf '%s\n' "$install_update" | tee -a "$summary"
 printf '%s\n' "$install_update" | grep -F 'Success'
 post_dump="$(adb shell dumpsys package com.nexo.launcher | tr -d '\r')"
-printf '%s\n' "$post_dump" | grep -E 'versionCode=1007([[:space:]]|$)'
-printf '%s\n' "$post_dump" | grep -F 'versionName=1.0.6'
+printf '%s\n' "$post_dump" | grep -E 'versionCode=1016([[:space:]]|$)'
+printf '%s\n' "$post_dump" | grep -F 'versionName=1.0.15'
 printf '%s\n' "$post_dump" | grep -F 'com.nexo.launcher'
 installed_path="$(adb shell pm path com.nexo.launcher | tr -d '\r' | sed -n '1s/^package://p')"
 test -n "$installed_path"
 adb pull "$installed_path" "$installed_copy" >/dev/null
 installed_signing="$("$APKSIGNER" verify --verbose --print-certs "$installed_copy")"
 test "$(certificate_from_signing_output "$installed_signing")" = "$EXPECTED_CERT_SHA256"
-echo 'IN_PLACE_UPDATE=PASS adb_install_r=Success package=com.nexo.launcher versionCode=1007 installed_certificate=EXPECTED' | tee -a "$summary"
+echo 'IN_PLACE_UPDATE=PASS adb_install_r=Success package=com.nexo.launcher versionCode=1016 installed_certificate=EXPECTED' | tee -a "$summary"
 run_instrumentation updatedPackageKeepsRealLauncherPreferences
 run_instrumentation updatedPackageKeepsWidgetPreferencesAndAndroidBindingWhenAvailable
 
