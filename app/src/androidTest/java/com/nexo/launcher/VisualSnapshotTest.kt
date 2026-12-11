@@ -14,6 +14,26 @@ class VisualSnapshotTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @org.junit.After
+    fun resetTransientActivityStateBetweenTests() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        runCatching {
+            instrumentation.runOnMainSync {
+                val activity = composeRule.activity
+                activity.currentFocus?.clearFocus()
+                (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            android.os.SystemClock.sleep(150)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            val ctx = instrumentation.targetContext
+            ctx.getSharedPreferences("nexo_recovery", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
+            if (incident.exists()) incident.delete()
+        }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
+    }
+
     @Test
     fun capturesHomeAndDrawerForVisualComparison() {
         composeRule.waitForIdle()
