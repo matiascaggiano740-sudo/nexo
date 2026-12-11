@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -100,6 +102,7 @@ class OtaEndToEndTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("settings-updates").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-updates"))
         composeRule.onNodeWithTag("settings-updates").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("update-status-message").fetchSemanticsNodes().isNotEmpty()
