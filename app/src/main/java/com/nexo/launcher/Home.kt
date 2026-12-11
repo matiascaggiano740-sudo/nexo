@@ -68,6 +68,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,6 +130,8 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal val LocalNexoAccent = staticCompositionLocalOf { NexoAccent.DORADO.color }
+
 private val Cream = Color(0xFFF3EEE4)
 private val Brown = Color(0xFF3A342C)
 
@@ -182,12 +185,59 @@ private fun commitHomeStructure(
     return editor.commit()
 }
 
+private fun drawerCategoryKey(name: String): String {
+    val normalized = java.text.Normalizer.normalize(name.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+    return normalized.replace(Regex("[^a-z0-9]+"), "_").trim('_').take(48)
+}
+
+private fun readDrawerCategories(ctx: android.content.Context): Set<String> = runCatching {
+    val prefs = ctx.getSharedPreferences("nexo_drawer_categories", 0)
+    val serialized = prefs.getString("categories", null)
+    val loaded = if (serialized == null) {
+        // Preserve user-defined categories from older builds; built-in categories remain immutable.
+        val legacy = ctx.getSharedPreferences("nexo_custom_categories", 0).getStringSet("names", emptySet()).orEmpty().toSet()
+        val array = org.json.JSONArray().also { values -> legacy.sorted().forEach(values::put) }
+        prefs.edit().putString("categories", array.toString()).commit()
+        legacy
+    } else {
+        val data = org.json.JSONArray(serialized)
+        (0 until data.length()).mapNotNull { data.optString(it).trim().takeIf(String::isNotBlank) }.toSet()
+    }
+    loaded.filterNot { name -> DRAWER_CATEGORY_ORDER.any { it.equals(name, ignoreCase = true) } }.toSet()
+}.getOrDefault(emptySet())
+
+private fun readDrawerAssignments(ctx: android.content.Context, customCategories: Set<String>): Map<String, String> {
+    val prefs = ctx.getSharedPreferences("nexo_drawer_assignments", 0)
+    if (prefs.all.isEmpty()) {
+        val legacy = ctx.getSharedPreferences("nexo_app_categories", 0).all
+            .mapNotNull { (pkg, value) -> (value as? String)?.let { pkg to it } }.toMap()
+        if (legacy.isNotEmpty()) prefs.edit().also { editor -> legacy.forEach { (pkg, category) -> editor.putString(pkg, drawerCategoryKey(category)) } }.commit()
+    }
+    val names = DRAWER_CATEGORY_ORDER + customCategories.toList()
+    return prefs.all.mapNotNull { (pkg, raw) ->
+        val key = raw as? String ?: return@mapNotNull null
+        val label = names.firstOrNull { drawerCategoryKey(it) == key } ?: names.firstOrNull { it == key } ?: return@mapNotNull null
+        pkg to label
+    }.toMap()
+}
+
+private fun saveDrawerCategories(ctx: android.content.Context, categories: Set<String>) {
+    val json = org.json.JSONArray().also { array -> categories.sortedBy { it.lowercase(Locale.ROOT) }.forEach(array::put) }
+    ctx.getSharedPreferences("nexo_drawer_categories", 0).edit().putString("categories", json.toString()).apply()
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun Home() {
     val ctx = LocalContext.current
     val uiLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val launcherActivity = ctx as? MainActivity
+    var personalization by remember(ctx) { mutableStateOf(loadPersonalization(ctx)) }
+    fun updatePersonalization(value: NexoPersonalization) {
+        personalization = value
+        savePersonalization(ctx, value)
+    }
     var apps by remember { mutableStateOf(emptyList<AppItem>()) }
     var dock by remember { mutableStateOf(emptyList<AppItem>()) }
     var dockPackages by remember {
@@ -202,7 +252,7 @@ fun Home() {
         val prefs = ctx.getSharedPreferences("nexo_home", 0)
         val savedPages = prefs.getString("pages", "")?.takeIf { it.isNotBlank() }
             ?.split("~")?.map { it.split("|").filter(String::isNotBlank) }
-        val requestedPage = prefs.getInt("current_page", 0).coerceAtLeast(0)
+        val requestedPage = ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0)
         mutableStateOf(savedPages?.getOrNull(requestedPage) ?: savedPages?.firstOrNull() ?: prefs.getString("packages", "")
             ?.takeIf { it.isNotBlank() }?.split("|") ?: emptyList())
     }
@@ -217,8 +267,9 @@ fun Home() {
     val pageIndicatorBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     var movingHomeItemFrom by remember { mutableIntStateOf(-1) }
     var currentPage by remember {
-        mutableIntStateOf(ctx.getSharedPreferences("nexo_home", 0).getInt("current_page", 0).coerceAtLeast(0))
+        mutableIntStateOf(ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0))
     }
+    var primaryPage by remember { mutableIntStateOf(ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0)) }
     // Widget hosting can select a later/new page from ActivityResult callbacks. Observe the
     // Activity-owned generation and reload committed Home state so Compose follows that choice.
     val widgetLayoutVersion = launcherActivity?.widgetLayoutGeneration?.intValue ?: 0
@@ -377,7 +428,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     var wallpaperDim by remember { mutableFloatStateOf(ctx.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
     val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    val effectiveDim = (wallpaperDim + nexoDimForHour(hourNow) - 0.04f).coerceIn(0f, 0.30f)
+    val effectiveDim = wallpaperDim
     LaunchedEffect(homeIntentGeneration) {
         if (homeIntentGeneration > 0) {
             drawer = false
@@ -412,9 +463,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     fun dropAppOnDock(targetIndex: Int, payload: String) {
         val fromDock = payload.startsWith("dock:")
         val pkg = payload.removePrefix("home:").removePrefix("dock:")
-        if (apps.none { it.pkg == pkg } || targetIndex !in 0..3) return
+        if (apps.none { it.pkg == pkg } || targetIndex !in 0 until personalization.dockCount) return
         val originalTarget = dockPackages.getOrNull(targetIndex) ?: "-"
-        val updated = dockPackages.toMutableList().apply { while (size < 4) add("-") }
+        val updated = dockPackages.toMutableList().apply { while (size < 6) add("-") }
         val sourceDockIndex = updated.indexOf(pkg)
         if (sourceDockIndex >= 0 && sourceDockIndex != targetIndex) {
             val displaced = updated[targetIndex]
@@ -571,9 +622,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .mapIndexed { pageIndex, page ->
                 if (index == 0 && pageIndex == 0 && page.isEmpty()) List(28) { "-" } else page.toList()
             }
+        val storedPrimaryPage = ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0)
+        val nextPrimaryPage = when { storedPrimaryPage > index -> storedPrimaryPage - 1; storedPrimaryPage == index -> 0; else -> storedPrimaryPage }.coerceIn(0, updatedPages.lastIndex)
         val nextCurrentPage = when {
             currentPage > index -> currentPage - 1
-            currentPage == index -> index.coerceAtMost(updatedPages.lastIndex)
+            currentPage == index -> nextPrimaryPage
             else -> currentPage.coerceAtMost(updatedPages.lastIndex)
         }
         val saved = ctx.getSharedPreferences("nexo_home", 0).edit()
@@ -585,12 +638,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             Toast.makeText(ctx, localizedUiText("No se pudo guardar la eliminación de la página", ctx), Toast.LENGTH_LONG).show()
             return
         }
+        ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", nextPrimaryPage).apply()
         val pageWidgetIds = launcherActivity?.hostedWidgetIds
             ?.filter { launcherActivity.hostedWidgetPages[it] == index }
             ?.toList().orEmpty()
         pageWidgetIds.forEach { launcherActivity?.removeWidget(it) }
         launcherActivity?.deleteWidgetPage(index)
         currentPage = nextCurrentPage
+        primaryPage = nextPrimaryPage
         homePages = updatedPages
         homePackages = updatedPages.getOrNull(currentPage).orEmpty()
     }
@@ -662,8 +717,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             val defaultDock = listOfNotNull(sys.getOrNull(0), msgs, chrome, sys.getOrNull(2)).map { it.pkg }
             val savedDock = ctx.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
                 ?.takeIf { it.isNotBlank() }?.split("|")
-            val selectedDock = (savedDock ?: defaultDock).take(4).toMutableList()
-            while (selectedDock.size < 4) selectedDock.add("-")
+            val selectedDock = (savedDock ?: defaultDock).take(6).toMutableList()
+            while (selectedDock.size < 6) selectedDock.add("-")
             list to selectedDock
         }
         if (iconTheme == requestedTheme) {
@@ -803,7 +858,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         onDragCancel = {
                             val dragStart = pageSwipeX
                             pageSwipeScope.launch {
-                                Animatable(dragStart).animateTo(0f, spring(stiffness = 400f, dampingRatio = 0.9f)) { pageSwipeX = value }
+                                Animatable(dragStart).animateTo(0f, spring(stiffness = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 240f; NexoSwipeSpeed.NORMAL -> 400f; NexoSwipeSpeed.RAPIDO -> 650f }, dampingRatio = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 0.72f; NexoSwipeSpeed.NORMAL -> 0.9f; NexoSwipeSpeed.RAPIDO -> 1f })) { pageSwipeX = value }
                             }
                         },
                         onDragEnd = {
@@ -822,13 +877,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 val animation = Animatable(dragStart)
                                 if (direction != 0) {
                                     // Terminar de meter la vecina, que ya se veía entrando
-                                    animation.animateTo(if (direction > 0) -width else width, tween(240, easing = FastOutSlowInEasing)) {
+                                    animation.animateTo(if (direction > 0) -width else width, tween(when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 360; NexoSwipeSpeed.NORMAL -> 240; NexoSwipeSpeed.RAPIDO -> 150 }, easing = FastOutSlowInEasing)) {
                                         pageSwipeX = value
                                     }
                                     selectHomePage(currentPage + direction)
                                     pageSwipeX = 0f
                                 } else {
-                                    animation.animateTo(0f, spring(stiffness = 400f, dampingRatio = 0.9f)) { pageSwipeX = value }
+                                    animation.animateTo(0f, spring(stiffness = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 240f; NexoSwipeSpeed.NORMAL -> 400f; NexoSwipeSpeed.RAPIDO -> 650f }, dampingRatio = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 0.72f; NexoSwipeSpeed.NORMAL -> 0.9f; NexoSwipeSpeed.RAPIDO -> 1f })) { pageSwipeX = value }
                                 }
                             }
                         }
@@ -905,8 +960,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
     ) {
+        CompositionLocalProvider(LocalNexoAccent provides personalization.accent.color) {
+        val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
-            .background(Color.Black.copy(alpha = if (editingHome) effectiveDim.coerceAtMost(0.12f) else effectiveDim)))
+            .background(Color.Black.copy(alpha = if (editingHome) minOf(baseDim, 0.12f) else baseDim)))
+        Box(Modifier.fillMaxSize().background(Color(0xFFD6AE70).copy(alpha = personalization.wallpaperWarmTint)))
         if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).zIndex(40f).clickable {
             oneHand = false
             ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", false).apply()
@@ -952,7 +1010,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { if (page == currentPage) gridCoordinates.value = it }.testTag("home-cell-grid")) {
                     HomeHeader(
-                        now = now, date = date, weather = w, city = city,
+                        now = now, date = date, weather = w, city = city, headerMode = personalization.headerMode,
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
                         onLongPress = { editingHome = true }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
                     )
@@ -1101,7 +1159,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         HomeAppCell(
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
-                            editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale),
+                            editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale, personalization.showLabels),
                             onLongPress = { editingHome = true },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
@@ -1281,24 +1339,25 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
 
             Spacer(Modifier.height(7.dp))
 
-            Surface(
+            if (personalization.dockVisible) Surface(
                 color = Glass,
                 shape = RoundedCornerShape(32.dp),
                 modifier = Modifier.fillMaxWidth().height(76.dp)
             ) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically) {
-                    repeat(4) { dockIndex ->
+                    repeat(personalization.dockCount) { dockIndex ->
                         val dockApp = dockPackages.getOrNull(dockIndex)?.let { pkg -> apps.find { it.pkg == pkg } }
                         DockCell(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             app = dockApp,
-                            iconSize = (52f + 12f * homeIconScale).dp,
+                            iconSize = (if (personalization.dockCount >= 5) 44f else 52f + 12f * homeIconScale).dp,
+                            showLabel = personalization.showLabels,
                             index = dockIndex,
                             editing = editingHome,
                             onBoundsChanged = { target, bounds -> dockCellBounds[target] = bounds },
                             onRemove = {
-                                val updated = dockPackages.toMutableList().apply { while (size < 4) add("-"); this[dockIndex] = "-" }
+                                val updated = dockPackages.toMutableList().apply { while (size < 6) add("-"); this[dockIndex] = "-" }
                                 dockPackages = updated
                                 ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
                                 dock = updated.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
@@ -1340,6 +1399,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 name.removePrefix("user:"), contents,
                 close = { openFolder = null },
                 iconSize = folderSizing.iconSizeDp.dp,
+                folderGlass = personalization.folderGlass,
+                showLabels = personalization.showLabels,
                 labelFontSizeSp = folderSizing.labelFontSizeSp,
                 labelTopGapDp = folderSizing.labelTopGapDp,
                 onEdit = {
@@ -1370,6 +1431,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 defaultPackages = defaultHomeApps.map { it.pkg },
                 widgetIdsByPage = launcherActivity?.hostedWidgetIds?.groupBy { id -> launcherActivity.hostedWidgetPages[id] ?: 0 }.orEmpty(),
                 onDeletePage = { requestDeleteHomePage(it) },
+                onMarkPrimary = {
+                    val prefs = ctx.getSharedPreferences("nexo_home", 0)
+                    if (prefs.edit().putInt("current_page", currentPage).commit()) {
+                        ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", currentPage).apply()
+                        primaryPage = currentPage
+                        homePackages = homePages.getOrNull(currentPage).orEmpty()
+                    }
+                },
+                primaryPage = primaryPage,
                 onRemoveApp = { pageIndex, packageName -> removeAppFromHomePage(pageIndex, packageName) },
                 onSelectPage = { page -> selectHomePage(page) },
                 onClose = { editingHome = false; selectedWidgetId = -1; editingWidgetDragId = -1 },
@@ -1442,6 +1512,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     .graphicsLayer { alpha = 0.92f; shadowElevation = 14.dp.toPx() }
             )
         }
+        }
     }
     val availableWidgetProviders = launcherActivity?.availableWidgetProviders.orEmpty()
     if (availableWidgetProviders.isNotEmpty()) WidgetPickerScreen(
@@ -1505,6 +1576,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
         gridGapDp = homeGridGapDp,
+        showLabels = personalization.showLabels,
         onGridGapChange = { gap ->
             homeGridGapDp = gap.coerceIn(4f, 14f)
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_grid_gap_dp", homeGridGapDp).apply()
@@ -1512,7 +1584,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onIconScaleChange = { scale ->
             homeIconScale = scale.coerceIn(0f, 1f)
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_icon_scale", homeIconScale).apply()
-        }
+        },
+        personalization = personalization,
+        onPersonalizationChange = ::updatePersonalization
     )
     if (showDiagnosticsDialog) AlertDialog(
         onDismissRequest = { showDiagnosticsDialog = false },
@@ -1913,6 +1987,7 @@ private fun HomeHeader(
     date: String,
     weather: WeatherInfo?,
     city: String,
+    headerMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER,
     modifier: Modifier = Modifier,
     onLongPress: () -> Unit,
     onWeatherClick: () -> Unit,
@@ -1935,9 +2010,9 @@ private fun HomeHeader(
             // Engranaje fuera del header: en uso normal no se muestra nada acá, queda limpio.
             // El engranaje vive solo en la barrita de edición (poco-edit-toolbar, Ajustes).
         }
-        Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(4.dp))
-        Surface(
+        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Spacer(Modifier.height(4.dp))
+        if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Surface(
             color = Glass,
             shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onWeatherClick)
@@ -1987,6 +2062,7 @@ fun FolderIcon(
     name: String, apps: List<AppItem>, size: Dp, onClick: () -> Unit,
     labelFontSize: androidx.compose.ui.unit.TextUnit = 11.sp,
     labelTopGap: Dp = 6.dp,
+    showLabel: Boolean = true,
     testTag: String? = null,
     interactive: Boolean = true,
     expandLabelToCell: Boolean = false,
@@ -2025,7 +2101,7 @@ fun FolderIcon(
                 }
             }
         }
-        Text(localizedUiText(name), color = Color.White, fontSize = labelFontSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (showLabel) Text(localizedUiText(name), color = Color.White, fontSize = labelFontSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = labelTopGap)
                 .then(if (testTag == null) Modifier else Modifier.testTag("$testTag-label")))
     }
@@ -2035,15 +2111,18 @@ fun FolderIcon(
 fun FolderPanel(
     name: String, apps: List<AppItem>, close: () -> Unit,
     iconSize: Dp = 56.dp, labelFontSizeSp: Float = 11f, labelTopGapDp: Float = 9f,
+    folderGlass: NexoFolderGlass = NexoFolderGlass.OSCURO, showLabels: Boolean = true,
     onEdit: (() -> Unit)? = null
 ) {
+    val glassColor = if (folderGlass == NexoFolderGlass.OSCURO) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.35f)
+    val glassBorderAlpha = if (folderGlass == NexoFolderGlass.OSCURO) 0.10f else 0.60f
     Box(
         Modifier.fillMaxSize().background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } },
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.padding(horizontal = 28.dp).clip(RoundedCornerShape(32.dp)).background(Cream.copy(alpha = 0.86f))
-                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(32.dp))
+            Modifier.padding(horizontal = 28.dp).clip(RoundedCornerShape(32.dp)).background(glassColor)
+                .border(1.dp, Color.White.copy(alpha = glassBorderAlpha), RoundedCornerShape(32.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(22.dp)
         ) {
             Text(
@@ -2065,7 +2144,7 @@ fun FolderPanel(
                     apps.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { app ->
-                                AppIcon(app, responsiveIconSize, Brown, onLaunch = close,
+                                AppIcon(app, responsiveIconSize, if (folderGlass == NexoFolderGlass.OSCURO) Color.White else Brown, showLabel = showLabels, onLaunch = close,
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
                                     labelTopGap = (labelTopGapDp * scaleFactor).dp)
                             }
@@ -2190,6 +2269,8 @@ private fun HomeEditOverview(
     defaultPackages: List<String>,
     widgetIdsByPage: Map<Int, List<Int>>,
     onDeletePage: (Int) -> Unit,
+    onMarkPrimary: () -> Unit,
+    primaryPage: Int,
     onRemoveApp: (Int, String) -> Unit,
     onSelectPage: (Int) -> Unit,
     onClose: () -> Unit,
@@ -2233,7 +2314,7 @@ private fun HomeEditOverview(
             }
         }
         Surface(
-            color = Color(0xFF2788F5),
+            color = LocalNexoAccent.current,
             shape = RoundedCornerShape(28.dp),
             shadowElevation = 8.dp,
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 22.dp)
@@ -2262,6 +2343,9 @@ private fun HomeEditOverview(
                         .testTag("edit-delete-page").clickable { onDeletePage(currentPage) }, contentAlignment = Alignment.Center) {
                         Text(localizedUiText("−"), color = Color(0xFF343943), fontSize = 18.sp, lineHeight = 18.sp)
                     }
+                }
+                TextButton(onClick = onMarkPrimary, modifier = Modifier.testTag("mark-primary-page"), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    Text(localizedUiText(if (primaryPage == currentPage) "Principal ✓" else "Principal"), color = if (primaryPage == currentPage) LocalNexoAccent.current else Color.White, fontSize = 11.sp, maxLines = 1)
                 }
             }
             Surface(color = Color(0xD9212226), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
@@ -2306,6 +2390,7 @@ private fun HomeEditOverview(
                         dim = value
                         context.getSharedPreferences("nexo", 0).edit().putFloat("wallpaper_dim", value).apply()
                         onEffect(value)
+                        updatePersonalization(personalization.copy(wallpaperDim = value.coerceIn(0f, 0.6f)))
                         showEffects = false
                     }, modifier = Modifier.fillMaxWidth().testTag("wallpaper-effect-${label.lowercase()}")) {
                         Text(localizedUiText(if (kotlin.math.abs(dim - value) < 0.01f) "✓  $label" else label))
@@ -2338,7 +2423,6 @@ private fun ConfigureHomeDialog(
         Triple("▤", "Páginas", "configure-home-pages") to onManage,
         Triple("▣", "Carpeta", "configure-home-folder") to onFolder,
         Triple("◈", "Iconos", "configure-home-icons") to onIcons,
-        Triple("✦", "Frase e imagen", "configure-home-quote") to onQuote,
         Triple("⚙", "Ajustes de NEXO", "configure-home-settings") to onSettings
     )
     Dialog(onDismissRequest = onDismiss) {
@@ -2347,7 +2431,7 @@ private fun ConfigureHomeDialog(
             shape = RoundedCornerShape(28.dp),
             color = Color(0xF51C1915),
             contentColor = Cream,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.34f)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.34f)),
             shadowElevation = 24.dp
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
@@ -2376,13 +2460,13 @@ private fun ConfigureHomeActionButton(glyph: String, title: String, tag: String,
         modifier = modifier.height(104.dp).testTag(tag).clickable(onClick = onClick),
         shape = RoundedCornerShape(19.dp),
         color = Color(0xFF29231C),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.20f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.20f))
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Surface(shape = RoundedCornerShape(50), color = Color(0xFFD6AE70).copy(alpha = 0.13f), modifier = Modifier.size(42.dp)) {
+            Surface(shape = RoundedCornerShape(50), color = LocalNexoAccent.current.copy(alpha = 0.13f), modifier = Modifier.size(42.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                    Text(localizedUiText(glyph), color = LocalNexoAccent.current, fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
             }
             Spacer(Modifier.height(7.dp))
@@ -2421,7 +2505,7 @@ private fun HomeMiniPagePreview(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val outline = if (selected) Color(0xFFD6AE70) else Color.White.copy(alpha = 0.17f)
+    val outline = if (selected) LocalNexoAccent.current else Color.White.copy(alpha = 0.17f)
     val context = LocalContext.current
     val widgetPreviews = remember(widgetIds) {
         widgetIds.mapNotNull { id ->
@@ -2594,7 +2678,7 @@ private fun HomeEditActionCard(
         shape = RoundedCornerShape(22.dp),
         border = androidx.compose.foundation.BorderStroke(
             if (primary) 1.5.dp else 1.dp,
-            if (primary) Color(0xFFD6AE70).copy(alpha = 0.58f) else Color.White.copy(alpha = 0.12f)
+            if (primary) LocalNexoAccent.current.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.12f)
         ),
         shadowElevation = if (primary) 5.dp else 2.dp,
         modifier = modifier.height(if (compact) 74.dp else 84.dp)
@@ -2606,8 +2690,8 @@ private fun HomeEditActionCard(
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
-                .background(Color(0xFFD6AE70).copy(alpha = if (primary) 0.22f else 0.12f)), contentAlignment = Alignment.Center) {
-                Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                .background(LocalNexoAccent.current.copy(alpha = if (primary) 0.22f else 0.12f)), contentAlignment = Alignment.Center) {
+                Text(localizedUiText(glyph), color = LocalNexoAccent.current, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(localizedUiText(title), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
@@ -2648,14 +2732,14 @@ private fun HomePageIndicator(
             shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = target
         ), contentAlignment = Alignment.Center) {
-        Text(localizedUiText(if (isAddPage) "+" else if (selected) "●" else "○"), color = Color.White, fontSize = if (isAddPage) 18.sp else 12.sp)
+        Text(localizedUiText(if (isAddPage) "+" else if (selected) "●" else "○"), color = if (selected) LocalNexoAccent.current else Color.White.copy(alpha = 0.72f), fontSize = if (isAddPage) 18.sp else 12.sp)
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DockCell(
-    modifier: Modifier, app: AppItem?, index: Int, editing: Boolean, iconSize: Dp,
+    modifier: Modifier, app: AppItem?, index: Int, editing: Boolean, iconSize: Dp, showLabel: Boolean = true,
     onBoundsChanged: (Int, ComposeRect) -> Unit,
     onRemove: () -> Unit, onDrop: (String) -> Unit
 ) {
@@ -2674,7 +2758,7 @@ private fun DockCell(
         shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
             ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = target
     ), contentAlignment = Alignment.Center) {
-        if (app != null) AppIcon(app, iconSize, Color.White, showLabel = false,
+        if (app != null) AppIcon(app, iconSize, Color.White, showLabel = showLabel,
             dragPayload = "dock:${app.pkg}", testTag = "dock-app-${app.pkg}")
         if (editing && app != null) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
             modifier = Modifier.align(Alignment.TopEnd).size(20.dp).clickable { onRemove() }) {
@@ -2938,6 +3022,7 @@ private fun HomeAppCell(
         } else if (folderName != null) {
             FolderIcon(
                 folderName, folderApps, iconSizing.iconSizeDp.dp, onFolderClick,
+                showLabel = iconSizing.showLabel,
                 labelFontSize = iconSizing.labelFontSizeSp.sp,
                 labelTopGap = iconSizing.labelTopGapDp.dp,
                 interactive = false,
@@ -3196,7 +3281,7 @@ private fun WidgetPickerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(localizedUiText("NEXO  /  INICIO"), color = Color(0xFFD6AE70), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(localizedUiText("NEXO  /  INICIO"), color = LocalNexoAccent.current, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text(localizedUiText("Widgets"), color = Cream, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Surface(
@@ -3218,12 +3303,12 @@ private fun WidgetPickerScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 ) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(localizedUiText("⌕"), color = Color(0xFFD6AE70), fontSize = 23.sp)
+                        Text(localizedUiText("⌕"), color = LocalNexoAccent.current, fontSize = 23.sp)
                         Spacer(Modifier.width(10.dp))
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = Cream),
-                            cursorBrush = SolidColor(Color(0xFFD6AE70)),
+                            cursorBrush = SolidColor(LocalNexoAccent.current),
                             modifier = Modifier.weight(1f).testTag("widget-picker-search"),
                             decorationBox = { inner ->
                                 Box(contentAlignment = Alignment.CenterStart) {
@@ -3251,7 +3336,7 @@ private fun WidgetPickerScreen(
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true, selected = selectedPackage == null,
-                            borderColor = Color.White.copy(alpha = 0.10f), selectedBorderColor = Color(0xFFD6AE70).copy(alpha = 0.6f)
+                            borderColor = Color.White.copy(alpha = 0.10f), selectedBorderColor = LocalNexoAccent.current.copy(alpha = 0.6f)
                         )
                     )
                     packageLabels.forEach { packageName ->
@@ -3272,7 +3357,7 @@ private fun WidgetPickerScreen(
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true, selected = selectedPackage == packageName,
-                                borderColor = Color.White.copy(alpha = 0.10f), selectedBorderColor = Color(0xFFD6AE70).copy(alpha = 0.6f)
+                                borderColor = Color.White.copy(alpha = 0.10f), selectedBorderColor = LocalNexoAccent.current.copy(alpha = 0.6f)
                             )
                         )
                     }
@@ -3303,7 +3388,7 @@ private fun WidgetPickerScreen(
                                     Modifier.fillMaxWidth().padding(start = 3.dp, top = 5.dp, bottom = 1.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(localizedUiText(appLabel.uppercase(Locale.ROOT)), color = Color(0xFFD6AE70),
+                                    Text(localizedUiText(appLabel.uppercase(Locale.ROOT)), color = LocalNexoAccent.current,
                                         fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f).testTag("widget-app-group-${packageName.replace('.', '-')}")
                                     )
@@ -3353,7 +3438,7 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
     Surface(
         color = Color(0xFF26231F),
         shape = RoundedCornerShape(24.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.22f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.22f)),
         shadowElevation = 5.dp,
         modifier = Modifier.fillMaxWidth().testTag("widget-provider-${provider.provider.flattenToString()}")
             .clickable(onClick = onClick)
@@ -3362,11 +3447,11 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    Modifier.size(38.dp), color = Color(0xFFD6AE70).copy(alpha = 0.13f),
+                    Modifier.size(38.dp), color = LocalNexoAccent.current.copy(alpha = 0.13f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (appIcon != null) Image(appIcon, appLabel, Modifier.fillMaxSize().padding(5.dp), contentScale = ContentScale.Fit)
-                    else Box(contentAlignment = Alignment.Center) { Text(localizedUiText("▦"), color = Color(0xFFD6AE70), fontSize = 20.sp) }
+                    else Box(contentAlignment = Alignment.Center) { Text(localizedUiText("▦"), color = LocalNexoAccent.current, fontSize = 20.sp) }
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(localizedUiText(label), color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
@@ -3403,7 +3488,7 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(localizedUiText("Vista previa"), color = Cream.copy(alpha = 0.60f), fontSize = 11.sp, modifier = Modifier.weight(1f))
                 Surface(
-                    color = Color(0xFFD6AE70), shape = RoundedCornerShape(16.dp),
+                    color = LocalNexoAccent.current, shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.testTag("widget-add-${provider.provider.flattenToString().hashCode()}")
                         .clickable(onClick = onClick)
                 ) {
@@ -3443,14 +3528,11 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         mutableStateOf(known.toMap())
     }
     var customCategories by remember(ctx) {
-        mutableStateOf(ctx.getSharedPreferences("nexo_custom_categories", 0).getStringSet("names", emptySet()).orEmpty().toSet())
+        mutableStateOf(readDrawerCategories(ctx))
     }
     var manualCategories by remember {
         mutableStateOf(
-            ctx.getSharedPreferences("nexo_app_categories", 0)
-                .all
-                .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }
-                .toMap()
+            readDrawerAssignments(ctx, customCategories)
         )
     }
     val imeVisible = WindowInsets.isImeVisible
@@ -3465,7 +3547,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             recentPackages
         ).mapNotNull { appByPackage[it.packageName] }
     }
-    val categoryGroups = remember(visibleApps, cachedCategories, manualCategories) {
+    val categoryGroups = remember(visibleApps, cachedCategories, manualCategories, customCategories) {
         buildDrawerCategories(visibleApps, cachedCategories, manualCategories, customCategories)
     }
     val recentApps = remember(visibleApps, recentPackages) {
@@ -3566,7 +3648,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         Modifier.fillMaxWidth().padding(vertical = 36.dp).testTag("drawer-empty-search"),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(localizedUiText("⌕"), color = Color(0xFFD6AE70), fontSize = 30.sp)
+                        Text(localizedUiText("⌕"), color = LocalNexoAccent.current, fontSize = 30.sp)
                         Text(localizedUiText("No se encontraron aplicaciones"), color = Cream, fontSize = 15.sp,
                             modifier = Modifier.padding(top = 6.dp))
                         Text(localizedUiText("Probá con otro nombre o parte del nombre."), color = Cream.copy(alpha = 0.60f), fontSize = 12.sp,
@@ -3596,7 +3678,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
             ) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(localizedUiText("⌕"), color = Color(0xFFD6AE70), fontSize = 21.sp, lineHeight = 22.sp)
+                    Text(localizedUiText("⌕"), color = LocalNexoAccent.current, fontSize = 21.sp, lineHeight = 22.sp)
                     Spacer(Modifier.width(8.dp))
                     BasicTextField(
                         value = q,
@@ -3605,7 +3687,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Cream),
-                        cursorBrush = SolidColor(Color(0xFFD6AE70)),
+                        cursorBrush = SolidColor(LocalNexoAccent.current),
                         modifier = Modifier.weight(1f).testTag("drawer-search-field"),
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
@@ -3630,7 +3712,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(localizedUiText("☷"), color = Color(0xFFD6AE70), fontSize = 20.sp,
+                    Text(localizedUiText("☷"), color = LocalNexoAccent.current, fontSize = 20.sp,
                         modifier = Modifier.semantics { contentDescription = localizeUiText("Organizar aplicaciones", ctx) })
                 }
             }
@@ -3642,29 +3724,35 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 playCategories = cachedCategories,
                 manualCategories = manualCategories,
                 onCategoryChange = { pkg, name ->
-                    ctx.getSharedPreferences("nexo_app_categories", 0).edit().putString(pkg, name).apply()
+                    ctx.getSharedPreferences("nexo_drawer_assignments", 0).edit().putString(pkg, drawerCategoryKey(name)).apply()
                     manualCategories = manualCategories + (pkg to name)
                 },
                 customCategories = customCategories,
                 onCreateCategory = { name ->
                     val clean = name.trim().take(32)
-                    val existing = customCategories.firstOrNull { it.equals(clean, ignoreCase = true) }
-                    val updated = if (existing == null) customCategories + clean else customCategories
-                    ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
-                    customCategories = updated
+                    if (!clean.isBlank() && DRAWER_CATEGORY_ORDER.none { it.equals(clean, ignoreCase = true) }) {
+                        val existing = customCategories.firstOrNull { it.equals(clean, ignoreCase = true) }
+                        val updated = if (existing == null) customCategories + clean else customCategories
+                        saveDrawerCategories(ctx, updated)
+                        customCategories = updated
+                    }
                 },
                 onRenameCategory = { old, name ->
-                    val updated = customCategories - old + name
-                    ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
-                    manualCategories = manualCategories.mapValues { (_, value) -> if (value == old) name else value }
-                    manualCategories.forEach { (pkg, value) -> ctx.getSharedPreferences("nexo_app_categories", 0).edit().putString(pkg, value).apply() }
-                    customCategories = updated
+                    val cleanName = name.trim().take(32)
+                    val collisions = DRAWER_CATEGORY_ORDER.any { it.equals(cleanName, ignoreCase = true) } || customCategories.any { it != old && it.equals(cleanName, ignoreCase = true) }
+                    if (cleanName.isNotBlank() && !collisions) {
+                        val updated = customCategories - old + cleanName
+                        saveDrawerCategories(ctx, updated)
+                        manualCategories = manualCategories.mapValues { (_, value) -> if (value == old) cleanName else value }
+                        ctx.getSharedPreferences("nexo_drawer_assignments", 0).edit().clear().also { editor -> manualCategories.forEach { (pkg, value) -> editor.putString(pkg, drawerCategoryKey(value)) } }.apply()
+                        customCategories = updated
+                    }
                 },
                 onDeleteCategory = { name ->
                     val updated = customCategories - name
-                    ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
-                    val changed = manualCategories.mapValues { (_, value) -> if (value == name) "Otras" else value }
-                    ctx.getSharedPreferences("nexo_app_categories", 0).edit().clear().also { editor -> changed.forEach { (pkg, value) -> editor.putString(pkg, value) } }.apply()
+                    saveDrawerCategories(ctx, updated)
+                    val changed = manualCategories.filterValues { value -> value != name }
+                    ctx.getSharedPreferences("nexo_drawer_assignments", 0).edit().clear().also { editor -> changed.forEach { (pkg, value) -> editor.putString(pkg, value) } }.apply()
                     manualCategories = changed
                     customCategories = updated
                 },
