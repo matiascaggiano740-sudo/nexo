@@ -652,6 +652,38 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    fun setWidgetSize(id: Int, targetColumns: Int, targetHeightDp: Int, appCells: Int): Boolean {
+        val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return false
+        val minCols = spanForWidgetWidth(info.minResizeWidth.takeIf { it > 0 } ?: info.minWidth)
+        val maxCols = maxOf(minCols, (if (info.maxResizeWidth > 0) spanForWidgetWidth(info.maxResizeWidth) else 4).coerceIn(1, 4))
+        val cols = targetColumns.coerceIn(minCols, maxCols)
+        val minHeight = info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight.coerceAtLeast(90)
+        val maxHeight = info.maxResizeHeight.takeIf { it > 0 } ?: 700
+        val height = targetHeightDp.coerceIn(minHeight, maxOf(minHeight, maxHeight))
+        val oldCols = widgetColumnSpan(id)
+        val oldHeight = widgetHeightDp(id)
+        if (cols == oldCols && height == oldHeight) return true
+        hostedWidgetSpans[id] = cols
+        hostedWidgetHeights[id] = height
+        val page = hostedWidgetPages[id] ?: 0
+        val quote = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
+        val specs = hostedWidgetIds.filter { hostedWidgetPages[it] == page }.map { widgetId ->
+            HomeWidgetSpec(widgetId, widgetColumnSpan(widgetId), widgetRowsForHeight(widgetHeightDp(widgetId), homeCellHeightDp.floatValue), hostedWidgetCells[widgetId])
+        }
+        val appCellsNeeded = (appCells - HomeGrid.HEADER_CELLS - if (quote) HomeGrid.QUOTE_CELLS else 0).coerceAtLeast(0)
+        if (!HomeGrid.widgetLayoutFits(specs, appCellsNeeded, quote, savedAppCellsForPage(page))) {
+            if (!shiftAppsForWidgetGrowth()) {
+                hostedWidgetSpans[id] = oldCols
+                hostedWidgetHeights[id] = oldHeight
+                return false
+            }
+        }
+        getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().putInt("height_$id", height).apply()
+        persistWidgetState()
+        applyWidgetOptions(id)
+        return true
+    }
+
     /** Restores metadata only for widget instances that still exist; never fabricates widget IDs. */
     fun restoreWidgetPlacements(specs: JSONArray, pageCount: Int): Triple<Int, Int, Int> {
         val manager = AppWidgetManager.getInstance(this)
