@@ -218,15 +218,10 @@ class MainActivity : ComponentActivity() {
     }
 
     fun launchWidgetPicker(page: Int, appCells: Int, savedAppCells: Set<Int> = emptySet()) {
-        val existingSpecs = hostedWidgetIds.filter { hostedWidgetPages[it] == page }.map { id ->
-            HomeWidgetSpec(id, widgetColumnSpan(id), widgetRowsForHeight(widgetHeightDp(id), homeCellHeightDp.floatValue), hostedWidgetCells[id])
-        }
-        val quoteVisible = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
-        val appCellsNeeded = (appCells - HomeGrid.HEADER_CELLS - if (quoteVisible) HomeGrid.QUOTE_CELLS else 0).coerceAtLeast(0)
-        if (!HomeGrid.widgetLayoutFits(existingSpecs, appCellsNeeded + 4, quoteVisible, savedAppCells)) {
-            Toast.makeText(this, localizedUiText("Esta página no tiene espacio libre para otro widget", this), Toast.LENGTH_SHORT).show()
-            return
-        }
+        // The selected provider's real minimum size is not known yet. Do not reject this
+        // page before the picker opens: persistWidget() will try this page, later pages, and
+        // finally create a new page after it can test the actual widget rectangle.
+        @Suppress("UNUSED_VARIABLE") val pickerPageAppCells = appCells to savedAppCells
         pendingWidgetPage = page
         pendingWidgetAppCells = appCells
         pendingWidgetOperationId = ++widgetOperationGeneration
