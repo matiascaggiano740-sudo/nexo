@@ -115,6 +115,7 @@ jobs:
           BASE_VERSION_CODE=$((TARGET_VERSION_CODE - 1))
           retry_gradle assembleDebug assembleDebugAndroidTest \
             -Pnexo.test.versionCode="$BASE_VERSION_CODE" \
+            -Pnexo.test.versionName="$TARGET_VERSION_NAME" \
             -Pnexo.test.updateApiUrl="$endpoint" \
             -Pnexo.test.allowCleartext=true \
             -Pnexo.test.allowLoopbackHttp=true \
