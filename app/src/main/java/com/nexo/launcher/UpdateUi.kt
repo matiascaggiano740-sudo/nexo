@@ -524,6 +524,7 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
     val installedCode = (result as? UpdateCheckResult.Available)?.installedVersionCode
         ?: (result as? UpdateCheckResult.Current)?.installedVersionCode
     AlertDialog(
+        modifier = Modifier.testTag("nexo-update-dialog"),
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(localizedUiText("Actualizaciones de NEXO")) },
         text = {
