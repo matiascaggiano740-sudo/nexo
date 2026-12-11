@@ -3,6 +3,7 @@ package com.nexo.launcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import androidx.compose.ui.graphics.asAndroidBitmap
 
 class IconThemesTest {
     @Test
@@ -24,6 +25,18 @@ class IconThemesTest {
         assertNull(themedIconResource(IconTheme.LIQUID_GLASS, "com.twitter.android"))
         assertEquals(R.drawable.icon_liquid_mail, themedIconResource(IconTheme.LIQUID_GLASS, "com.android.email"))
         assertNull(themedIconResource(IconTheme.ORIGINAL, "com.android.chrome"))
+    }
+
+    @Test
+    fun fallbackGeneratesThemedIconForAppsWithoutExactArtwork() {
+        val blank = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        assertEquals(null, fallbackThemedIcon(blank, IconTheme.ORIGINAL))
+        assertEquals(true, fallbackThemedIcon(blank, IconTheme.CRAYON) != null)
+        assertEquals(true, fallbackThemedIcon(blank, IconTheme.LIQUID_GLASS) != null)
+        assertEquals(
+            fallbackThemedIcon(blank, IconTheme.LIQUID_GLASS, seed = 42L)?.asAndroidBitmap()?.width,
+            fallbackThemedIcon(blank, IconTheme.LIQUID_GLASS, seed = 42L)?.asAndroidBitmap()?.width
+        )
     }
 
     @Test
