@@ -41,7 +41,24 @@ internal object CrashRecovery {
         return failures.coerceAtMost(10)
     }
     fun completeStartup(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(STARTUP_KEY, false).putInt(STARTUP_FAILURES_KEY, 0).putBoolean(ACTIVE_KEY, true).commit()
+        try {
+            val file = File(context.filesDir, INCIDENT_FILE)
+            if (file.exists()) file.delete()
+        } catch (_: Exception) {
+            // No bloquear el inicio por un borrado fallido.
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(STARTUP_KEY, false)
+            .putInt(STARTUP_FAILURES_KEY, 0)
+            .putBoolean(ACTIVE_KEY, true)
+            .commit()
+    }
+
+    fun clearForTest(context: Context) {
+        completeStartup(context)
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+        } catch (_: Exception) { }
     }
     fun wasActive(context: Context): Boolean = try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ACTIVE_KEY, false) } catch (_: Exception) { false }
     fun markActive(context: Context, active: Boolean) { try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ACTIVE_KEY, active).commit() } catch (_: Exception) { /* Keep launcher usable; a failed marker is not a recovery decision. */ } }
