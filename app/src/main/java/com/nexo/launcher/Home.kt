@@ -39,6 +39,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -319,6 +320,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val latestCurrentPage = rememberUpdatedState(currentPage)
     val latestHomePages = rememberUpdatedState(homePages)
     var editingWidgetDragId by remember { mutableIntStateOf(-1) }
+    var selectedWidgetId by remember { mutableIntStateOf(-1) }
     var trashTargetBounds by remember { mutableStateOf<ComposeRect?>(null) }
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
@@ -701,7 +703,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         if (drawer) drawer = false
     }
     BackHandler(openFolder != null) { openFolder = null }
-    BackHandler(editingHome && !drawer && openFolder == null) { editingHome = false }
+    BackHandler(editingHome && !drawer && openFolder == null) { editingHome = false; selectedWidgetId = -1; editingWidgetDragId = -1 }
 
     val priority = if (homePackages.isEmpty() && currentPage == 0) {
         defaultHomeApps
@@ -908,9 +910,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         val widgetHeight = widgetSpanHeightDp(placement.rows, cellHeight.value, gridGap.value).dp
                         Box(Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
                             .testTag("home-widget-$widgetId").onGloballyPositioned { widgetCoordinates = it }
-                            .pointerInput(widgetId, cellHeight, cellWidth) {
+                            .pointerInput(widgetId, cellHeight, cellWidth, selectedWidgetId) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    // Si empezó en el tirador de abajo a la derecha, que lo maneje el tirador, no el mover
+                                    val handlePx = with(density) { 36.dp.toPx() }
+                                    if (selectedWidgetId == widgetId && down.position.x > size.width - handlePx && down.position.y > size.height - handlePx) return@awaitEachGesture
                                     val startedAt = down.uptimeMillis
                                     val slop = viewConfiguration.touchSlop
                                     var change = down
@@ -925,6 +930,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             longPressed = true
                                             editingHome = true
                                             editingWidgetDragId = widgetId
+                                            selectedWidgetId = widgetId
                                         }
                                         if (!longPressed && delta.getDistance() > slop) { cancelled = true; break }
                                         if (longPressed) {
@@ -933,11 +939,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         }
                                     }
                                     if (!cancelled && !longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
-                                        longPressed = true; editingHome = true; editingWidgetDragId = widgetId
+                                        longPressed = true; editingHome = true; editingWidgetDragId = widgetId; selectedWidgetId = widgetId
                                     }
                                     if (longPressed) {
-                                        if (trashTargetBounds?.contains(rootPosition) == true) launcherActivity?.removeWidget(widgetId)
-                                        else {
+                                        if (trashTargetBounds?.contains(rootPosition) == true) {
+                                            launcherActivity?.removeWidget(widgetId)
+                                            selectedWidgetId = -1
+                                        } else {
                                             val widgetCoords = widgetCoordinates
                                             val gridCoords = gridCoordinates.value
                                             if (widgetCoords != null && gridCoords != null) {
@@ -958,25 +966,67 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
                                 Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                             }
-                            if (editingWidgetDragId == widgetId) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                                Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↑"), color = Color.White) }
-                                    Box {
-                                        TextButton(onClick = { showWidgetPageMenu = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("Página"), color = Color.White, fontSize = 11.sp) }
-                                        DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
-                                            homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text(localizedUiText("Página ${destination + 1}")) },
-                                                onClick = { launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount); showWidgetPageMenu = false }) }
+                            // X y tirador solo en el widget seleccionado, como en la captura.
+                            // La barra conserva ↑, Página y ↓, sin los botones + y - de tamaño.
+                            if (selectedWidgetId == widgetId) {
+                                Box(
+                                    Modifier.align(Alignment.TopStart).offset((-10).dp, (-10).dp).size(28.dp)
+                                        .clip(RoundedCornerShape(50)).background(Color(0xFF8A8A8E))
+                                        .testTag("widget-delete-$widgetId")
+                                        .clickable {
+                                            launcherActivity?.removeWidget(widgetId)
+                                            selectedWidgetId = -1
+                                            editingWidgetDragId = -1
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) { Text(localizedUiText("×"), color = Color.White, fontSize = 18.sp, lineHeight = 18.sp) }
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(32.dp)
+                                        .testTag("widget-resize-handle-$widgetId")
+                                        .pointerInput(widgetId, placement.columnSpan, cellWidthPx, gapPx) {
+                                            var totalDx = 0f
+                                            var totalDy = 0f
+                                            var startSpan = placement.columnSpan
+                                            var startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    startSpan = launcherActivity?.widgetColumnSpan(widgetId) ?: placement.columnSpan
+                                                    startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
+                                                    totalDx = 0f
+                                                    totalDy = 0f
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    totalDx += dragAmount.x
+                                                    totalDy += dragAmount.y
+                                                    val targetCols = (startSpan + (totalDx / (cellWidthPx + gapPx)).toInt()).coerceIn(1, 4)
+                                                    val targetHeight = startHeight + (totalDy / density.density).toInt()
+                                                    launcherActivity?.setWidgetSize(widgetId, targetCols, targetHeight, pageAppCellCount)
+                                                }
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC212226)),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text(localizedUiText("⤢"), color = Color.White, fontSize = 14.sp) }
+                                }
+                                Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                                    Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↑"), color = Color.White) }
+                                        Box {
+                                            TextButton(onClick = { showWidgetPageMenu = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("Página"), color = Color.White, fontSize = 11.sp) }
+                                            DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
+                                                homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text(localizedUiText("Página ${destination + 1}")) },
+                                                    onClick = { launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount); showWidgetPageMenu = false }) }
+                                            }
                                         }
+                                        TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↓"), color = Color.White) }
                                     }
-                                    TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, -90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("−"), color = Color.White) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, -1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text(localizedUiText("↔−"), color = Color.White, fontSize = 10.sp) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidgetWidth(widgetId) == true, onClick = { launcherActivity?.resizeWidgetWidth(widgetId, 1, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) { Text(localizedUiText("↔+"), color = Color.White, fontSize = 10.sp) }
-                                    TextButton(enabled = launcherActivity?.canResizeWidget(widgetId) == true, onClick = { launcherActivity?.resizeWidget(widgetId, 90, pageAppCellCount) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("＋"), color = Color.White) }
-                                    TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↓"), color = Color.White) }
                                 }
                             }
-                        }
                         }
                     }
                     appCellIndices.forEach { logicalIndex ->
@@ -1248,7 +1298,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 onDeletePage = { requestDeleteHomePage(it) },
                 onRemoveApp = { pageIndex, packageName -> removeAppFromHomePage(pageIndex, packageName) },
                 onSelectPage = { page -> selectHomePage(page) },
-                onClose = { editingHome = false },
+                onClose = { editingHome = false; selectedWidgetId = -1; editingWidgetDragId = -1 },
                 onWidget = {
                     val quoteArea = if (currentPage == 0 && quote.isNotBlank()) 8 else 0
                     val count = (if (homePages.getOrNull(currentPage).orEmpty().isEmpty() && currentPage == 0) defaultHomeApps.size else homePages.getOrNull(currentPage).orEmpty().count { it != "-" }) + 8 + quoteArea
