@@ -353,7 +353,7 @@ private fun LanguageChoiceRow(
                 Text(title, color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
             }
-            if (selected) Text("✓", color = accentColor, fontSize = 20.sp, modifier = Modifier.padding(start = 10.dp))
+            if (selected) Text("✓", color = LocalNexoAccent.current, fontSize = 20.sp, modifier = Modifier.padding(start = 10.dp))
         }
     }
 }
