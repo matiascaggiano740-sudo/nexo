@@ -84,3 +84,4 @@ fun savePersonalization(ctx: Context, value: NexoPersonalization) {
         .putString("swipe_speed", value.swipeSpeed.key)
         .apply()
 }
+
