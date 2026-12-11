@@ -206,6 +206,22 @@ fun Home() {
     var currentPage by remember {
         mutableIntStateOf(ctx.getSharedPreferences("nexo_home", 0).getInt("current_page", 0).coerceAtLeast(0))
     }
+    // Widget hosting can select a later/new page from ActivityResult callbacks. Observe the
+    // Activity-owned generation and reload committed Home state so Compose follows that choice.
+    val widgetLayoutVersion = launcherActivity?.widgetLayoutGeneration?.intValue ?: 0
+    LaunchedEffect(widgetLayoutVersion) {
+        val prefs = ctx.getSharedPreferences("nexo_home", 0)
+        val storedRaw = prefs.getString("pages", "").orEmpty()
+        if (storedRaw.isNotBlank()) {
+            val storedPages = storedRaw.split("~").map { page -> page.split("|").filter(String::isNotBlank) }
+            if (storedPages.isNotEmpty()) {
+                homePages = storedPages
+                val selected = prefs.getInt("current_page", currentPage).coerceIn(0, storedPages.lastIndex)
+                currentPage = selected
+                homePackages = storedPages[selected]
+            }
+        }
+    }
     LaunchedEffect(homePages.size, currentPage) {
         val last = (homePages.size - 1).coerceAtLeast(0)
         val normalized = currentPage.coerceIn(0, last)
