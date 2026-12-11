@@ -73,6 +73,7 @@ internal fun NexoSettingsDialog(
     onUpdates: () -> Unit,
     onDiagnostics: () -> Unit,
     onGestures: () -> Unit,
+    onEditHome: () -> Unit = {},
     previewApps: List<AppItem>,
     homeCellHeightDp: Float,
     iconScale: Float,
@@ -131,6 +132,7 @@ internal fun NexoSettingsDialog(
                     SettingsSection("LAUNCHER") {
                         SettingsAction("⌂", "Launcher predeterminado", "Elegí qué inicio abre Android", "Abrir", "settings-default-home") { close(onDefaultHome) }
                         SettingsAction("↕", "Gestos de Inicio", "Configurá los deslizamientos verticales", "Cambiar", "settings-gestures") { close(onGestures) }
+                        SettingsAction("✎", "Editar inicio", "Mover, quitar y agregar páginas, apps y widgets", "Editar", "settings-edit-home") { close(onEditHome) }
                     }
                     SettingsSection("RESPALDO") {
                         SettingsAction("▤", "Copia de seguridad", "Guardá o restaurá tu inicio", "Abrir", "settings-backup") { close(onBackup) }
