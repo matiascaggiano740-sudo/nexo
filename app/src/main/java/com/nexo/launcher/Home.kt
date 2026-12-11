@@ -1,6 +1,14 @@
 package com.nexo.launcher
 
 import android.content.Intent
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutQuery
+import android.net.Uri
+import android.os.Process
+import android.provider.Settings
 import android.os.SystemClock
 import android.appwidget.AppWidgetProviderInfo
 import android.appwidget.AppWidgetManager
@@ -14,6 +22,8 @@ import android.content.IntentFilter
 import android.content.ClipDescription
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -100,6 +110,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -111,6 +122,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -289,6 +301,39 @@ fun Home() {
     var drawer by remember { mutableStateOf(false) }
     val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
                 var editingHome by remember { mutableStateOf(false) }
+    var appContextMenu by remember { mutableStateOf<Pair<AppItem, ComposeRect>?>(null) }
+    var lockedPackages by remember { mutableStateOf(readLockedAppPackages(ctx)) }
+    var pendingLockedLaunch by remember { mutableStateOf<AppItem?>(null) }
+    val credentialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val pending = pendingLockedLaunch
+        pendingLockedLaunch = null
+        if (result.resultCode == Activity.RESULT_OK && pending != null) launchAppFromNexo(ctx, pending, authenticatedUnlock = true)
+    }
+    fun launchAppOrUnlock(app: AppItem) {
+        if (app.pkg !in lockedPackages) {
+            launchAppFromNexo(ctx, app)
+            return
+        }
+        pendingLockedLaunch = app
+        val keyguard = ctx.getSystemService(KeyguardManager::class.java)
+        val credentialIntent = keyguard?.createConfirmDeviceCredentialIntent(
+            localizedUiText("Desbloquear ${app.label}", ctx),
+            localizedUiText("Confirmá para abrir ${app.label}", ctx)
+        )
+        if (credentialIntent != null) credentialLauncher.launch(credentialIntent)
+        else {
+            pendingLockedLaunch = null
+            Toast.makeText(ctx, localizedUiText("Poné un PIN o huella en Ajustes para usar el bloqueo", ctx), Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun toggleAppLock(app: AppItem) {
+        val updated = if (app.pkg in lockedPackages) lockedPackages - app.pkg else lockedPackages + app.pkg
+        if (writeLockedAppPackages(ctx, updated)) {
+            lockedPackages = updated
+            val message = if (app.pkg in updated) "${app.label} bloqueada" else "${app.label} desbloqueada"
+            Toast.makeText(ctx, localizedUiText(message, ctx), Toast.LENGTH_SHORT).show()
+        }
+    }
 var lastPackageRefresh by remember { mutableStateOf(0) }
     var openFolder by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
@@ -1042,7 +1087,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale),
-                            onLongPress = { editingHome = true }, onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
+                            onLongPress = { editingHome = true },
+                            onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
+                            onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
                             onTrashDrop = { payload -> removeHomeItem(payload.removePrefix("home:").removePrefix("dock:")) },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
@@ -1282,6 +1329,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             )
         }
+        appContextMenu?.let { (menuApp, menuBounds) ->
+            AppContextMenu(
+                app = menuApp, anchor = menuBounds, locked = menuApp.pkg in lockedPackages,
+                onDismiss = { appContextMenu = null },
+                onToggleLock = { toggleAppLock(menuApp) },
+                onSelect = { appContextMenu = null; editingHome = true }
+            )
+        }
         if (editingHome && !drawer && openFolder == null) {
             HomeEditOverview(
                 pages = homePages,
@@ -1379,7 +1434,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onDismissRequest = { showIconThemeDialog = false },
         title = { Text(localizedUiText("Estilo de iconos")) },
         text = { Column {
-            Text(localizedUiText("Las imágenes se usan tal como fueron entregadas. Las apps sin una correspondencia identificable conservan el icono original del POCO."), style = MaterialTheme.typography.bodyMedium)
+            Text(localizedUiText("Tus imágenes de Drive tienen prioridad. Las apps sin imagen propia se generan en el mismo estilo desde su icono original, para que ninguna quede con el original del POCO."), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             IconTheme.entries.forEach { option ->
                 Row(Modifier.fillMaxWidth().testTag("icon-theme-option-${option.key}").clickable {
@@ -2551,6 +2606,108 @@ private fun DockCell(
     }
 }
 
+@Composable
+private fun AppContextMenu(
+    app: AppItem, anchor: ComposeRect, locked: Boolean,
+    onDismiss: () -> Unit, onToggleLock: () -> Unit, onSelect: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val config = LocalConfiguration.current
+    var shortcuts by remember(app.pkg) { mutableStateOf<List<ShortcutInfo>>(emptyList()) }
+    LaunchedEffect(app.pkg) {
+        shortcuts = runCatching {
+            val launcherApps = ctx.getSystemService(LauncherApps::class.java)
+            val query = ShortcutQuery().setPackage(app.pkg)
+                .setQueryFlags(ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_PINNED)
+            launcherApps?.getShortcuts(query, Process.myUserHandle()).orEmpty().take(4)
+        }.getOrDefault(emptyList())
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Transparent).clickable { onDismiss() }) {
+            Box(
+                Modifier.align(Alignment.TopStart).offset(12.dp, 12.dp).size(36.dp)
+                    .clip(RoundedCornerShape(50)).background(Color(0xFF8A8A8E))
+                    .testTag("app-context-menu-close").clickable { onDismiss() },
+                contentAlignment = Alignment.Center
+            ) { Text(localizedUiText("×"), color = Color.White, fontSize = 20.sp, lineHeight = 20.sp) }
+            val cardWidth = 268.dp
+            val left = with(density) { anchor.left.toDp() }
+                .coerceIn(12.dp, (config.screenWidthDp.dp - cardWidth - 12.dp).coerceAtLeast(12.dp))
+            val anchorTop = with(density) { anchor.top.toDp() }
+            val anchorBottom = with(density) { anchor.bottom.toDp() }
+            val top = if (anchorTop > config.screenHeightDp.dp / 2) (anchorTop - 340.dp).coerceAtLeast(56.dp)
+                else anchorBottom.coerceAtLeast(60.dp)
+            Surface(
+                color = Color(0xD91F2126), shape = RoundedCornerShape(24.dp), shadowElevation = 12.dp,
+                modifier = Modifier.align(Alignment.TopStart).offset(left, top).width(cardWidth)
+                    .testTag("app-context-menu-${app.pkg}").clickable(enabled = false) { }
+            ) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    AppContextMenuRow(
+                        icon = localizedUiText("ⓘ"), title = localizedUiText("Información de ${app.label}"),
+                        testTag = "app-context-menu-info",
+                        onClick = {
+                            onDismiss()
+                            runCatching {
+                                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.pkg, null))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                    )
+                    AppContextMenuRow(
+                        icon = localizedUiText("🔒"), title = localizedUiText("Bloquear con huella"),
+                        subtitle = localizedUiText(if (locked) "Activado, pide huella o PIN" else "Pide huella o PIN al abrir"),
+                        testTag = "app-context-menu-lock", onClick = { onToggleLock(); onDismiss() }
+                    )
+                    (if (locked) emptyList() else shortcuts).forEach { shortcut ->
+                        AppContextMenuRow(
+                            icon = localizedUiText("●"), title = localizedUiText(shortcut.shortLabel?.toString().orEmpty()),
+                            titleColor = Color(0xFFFF6B6B), testTag = "app-context-menu-shortcut-${shortcut.id}",
+                            onClick = {
+                                onDismiss()
+                                runCatching {
+                                    ctx.getSystemService(LauncherApps::class.java)?.startShortcut(app.pkg, shortcut.id, null, null, Process.myUserHandle())
+                                }
+                            }
+                        )
+                    }
+                    AppContextMenuRow(icon = localizedUiText("✓"), title = localizedUiText("Seleccionar"),
+                        testTag = "app-context-menu-select", onClick = onSelect)
+                    AppContextMenuRow(
+                        icon = localizedUiText("🗑"), title = localizedUiText("Desinstalar"),
+                        titleColor = Color(0xFFFF6B6B), testTag = "app-context-menu-uninstall",
+                        onClick = {
+                            val appInfo = runCatching { ctx.packageManager.getApplicationInfo(app.pkg, 0) }.getOrNull()
+                            val isSystem = (appInfo?.flags ?: 0) and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+                            onDismiss()
+                            if (isSystem) Toast.makeText(ctx, localizedUiText("No se puede desinstalar, es app del sistema", ctx), Toast.LENGTH_SHORT).show()
+                            else runCatching {
+                                ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppContextMenuRow(
+    icon: String, title: String, subtitle: String? = null,
+    titleColor: Color = Color.White, testTag: String, onClick: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().testTag(testTag).clickable { onClick() }.padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, color = Color.White, fontSize = 16.sp, modifier = Modifier.width(28.dp))
+            Text(title, color = titleColor, fontSize = 16.sp)
+        }
+        if (!subtitle.isNullOrBlank()) Text(subtitle, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp,
+            modifier = Modifier.padding(start = 28.dp))
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun HomeAppCell(
@@ -2563,6 +2720,7 @@ private fun HomeAppCell(
     cellHeight: Dp,
     iconSizing: HomeIconSizing,
     onLongPress: () -> Unit,
+    onAppContextMenu: (AppItem, ComposeRect) -> Unit = { _, _ -> },
     onAppClick: () -> Unit = {},
     cellBounds: Map<Int, ComposeRect>,
     dockCellBounds: Map<Int, ComposeRect>,
@@ -2604,48 +2762,68 @@ private fun HomeAppCell(
                 layoutCoordinates = coordinates
                 onCellBoundsChanged(index, coordinates.boundsInRoot())
             }
-            .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload) {
+            .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload, editingHome) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val longPress = awaitLongPressOrCancellation(down.id)
-                    if (longPress != null) {
-                        // App long-press keeps POCO's edit-entry behavior; a folder long-press is reserved for drag.
-                        var enteredDragMode = app != null
-                        if (enteredDragMode) onLongPress()
-                        var rootPosition = layoutCoordinates?.localToRoot(longPress.position) ?: longPress.position
-                        if (app != null) onDragPreview(app, rootPosition)
-                        else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
-                        try {
-                            drag(down.id) { change ->
-                                if (!enteredDragMode) {
-                                    enteredDragMode = true
-                                    onLongPress()
+                    if (!editingHome && app != null) {
+                        // Fuera de edición, mantener quieto 1 s abre el menú; no arranca un drag.
+                        var moved = false
+                        val timedOut = withTimeoutOrNull(1000L) {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                    moved = true
+                                    break
                                 }
-                                change.consume()
-                                rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
-                                if (app != null) onDragPreview(app, rootPosition)
-                                else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                                if (!change.pressed) break
                             }
-                        } finally {
-                            if (app != null) onDragPreview(null, null)
-                            else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
+                            false
                         }
-                        val homeDestination = cellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                        val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                        val pageDestination = pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                        if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
-                        else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
-                        else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
-                        else if (homeDestination != null) onDrop(dragPayload, homeDestination)
-                    } else {
                         val end = currentEvent.changes.firstOrNull { it.id == down.id } ?: down
-                        val elapsed = end.uptimeMillis - down.uptimeMillis
-                        val delta = end.position - down.position
-                        val distanceSquared = delta.x * delta.x + delta.y * delta.y
-                        val touchSlopSquared = viewConfiguration.touchSlop * viewConfiguration.touchSlop
-                        val tapTimeout = minOf(viewConfiguration.longPressTimeoutMillis, 300L)
-                        if (!end.pressed && !end.isConsumed && elapsed < tapTimeout && distanceSquared <= touchSlopSquared) {
-                            if (app != null) onAppClick() else onFolderClick()
+                        if (timedOut == null && !moved && end.pressed) {
+                            layoutCoordinates?.boundsInRoot()?.let { onAppContextMenu(app, it) }
+                            while (currentEvent.changes.any { it.id == down.id && it.pressed }) awaitPointerEvent()
+                        } else if (!moved && !end.pressed && !end.isConsumed &&
+                            end.uptimeMillis - down.uptimeMillis < minOf(viewConfiguration.longPressTimeoutMillis, 300L)) {
+                            onAppClick()
+                        }
+                    } else {
+                        val longPress = awaitLongPressOrCancellation(down.id)
+                        if (longPress != null) {
+                            // En edición el long-press sí inicia arrastre; carpetas conservan su arrastre habitual.
+                            if (app != null) onLongPress()
+                            var rootPosition = layoutCoordinates?.localToRoot(longPress.position) ?: longPress.position
+                            if (app != null) onDragPreview(app, rootPosition)
+                            else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                            try {
+                                drag(down.id) { change ->
+                                    change.consume()
+                                    rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
+                                    if (app != null) onDragPreview(app, rootPosition)
+                                    else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                                }
+                            } finally {
+                                if (app != null) onDragPreview(null, null)
+                                else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
+                            }
+                            val homeDestination = cellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                            val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                            val pageDestination = pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                            if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
+                            else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
+                            else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
+                            else if (homeDestination != null) onDrop(dragPayload, homeDestination)
+                        } else {
+                            val end = currentEvent.changes.firstOrNull { it.id == down.id } ?: down
+                            val elapsed = end.uptimeMillis - down.uptimeMillis
+                            val delta = end.position - down.position
+                            val distanceSquared = delta.x * delta.x + delta.y * delta.y
+                            val touchSlopSquared = viewConfiguration.touchSlop * viewConfiguration.touchSlop
+                            val tapTimeout = minOf(viewConfiguration.longPressTimeoutMillis, 300L)
+                            if (!end.pressed && !end.isConsumed && elapsed < tapTimeout && distanceSquared <= touchSlopSquared) {
+                                if (app != null) onAppClick() else onFolderClick()
+                            }
                         }
                     }
                 }
