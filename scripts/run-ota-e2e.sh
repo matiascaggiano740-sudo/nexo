@@ -3,6 +3,7 @@ set -euo pipefail
 
 ARTIFACTS="$GITHUB_WORKSPACE/ota-e2e-artifacts"
 mkdir -p "$ARTIFACTS"
+trap 'adb logcat -d -v threadtime > "$ARTIFACTS/failure-logcat.txt" 2>&1 || true' EXIT
 APK="$GITHUB_WORKSPACE/app/build/outputs/ota-fixtures/ota-candidate-release.apk"
 : "${TARGET_VERSION_CODE:?TARGET_VERSION_CODE must come from version.properties}"
 : "${TARGET_VERSION_NAME:?TARGET_VERSION_NAME must come from version.properties}"
@@ -23,6 +24,7 @@ adb install "$SIGNED_TEST_APK" | tee "$ARTIFACTS/install-instrumentation.txt"
 adb shell appops set com.nexo.launcher REQUEST_INSTALL_PACKAGES allow
 adb shell pm grant com.nexo.launcher android.permission.REQUEST_INSTALL_PACKAGES >/dev/null 2>&1 || true
 
+adb logcat -c
 set +e
 first="$(adb shell am instrument -w \
   -e targetVersionCode "$TARGET_VERSION_CODE" \
