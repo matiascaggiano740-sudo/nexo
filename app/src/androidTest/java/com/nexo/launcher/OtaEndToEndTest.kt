@@ -37,9 +37,9 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.HTTP_ERROR)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("Actualizaciones de NEXO").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(localizedUiText("Actualizaciones de NEXO", target)).fetchSemanticsNodes().isNotEmpty()
         }
-        val firstText = composeRule.onAllNodesWithText("Actualizaciones de NEXO").fetchSemanticsNodes().joinToString("\n") { it.config.toString() }
+        val firstText = composeRule.onAllNodesWithText(localizedUiText("Actualizaciones de NEXO", target)).fetchSemanticsNodes().joinToString("\n") { it.config.toString() }
         Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_DIALOG=$firstText")
         val serverEvents = FixtureServer.events.toList()
         Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_SERVER_EVENTS=$serverEvents")
