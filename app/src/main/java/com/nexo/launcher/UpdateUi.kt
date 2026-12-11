@@ -214,14 +214,18 @@ fun NexoCommentsDialog(onDismiss: () -> Unit) {
         text = {
             Column {
                 Text("La estética de NEXO no se toca. Contame qué opción, efecto o arreglo te serviría.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                    TextButton(onClick = { tipo = "Mejora" }, modifier = Modifier.testTag("comment-type-improvement")) { Text(if (tipo == "Mejora") "✓ Mejora" else "Mejora") }
+                    TextButton(onClick = { tipo = "Problema" }, modifier = Modifier.testTag("comment-type-issue")) { Text(if (tipo == "Problema") "✓ Problema" else "Problema") }
+                }
                 OutlinedTextField(texto, { texto = it }, label = { Text("Tu comentario") }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val asunto = "Comentario NEXO - $tipo"
-                val cuerpo = "Comentario:\n$texto\n\nVersión: 1.0.15"
-                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info.budashop@gmail.com?subject=${Uri.encode(asunto)}&body=${Uri.encode(cuerpo)}"))
+                val cuerpo = "Comentario:\n$texto\n\nVersión: ${BuildConfig.VERSION_NAME}"
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:matiascaggiano740@gmail.com?subject=${Uri.encode(asunto)}&body=${Uri.encode(cuerpo)}"))
                 runCatching { ctx.startActivity(intent) }
                 onDismiss()
             }) { Text("Enviar por mail") }
