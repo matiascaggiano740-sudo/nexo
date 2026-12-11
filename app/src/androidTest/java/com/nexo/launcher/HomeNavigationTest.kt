@@ -80,6 +80,11 @@ class HomeNavigationTest {
             SystemClock.sleep(150)
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
+            // Limpieza para el próximo test: borrar incidente y contador.
+            val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+            ctx.getSharedPreferences("nexo_recovery", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
+            if (incident.exists()) incident.delete()
         }.onFailure { Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
     }
 
