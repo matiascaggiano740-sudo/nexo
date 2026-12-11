@@ -48,9 +48,9 @@ class OtaEndToEndTest {
         assertTrue("Updater must display an HTTP error. dialog=$firstText server=$serverEvents", firstText.contains("503"))
         assertTrue("Controlled manifest request must reach the local OTA fixture. server=$serverEvents", serverEvents.any { it.contains("HTTP_ERROR") })
         composeRule.onAllNodesWithText("503", substring = true).assertCountEquals(1)
-        composeRule.onNodeWithText("Cerrar").assertExists()
+        composeRule.onNodeWithText(localizedUiText("Cerrar", target)).assertExists()
         Log.i(TAG, "E2E: UI surfaced HTTP 503 from controlled manifest endpoint")
-        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.onNodeWithText(localizedUiText("Cerrar", target)).performClick()
 
         FixtureServer.mode.set(Mode.HTTP_NOT_FOUND)
         openUpdater()
@@ -59,7 +59,7 @@ class OtaEndToEndTest {
         }
         composeRule.onAllNodesWithText("Buscar actualizaciones").assertCountEquals(1)
         Log.i(TAG, "E2E: missing public release is shown as an empty update state, not a generic error")
-        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.onNodeWithText(localizedUiText("Cerrar", target)).performClick()
 
         FixtureServer.mode.set(Mode.BAD_HASH)
         openUpdater()
@@ -73,7 +73,7 @@ class OtaEndToEndTest {
             composeRule.onAllNodesWithText(localizedUiText("El SHA-256 del APK no coincide; actualización rechazada", target), substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         Log.i(TAG, "E2E: tampered manifest hash rejected by real download-and-verify path")
-        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.onNodeWithText(localizedUiText("Cerrar", target)).performClick()
 
         FixtureServer.mode.set(Mode.VALID)
         openUpdater()
