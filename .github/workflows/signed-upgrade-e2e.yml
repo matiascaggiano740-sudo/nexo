@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   signed-in-place-upgrade:
-    name: Verify 1.0.5/1006 to temporary 1.0.6/1007 and launcher data
+    name: Verify 1.0.14/1015 to temporary 1.0.15/1016 and launcher data
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -52,18 +52,18 @@ jobs:
           if [[ -n "$REQUESTED_SOURCE_COMMIT" ]]; then
             test "$REQUESTED_SOURCE_COMMIT" = "$GITHUB_SHA"
           fi
-          grep -Fx 'VERSION_CODE=1005' version.properties
-          grep -Fx 'VERSION_NAME=1.0.4' version.properties
+          grep -Fx 'VERSION_CODE=1016' version.properties
+          grep -Fx 'VERSION_NAME=1.0.15' version.properties
           echo "source_commit=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo 'Production version.properties unchanged; test-only override will target 1.0.6/1007.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Production version.properties unchanged; test-only override will target 1.0.15/1016.' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Download exact signed NEXO 1.0.5/1006 reference artifact
+      - name: Download exact signed NEXO 1.0.14/1015 reference artifact
         uses: actions/download-artifact@v6
         with:
-          name: NEXO-in-place-recovery-1.0.5-from-1.0.4
+          name: NEXO-1.0.14-1015-Release-5f7406daa61dad26e2d365aec01f153462143c02
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: 46177988845
+          run-id: 48626533687
           path: reference-input
 
       - name: Verify reference artifact metadata before build
@@ -71,9 +71,9 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fx 'applicationId=com.nexo.launcher' reference-input/metadata.txt
-          grep -Fx 'versionCode=1006' reference-input/metadata.txt
-          grep -Fx 'versionName=1.0.5' reference-input/metadata.txt
-          grep -Fx 'apk_sha256=4BDD61D6B11ACEDC0A681C7734F8629D43BB835B28601B467BEB4DDCF6267792' reference-input/metadata.txt
+          grep -Fx 'versionCode=1015' reference-input/metadata.txt
+          grep -Fx 'versionName=1.0.14' reference-input/metadata.txt
+          grep -Fx 'apk_sha256=6E59CD51F9CE172EC4FC5CACA86B3896E5791F0812F003EFFA43C0BFF13FDDCF' reference-input/metadata.txt
           grep -Fx 'signing_certificate_sha256=058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463' reference-input/metadata.txt
 
       - uses: actions/setup-java@v6
@@ -95,7 +95,7 @@ jobs:
           printf '%s' "$NEXO_KEYSTORE_BASE64" | base64 --decode > nexo-release-final.p12
           chmod 600 nexo-release-final.p12
 
-      - name: Build only temporary debug-variant test packages with 1007 override
+      - name: Build only temporary debug-variant test packages with 1016 override
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
@@ -103,8 +103,8 @@ jobs:
         run: |
           set -euo pipefail
           gradle assembleDebug assembleDebugAndroidTest --no-daemon \
-            -Pnexo.test.versionCode=1007 \
-            -Pnexo.test.versionName=1.0.6 \
+            -Pnexo.test.versionCode=1016 \
+            -Pnexo.test.versionName=1.0.15 \
             -Pnexo.test.signDebugWithRelease=true
 
       - name: Prove test-only version overrides are rejected by a Release task graph
@@ -116,7 +116,7 @@ jobs:
           set -euo pipefail
           guard_log="$RUNNER_TEMP/nexo-release-override-guard.log"
           if gradle assembleRelease --dry-run --no-daemon \
-            -Pnexo.test.versionCode=1007 -Pnexo.test.versionName=1.0.6 \
+            -Pnexo.test.versionCode=1016 -Pnexo.test.versionName=1.0.15 \
             -Pnexo.test.signDebugWithRelease=true >"$guard_log" 2>&1; then
             echo 'ERROR: Release task graph accepted test-only version/signing overrides.' >&2
             exit 1
@@ -131,7 +131,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -e /dev/kvm
 
-      - name: Install 1.0.5 reference and run signed in-place upgrade assertions
+      - name: Install 1.0.14/1015 reference and run signed in-place upgrade assertions
         uses: reactivecircus/android-emulator-runner@v2
         env:
           EXPECTED_CERT_SHA256: '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
