@@ -26,14 +26,14 @@ internal fun isHomeItemDragged(
         (folderName != null && draggedFolderName == folderName)
 
 /** Scale home icons and labels together, while fitting both inside the measured grid cell. */
-internal fun homeIconSizing(cellHeightDp: Float, scale: Float = DEFAULT_HOME_ICON_SCALE): HomeIconSizing {
+internal fun homeIconSizing(cellHeightDp: Float, scale: Float = DEFAULT_HOME_ICON_SCALE, labelsVisible: Boolean = true): HomeIconSizing {
     val height = cellHeightDp.coerceAtLeast(0f)
     val normalized = scale.coerceIn(0f, 1f)
     val labelFontSize = 10.5f + 4.5f * normalized
     val labelGap = 7f - 2.5f * normalized
     // Reserve a conservative line-height plus the chosen gap before allocating the icon.
     val textAndGap = labelFontSize * 1.3f + labelGap
-    val showLabel = height >= textAndGap + 28f
+    val showLabel = labelsVisible && height >= textAndGap + 28f
     val reservedLabelSpace = if (showLabel) textAndGap else minOf(6f, height)
     val maximumIcon = (height - reservedLabelSpace).coerceAtLeast(0f).coerceAtMost(76f)
     // 0.85 uses about 73% of a normal cell; the setting remains useful from compact to full size.
