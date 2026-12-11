@@ -884,7 +884,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     HomeHeader(
                         now = now, date = date, weather = w, city = city,
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
-                        onLongPress = { /* Hold on the clock does not enter global edit mode. */ }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
+                        onLongPress = { editingHome = true }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
                     )
                     widgetPlacements.forEach { placement ->
                         key(placement.id) {
@@ -915,6 +915,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         val delta = change.position - down.position
                                         if (!longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
                                             longPressed = true
+                                            editingHome = true
                                             editingWidgetDragId = widgetId
                                         }
                                         if (!longPressed && delta.getDistance() > slop) { cancelled = true; break }
@@ -924,7 +925,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         }
                                     }
                                     if (!cancelled && !longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
-                                        longPressed = true; editingWidgetDragId = widgetId
+                                        longPressed = true; editingHome = true; editingWidgetDragId = widgetId
                                     }
                                     if (longPressed) {
                                         if (trashTargetBounds?.contains(rootPosition) == true) launcherActivity?.removeWidget(widgetId)
@@ -949,7 +950,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
                                 Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                             }
-                            if (editingHome) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
+                            if (editingWidgetDragId == widgetId) Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                                 Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↑"), color = Color.White) }
@@ -983,7 +984,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale),
-                            onLongPress = { /* Hold starts dragging only; edit mode is explicit in Settings. */ }, onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
+                            onLongPress = { editingHome = true }, onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
                             onTrashDrop = { payload -> removeHomeItem(payload.removePrefix("home:").removePrefix("dock:")) },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
@@ -2532,14 +2533,18 @@ private fun HomeAppCell(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val longPress = awaitLongPressOrCancellation(down.id)
                     if (longPress != null) {
-                        // Long press on an app or folder starts a drag only; it never enables global edit mode.
+                        // App long-press keeps POCO's edit-entry behavior; a folder long-press is reserved for drag.
                         var enteredDragMode = app != null
+                        if (enteredDragMode) onLongPress()
                         var rootPosition = layoutCoordinates?.localToRoot(longPress.position) ?: longPress.position
                         if (app != null) onDragPreview(app, rootPosition)
                         else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         try {
                             drag(down.id) { change ->
-                                if (!enteredDragMode) enteredDragMode = true
+                                if (!enteredDragMode) {
+                                    enteredDragMode = true
+                                    onLongPress()
+                                }
                                 change.consume()
                                 rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
                                 if (app != null) onDragPreview(app, rootPosition)
@@ -2569,7 +2574,7 @@ private fun HomeAppCell(
                     }
                 }
             } else if (app == null && folderName == null) Modifier.pointerInput(index) {
-                detectTapGestures(onLongPress = { /* Empty cell long press does not enter global edit mode. */ })
+                detectTapGestures(onLongPress = { onLongPress() })
             } else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
