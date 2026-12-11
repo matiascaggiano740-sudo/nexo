@@ -39,12 +39,12 @@ class OtaEndToEndTest {
         composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithText(localizedUiText("Actualizaciones de NEXO", target)).fetchSemanticsNodes().isNotEmpty()
         }
-        val firstText = composeRule.onAllNodesWithText(localizedUiText("Actualizaciones de NEXO", target)).fetchSemanticsNodes().joinToString("\n") { it.config.toString() }
+        val firstText = composeRule.onNodeWithTag("update-status-message").fetchSemanticsNode().config.toString()
         Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_DIALOG=$firstText")
         val serverEvents = FixtureServer.events.toList()
         Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_SERVER_EVENTS=$serverEvents")
-        assertTrue("Updater dialog must surface server-side HTTP 503. dialog=$firstText server=$serverEvents",
-            firstText.contains("503") && serverEvents.any { it.contains("HTTP_ERROR") })
+        assertTrue("Updater must display an HTTP error. dialog=$firstText server=$serverEvents", firstText.contains("503"))
+        assertTrue("Controlled manifest request must reach the local OTA fixture. server=$serverEvents", serverEvents.any { it.contains("HTTP_ERROR") })
         composeRule.onAllNodesWithText("503", substring = true).assertCountEquals(1)
         composeRule.onNodeWithText("Cerrar").assertExists()
         Log.i(TAG, "E2E: UI surfaced HTTP 503 from controlled manifest endpoint")
@@ -101,6 +101,9 @@ class OtaEndToEndTest {
             composeRule.onAllNodesWithTag("settings-updates").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("settings-updates").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("update-status-message").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun assertAvailableRelease() {
