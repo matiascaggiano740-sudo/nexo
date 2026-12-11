@@ -64,6 +64,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         enableEdgeToEdge()
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         applyWallpaperSurface(intent)
         if (recoveryIncident.value != null || startupFailures >= 2) {
             if (recoveryIncident.value == null) recoveryIncident.value = CrashRecovery.readIncident(this) ?: CrashIncident("Hora no disponible", "Inicio interrumpido repetidamente", "La inicialización de NEXO no terminó en dos aperturas consecutivas. Se inició el modo de recuperación y se mantuvieron los datos originales.", "", "Inicio seguro", "Arranque mínimo")
