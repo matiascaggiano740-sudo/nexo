@@ -5,7 +5,7 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
-import android.content.pm.ShortcutQuery
+import android.content.pm.LauncherApps.ShortcutQuery
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
@@ -22,8 +22,6 @@ import android.content.IntentFilter
 import android.content.ClipDescription
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -299,6 +297,7 @@ fun Home() {
         mutableFloatStateOf(ctx.getSharedPreferences("nexo_home", 0).getFloat("home_grid_gap_dp", 8f).coerceIn(4f, 14f))
     }
     var drawer by remember { mutableStateOf(false) }
+    var oneHand by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getBoolean("one_hand", false)) }
     val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
                 var editingHome by remember { mutableStateOf(false) }
     var appContextMenu by remember { mutableStateOf<Pair<AppItem, ComposeRect>?>(null) }
@@ -316,10 +315,10 @@ fun Home() {
         }
         pendingLockedLaunch = app
         val keyguard = ctx.getSystemService(KeyguardManager::class.java)
-        val credentialIntent = keyguard?.createConfirmDeviceCredentialIntent(
+        val credentialIntent = if (keyguard?.isDeviceSecure == true) keyguard.createConfirmDeviceCredentialIntent(
             localizedUiText("Desbloquear ${app.label}", ctx),
             localizedUiText("Confirmá para abrir ${app.label}", ctx)
-        )
+        ) else null
         if (credentialIntent != null) credentialLauncher.launch(credentialIntent)
         else {
             pendingLockedLaunch = null
@@ -377,6 +376,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var photoTick by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     var wallpaperDim by remember { mutableFloatStateOf(ctx.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
+    val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val effectiveDim = (wallpaperDim + nexoDimForHour(hourNow) - 0.04f).coerceIn(0f, 0.30f)
     LaunchedEffect(homeIntentGeneration) {
         if (homeIntentGeneration > 0) {
             drawer = false
@@ -784,7 +785,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     Box(
         Modifier.fillMaxSize()
             .testTag("home-surface")
-            .background(Color.Black.copy(alpha = if (editingHome) wallpaperDim.coerceAtMost(0.12f) else wallpaperDim.coerceIn(0f, 0.30f)))
             // Sin translationX acá: solo la grilla se desliza, dock / indicadores / Buscar quedan fijos.
             .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview) {
                 if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null && homePages.size > 1) {
@@ -834,6 +834,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         }
                     )
                 }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = {
+                    runCatching {
+                        val dpm = ctx.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                        if (dpm.isAdminActive(android.content.ComponentName(ctx, NexoDeviceAdmin::class.java))) dpm.lockNow()
+                        else Toast.makeText(ctx, "Activá NEXO como admin para bloquear con doble toque", Toast.LENGTH_SHORT).show()
+                    }
+                })
             }
             .pointerInput(drawer, editingHome, swipeUpAction, swipeDownAction) {
                 if (!drawer && !editingHome) {
@@ -896,6 +905,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
     ) {
+        Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
+            .background(Color.Black.copy(alpha = if (editingHome) effectiveDim.coerceAtMost(0.12f) else effectiveDim)))
+        if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).clickable {
+            oneHand = false
+            ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", false).apply()
+        }.testTag("one-hand-exit"))
         @Composable
         fun PageGrid(page: Int) {
             val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == page }.orEmpty()
@@ -1194,7 +1209,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
+            .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
+            .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
             // Solo la grilla se desliza. Dock, indicadores y Buscar quedan fijos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
@@ -1300,8 +1317,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
-            Box(Modifier.fillMaxSize()) {
-                Drawer(apps) { drawer = false }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF1A1712).copy(alpha = 0.55f))) {
+                    Drawer(apps) { drawer = false }
+                }
             }
         }
         AnimatedVisibility(
@@ -1430,32 +1449,43 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onDismiss = { launcherActivity?.cancelWidgetPicker() },
         onSelect = { provider -> launcherActivity?.selectWidgetProvider(provider) }
     )
+    var previewTheme by remember(showIconThemeDialog) { mutableStateOf(iconTheme) }
     if (showIconThemeDialog) AlertDialog(
         onDismissRequest = { showIconThemeDialog = false },
         title = { Text(localizedUiText("Estilo de iconos")) },
         text = { Column {
+            Row {
+                IconTheme.entries.forEach { theme ->
+                    TextButton(onClick = { previewTheme = theme }) { Text(localizedUiText(theme.title)) }
+                }
+            }
+            Row {
+                listOf("com.whatsapp", "com.instagram.android", "com.android.chrome", "com.google.android.gm", "com.spotify.music", "com.google.android.apps.photos").forEach { pkg ->
+                    val res = themedIconResource(previewTheme, pkg)
+                    val bitmap = res?.let { decodeThemeIcon(ctx, it) }
+                        ?: apps.firstOrNull { it.pkg == pkg }?.let { app ->
+                            val original = runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull()
+                            original?.let { fallbackThemedIcon(it, previewTheme, pkg.hashCode().toLong()) }
+                        }
+                    if (bitmap != null) Image(bitmap, null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
+                }
+            }
             Text(localizedUiText("Tus imágenes de Drive tienen prioridad. Las apps sin imagen propia se generan en el mismo estilo desde su icono original, para que ninguna quede con el original del POCO."), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             IconTheme.entries.forEach { option ->
                 Row(Modifier.fillMaxWidth().testTag("icon-theme-option-${option.key}").clickable {
-                    showIconThemeDialog = false
-                    if (option != iconTheme) {
-                        ctx.getSharedPreferences("nexo_icon_settings", 0).edit().putString("theme", option.key).apply()
-                        iconTheme = option
-                    }
+                    previewTheme = option
                 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = iconTheme == option, onClick = {
-                        showIconThemeDialog = false
-                        if (option != iconTheme) {
-                            ctx.getSharedPreferences("nexo_icon_settings", 0).edit().putString("theme", option.key).apply()
-                            iconTheme = option
-                        }
-                    })
+                    RadioButton(selected = previewTheme == option, onClick = { previewTheme = option })
                     Text(localizedUiText(option.title), modifier = Modifier.padding(start = 8.dp))
                 }
             }
         } },
-        confirmButton = { TextButton(onClick = { showIconThemeDialog = false }) { Text(localizedUiText("Cerrar")) } }
+        confirmButton = { TextButton(onClick = {
+            iconTheme = previewTheme
+            ctx.getSharedPreferences("nexo_icon_settings", 0).edit().putString("theme", previewTheme.key).apply()
+            showIconThemeDialog = false
+        }) { Text(localizedUiText("Aplicar")) } }
     )
     if (showSettingsDialog) NexoSettingsDialog(
         onDismiss = { showSettingsDialog = false },
@@ -1466,6 +1496,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onDiagnostics = { showSettingsDialog = false; showDiagnosticsDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
         onEditHome = { showSettingsDialog = false; editingHome = true },
+        oneHandEnabled = oneHand,
+        onOneHandChange = { enabled ->
+            oneHand = enabled
+            ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", enabled).apply()
+        },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
@@ -1728,6 +1763,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
         },
         onDelete = { index -> showPageManager = false; requestDeleteHomePage(index) })
+    }
 }
 @Composable
 private fun UserFolderDialog(
@@ -1927,6 +1963,7 @@ fun QuoteCard(
     text: String,
     photo: ImageBitmap?,
     onClick: () -> Unit,
+    subtitle: String? = null,
     height: Dp = 110.dp,
     modifier: Modifier = Modifier
 ) {
@@ -1937,9 +1974,11 @@ fun QuoteCard(
     ) {
         if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99281F18)))))
-        Text(localizedUiText(text), color = Color.White, fontSize = 21.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
-            lineHeight = 25.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).widthIn(max = 260.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp).widthIn(max = 260.dp)) {
+            Text(localizedUiText(text), color = Color.White, fontSize = 21.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+                lineHeight = 25.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(localizedUiText(subtitle), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+        }
     }
 }
 
@@ -2075,14 +2114,31 @@ fun AppIcon(
     val ctx = LocalContext.current
     val dragView = LocalView.current
     val density = LocalDensity.current.density
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var pressed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    androidx.compose.runtime.LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> pressed = true
+                is androidx.compose.foundation.interaction.PressInteraction.Release,
+                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> pressed = false
+            }
+        }
+    }
+    val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "nexo-press")
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
         .then(if (longPressEnabled) Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
             onClick = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 if (launchAppFromNexo(ctx, app)) onLaunch()
             },
             onLongClick = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 if (onContextMenu != null) {
                     onContextMenu.invoke()
                     return@combinedClickable
@@ -2103,7 +2159,7 @@ fun AppIcon(
         iconModifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(size)) {
+        Box(Modifier.size(size).graphicsLayer { scaleX = pressScale; scaleY = pressScale }) {
             Image(app.icon, app.label, Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)), contentScale = ContentScale.Fit)
         }
         if (showLabel) {
@@ -2151,6 +2207,7 @@ private fun HomeEditOverview(
 ) {
     var showConfigure by remember { mutableStateOf(false) }
     var showEffects by remember { mutableStateOf(false) }
+    var showNexoWallpapers by remember { mutableStateOf(false) }
     var overlayEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { overlayEntered = true }
     val editMotion by animateFloatAsState(if (overlayEntered) 1f else 0.94f, tween(150), label = "poco-edit-entry")
@@ -2210,7 +2267,7 @@ private fun HomeEditOverview(
             Surface(color = Color(0xD9212226), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
                 modifier = Modifier.fillMaxWidth().height(86.dp).testTag("poco-edit-toolbar")) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    EditToolbarAction("▧", "Fondo", "edit-wallpaper", onWallpaper)
+                    EditToolbarAction("▧", "Fondo", "edit-wallpaper") { showNexoWallpapers = true }
                     EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
                     EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
                     EditToolbarAction("⚙", "Configurar", "edit-configure") { showConfigure = true }
@@ -2219,6 +2276,26 @@ private fun HomeEditOverview(
             }
         }
     }
+    if (showNexoWallpapers) AlertDialog(
+        onDismissRequest = { showNexoWallpapers = false },
+        title = { Text(localizedUiText("Fondos NEXO")) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (1..6).chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { index ->
+                    val resourceId = when(index) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 }
+                    val resource = androidx.compose.ui.res.painterResource(resourceId)
+                    Image(resource, contentDescription = "NEXO $index", Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(18.dp)).clickable {
+                        runCatching {
+                            val bitmap = android.graphics.BitmapFactory.decodeResource(ctx.resources, when(index) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 })
+                            android.app.WallpaperManager.getInstance(ctx).setBitmap(bitmap)
+                        }
+                        showNexoWallpapers = false
+                    })
+                }
+            } }
+        } },
+        confirmButton = { TextButton(onClick = { showNexoWallpapers = false }) { Text(localizedUiText("Cerrar")) } }
+    )
     if (showEffects) AlertDialog(
         onDismissRequest = { showEffects = false },
         title = { Text(localizedUiText("Efectos del fondo")) },
@@ -2999,30 +3076,23 @@ private val DRAWER_CATEGORY_ORDER = listOf(
     "Herramientas", "Otras"
 )
 
-/** Automatic classification is used only when no non-blank manual or Play category is stored. */
-internal fun automaticDrawerCategory(app: AppItem): String =
-    if (app.matchesAny("grido", "chef", "daniel", "mcdonald", "pedidosya", "rappi")) "Comida"
-    else appCategory(app)
+/** New installs are classified locally and cached once per package. */
+internal fun automaticDrawerCategory(app: AppItem): String = nexoOfflineCategory(app)
 
-internal fun drawerCategoryForApp(
-    app: AppItem,
-    playCategories: Map<String, String>,
-    manualCategories: Map<String, String>
-): String = manualCategories[app.pkg]?.trim()?.takeIf { it.isNotEmpty() }
-    ?: playCategories[app.pkg]?.trim()?.takeIf { it.isNotEmpty() }
-    ?: automaticDrawerCategory(app)
 
 /** Assign each installed package to exactly one category; unknown saved categories remain visible. */
 internal fun buildDrawerCategories(
     apps: List<AppItem>,
     playCategories: Map<String, String>,
-    manualCategories: Map<String, String>
+    manualCategories: Map<String, String>,
+    customCategories: Set<String> = emptySet()
 ): List<Pair<String, List<AppItem>>> {
     val grouped = linkedMapOf<String, MutableList<AppItem>>()
     apps.distinctBy { it.pkg }.forEach { app ->
-        grouped.getOrPut(drawerCategoryForApp(app, playCategories, manualCategories)) { mutableListOf() }
+        grouped.getOrPut(drawerCategoryForApp(app, manualCategories, playCategories)) { mutableListOf() }
             .add(app)
     }
+    customCategories.forEach { grouped.putIfAbsent(it, mutableListOf()) }
     val orderedNames = DRAWER_CATEGORY_ORDER.filter { it in grouped } +
         grouped.keys.filterNot { it in DRAWER_CATEGORY_ORDER }.sortedBy { it.lowercase(Locale.ROOT) }
     return orderedNames.map { name ->
@@ -3043,6 +3113,7 @@ private fun AppWithCategoryMenu(
     app: AppItem,
     category: String,
     close: () -> Unit,
+    categories: List<String> = DRAWER_CATEGORY_ORDER,
     onCategoryChange: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -3062,11 +3133,7 @@ private fun AppWithCategoryMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                listOf(
-                    "Redes Sociales", "Multimedia", "Juegos", "Google",
-                    "Mapas y viajes", "Finanzas", "Compras", "Productividad",
-                    "Comunicación", "Noticias y lectura", "Herramientas", "Otras"
-                ).forEach { name ->
+                categories.forEach { name ->
                     DropdownMenuItem(
                         text = { Text(localizedUiText(if (name == category) "✓ $name" else name)) },
                         onClick = {
@@ -3363,13 +3430,20 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
         ))
     }
-    var playCategories by remember {
-        mutableStateOf(
-            ctx.getSharedPreferences("nexo_play_categories", 0)
-                .all
-                .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }
-                .toMap()
-        )
+    var cachedCategories by remember(ctx, apps) {
+        val prefs = ctx.getSharedPreferences("nexo_cached_category", 0)
+        val known = prefs.all.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap().toMutableMap()
+        val changed = mutableMapOf<String, String>()
+        apps.distinctBy { it.pkg }.forEach { app -> if (known[app.pkg].isNullOrBlank()) {
+            val category = nexoOfflineCategory(app)
+            known[app.pkg] = category
+            changed[app.pkg] = category
+        } }
+        if (changed.isNotEmpty()) prefs.edit().also { editor -> changed.forEach { (pkg, category) -> editor.putString(pkg, category) } }.apply()
+        mutableStateOf(known.toMap())
+    }
+    var customCategories by remember(ctx) {
+        mutableStateOf(ctx.getSharedPreferences("nexo_custom_categories", 0).getStringSet("names", emptySet()).orEmpty().toSet())
     }
     var manualCategories by remember {
         mutableStateOf(
@@ -3391,8 +3465,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             recentPackages
         ).mapNotNull { appByPackage[it.packageName] }
     }
-    val categoryGroups = remember(visibleApps, playCategories, manualCategories) {
-        buildDrawerCategories(visibleApps, playCategories, manualCategories)
+    val categoryGroups = remember(visibleApps, cachedCategories, manualCategories) {
+        buildDrawerCategories(visibleApps, cachedCategories, manualCategories, customCategories)
     }
     val recentApps = remember(visibleApps, recentPackages) {
         recentPackages.mapNotNull(appByPackage::get)
@@ -3565,14 +3639,32 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         if (showOrganizer) {
             OrganizeAppsDialog(
                 apps = apps,
-                playCategories = playCategories,
+                playCategories = cachedCategories,
                 manualCategories = manualCategories,
                 onCategoryChange = { pkg, name ->
-                    ctx.getSharedPreferences("nexo_app_categories", 0)
-                        .edit()
-                        .putString(pkg, name)
-                        .apply()
+                    ctx.getSharedPreferences("nexo_app_categories", 0).edit().putString(pkg, name).apply()
                     manualCategories = manualCategories + (pkg to name)
+                },
+                customCategories = customCategories,
+                onCreateCategory = { name ->
+                    val updated = customCategories + name
+                    ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
+                    customCategories = updated
+                },
+                onRenameCategory = { old, name ->
+                    val updated = customCategories - old + name
+                    ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
+                    manualCategories = manualCategories.mapValues { (_, value) -> if (value == old) name else value }
+                    manualCategories.forEach { (pkg, value) -> ctx.getSharedPreferences("nexo_app_categories", 0).edit().putString(pkg, value).apply() }
+                    customCategories = updated
+                },
+                onDeleteCategory = { name ->
+                    val updated = customCategories - name
+                    ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
+                    val changed = manualCategories.mapValues { (_, value) -> if (value == name) "Otras" else value }
+                    ctx.getSharedPreferences("nexo_app_categories", 0).edit().clear().also { editor -> changed.forEach { (pkg, value) -> editor.putString(pkg, value) } }.apply()
+                    manualCategories = changed
+                    customCategories = updated
                 },
                 hiddenPackages = hiddenPackages,
                 onHiddenChange = { pkg, hide ->
@@ -3620,16 +3712,30 @@ private fun OrganizeAppsDialog(
     playCategories: Map<String, String>,
     manualCategories: Map<String, String>,
     onCategoryChange: (String, String) -> Unit,
+    customCategories: Set<String> = emptySet(),
+    onCreateCategory: (String) -> Unit = {},
+    onRenameCategory: (String, String) -> Unit = { _, _ -> },
+    onDeleteCategory: (String) -> Unit = {},
     hiddenPackages: Set<String>,
     onHiddenChange: (String, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val categoryNames = listOf(
+    val categoryNames = (listOf(
         "Redes Sociales", "Multimedia", "Juegos", "Google",
         "Mapas y viajes", "Finanzas", "Compras", "Comida", "Productividad",
         "Comunicación", "Noticias y lectura", "Herramientas", "Otras"
-    )
+    ) + customCategories).distinct()
+    var newCategory by remember { mutableStateOf("") }
+    var renameCategory by remember { mutableStateOf<String?>(null) }
+    var renameValue by remember { mutableStateOf("") }
 
+    if (renameCategory != null) AlertDialog(
+        onDismissRequest = { renameCategory = null },
+        title = { Text(localizedUiText("Renombrar categoría")) },
+        text = { OutlinedTextField(renameValue, { renameValue = it.take(32) }, singleLine = true, modifier = Modifier.testTag("organizer-rename-field")) },
+        confirmButton = { TextButton(onClick = { val old = renameCategory; val name = renameValue.trim(); if (old != null && name.isNotEmpty()) onRenameCategory(old, name); renameCategory = null }) { Text(localizedUiText("Guardar")) } },
+        dismissButton = { TextButton(onClick = { renameCategory = null }) { Text(localizedUiText("Cancelar")) } }
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(localizedUiText("Organizar aplicaciones")) },
@@ -3640,9 +3746,20 @@ private fun OrganizeAppsDialog(
                     .verticalScroll(rememberScrollState())
                     .testTag("organize-apps-list")
             ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(newCategory, { newCategory = it.take(32) }, label = { Text(localizedUiText("Nueva categoría")) }, singleLine = true, modifier = Modifier.weight(1f).testTag("organizer-new-category"))
+                    TextButton(onClick = { val name = newCategory.trim(); if (name.isNotEmpty()) { onCreateCategory(name); newCategory = "" } }, modifier = Modifier.testTag("organizer-create-category")) { Text(localizedUiText("Crear")) }
+                }
+                customCategories.sortedBy { it.lowercase() }.forEach { category ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(localizedUiText(category), Modifier.weight(1f))
+                        TextButton(onClick = { renameCategory = category; renameValue = category }, modifier = Modifier.testTag("organizer-rename-$category")) { Text(localizedUiText("Renombrar")) }
+                        TextButton(onClick = { onDeleteCategory(category) }, modifier = Modifier.testTag("organizer-delete-$category")) { Text(localizedUiText("Borrar")) }
+                    }
+                }
                 apps.sortedBy { it.label.lowercase() }.forEach { app ->
                     var expanded by remember(app.pkg) { mutableStateOf(false) }
-                    val currentCategory = drawerCategoryForApp(app, playCategories, manualCategories)
+                    val currentCategory = drawerCategoryForApp(app, manualCategories, playCategories)
 
                     Row(
                         Modifier.fillMaxWidth().testTag("organizer-app-${app.pkg}"),
