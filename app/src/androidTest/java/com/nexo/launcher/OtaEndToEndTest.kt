@@ -37,7 +37,7 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.HTTP_ERROR)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("El servidor respondió HTTP 503", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(localizedUiText("El servidor respondió HTTP 503", target), substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         Log.i(TAG, "E2E: UI surfaced HTTP 503 from controlled manifest endpoint")
         composeRule.onNodeWithText("Cerrar").performClick()
@@ -45,7 +45,7 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.HTTP_NOT_FOUND)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText("Todavía no hay una actualización pública de NEXO", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(localizedUiText("Todavía no hay una actualización pública de NEXO. Cuando publiquemos una, aparecerá aquí.", target), substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithText("Buscar actualizaciones").assertCountEquals(1)
         Log.i(TAG, "E2E: missing public release is shown as an empty update state, not a generic error")
@@ -60,7 +60,7 @@ class OtaEndToEndTest {
         }
         Log.i(TAG, "E2E: actual UI displayed DownloadManager progress for bad-hash fixture")
         composeRule.waitUntil(120_000) {
-            composeRule.onAllNodesWithText("El SHA-256 del APK no coincide", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(localizedUiText("El SHA-256 del APK no coincide; actualización rechazada", target), substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         Log.i(TAG, "E2E: tampered manifest hash rejected by real download-and-verify path")
         composeRule.onNodeWithText("Cerrar").performClick()
