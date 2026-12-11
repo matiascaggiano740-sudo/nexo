@@ -26,6 +26,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -730,7 +732,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val latestRemoveHomeItem = rememberUpdatedState<(String) -> Unit> { removeHomeItem(it) }
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
-    val pageSwipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    // Switch pages by distance (25% of screen width) or a fast flick; never leave the
+    // launcher stranded halfway across the page after a short, quick swipe.
     Box(
         Modifier.fillMaxSize()
             .testTag("home-surface")
@@ -738,7 +741,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .graphicsLayer { translationX = pageSwipeX }
             .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview) {
                 if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null && homePages.size > 1) {
+                    var dragStartTime = 0L
                     detectHorizontalDragGestures(
+                        onDragStart = { dragStartTime = SystemClock.uptimeMillis() },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             pageSwipeX += amount
@@ -746,29 +751,31 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         onDragCancel = {
                             val dragStart = pageSwipeX
                             pageSwipeScope.launch {
-                                Animatable(dragStart).animateTo(0f, tween(180)) { pageSwipeX = value }
+                                Animatable(dragStart).animateTo(0f, spring(stiffness = 400f, dampingRatio = 0.9f)) { pageSwipeX = value }
                             }
                         },
                         onDragEnd = {
                             val dragStart = pageSwipeX
+                            val width = size.width.toFloat().coerceAtLeast(1f)
+                            val elapsed = (SystemClock.uptimeMillis() - dragStartTime).coerceAtLeast(1L)
+                            val velocityPxPerSec = dragStart / elapsed.toFloat() * 1000f
+                            val distanceThreshold = width * 0.25f
+                            val velocityThreshold = 800f
                             val direction = when {
-                                dragStart < -pageSwipeThresholdPx && currentPage < homePages.lastIndex -> 1
-                                dragStart > pageSwipeThresholdPx && currentPage > 0 -> -1
+                                (dragStart < -distanceThreshold || velocityPxPerSec < -velocityThreshold) && currentPage < homePages.lastIndex -> 1
+                                (dragStart > distanceThreshold || velocityPxPerSec > velocityThreshold) && currentPage > 0 -> -1
                                 else -> 0
                             }
-                            val width = size.width.toFloat()
                             pageSwipeScope.launch {
                                 val animation = Animatable(dragStart)
                                 if (direction != 0) {
-                                    animation.animateTo(if (direction > 0) -width else width, tween(180)) {
-                                        pageSwipeX = value
-                                    }
+                                    animation.animateTo(if (direction > 0) -width else width, tween(240, easing = FastOutSlowInEasing)) { pageSwipeX = value }
                                     val nextPage = currentPage + direction
                                     selectHomePage(nextPage)
                                     animation.snapTo(if (direction > 0) width else -width)
                                     pageSwipeX = animation.value
                                 }
-                                animation.animateTo(0f, tween(180)) { pageSwipeX = value }
+                                animation.animateTo(0f, spring(stiffness = 400f, dampingRatio = 0.9f)) { pageSwipeX = value }
                             }
                         }
                     )
@@ -877,7 +884,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     HomeHeader(
                         now = now, date = date, weather = w, city = city,
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
-                        onLongPress = { editingHome = true }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
+                        onLongPress = { /* Hold on the clock does not enter global edit mode. */ }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
                     )
                     widgetPlacements.forEach { placement ->
                         key(placement.id) {
@@ -908,7 +915,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         val delta = change.position - down.position
                                         if (!longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
                                             longPressed = true
-                                            editingHome = true
                                             editingWidgetDragId = widgetId
                                         }
                                         if (!longPressed && delta.getDistance() > slop) { cancelled = true; break }
@@ -918,7 +924,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         }
                                     }
                                     if (!cancelled && !longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
-                                        longPressed = true; editingHome = true; editingWidgetDragId = widgetId
+                                        longPressed = true; editingWidgetDragId = widgetId
                                     }
                                     if (longPressed) {
                                         if (trashTargetBounds?.contains(rootPosition) == true) launcherActivity?.removeWidget(widgetId)
@@ -977,7 +983,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale),
-                            onLongPress = { editingHome = true }, onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
+                            onLongPress = { /* Hold starts dragging only; edit mode is explicit in Settings. */ }, onAppClick = { if (!editingHome) app?.let { launchAppFromNexo(ctx, it) } },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
                             onTrashDrop = { payload -> removeHomeItem(payload.removePrefix("home:").removePrefix("dock:")) },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
@@ -1324,6 +1330,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
         onDiagnostics = { showSettingsDialog = false; showDiagnosticsDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
+        onEditHome = { showSettingsDialog = false; editingHome = true },
         previewApps = apps.take(9),
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
         iconScale = homeIconScale,
@@ -2525,18 +2532,14 @@ private fun HomeAppCell(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val longPress = awaitLongPressOrCancellation(down.id)
                     if (longPress != null) {
-                        // App long-press keeps POCO's edit-entry behavior; a folder long-press is reserved for drag.
+                        // Long press on an app or folder starts a drag only; it never enables global edit mode.
                         var enteredDragMode = app != null
-                        if (enteredDragMode) onLongPress()
                         var rootPosition = layoutCoordinates?.localToRoot(longPress.position) ?: longPress.position
                         if (app != null) onDragPreview(app, rootPosition)
                         else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         try {
                             drag(down.id) { change ->
-                                if (!enteredDragMode) {
-                                    enteredDragMode = true
-                                    onLongPress()
-                                }
+                                if (!enteredDragMode) enteredDragMode = true
                                 change.consume()
                                 rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
                                 if (app != null) onDragPreview(app, rootPosition)
@@ -2566,7 +2569,7 @@ private fun HomeAppCell(
                     }
                 }
             } else if (app == null && folderName == null) Modifier.pointerInput(index) {
-                detectTapGestures(onLongPress = { onLongPress() })
+                detectTapGestures(onLongPress = { /* Empty cell long press does not enter global edit mode. */ })
             } else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
