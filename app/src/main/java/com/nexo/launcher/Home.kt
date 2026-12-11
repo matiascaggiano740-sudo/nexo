@@ -1465,7 +1465,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 onManage = { showPageManager = true },
                 onSettings = { showSettingsDialog = true },
                 onQuote = { editCard = true },
-                onEffect = { wallpaperDim = it },
+                onEffect = { value ->
+                    wallpaperDim = value
+                    updatePersonalization(personalization.copy(wallpaperDim = value.coerceIn(0f, 0.6f)))
+                },
                 showTrashTarget = editingHome || editingWidgetDragId >= 0 || dragPreview != null || folderDragPreview != null,
                 onTrashBoundsChanged = { trashTargetBounds = it }
             )
@@ -2390,7 +2393,6 @@ private fun HomeEditOverview(
                         dim = value
                         context.getSharedPreferences("nexo", 0).edit().putFloat("wallpaper_dim", value).apply()
                         onEffect(value)
-                        updatePersonalization(personalization.copy(wallpaperDim = value.coerceIn(0f, 0.6f)))
                         showEffects = false
                     }, modifier = Modifier.fillMaxWidth().testTag("wallpaper-effect-${label.lowercase()}")) {
                         Text(localizedUiText(if (kotlin.math.abs(dim - value) < 0.01f) "✓  $label" else label))
