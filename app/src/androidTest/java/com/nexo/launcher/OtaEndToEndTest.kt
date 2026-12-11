@@ -101,6 +101,10 @@ class OtaEndToEndTest {
     }
 
     private fun openUpdater() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("settings-updates").fetchSemanticsNodes().isNotEmpty()
