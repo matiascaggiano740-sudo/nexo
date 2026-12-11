@@ -1287,8 +1287,14 @@ class HomeNavigationTest {
         val originalCurrentPage = homePrefs.getInt("current_page", 0)
         // Fill every app cell on page 0. The picker must still open, and the widget
         // placement must use the already-empty next page without moving those apps.
+        val installedApps = activity.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).mapNotNull { it.activityInfo?.packageName }
+            .filterNot { it == activity.packageName || it == "${activity.packageName}.test" }
+            .distinct().sorted()
+        assertTrue("The emulator must provide enough installed apps to fill a Home page", installedApps.size >= HomeGrid.CELL_COUNT - HomeGrid.HEADER_CELLS)
         val fullFirstPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
-            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = "fixture.installed.app.$cell"
+            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = installedApps[cell - HomeGrid.HEADER_CELLS]
         }
         val emptyNextPage = List(HomeGrid.CELL_COUNT) { "-" }
         homePrefs.edit().putString("pages", listOf(fullFirstPage, emptyNextPage).joinToString("~") { it.joinToString("|") })
@@ -1333,6 +1339,10 @@ class HomeNavigationTest {
             assertTrue("NEXO must host the real provider in an AppWidgetHostView", activity.createWidgetHostView(boundId) != null)
             assertEquals("A full current page must not block placement on the next page", 1, activity.hostedWidgetPages[boundId])
             assertEquals("Successful placement selects its page", 1, homePrefs.getInt("current_page", -1))
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("home-page-indicator-selected-1", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             assertEquals("Finding widget space must not move or remove app shortcuts", fullFirstPage.joinToString("|"),
                 homePrefs.getString("pages", "").orEmpty().substringBefore("~"))
             assertTrue("Bound ID must be persisted in NEXO's widget store", prefs.getString("ids", "").orEmpty().split(",").contains(boundId.toString()))
