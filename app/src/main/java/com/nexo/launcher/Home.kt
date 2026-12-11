@@ -2286,9 +2286,9 @@ private fun HomeEditOverview(
                     val resource = androidx.compose.ui.res.painterResource(resourceId)
                     Image(resource, contentDescription = "NEXO $index", Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(18.dp)).clickable {
                         runCatching {
-                            val bitmap = android.graphics.BitmapFactory.decodeResource(ctx.resources, resourceId)
-                            android.app.WallpaperManager.getInstance(ctx).setBitmap(bitmap)
-                        }.onFailure { Toast.makeText(ctx, localizedUiText("No se pudo aplicar el fondo", ctx), Toast.LENGTH_SHORT).show() }
+                            val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources, resourceId)
+                            android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
+                        }.onFailure { Toast.makeText(context, localizedUiText("No se pudo aplicar el fondo", context), Toast.LENGTH_SHORT).show() }
                         showNexoWallpapers = false
                     })
                 }
