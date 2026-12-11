@@ -37,15 +37,17 @@ class OtaEndToEndTest {
         FixtureServer.mode.set(Mode.HTTP_ERROR)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText(localizedUiText("El servidor respondió HTTP 503", target), substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("503", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onAllNodesWithText("503", substring = true).assertCountEquals(1)
+        composeRule.onNodeWithText("Cerrar").assertExists()
         Log.i(TAG, "E2E: UI surfaced HTTP 503 from controlled manifest endpoint")
         composeRule.onNodeWithText("Cerrar").performClick()
 
         FixtureServer.mode.set(Mode.HTTP_NOT_FOUND)
         openUpdater()
         composeRule.waitUntil(15_000) {
-            composeRule.onAllNodesWithText(localizedUiText("Todavía no hay una actualización pública de NEXO. Cuando publiquemos una, aparecerá aquí.", target), substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Todavía no hay una actualización pública de NEXO", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithText("Buscar actualizaciones").assertCountEquals(1)
         Log.i(TAG, "E2E: missing public release is shown as an empty update state, not a generic error")
