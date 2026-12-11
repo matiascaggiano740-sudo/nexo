@@ -93,8 +93,23 @@ internal fun rankDrawerAppEntries(
         .toList()
 }
 
-internal fun launchAppFromNexo(context: Context, app: AppItem): Boolean =
-    runCatching {
+internal const val LOCKED_APP_PACKAGES_PREFERENCE = "locked_app_packages"
+
+internal fun readLockedAppPackages(context: Context): Set<String> = context
+    .getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
+    .getStringSet(LOCKED_APP_PACKAGES_PREFERENCE, emptySet())
+    .orEmpty().toSet()
+
+internal fun writeLockedAppPackages(context: Context, packages: Set<String>): Boolean = context
+    .getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
+    .edit().putStringSet(LOCKED_APP_PACKAGES_PREFERENCE, packages.toSet()).commit()
+
+internal fun launchAppFromNexo(context: Context, app: AppItem, authenticatedUnlock: Boolean = false): Boolean {
+    if (!authenticatedUnlock && app.pkg in readLockedAppPackages(context)) {
+        android.widget.Toast.makeText(context, localizedUiText("App bloqueada", context), android.widget.Toast.LENGTH_SHORT).show()
+        return false
+    }
+    return runCatching {
         context.startActivity(app.intent)
         recordRecentAppLaunch(
             context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE),
@@ -102,3 +117,4 @@ internal fun launchAppFromNexo(context: Context, app: AppItem): Boolean =
         )
         true
     }.getOrDefault(false)
+}
