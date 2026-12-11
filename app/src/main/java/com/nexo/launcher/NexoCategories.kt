@@ -9,7 +9,6 @@ fun nexoOfflineCategory(app: AppItem): String {
     return when (app.category) {
         android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> "Redes Sociales"
         android.content.pm.ApplicationInfo.CATEGORY_GAME -> "Juegos"
-        android.content.pm.ApplicationInfo.CATEGORY_MUSIC -> "Multimedia"
         android.content.pm.ApplicationInfo.CATEGORY_MAPS -> "Mapas y viajes"
         android.content.pm.ApplicationInfo.CATEGORY_NEWS -> "Noticias y lectura"
         android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Productividad"
