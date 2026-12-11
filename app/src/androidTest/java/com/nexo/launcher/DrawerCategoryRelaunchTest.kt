@@ -42,11 +42,11 @@ class DrawerCategoryRelaunchTest {
         } ?: error("The emulator needs an app eligible for a manual-category override")
         var scenario: ActivityScenario<MainActivity>? = null
         try {
-            val intent = Intent(context, MainActivity::class.java).apply {
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
                 addCategory(Intent.CATEGORY_HOME)
             }
-            scenario = ActivityScenario.launch<MainActivity>(intent)
+            scenario = ActivityScenario.launch<MainActivity>(launchIntent)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.onNodeWithTag("drawer-organize-apps").performClick()
@@ -64,11 +64,11 @@ class DrawerCategoryRelaunchTest {
 
             scenario.close()
             scenario = null
-            val intent = Intent(context, MainActivity::class.java).apply {
+            val relaunchIntent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
                 addCategory(Intent.CATEGORY_HOME)
             }
-            scenario = ActivityScenario.launch<MainActivity>(intent)
+            scenario = ActivityScenario.launch<MainActivity>(relaunchIntent)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.waitUntil(10_000) {
