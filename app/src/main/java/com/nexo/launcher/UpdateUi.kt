@@ -443,9 +443,11 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
     var update by remember { mutableStateOf<NexoUpdate?>(null) }
+    val updatePrefs = remember(context) { context.getSharedPreferences("nexo_updates", 0) }
     var downloaded by remember {
-        mutableStateOf(context.getSharedPreferences("nexo_updates", 0).getString("downloaded_apk", null)?.let(::File)?.takeIf(File::exists))
+        mutableStateOf(updatePrefs.getString("downloaded_apk", null)?.let(::File)?.takeIf(File::exists))
     }
+    var downloadedVersion by remember { mutableStateOf(updatePrefs.getLong("downloaded_version", -1L)) }
     var message by remember { mutableStateOf("Consultando versiones publicadas…") }
 
     fun checkForUpdates() {
@@ -489,22 +491,26 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
     }
 
     LaunchedEffect(Unit) { checkForUpdates() }
-    DisposableEffect(lifecycleOwner, downloaded, update) {
+    DisposableEffect(lifecycleOwner, downloaded, downloadedVersion, update) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 val prefs = context.getSharedPreferences("nexo_updates", 0)
                 val pending = prefs.getLong("pending_version", -1L)
                 if (pending > 0L && prefs.getBoolean("waiting_permission", false)) {
                     prefs.edit().putBoolean("waiting_permission", false).apply()
-                    if (Build.VERSION.SDK_INT >= 26 && context.packageManager.canRequestPackageInstalls() && downloaded != null) {
-                        update?.let { install(downloaded!!, it.versionCode) }
+                    if (Build.VERSION.SDK_INT >= 26 && context.packageManager.canRequestPackageInstalls() &&
+                        downloaded != null && downloadedVersion == pending) {
+                        install(downloaded!!, pending)
+                    } else if (downloadedVersion != pending) {
+                        message = "La descarga guardada corresponde a otra versión. Tocá Actualizar ahora para descargar la versión pendiente."
                     } else message = "El permiso de instalación no está habilitado. La descarga se conserva; tocá Actualizar ahora para reintentar."
                 } else if (pending > 0L) {
                     val installed = runCatching { manager.installedVersionCode() }.getOrDefault(-1L)
                     prefs.edit().remove("pending_version").apply()
                     if (installed >= pending) {
-                        prefs.edit().remove("downloaded_apk").apply()
+                        prefs.edit().remove("downloaded_apk").remove("downloaded_version").apply()
                         downloaded = null
+                        downloadedVersion = -1L
                         message = "Actualización instalada. NEXO está en versionCode $installed."
                         result = UpdateCheckResult.Current(installed)
                     } else message = "La instalación se canceló o no se completó; la versión actual se conserva."
@@ -538,15 +544,26 @@ internal fun UpdateDialog(onDismiss: () -> Unit) {
                 busy = true; error = null; progress = 0
                 scope.launch {
                     try {
-                        val readyFile = downloaded ?: manager.downloadAndVerify(selected) { progress = it }.also {
-                            context.getSharedPreferences("nexo_updates", 0).edit().putString("downloaded_apk", it.absolutePath).apply()
+                        val reusable = downloaded?.takeIf { it.exists() && downloadedVersion == selected.versionCode }
+                        if (reusable == null && downloaded != null) {
+                            updatePrefs.edit().remove("downloaded_apk").remove("downloaded_version").apply()
+                            downloaded = null
+                            downloadedVersion = -1L
+                        }
+                        val readyFile = reusable ?: manager.downloadAndVerify(selected) { progress = it }.also { file ->
+                            updatePrefs.edit().putString("downloaded_apk", file.absolutePath)
+                                .putLong("downloaded_version", selected.versionCode).apply()
+                            downloadedVersion = selected.versionCode
                         }
                         downloaded = readyFile
                         install(readyFile, selected.versionCode)
                     } catch (t: Throwable) { error = t.message ?: "No se pudo preparar la actualización." }
                     finally { busy = false }
                 }
-            }) { Text(localizedUiText(if (downloaded == null) "Actualizar ahora" else "Continuar instalación")) }
+            }) {
+                val canContinue = downloaded?.exists() == true && update?.versionCode == downloadedVersion
+                Text(localizedUiText(if (canContinue) "Continuar instalación" else "Actualizar ahora"))
+            }
             else TextButton(enabled = !busy, onClick = ::checkForUpdates) { Text(localizedUiText("Buscar actualizaciones")) }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(localizedUiText("Cerrar")) } }
