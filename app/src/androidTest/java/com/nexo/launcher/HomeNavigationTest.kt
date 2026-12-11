@@ -1525,7 +1525,7 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         val appNode = composeRule.onNodeWithTag("home-page-app")
         val bounds = appNode.fetchSemanticsNode().boundsInRoot
-        appNode.performTouchInput { longClick(durationMillis = 1_100L) }
+        appNode.performTouchInput { longClick(1_100L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("app-context-menu-select").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
@@ -1568,7 +1568,7 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
+        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(1_100L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("finish-home-edit").assertDoesNotExist()
         assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
