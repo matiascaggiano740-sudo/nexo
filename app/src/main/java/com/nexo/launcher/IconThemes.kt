@@ -1,9 +1,18 @@
 package com.nexo.launcher
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlin.random.Random
 
 enum class IconTheme(val key: String, val title: String) {
     ORIGINAL("original", "Original POCO"),
@@ -78,7 +87,59 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
     BitmapFactory.decodeResource(context.resources, resourceId, options)?.asImageBitmap()
 }.getOrNull()
 
-/** Only package/icon pairs that can be identified confidently are themed. All others use the device icon. */
+/** Generated fallback in the same style, from the phone original. 128px, same as the bundled assets. */
+fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L): ImageBitmap? {
+    if (theme == IconTheme.ORIGINAL) return null
+    return runCatching {
+        val size = 128
+        val scaled = Bitmap.createScaledBitmap(original, size, size, true)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val radius = size * 0.26f
+        val full = RectF(0f, 0f, size.toFloat(), size.toFloat())
+        val clip = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(clip)
+        if (theme == IconTheme.CRAYON) canvas.drawColor(Color.rgb(255, 254, 249))
+        else {
+            val bg = Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, size.toFloat(), Color.rgb(255, 255, 255), Color.rgb(210, 226, 232), Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(full, bg)
+        }
+        val inset = size * 0.08f
+        canvas.drawBitmap(scaled, null, RectF(inset, inset, size - inset, size - inset), null)
+        if (theme == IconTheme.CRAYON) {
+            val paper = Paint().apply { color = Color.argb(28, 255, 248, 220); style = Paint.Style.FILL }
+            canvas.drawRect(full, paper)
+        } else {
+            val highlight = Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, size * 0.55f, Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(full, highlight)
+            val shade = Paint().apply {
+                shader = LinearGradient(0f, size * 0.6f, 0f, size.toFloat(), Color.argb(0, 0, 0, 0), Color.argb(55, 0, 0, 0), Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(full, shade)
+        }
+        canvas.restore()
+        if (theme == IconTheme.CRAYON) {
+            val border = Paint().apply { style = Paint.Style.STROKE; strokeWidth = size * 0.025f; isAntiAlias = true; color = Color.argb(190, 60, 55, 50) }
+            canvas.drawRoundRect(RectF(1f, 1f, size - 1f, size - 1f), radius, radius, border)
+            val jitter = Random(seed).nextFloat() * 2f - 1f
+            val second = Paint().apply { style = Paint.Style.STROKE; strokeWidth = size * 0.012f; isAntiAlias = true; color = Color.argb(120, 60, 55, 50) }
+            canvas.drawRoundRect(RectF(3f + jitter, 2f, size - 2f + jitter, size - 3f), radius, radius, second)
+        } else {
+            val border = Paint().apply { style = Paint.Style.STROKE; strokeWidth = size * 0.025f; isAntiAlias = true; color = Color.argb(190, 255, 255, 255) }
+            canvas.drawRoundRect(full, radius, radius, border)
+            val inner = Paint().apply { style = Paint.Style.STROKE; strokeWidth = size * 0.008f; isAntiAlias = true; color = Color.argb(90, 255, 255, 255) }
+            canvas.drawRoundRect(RectF(size * 0.05f, size * 0.05f, size * 0.95f, size * 0.95f), radius * 0.85f, radius * 0.85f, inner)
+        }
+        out.asImageBitmap()
+    }.getOrNull()
+}
+
+/** Exact Drive artwork first. Apps without an exact match use the generated fallback below, so none keep the POCO original. */
 fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (theme) {
     IconTheme.ORIGINAL -> null
     IconTheme.CRAYON -> when (packageName) {
