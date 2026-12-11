@@ -34,6 +34,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -83,8 +85,12 @@ internal fun NexoSettingsDialog(
     iconScale: Float,
     gridGapDp: Float,
     onGridGapChange: (Float) -> Unit,
-    onIconScaleChange: (Float) -> Unit
+    onIconScaleChange: (Float) -> Unit,
+    showLabels: Boolean,
+    personalization: NexoPersonalization,
+    onPersonalizationChange: (NexoPersonalization) -> Unit
 ) {
+    val accentColor = personalization.accent.color
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
     var showComments by remember { mutableStateOf(false) }
@@ -103,6 +109,7 @@ internal fun NexoSettingsDialog(
     ) {
         val contentAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "settings-fade")
         val contentOffset by animateFloatAsState(if (visible) 0f else 18f, tween(180), label = "settings-slide")
+        CompositionLocalProvider(LocalNexoAccent provides accentColor) {
         Surface(
             Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha; translationY = contentOffset * density },
             color = Color(0xFF171411), contentColor = Color(0xFFF3EEE4)
@@ -115,7 +122,7 @@ internal fun NexoSettingsDialog(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(localizedUiText("NEXO"), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge)
+                        Text(localizedUiText("NEXO"), color = accentColor, style = MaterialTheme.typography.labelLarge)
                         Text(localizedUiText("Ajustes"), color = Color(0xFFF3EEE4), fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     }
                     TextButton(onClick = { close() }, modifier = Modifier.testTag("close-nexo-settings")) { Text(localizedUiText("Listo")) }
@@ -129,10 +136,36 @@ internal fun NexoSettingsDialog(
                             previewApps = previewApps,
                             homeCellHeightDp = homeCellHeightDp,
                             iconScale = iconScale,
+                            showLabels = showLabels,
                             onIconScaleChange = onIconScaleChange
                         )
-                        HomeGridSpacingSettings(gridGapDp, onGridGapChange)
                         Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                    }
+                    SettingsSection("Personalización NEXO") {
+                        Text(localizedUiText("Color acento"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            NexoAccent.entries.forEach { option ->
+                                Row(Modifier.fillMaxWidth().testTag("personalization-accent-${option.key}").clickable { onPersonalizationChange(personalization.copy(accent = option)) }.padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = personalization.accent == option, onClick = { onPersonalizationChange(personalization.copy(accent = option)) }, colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = option.color))
+                                    Text(localizedUiText(option.title), color = Color(0xFFF3EEE4), modifier = Modifier.padding(start = 8.dp))
+                                }
+                            }
+                        }
+                        PersonalizationSlider("Oscurecer fondo", personalization.wallpaperDim, 0f..0.6f, "personalization-wallpaper-dim", onChange = { onPersonalizationChange(personalization.copy(wallpaperDim = it)) })
+                        PersonalizationSlider("Tinte cálido", personalization.wallpaperWarmTint, 0f..0.4f, "personalization-wallpaper-warm", onChange = { onPersonalizationChange(personalization.copy(wallpaperWarmTint = it)) })
+                        Text(localizedUiText("Cabecera"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+                        PersonalizationChoices(NexoHeaderMode.entries, personalization.headerMode, "personalization-header") { onPersonalizationChange(personalization.copy(headerMode = it)) }
+                        PersonalizationToggle("Mostrar nombres de iconos", personalization.showLabels, "personalization-show-labels") { onPersonalizationChange(personalization.copy(showLabels = it)) }
+                        HomeGridSpacingSettings(gridGapDp, onGridGapChange)
+                        Text(localizedUiText("Velocidad de página"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+                        PersonalizationChoices(NexoSwipeSpeed.entries, personalization.swipeSpeed, "personalization-swipe") { onPersonalizationChange(personalization.copy(swipeSpeed = it)) }
+                        PersonalizationToggle("Mostrar dock", personalization.dockVisible, "personalization-dock-visible") { onPersonalizationChange(personalization.copy(dockVisible = it)) }
+                        if (personalization.dockVisible) {
+                            Text(localizedUiText("Cantidad en dock: ${personalization.dockCount}"), color = Color(0xFFF3EEE4), modifier = Modifier.padding(horizontal = 16.dp))
+                            Slider(value = personalization.dockCount.toFloat(), onValueChange = { onPersonalizationChange(personalization.copy(dockCount = it.toInt().coerceIn(3, 6))) }, valueRange = 3f..6f, steps = 2, modifier = Modifier.testTag("personalization-dock-count"))
+                        }
+                        Text(localizedUiText("Vidrio de carpetas"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+                        PersonalizationChoices(NexoFolderGlass.entries, personalization.folderGlass, "personalization-folder-glass") { onPersonalizationChange(personalization.copy(folderGlass = it)) }
                     }
                     SettingsSection("LAUNCHER") {
                         SettingsAction("⌂", "Launcher predeterminado", "Elegí qué inicio abre Android", "Abrir", "settings-default-home") { close(onDefaultHome) }
@@ -166,6 +199,7 @@ internal fun NexoSettingsDialog(
             }
         }
         if (showComments) NexoCommentsDialog(onDismiss = { showComments = false })
+        }
     }
 }
 
@@ -233,10 +267,10 @@ private fun NexoLanguagePanel(onDismiss: () -> Unit) {
                         onClick = onDismiss,
                         modifier = Modifier.size(48.dp).testTag("language-settings-back")
                     ) {
-                        Text("←", color = Color(0xFFD6AE70), fontSize = 25.sp)
+                        Text("←", color = LocalNexoAccent.current, fontSize = 25.sp)
                     }
                     Column(Modifier.padding(start = 8.dp)) {
-                        Text(localizedUiText("NEXO"), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge)
+                        Text(localizedUiText("NEXO"), color = LocalNexoAccent.current, style = MaterialTheme.typography.labelLarge)
                         Text(localizedUiText("Idioma de NEXO"), color = Color(0xFFF3EEE4), fontSize = 26.sp,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     }
@@ -246,7 +280,7 @@ private fun NexoLanguagePanel(onDismiss: () -> Unit) {
                     color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 20.dp)
                 )
-                Text(localizedUiText("IDIOMA"), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelMedium,
+                Text(localizedUiText("IDIOMA"), color = LocalNexoAccent.current, style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                     LanguageChoiceRow(
@@ -299,7 +333,7 @@ private fun LanguageChoiceRow(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = if (selected) Color(0xFF332B20) else Color(0xFF211D18),
-        border = BorderStroke(1.dp, if (selected) Color(0xFFD6AE70) else Color(0xFF39332B))
+        border = BorderStroke(1.dp, if (selected) LocalNexoAccent.current else Color(0xFF39332B))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -308,10 +342,10 @@ private fun LanguageChoiceRow(
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = if (selected) Color(0xFFD6AE70) else Color(0xFF302A22)
+                color = if (selected) LocalNexoAccent.current else Color(0xFF302A22)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(code, color = if (selected) Color(0xFF211B13) else Color(0xFFD6AE70),
+                    Text(code, color = if (selected) Color(0xFF211B13) else LocalNexoAccent.current,
                         style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
             }
@@ -319,8 +353,42 @@ private fun LanguageChoiceRow(
                 Text(title, color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
             }
-            if (selected) Text("✓", color = Color(0xFFD6AE70), fontSize = 20.sp, modifier = Modifier.padding(start = 10.dp))
+            if (selected) Text("✓", color = accentColor, fontSize = 20.sp, modifier = Modifier.padding(start = 10.dp))
         }
+    }
+}
+
+@Composable
+private fun PersonalizationSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(localizedUiText("$title · ${(value * 100).toInt()}%"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.bodyMedium)
+        Slider(value = value, onValueChange = onChange, valueRange = range, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Composable
+private fun <T> PersonalizationChoices(options: List<T>, selected: T, tag: String, onSelect: (T) -> Unit) where T : Enum<T> {
+    Column {
+        options.forEach { option ->
+            val title = when (option) {
+                is NexoHeaderMode -> option.title
+                is NexoSwipeSpeed -> option.title
+                is NexoFolderGlass -> option.title
+                else -> option.name
+            }
+            Row(Modifier.fillMaxWidth().testTag("$tag-${(option as? NexoHeaderMode)?.key ?: (option as? NexoSwipeSpeed)?.key ?: (option as? NexoFolderGlass)?.key ?: option.name.lowercase()}").clickable { onSelect(option) }.padding(horizontal = 12.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = selected == option, onClick = { onSelect(option) })
+                Text(localizedUiText(title), color = Color(0xFFF3EEE4), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonalizationToggle(title: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Text(localizedUiText(title), color = Color(0xFFF3EEE4), modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -340,9 +408,10 @@ private fun HomeIconSizeSettings(
     previewApps: List<AppItem>,
     homeCellHeightDp: Float,
     iconScale: Float,
+    showLabels: Boolean,
     onIconScaleChange: (Float) -> Unit
 ) {
-    val sizing = homeIconSizing(homeCellHeightDp, iconScale)
+    val sizing = homeIconSizing(homeCellHeightDp, iconScale, showLabels)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -371,7 +440,7 @@ private fun HomeIconSizeSettings(
                                     .testTag("home-icon-preview-app-$index-image"),
                                 contentScale = ContentScale.Crop
                             )
-                            Text(
+                            if (showLabels) Text(
                                 localizedUiText(app.label), color = Color.White,
                                 fontSize = sizing.labelFontSizeSp.sp,
                                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -392,7 +461,7 @@ private fun HomeIconSizeSettings(
             }
         }
         Text(
-            localizedUiText("Vista previa en Inicio: ${sizing.iconSizeDp.toInt()} dp · texto ${sizing.labelFontSizeSp.toInt()} sp"),
+            localizedUiText(if (showLabels) "Vista previa en Inicio: ${sizing.iconSizeDp.toInt()} dp · texto ${sizing.labelFontSizeSp.toInt()} sp" else "Vista previa en Inicio: ${sizing.iconSizeDp.toInt()} dp · nombres ocultos"),
             color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("home-icon-size-value")
         )
@@ -412,7 +481,7 @@ private fun HomeIconSizeSettings(
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        Text(localizedUiText(title), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelMedium,
+        Text(localizedUiText(title), color = LocalNexoAccent.current, style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(start = 4.dp))
         Surface(color = Color(0xFF25211C), shape = RoundedCornerShape(22.dp), tonalElevation = 0.dp) {
             Column { content() }
@@ -426,9 +495,9 @@ private fun SettingsAction(glyph: String, title: String, subtitle: String, actio
         Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag).padding(horizontal = 15.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(color = Color(0xFFD6AE70).copy(alpha = 0.13f), shape = RoundedCornerShape(14.dp), modifier = Modifier.size(42.dp)) {
+        Surface(color = LocalNexoAccent.current.copy(alpha = 0.13f), shape = RoundedCornerShape(14.dp), modifier = Modifier.size(42.dp)) {
             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 22.sp)
+                Text(localizedUiText(glyph), color = LocalNexoAccent.current, fontSize = 22.sp)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -436,7 +505,7 @@ private fun SettingsAction(glyph: String, title: String, subtitle: String, actio
             Text(localizedUiText(subtitle), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 3.dp), maxLines = 2, softWrap = true)
         }
-        Text(localizedUiText(action), color = Color(0xFFD6AE70), style = MaterialTheme.typography.labelLarge,
+        Text(localizedUiText(action), color = LocalNexoAccent.current, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -460,9 +529,9 @@ internal fun NexoActionDialog(
             shadowElevation = 14.dp
         ) {
             Column(Modifier.padding(22.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                Surface(color = Color(0xFFD6AE70).copy(alpha = 0.13f), shape = RoundedCornerShape(16.dp), modifier = Modifier.size(48.dp)) {
+                Surface(color = LocalNexoAccent.current.copy(alpha = 0.13f), shape = RoundedCornerShape(16.dp), modifier = Modifier.size(48.dp)) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(localizedUiText(glyph), color = Color(0xFFD6AE70), fontSize = 24.sp)
+                        Text(localizedUiText(glyph), color = LocalNexoAccent.current, fontSize = 24.sp)
                     }
                 }
                 Text(localizedUiText(title), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.headlineSmall)
