@@ -1,5 +1,7 @@
 package com.nexo.launcher
 
+import android.content.Intent
+
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -19,6 +21,14 @@ class DrawerCategoryRelaunchTest {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
+    @org.junit.Before
+    fun resetRecoveryState() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        ctx.getSharedPreferences("nexo_recovery", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
+        if (incident.exists()) incident.delete()
+    }
+
     @Test
     fun organizerCategorySurvivesClosingAndRelaunchingNexo() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -32,7 +42,11 @@ class DrawerCategoryRelaunchTest {
         } ?: error("The emulator needs an app eligible for a manual-category override")
         var scenario: ActivityScenario<MainActivity>? = null
         try {
-            scenario = ActivityScenario.launch(MainActivity::class.java)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY_HOME)
+            }
+            scenario = ActivityScenario.launch<MainActivity>(intent)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.onNodeWithTag("drawer-organize-apps").performClick()
@@ -50,7 +64,11 @@ class DrawerCategoryRelaunchTest {
 
             scenario.close()
             scenario = null
-            scenario = ActivityScenario.launch(MainActivity::class.java)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY_HOME)
+            }
+            scenario = ActivityScenario.launch<MainActivity>(intent)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("open-app-drawer").performClick()
             composeRule.waitUntil(10_000) {
