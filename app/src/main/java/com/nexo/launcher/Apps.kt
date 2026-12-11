@@ -22,10 +22,12 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
         .mapNotNull { ri -> runCatching {
             val pkg = ri.activityInfo.packageName
             val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
+            val originalBitmap = ri.loadIcon(pm).toBitmap(128, 128)
             val themeResource = themedIconResource(theme, pkg)
             val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
-            val icon = themedIcon ?: ri.loadIcon(pm).toBitmap(128, 128).asImageBitmap()
-            AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, themedIcon != null)
+            val fallbackIcon = if (themedIcon == null && theme != IconTheme.ORIGINAL) fallbackThemedIcon(originalBitmap, theme, seed = pkg.hashCode().toLong()) else null
+            val icon = themedIcon ?: fallbackIcon ?: originalBitmap.asImageBitmap()
+            AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, themedIcon != null || fallbackIcon != null)
         }.getOrNull() }
         .sortedBy { it.label.lowercase() }
         .toList()
@@ -43,9 +45,11 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<A
     return intents.map { intent -> runCatching {
         val ri = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return@runCatching null
         val info = ri.activityInfo
+        val originalBitmap = info.loadIcon(pm).toBitmap(128, 128)
         val themeResource = themedIconResource(theme, info.packageName)
         val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
-        val icon = themedIcon ?: info.loadIcon(pm).toBitmap(128, 128).asImageBitmap()
-        AppItem(info.loadLabel(pm).toString(), info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = themedIcon != null)
+        val fallbackIcon = if (themedIcon == null && theme != IconTheme.ORIGINAL) fallbackThemedIcon(originalBitmap, theme, seed = info.packageName.hashCode().toLong()) else null
+        val icon = themedIcon ?: fallbackIcon ?: originalBitmap.asImageBitmap()
+        AppItem(info.loadLabel(pm).toString(), info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = themedIcon != null || fallbackIcon != null)
     }.getOrNull() }
 }
