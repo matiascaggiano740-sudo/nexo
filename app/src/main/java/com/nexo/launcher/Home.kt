@@ -738,7 +738,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Modifier.fillMaxSize()
             .testTag("home-surface")
             .background(Color.Black.copy(alpha = if (editingHome) wallpaperDim.coerceAtMost(0.12f) else wallpaperDim.coerceIn(0f, 0.30f)))
-            .graphicsLayer { translationX = pageSwipeX }
+            // Sin translationX acá: solo la grilla se desliza, dock / indicadores / Buscar quedan fijos.
             .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview) {
                 if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null && homePages.size > 1) {
                     var dragStartTime = 0L
@@ -746,7 +746,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         onDragStart = { dragStartTime = SystemClock.uptimeMillis() },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
-                            pageSwipeX += amount
+                            val proposed = pageSwipeX + amount
+                            pageSwipeX = when {
+                                currentPage == 0 && proposed > 0f -> 0f
+                                currentPage == homePages.lastIndex && proposed < 0f -> 0f
+                                else -> proposed
+                            }
                         },
                         onDragCancel = {
                             val dragStart = pageSwipeX
@@ -769,13 +774,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             pageSwipeScope.launch {
                                 val animation = Animatable(dragStart)
                                 if (direction != 0) {
-                                    animation.animateTo(if (direction > 0) -width else width, tween(240, easing = FastOutSlowInEasing)) { pageSwipeX = value }
-                                    val nextPage = currentPage + direction
-                                    selectHomePage(nextPage)
-                                    animation.snapTo(if (direction > 0) width else -width)
-                                    pageSwipeX = animation.value
+                                    // Terminar de meter la vecina, que ya se veía entrando
+                                    animation.animateTo(if (direction > 0) -width else width, tween(240, easing = FastOutSlowInEasing)) {
+                                        pageSwipeX = value
+                                    }
+                                    selectHomePage(currentPage + direction)
+                                    pageSwipeX = 0f
+                                } else {
+                                    animation.animateTo(0f, spring(stiffness = 400f, dampingRatio = 0.9f)) { pageSwipeX = value }
                                 }
-                                animation.animateTo(0f, spring(stiffness = 400f, dampingRatio = 0.9f)) { pageSwipeX = value }
                             }
                         }
                     )
@@ -842,15 +849,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
-            val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == currentPage }.orEmpty()
-            val quoteRows = if (currentPage == 0 && quote.isNotBlank()) 2 else 0
+        @Composable
+        fun PageGrid(page: Int) {
+            val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == page }.orEmpty()
+            val quoteRows = if (page == 0 && quote.isNotBlank()) 2 else 0
             val headerCellCount = HomeGrid.HEADER_CELLS
-            val pageAppCellCount = (if (homePackages.isEmpty() && currentPage == 0) defaultHomeApps.size else homePackages.count { it != "-" }) + headerCellCount + quoteRows * 4
+            val pageAppCellCount = (if (homePages.getOrNull(page).orEmpty().isEmpty() && page == 0) defaultHomeApps.size else homePages.getOrNull(page).orEmpty().count { it != "-" }) + headerCellCount + quoteRows * 4
             val widgetLayoutKey = launcherActivity?.hostedWidgetIds?.take(128)?.joinToString(",") { id ->
                 "$id:${launcherActivity.hostedWidgetPages[id]?.coerceIn(0, 256) ?: 0}:${launcherActivity.widgetHeightDp(id).coerceIn(1, 100_000)}:${launcherActivity.widgetColumnSpan(id).coerceIn(1, 4)}:${launcherActivity.hostedWidgetCells[id]?.coerceIn(0, HomeGrid.CELL_COUNT - 1) ?: -1}"
             }.orEmpty()
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
                 val gridGap = homeGridGapDp.dp
                 val cellWidth = ((maxWidth - gridGap * 3) / 4).coerceAtLeast(1.dp)
                 val cellHeight = homeGridCellHeightDp(maxHeight.value, quoteRows > 0, gridGap.value).dp
@@ -861,14 +869,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     (launcherActivity?.widgetColumnSpan(id) ?: 4).coerceIn(1, 4),
                     widgetRowsForHeight(launcherActivity?.widgetHeightDp(id) ?: 132, cellHeight.value),
                     launcherActivity?.hostedWidgetCells?.get(id)?.takeIf { it in 0 until HomeGrid.CELL_COUNT }) }
-                val widgetPlacements = remember(pageSpecs, quoteRows, homePages, currentPage) {
-                    HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0, reservedCells = appCellsForPage(currentPage))
+                val widgetPlacements = remember(pageSpecs, quoteRows, homePages, page) {
+                    HomeGrid.placeWidgets(pageSpecs, quoteVisible = quoteRows > 0, reservedCells = appCellsForPage(page))
                 }
                 val occupiedWidgetCells = remember(widgetPlacements) { widgetPlacements.flatMapTo(mutableSetOf()) { it.occupiedCells } }
                 val appCellIndices = remember(occupiedWidgetCells, quoteRows) { HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quoteRows > 0) }
-                val pageSlots = remember(homePages, currentPage, defaultHomeApps) {
-                    val saved = homePages.getOrNull(currentPage).orEmpty()
-                    if (saved.isEmpty() && currentPage == 0) List(8) { "-" } + defaultHomeApps.map { it.pkg } + List((HomeGrid.CELL_COUNT - 8 - defaultHomeApps.size).coerceAtLeast(0)) { "-" }
+                val pageSlots = remember(homePages, page, defaultHomeApps) {
+                    val saved = homePages.getOrNull(page).orEmpty()
+                    if (saved.isEmpty() && page == 0) List(8) { "-" } + defaultHomeApps.map { it.pkg } + List((HomeGrid.CELL_COUNT - 8 - defaultHomeApps.size).coerceAtLeast(0)) { "-" }
                     else List(HomeGrid.CELL_COUNT) { index -> saved.getOrNull(index)?.takeIf(String::isNotBlank) ?: "-" }
                 }
                 SideEffect {
@@ -880,7 +888,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val quoteHeight = cellHeight * quoteRows
                 val headerHeight = cellHeight * 2
                 val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
-                Box(Modifier.fillMaxSize().onGloballyPositioned { gridCoordinates.value = it }.testTag("home-cell-grid")) {
+                Box(Modifier.fillMaxSize().onGloballyPositioned { if (page == currentPage) gridCoordinates.value = it }.testTag("home-cell-grid")) {
                     HomeHeader(
                         now = now, date = date, weather = w, city = city,
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
@@ -988,7 +996,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
                             onTrashDrop = { payload -> removeHomeItem(payload.removePrefix("home:").removePrefix("dock:")) },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
-                            onCellBoundsChanged = { cellIndex, bounds -> homeCellBounds[cellIndex] = bounds },
+                            onCellBoundsChanged = { cellIndex, bounds -> if (page == currentPage) homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
                             onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
                             onDragPreview = { item, position ->
@@ -1019,8 +1027,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 if (draggedAllowed && targetIndex in appCellIndices) {
                                     val pages = homePages.map { it.toMutableList() }.toMutableList()
                                     if (pages.isNotEmpty() && pages[0].isEmpty()) pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
-                                    while (pages.size <= currentPage) pages.add(mutableListOf())
-                                    val dest = pages[currentPage]
+                                    while (pages.size <= page) pages.add(mutableListOf())
+                                    val dest = pages[page]
                                     while (dest.size <= targetIndex) dest.add("-")
                                     val sourcePage = pages.indexOfFirst { it.contains(draggedPkg) }
                                     var updatedFolders = userFolders
@@ -1055,7 +1063,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             dest[targetIndex] = "folder:$folderName"
                                             if (sourcePage >= 0) pages[sourcePage][pages[sourcePage].indexOf(draggedPkg)] = "-"
                                         }
-                                    } else if (sourcePage == currentPage) {
+                                    } else if (sourcePage == page) {
                                         val sourceIndex = dest.indexOf(draggedPkg)
                                         if (sourceIndex >= 0) { val displaced = dest[targetIndex]; dest[targetIndex] = draggedPkg; dest[sourceIndex] = displaced ?: "-" }
                                     } else if (sourcePage >= 0) {
@@ -1066,7 +1074,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         val updatedPages: List<List<String>> = pages.map { it.toList() }
                                         val updatedDock = if (fromDock) dockPackages.map { if (it == draggedPkg) "-" else it } else null
                                         if (commitHomeStructure(ctx, updatedPages, updatedFolders, updatedDock)) {
-                                            userFolders = updatedFolders; homePages = updatedPages; homePackages = updatedPages.getOrNull(currentPage).orEmpty()
+                                            userFolders = updatedFolders; homePages = updatedPages; homePackages = updatedPages.getOrNull(page).orEmpty()
                                             if (updatedDock != null) { dockPackages = updatedDock; dock = updatedDock.mapNotNull { pkg -> apps.find { it.pkg == pkg } } }
                                             drawer = false
                                         } else Toast.makeText(ctx, localizedUiText("No se pudo guardar el movimiento", ctx), Toast.LENGTH_SHORT).show()
@@ -1083,6 +1091,27 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             if (editingHome) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
                                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(25.dp).testTag("remove-home-quote").clickable { saveQuote(ctx, ""); quote = "" }) {
                                 Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
+            // Solo la grilla se desliza. Dock, indicadores y Buscar quedan fijos.
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                // Página actual, sigue al dedo
+                Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
+                    PageGrid(currentPage)
+                }
+                // Página vecina, solo mientras arrastrás: entra desde el costado, nunca vacío
+                if (pageSwipeX != 0f) {
+                    val neighbor = if (pageSwipeX < 0f) currentPage + 1 else currentPage - 1
+                    if (neighbor in homePages.indices) {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val neighborX = pageSwipeX + (if (pageSwipeX < 0f) with(LocalDensity.current) { maxWidth.toPx() } else -with(LocalDensity.current) { maxWidth.toPx() })
+                            Box(Modifier.fillMaxSize().graphicsLayer { translationX = neighborX }) {
+                                PageGrid(neighbor)
                             }
                         }
                     }
@@ -1762,12 +1791,8 @@ private fun HomeHeader(
                 fontWeight = FontWeight.Light,
                 modifier = Modifier.weight(1f).testTag("home-clock").combinedClickable(onClick = {}, onLongClick = onLongPress)
             )
-            Box(
-                Modifier.padding(end = 2.dp).size(42.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.08f)).testTag("open-nexo-settings")
-                    .semantics { contentDescription = localizeUiText("Ajustes de NEXO", context) }
-                    .clickable(onClick = onSettings), contentAlignment = Alignment.Center
-            ) { Text(localizedUiText("⚙"), color = Color(0xFFD6AE70), fontSize = 20.sp) }
+            // Engranaje fuera del header: en uso normal no se muestra nada acá, queda limpio.
+            // El engranaje vive solo en la barrita de edición (poco-edit-toolbar, Ajustes).
         }
         Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
@@ -2084,6 +2109,7 @@ private fun HomeEditOverview(
                     EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
                     EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
                     EditToolbarAction("⚙", "Configurar", "edit-configure") { showConfigure = true }
+                    EditToolbarAction("⚙", "Ajustes", "open-nexo-settings", onSettings)
                 }
             }
         }
@@ -2186,7 +2212,7 @@ private fun ConfigureHomeActionButton(glyph: String, title: String, tag: String,
 
 @Composable
 private fun EditToolbarAction(glyph: String, title: String, tag: String, onClick: () -> Unit) {
-    Column(Modifier.width(76.dp).fillMaxHeight().testTag(tag).clickable(onClick = onClick),
+    Column(Modifier.width(64.dp).fillMaxHeight().testTag(tag).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(localizedUiText(glyph), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp)
         Spacer(Modifier.height(4.dp))
