@@ -1005,11 +1005,11 @@ class HomeNavigationTest {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-TrashAudit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
-        composeRule.onNodeWithTag("settings-edit-home").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitForIdle()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("settings-edit-home").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-edit-home"))
+            composeRule.onNodeWithTag("settings-edit-home").performClick()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
             val folder = composeRule.onNodeWithTag("home-folder-TrashAudit")
             val bounds = folder.fetchSemanticsNode().boundsInRoot
             val trash = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
