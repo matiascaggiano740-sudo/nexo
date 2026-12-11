@@ -907,7 +907,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     ) {
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
             .background(Color.Black.copy(alpha = if (editingHome) effectiveDim.coerceAtMost(0.12f) else effectiveDim)))
-        if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).clickable {
+        if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).zIndex(40f).clickable {
             oneHand = false
             ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", false).apply()
         }.testTag("one-hand-exit"))
@@ -2286,9 +2286,9 @@ private fun HomeEditOverview(
                     val resource = androidx.compose.ui.res.painterResource(resourceId)
                     Image(resource, contentDescription = "NEXO $index", Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(18.dp)).clickable {
                         runCatching {
-                            val bitmap = android.graphics.BitmapFactory.decodeResource(ctx.resources, when(index) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 })
+                            val bitmap = android.graphics.BitmapFactory.decodeResource(ctx.resources, resourceId)
                             android.app.WallpaperManager.getInstance(ctx).setBitmap(bitmap)
-                        }
+                        }.onFailure { Toast.makeText(ctx, localizedUiText("No se pudo aplicar el fondo", ctx), Toast.LENGTH_SHORT).show() }
                         showNexoWallpapers = false
                     })
                 }
@@ -3647,7 +3647,9 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                 },
                 customCategories = customCategories,
                 onCreateCategory = { name ->
-                    val updated = customCategories + name
+                    val clean = name.trim().take(32)
+                    val existing = customCategories.firstOrNull { it.equals(clean, ignoreCase = true) }
+                    val updated = if (existing == null) customCategories + clean else customCategories
                     ctx.getSharedPreferences("nexo_custom_categories", 0).edit().putStringSet("names", updated).apply()
                     customCategories = updated
                 },
