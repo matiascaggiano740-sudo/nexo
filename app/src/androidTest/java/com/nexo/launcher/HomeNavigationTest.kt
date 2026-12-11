@@ -1525,7 +1525,9 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         val appNode = composeRule.onNodeWithTag("home-page-app")
         val bounds = appNode.fetchSemanticsNode().boundsInRoot
-        appNode.performTouchInput { longClick() }
+        appNode.performTouchInput { longClick(1_100L) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("app-context-menu-select").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
         val target = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
         appNode.performTouchInput {
@@ -1547,7 +1549,7 @@ class HomeNavigationTest {
 
 
     @Test
-    fun longPressingHomeAppEntersPocoEditModeWithoutLaunchingIt() {
+    fun longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val appPackage = composeRule.activity.packageManager
             .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -1566,11 +1568,14 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick() }
+        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(1_100L) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("finish-home-edit").assertDoesNotExist()
+        assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("app-context-menu-select").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("finish-home-edit").assertExists()
         composeRule.onNodeWithTag("home-trash-target").assertExists()
-        assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithTag("finish-home-edit").performClick()
     }
 
