@@ -979,15 +979,19 @@ editingHome=$editingHome""")
                 }
             }
     ) {
+        android.util.Log.i("NEXO_TRACE", "01_ROOT_BOX_CONTENT_ENTER")
         CompositionLocalProvider(LocalNexoAccent provides personalization.accent.color) {
+        android.util.Log.i("NEXO_TRACE", "02_PROVIDER_CONTENT_ENTER")
         val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
             .background(Color.Black.copy(alpha = if (editingHome) minOf(baseDim, 0.12f) else baseDim)))
         Box(Modifier.fillMaxSize().background(Color(0xFFD6AE70).copy(alpha = personalization.wallpaperWarmTint)))
+        android.util.Log.i("NEXO_TRACE", "03_BACKGROUND_LAYERS_CREATED")
         if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).zIndex(40f).clickable {
             oneHand = false
             ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", false).apply()
         }.testTag("one-hand-exit"))
+        android.util.Log.i("NEXO_TRACE", "04_BEFORE_PAGEGRID_DECLARATION")
         @Composable
         fun PageGrid(page: Int) {
             android.util.Log.i("NEXO_PAGE", """PAGE_GRID_ENTERED:
@@ -996,6 +1000,9 @@ pageCount=${homePages.size}
 currentPage=$currentPage
 apps=${apps.size}
 validPage=${page in homePages.indices}""")
+            SideEffect {
+                android.util.Log.i("NEXO_PAGE", "PAGE_GRID_COMMITTED page=$page")
+            }
             val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == page }.orEmpty()
             val quoteRows = if (page == 0 && quote.isNotBlank()) 2 else 0
             val headerCellCount = HomeGrid.HEADER_CELLS
@@ -1315,11 +1322,24 @@ headerMode=${personalization.headerMode}""")
                 }
             }
         }
+        android.util.Log.i("NEXO_TRACE", "05_AFTER_PAGEGRID_DECLARATION")
+        android.util.Log.i("NEXO_TRACE", "06_BEFORE_COLUMN_CALL")
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
-            .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
+            .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }
+            .onGloballyPositioned { coordinates ->
+                android.util.Log.i("NEXO_TRACE", """COLUMN_MEASURED:
+width=${coordinates.size.width}
+height=${coordinates.size.height}
+attached=${coordinates.isAttached}""")
+            }) {
+            android.util.Log.i("NEXO_TRACE", "07_COLUMN_CONTENT_ENTER")
+            SideEffect {
+                android.util.Log.i("NEXO_TRACE", "08_COLUMN_CONTENT_COMMITTED")
+            }
             // Solo la grilla se desliza. Dock, indicadores y Buscar quedan fijos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onGloballyPositioned { coordinates ->
+                android.util.Log.i("NEXO_TRACE", "09_VIEWPORT_BOX_CONTENT_ENTER")
                 android.util.Log.i("NEXO_VIEWPORT", """width=${coordinates.size.width}
 height=${coordinates.size.height}
 attached=${coordinates.isAttached}
@@ -1328,7 +1348,13 @@ currentPage=$currentPage""")
             }) {
                 // Página actual, sigue al dedo
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
+                    android.util.Log.i("NEXO_TRACE", "10_PAGE_HOST_CONTENT_ENTER")
+                    android.util.Log.i("NEXO_TRACE", """11_PAGE_GRID_CALL_BEFORE:
+currentPage=$currentPage
+pageCount=${homePages.size}
+apps=${apps.size}""")
                     PageGrid(currentPage)
+                    android.util.Log.i("NEXO_TRACE", "12_PAGE_GRID_CALL_AFTER")
                 }
                 // Página vecina, solo mientras arrastrás: entra desde el costado, nunca vacío
                 if (pageSwipeX != 0f) {
