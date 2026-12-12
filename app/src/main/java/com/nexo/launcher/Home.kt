@@ -2915,6 +2915,7 @@ private fun HomeAppCell(
     val dragPayload = app?.let { "home:${it.pkg}" } ?: folderName?.let { "folder:$it" }
     val latestTrashBounds by rememberUpdatedState(trashBounds)
     val latestOnTrashDrop by rememberUpdatedState(onTrashDrop)
+    val latestEditingHome by rememberUpdatedState(editingHome)
     var layoutCoordinates by remember(index) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier.then(Modifier
@@ -2924,10 +2925,10 @@ private fun HomeAppCell(
                 layoutCoordinates = coordinates
                 onCellBoundsChanged(index, coordinates.boundsInRoot())
             }
-            .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload, editingHome) {
+            .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (!editingHome && app != null) {
+                    if (!latestEditingHome && app != null) {
                         // Fuera de edición, mantener quieto 1 s abre el menú; no arranca un drag.
                         var moved = false
                         val timedOut = withTimeoutOrNull(1000L) {

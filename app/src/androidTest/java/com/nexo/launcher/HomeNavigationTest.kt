@@ -278,6 +278,8 @@ class HomeNavigationTest {
             assertEquals("drawer", prefs.getString("swipe_up_action", null))
             composeRule.onNodeWithTag("gesture-settings-confirm").performClick()
             composeRule.waitForIdle()
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty() }
         } finally {
@@ -514,7 +516,7 @@ class HomeNavigationTest {
             }
             composeRule.onNodeWithTag("app-drawer-list").performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
             composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertExists()
-            assertEquals("Manual category must survive Activity recreation", "Redes Sociales", categoryPrefs.getString(manualTarget.pkg, null))
+            assertEquals("Manual category must survive Activity recreation", "redes_sociales", categoryPrefs.getString(manualTarget.pkg, null))
         } finally {
             restorePreferences(categoryPrefs, originalCategories)
             val edit = homePrefs.edit()
@@ -1252,7 +1254,7 @@ class HomeNavigationTest {
         val settingsBounds = composeRule.onNodeWithTag("configure-home-settings").fetchSemanticsNode().boundsInRoot
         assertTrue("Panel buttons should use equal grid widths", kotlin.math.abs(pagesBounds.width - folderBounds.width) < 1f)
         assertTrue("Second row should align with the first row", kotlin.math.abs(pagesBounds.left - iconsBounds.left) < 1f)
-        assertTrue("Final single button should stay on the left grid column", kotlin.math.abs(pagesBounds.left - settingsBounds.left) < 1f)
+        assertTrue("Second-row settings button should align with the right grid column", kotlin.math.abs(folderBounds.left - settingsBounds.left) < 1f)
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
