@@ -1117,6 +1117,8 @@ class HomeNavigationTest {
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().size >= 2 }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitForIdle()
             val sourceNode = composeRule.onAllNodesWithTag("home-page-app").get(0)
             val source = sourceNode.fetchSemanticsNode().boundsInRoot
             val targetNode = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true)
@@ -1637,6 +1639,8 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
         val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
         val targetNode = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true)
         val target = targetNode.fetchSemanticsNode().boundsInRoot.center
@@ -1680,6 +1684,8 @@ class HomeNavigationTest {
             .apply()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
         val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
         val targetNode = composeRule.onNodeWithTag("home-page-indicator-1", useUnmergedTree = true)
         val target = targetNode.fetchSemanticsNode().boundsInRoot.center
@@ -1742,6 +1748,8 @@ class HomeNavigationTest {
             .apply()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
         val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
         val targetNode = composeRule.onNodeWithTag("dock-cell-0", useUnmergedTree = true)
         val target = targetNode.fetchSemanticsNode().boundsInRoot.center
