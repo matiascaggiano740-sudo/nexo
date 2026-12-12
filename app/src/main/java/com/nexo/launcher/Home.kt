@@ -1535,7 +1535,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     val bitmap = res?.let { decodeThemeIcon(ctx, it) }
                         ?: apps.firstOrNull { it.pkg == pkg }?.let { app ->
                             val original = runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull()
-                            original?.let { fallbackThemedIcon(it, previewTheme, pkg.hashCode().toLong()) }
+                            original?.let { if (previewTheme == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, previewTheme, pkg.hashCode().toLong()) ?: glassFallbackEmergency(previewTheme) }
                         }
                     if (bitmap != null) Image(bitmap, null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
                 }
@@ -1544,8 +1544,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             IconTheme.entries.forEach { option ->
                 val previewPackage = when (option) {
                     IconTheme.ORIGINAL -> "com.android.settings"
-                    IconTheme.CRAYON -> "com.android.camera2"
-                    IconTheme.LIQUID_GLASS -> "com.android.chrome"
                     IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
                     IconTheme.GLASS_DARK -> "com.google.android.dialer"
                 }
@@ -1553,7 +1551,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val previewBitmap = previewResource?.let { decodeThemeIcon(ctx, it) }
                     ?: apps.firstOrNull { it.pkg == previewPackage }?.let { app ->
                         val original = runCatching { ctx.packageManager.getApplicationIcon(previewPackage).toBitmap(128, 128) }.getOrNull()
-                        original?.let { if (option == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, option, previewPackage.hashCode().toLong()) }
+                        original?.let { if (option == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, option, previewPackage.hashCode().toLong()) ?: glassFallbackEmergency(option) }
                     }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)

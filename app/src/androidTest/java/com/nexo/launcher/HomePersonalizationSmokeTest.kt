@@ -5,6 +5,7 @@ import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -41,9 +42,28 @@ class HomePersonalizationSmokeTest {
         }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
     }
 
-    @Test fun selectedLiquidGlassThemeScreenshot() = captureSelectedThemeScreenshot(IconTheme.LIQUID_GLASS, "LIQUID_GLASS_HOME")
+    @Test fun selectorShowsOnlySystemWhiteAndDarkThemes() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.onNodeWithTag("configure-home-icons").performClick()
+        composeRule.waitForIdle()
+        listOf("original", "glass_white", "glass_dark").forEach { key -> composeRule.onNodeWithTag("icon-theme-option-$key").assertExists() }
+        composeRule.onNodeWithText("Sistema").assertExists()
+        composeRule.onNodeWithText("Vidrio Blanco").assertExists()
+        composeRule.onNodeWithText("Vidrio Negro").assertExists()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try {
+            val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
+            Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part -> Log.i("NexoIconSelectorCapture", "SELECTOR_$index:$part") }
+        } finally { bitmap.recycle() }
+        composeRule.onNodeWithText("Aplicar").performClick()
+    }
 
-    @Test fun selectedCrayonThemeScreenshot() = captureSelectedThemeScreenshot(IconTheme.CRAYON, "CRAYON_HOME")
+    @Test fun selectedWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {
+        captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
+        captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
+        captureSelectedThemeScreenshot(IconTheme.ORIGINAL, "SYSTEM")
+    }
 
     private fun captureSelectedThemeScreenshot(theme: IconTheme, tag: String) {
         val prefs = composeRule.activity.getSharedPreferences("nexo_icon_settings", android.content.Context.MODE_PRIVATE)
@@ -53,8 +73,8 @@ class HomePersonalizationSmokeTest {
         composeRule.waitForIdle()
         val activity = composeRule.activity
         val themedApps = loadApps(activity, theme)
-        check(themedApps.all { it.usesThemeAsset }) { "${theme.title}: at least one app kept its original icon" }
-        check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset }) { "${theme.title}: a dock icon kept its original icon" }
+        check(themedApps.all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: at least one app kept its original icon" }
+        check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: a dock icon kept its original icon" }
         fun logCapture(suffix: String) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             try {
@@ -74,6 +94,8 @@ class HomePersonalizationSmokeTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         logCapture("DRAWER")
+        check(loadApps(activity, theme).all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: an app retained original artwork" }
+        check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: a dock item retained original artwork" }
         prefs.edit().putString("theme", previousTheme).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()

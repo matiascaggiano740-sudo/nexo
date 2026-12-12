@@ -25,9 +25,9 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
             val originalBitmap = ri.loadIcon(pm).toBitmap(128, 128)
             val themeResource = themedIconResource(theme, pkg)
             val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
-            val fallbackIcon = if (themedIcon == null && theme != IconTheme.ORIGINAL) fallbackThemedIcon(originalBitmap, theme, seed = pkg.hashCode().toLong()) else null
-            val icon = themedIcon ?: fallbackIcon ?: originalBitmap.asImageBitmap()
-            AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, themedIcon != null || fallbackIcon != null)
+            val icon = if (theme == IconTheme.ORIGINAL) themedIcon ?: originalBitmap.asImageBitmap()
+                else themedIcon ?: fallbackThemedIcon(originalBitmap, theme, seed = pkg.hashCode().toLong()) ?: glassFallbackEmergency(theme)
+            AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, theme != IconTheme.ORIGINAL)
         }.getOrNull() }
         .sortedBy { it.label.lowercase() }
         .toList()
@@ -48,8 +48,8 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<A
         val originalBitmap = info.loadIcon(pm).toBitmap(128, 128)
         val themeResource = themedIconResource(theme, info.packageName)
         val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
-        val fallbackIcon = if (themedIcon == null && theme != IconTheme.ORIGINAL) fallbackThemedIcon(originalBitmap, theme, seed = info.packageName.hashCode().toLong()) else null
-        val icon = themedIcon ?: fallbackIcon ?: originalBitmap.asImageBitmap()
-        AppItem(info.loadLabel(pm).toString(), info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = themedIcon != null || fallbackIcon != null)
+        val icon = if (theme == IconTheme.ORIGINAL) themedIcon ?: originalBitmap.asImageBitmap()
+            else themedIcon ?: fallbackThemedIcon(originalBitmap, theme, seed = info.packageName.hashCode().toLong()) ?: glassFallbackEmergency(theme)
+        AppItem(info.loadLabel(pm).toString(), info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = theme != IconTheme.ORIGINAL)
     }.getOrNull() }
 }
