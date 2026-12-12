@@ -48,6 +48,51 @@ incidentExists=${incidentFile.exists()}
 incidentBytes=${incidentFile.length()}
 incidentReadable=${CrashRecovery.readIncident(context) != null}""")
 
+        instrumentation.runOnMainSync {
+            val activity = composeRule.activity
+            val decor = activity.window.decorView
+            Log.i(
+                "NEXO_VIEW_TREE",
+                """DECOR:
+class=${decor.javaClass.name}
+attached=${decor.isAttachedToWindow}
+shown=${decor.isShown}
+visibility=${decor.visibility}
+alpha=${decor.alpha}
+width=${decor.width}
+height=${decor.height}
+children=${(decor as? android.view.ViewGroup)?.childCount}"""
+            )
+
+            fun dumpView(view: android.view.View, depth: Int) {
+                Log.i(
+                    "NEXO_VIEW_TREE",
+                    "${" ".repeat(depth)}${view.javaClass.name} " +
+                        "attached=${view.isAttachedToWindow} " +
+                        "shown=${view.isShown} " +
+                        "visibility=${view.visibility} " +
+                        "alpha=${view.alpha} " +
+                        "size=${view.width}x${view.height} " +
+                        "measured=${view.measuredWidth}x${view.measuredHeight}"
+                )
+                if (view is android.view.ViewGroup) {
+                    for (i in 0 until view.childCount) {
+                        dumpView(view.getChildAt(i), depth + 1)
+                    }
+                }
+            }
+            dumpView(decor, 0)
+        }
+
+        instrumentation.uiAutomation.windows?.forEachIndexed { index, window ->
+            Log.i(
+                "NEXO_DIAG_WINDOW",
+                "WINDOW[$index] type=${window.type} title=${window.title} " +
+                    "bounds=${window.bounds} active=${window.isActive} " +
+                    "focused=${window.isFocused}"
+            )
+        }
+
         val activeWindow = instrumentation.uiAutomation.rootInActiveWindow
         Log.i("NEXO_DIAG_WINDOW", "package=${activeWindow?.packageName}, class=${activeWindow?.className}, text=${activeWindow?.text}")
         val descriptor = instrumentation.uiAutomation.executeShellCommand("dumpsys activity activities")
