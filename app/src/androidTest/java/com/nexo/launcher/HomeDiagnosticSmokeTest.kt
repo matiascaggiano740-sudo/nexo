@@ -2,6 +2,8 @@ package com.nexo.launcher
 
 import android.util.Base64
 import android.util.Log
+import android.content.Context
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
@@ -14,24 +16,43 @@ import org.junit.Test
 class HomeDiagnosticSmokeTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private fun countTag(tag: String, unmerged: Boolean): Int =
+        composeRule.onAllNodesWithTag(tag, useUnmergedTree = unmerged).fetchSemanticsNodes().size
+
     @Test fun diagnosticDumpsUnmergedTreeAndState() {
         composeRule.waitForIdle()
         composeRule.onRoot(useUnmergedTree = true).printToLog("NEXO_DIAG_UNMERGED")
         composeRule.onRoot(useUnmergedTree = false).printToLog("NEXO_DIAG_MERGED")
-        val unmerged = composeRule.onAllNodesWithTag("home-clock", useUnmergedTree = true).fetchSemanticsNodes().size
-        val merged = composeRule.onAllNodesWithTag("home-clock", useUnmergedTree = false).fetchSemanticsNodes().size
-        val home = composeRule.onAllNodesWithTag("home-surface", useUnmergedTree = true).fetchSemanticsNodes().size
-        val loading = composeRule.onAllNodesWithTag("home-loading", useUnmergedTree = true).fetchSemanticsNodes().size
-        val placeholder = composeRule.onAllNodesWithTag("home-placeholder", useUnmergedTree = true).fetchSemanticsNodes().size
-        val recovery = composeRule.onAllNodesWithTag("crash-recovery-screen", useUnmergedTree = true).fetchSemanticsNodes().size
-        val drawer = composeRule.onAllNodesWithTag("open-app-drawer", useUnmergedTree = true).fetchSemanticsNodes().size
-        Log.d("NEXO_DIAG", "home-clock unmerged=$unmerged merged=$merged")
-        Log.d("NEXO_DIAG", "home-surface unmerged=$home")
-        Log.d("NEXO_DIAG", "open-app-drawer unmerged=$drawer")
-        Log.d("NEXO_DIAG", "home-loading=$loading home-placeholder=$placeholder recovery=$recovery")
-        val prefs = InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("nexo_recovery", 0)
-        Log.d("NEXO_DIAG", "startupFailures=${prefs.getInt("startup_failures", -1)} startupInProgress=${prefs.getBoolean("startup_in_progress", false)} incident=${CrashRecovery.readIncident(InstrumentationRegistry.getInstrumentation().targetContext) != null}")
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+
+        val tags = listOf("home-surface", "home-cell-grid", "home-clock", "open-app-drawer", "crash-recovery-screen")
+        tags.forEach { tag ->
+            val merged = countTag(tag, false)
+            val unmerged = countTag(tag, true)
+            Log.i("NEXO_DIAG", "tag=$tag merged=$merged unmerged=$unmerged")
+        }
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val recoveryPrefs = context.getSharedPreferences("nexo_recovery", 0)
+        val incidentFile = java.io.File(context.filesDir, "nexo_last_crash.json")
+        Log.i("NEXO_DIAG", """RECOVERY:
+startupFailures=${recoveryPrefs.getInt("startup_failures", -1)}
+startupInProgress=${recoveryPrefs.getBoolean("startup_in_progress", false)}
+processActive=${recoveryPrefs.getBoolean("process_active", false)}
+incidentExists=${incidentFile.exists()}
+incidentBytes=${incidentFile.length()}
+incidentReadable=${CrashRecovery.readIncident(context) != null}""")
+
+        val activeWindow = instrumentation.uiAutomation.rootInActiveWindow
+        Log.i("NEXO_DIAG_WINDOW", "package=${activeWindow?.packageName}, class=${activeWindow?.className}, text=${activeWindow?.text}")
+        val descriptor = instrumentation.uiAutomation.executeShellCommand("dumpsys activity activities")
+        val activityDump = ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+        val resumedLines = activityDump.lineSequence()
+            .filter { it.contains("mResumedActivity") || it.contains("topResumedActivity") }
+            .take(5).joinToString("\n")
+        Log.i("NEXO_DIAG_WINDOW", "RESUMED_ACTIVITY=$resumedLines")
+
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
         try {
             val bytes = java.io.ByteArrayOutputStream().use { output ->
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 55, output)
