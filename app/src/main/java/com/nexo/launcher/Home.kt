@@ -1341,11 +1341,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
             Surface(
-                color = Glass,
-                shape = RoundedCornerShape(32.dp),
-                modifier = Modifier.fillMaxWidth().height(76.dp)
+                color = Color(0xB83A342C),
+                shape = RoundedCornerShape(28.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.26f)),
+                modifier = Modifier.fillMaxWidth().height(70.dp)
             ) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly,
+                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically) {
                     repeat(personalization.dockCount) { dockIndex ->
                         val dockApp = dockPackages.getOrNull(dockIndex)?.let { pkg -> apps.find { it.pkg == pkg } }
@@ -1527,12 +1528,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (showIconThemeDialog) AlertDialog(
         onDismissRequest = { showIconThemeDialog = false },
         title = { Text(localizedUiText("Estilo de iconos")) },
-        text = { Column {
-            Row {
-                IconTheme.entries.forEach { theme ->
-                    TextButton(onClick = { previewTheme = theme }) { Text(localizedUiText(theme.title)) }
-                }
-            }
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
             Row {
                 listOf("com.whatsapp", "com.instagram.android", "com.android.chrome", "com.google.android.gm", "com.spotify.music", "com.google.android.apps.photos").forEach { pkg ->
                     val res = themedIconResource(previewTheme, pkg)
@@ -1545,13 +1541,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
             Text(localizedUiText("Tus imágenes de Drive tienen prioridad. Las apps sin imagen propia se generan en el mismo estilo desde su icono original, para que ninguna quede con el original del POCO."), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
             IconTheme.entries.forEach { option ->
                 Row(Modifier.fillMaxWidth().testTag("icon-theme-option-${option.key}").clickable {
                     previewTheme = option
                 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = previewTheme == option, onClick = { previewTheme = option })
-                    Text(localizedUiText(option.title), modifier = Modifier.padding(start = 8.dp))
+                    Text(localizedUiText(option.title), modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
         } },
@@ -2760,7 +2755,8 @@ private fun DockCell(
         shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
             ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = target
     ), contentAlignment = Alignment.Center) {
-        if (app != null) AppIcon(app, iconSize, Color.White, showLabel = showLabel,
+        if (app != null) AppIcon(app, iconSize, Cream, showLabel = showLabel,
+            labelFontSize = 10.sp, labelTopGap = 3.dp, expandLabelToConstraints = true,
             dragPayload = "dock:${app.pkg}", testTag = "dock-app-${app.pkg}")
         if (editing && app != null) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
             modifier = Modifier.align(Alignment.TopEnd).size(20.dp).clickable { onRemove() }) {
