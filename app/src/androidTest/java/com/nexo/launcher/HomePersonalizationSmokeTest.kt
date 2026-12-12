@@ -101,9 +101,9 @@ class HomePersonalizationSmokeTest {
             } finally { bitmap.recycle() }
         }
         composeRule.onNodeWithTag("home-surface").assertExists()
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-cell-grid").assertExists()
         logCapture("HOME_DOCK")
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         logCapture("DRAWER")
@@ -149,7 +149,7 @@ class HomePersonalizationSmokeTest {
         } finally { bitmap.recycle() }
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-clock").assertExists()
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-cell-grid").assertExists()
     }
     private fun logPagerCapture(tag: String) {
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
