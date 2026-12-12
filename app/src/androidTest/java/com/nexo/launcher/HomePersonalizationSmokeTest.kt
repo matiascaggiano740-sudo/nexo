@@ -6,8 +6,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -227,12 +230,12 @@ class HomePersonalizationSmokeTest {
                 .putString("packages", pages.first().joinToString("|")).putInt("current_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onAllNodesWithText("Buscar").assertDoesNotExist()
+            composeRule.onAllNodesWithText("Buscar").assertCountEquals(0)
             captureHomePage(1)
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft(durationMillis = 250) }
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.waitForIdle()
-            composeRule.onAllNodesWithText("Buscar").assertDoesNotExist()
+            composeRule.onAllNodesWithText("Buscar").assertCountEquals(0)
             captureHomePage(2)
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty() }
