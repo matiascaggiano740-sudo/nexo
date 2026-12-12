@@ -2,7 +2,6 @@ package com.nexo.launcher
 
 import android.util.Base64
 import android.util.Log
-import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,6 +19,12 @@ class HomeDiagnosticSmokeTest {
         composeRule.onAllNodesWithTag(tag, useUnmergedTree = unmerged).fetchSemanticsNodes().size
 
     @Test fun diagnosticDumpsUnmergedTreeAndState() {
+        composeRule.waitForIdle()
+        runCatching {
+            composeRule.waitUntil(5_000) {
+                countTag("home-cell-grid", true) > 0 || countTag("crash-recovery-screen", true) > 0
+            }
+        }.onFailure { Log.i("NEXO_DIAG", "bounded wait ended: ${it.javaClass.simpleName}") }
         composeRule.waitForIdle()
         composeRule.onRoot(useUnmergedTree = true).printToLog("NEXO_DIAG_UNMERGED")
         composeRule.onRoot(useUnmergedTree = false).printToLog("NEXO_DIAG_MERGED")
