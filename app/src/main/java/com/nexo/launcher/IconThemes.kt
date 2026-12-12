@@ -34,7 +34,7 @@ internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
         R.drawable.icon_crayon_camera,
         R.drawable.icon_crayon_contacts,
         R.drawable.icon_crayon_facebook,
-        R.drawable.icon_crayon_gallery,
+        R.drawable.icon_liquid_photos,
         R.drawable.icon_crayon_gmail,
         R.drawable.icon_crayon_google,
         R.drawable.icon_crayon_keep,
@@ -68,7 +68,7 @@ internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
         R.drawable.icon_liquid_maps,
         R.drawable.icon_liquid_netflix,
         R.drawable.icon_liquid_phone,
-        R.drawable.icon_liquid_photos,
+        R.drawable.icon_crayon_gallery,
         R.drawable.icon_liquid_pinterest,
         R.drawable.icon_liquid_pinwheel,
         R.drawable.icon_liquid_play_store,
@@ -143,6 +143,69 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L): Ima
     if (theme == IconTheme.ORIGINAL) return null
     return runCatching {
         val size = 128
+        if (theme == IconTheme.LIQUID_GLASS) {
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val full = RectF(0f, 0f, size.toFloat(), size.toFloat())
+            val radius = size * 0.27f
+            val clip = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
+            canvas.save(); canvas.clipPath(clip)
+            val frost = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(),
+                    Color.rgb(255, 255, 255), Color.rgb(222, 235, 244), Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(full, frost)
+            val random = Random(seed xor 0x4C49515549444CL)
+            repeat(150) {
+                val x = random.nextFloat() * size
+                val y = random.nextFloat() * size
+                val alpha = 8 + random.nextInt(18)
+                val speck = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(alpha, 255, 255, 255) }
+                canvas.drawCircle(x, y, 0.5f + random.nextFloat() * 1.8f, speck)
+            }
+            canvas.restore()
+            canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 2.0f; color = Color.argb(190, 255, 255, 255)
+            })
+            val inset = size * 0.19f
+            val icon = Bitmap.createScaledBitmap(original, (size - inset * 2).toInt(), (size - inset * 2).toInt(), true)
+            val dst = RectF(inset, inset, size - inset, size - inset)
+            val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { setShadowLayer(3.2f, 0f, 1.5f, Color.argb(50, 28, 47, 66)) }
+            canvas.drawBitmap(icon, null, dst, shadow)
+            canvas.drawBitmap(icon, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            icon.recycle()
+            return@runCatching out.asImageBitmap()
+        }
+        if (theme == IconTheme.CRAYON) {
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val full = RectF(0f, 0f, size.toFloat(), size.toFloat())
+            val radius = size * 0.26f
+            val clip = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
+            canvas.save(); canvas.clipPath(clip); canvas.drawColor(Color.rgb(255, 248, 232))
+            val inset = size * 0.13f
+            val icon = Bitmap.createScaledBitmap(original, (size - inset * 2).toInt(), (size - inset * 2).toInt(), true)
+            val dst = RectF(inset, inset, size - inset, size - inset)
+            canvas.drawBitmap(icon, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 235 })
+            val random = Random(seed xor 0x435241594F4EL)
+            val colors = intArrayOf(Color.rgb(228, 89, 72), Color.rgb(244, 177, 63), Color.rgb(83, 163, 117), Color.rgb(76, 139, 205), Color.rgb(178, 103, 176))
+            repeat(95) {
+                val x = inset + random.nextFloat() * (size - 2 * inset)
+                val y = inset + random.nextFloat() * (size - 2 * inset)
+                val length = 3f + random.nextFloat() * 8f
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = colors[random.nextInt(colors.size)]; alpha = 28 + random.nextInt(48)
+                    strokeWidth = 1.0f + random.nextFloat() * 1.4f; strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawLine(x, y, x + length, y + random.nextFloat() * 3f - 1.5f, paint)
+            }
+            canvas.restore(); icon.recycle()
+            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.4f; color = Color.argb(210, 74, 58, 45) }
+            canvas.drawRoundRect(RectF(1f, 1f, size - 1f, size - 1f), radius, radius, border)
+            val rough = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f; color = Color.argb(110, 173, 113, 73) }
+            canvas.drawRoundRect(RectF(3f, 2f, size - 3f, size - 2f), radius * 0.96f, radius * 0.96f, rough)
+            return@runCatching out.asImageBitmap()
+        }
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
             val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
@@ -226,6 +289,7 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L): Ima
 fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (theme) {
     IconTheme.ORIGINAL -> null
     IconTheme.CRAYON -> when (packageName) {
+        "com.google.android.apps.photos", "com.miui.gallery" -> R.drawable.icon_liquid_photos
         "com.android.settings", "com.miui.securitycenter" -> R.drawable.icon_crayon_settings
         "com.google.android.keep" -> R.drawable.icon_crayon_keep
         "com.miui.weather2", "com.google.android.apps.weather" -> R.drawable.icon_crayon_weather
@@ -241,7 +305,6 @@ fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (them
         "com.android.camera", "com.miui.camera", "com.android.camera2" -> R.drawable.icon_crayon_camera
         "com.facebook.orca" -> R.drawable.icon_crayon_messenger
         "com.google.android.apps.tachyon" -> R.drawable.icon_crayon_meet
-        "com.miui.gallery" -> R.drawable.icon_crayon_gallery
         "com.google.android.gm" -> R.drawable.icon_crayon_gmail
         "com.instagram.barcelona" -> R.drawable.icon_crayon_threads
         else -> null
@@ -253,7 +316,7 @@ fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (them
         "com.netflix.mediaclient" -> R.drawable.icon_liquid_netflix
         "com.android.settings" -> R.drawable.icon_liquid_settings
         "com.instagram.barcelona" -> R.drawable.icon_liquid_threads
-        "com.google.android.apps.photos" -> R.drawable.icon_liquid_photos
+        "com.google.android.apps.photos", "com.miui.gallery" -> R.drawable.icon_crayon_gallery
         "com.google.android.apps.docs" -> R.drawable.icon_liquid_docs
         "com.instagram.android" -> R.drawable.icon_liquid_instagram
         "com.pinterest" -> R.drawable.icon_liquid_pinterest
