@@ -230,7 +230,6 @@ private fun saveDrawerCategories(ctx: android.content.Context, categories: Set<S
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun Home() {
-    android.util.Log.i("NEXO_COMPOSITION", "HOME_ENTERED")
     val ctx = LocalContext.current
     val uiLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val launcherActivity = ctx as? MainActivity
@@ -710,31 +709,23 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     }
     LaunchedEffect(iconTheme) {
         val requestedTheme = iconTheme
-        android.util.Log.i("NEXO_LOAD", "START theme=$requestedTheme")
-        val loaded = try {
-            withContext(Dispatchers.IO) {
-                val list = loadApps(ctx, requestedTheme)
-                val sys = loadSystemDock(ctx, requestedTheme)
-                val msgs = list.firstOrNull { it.pkg in MESSAGES } ?: sys.getOrNull(1)
-                val chrome = list.find { it.pkg == "com.android.chrome" }
-                val defaultDock = listOfNotNull(sys.getOrNull(0), msgs, chrome, sys.getOrNull(2)).map { it.pkg }
-                val savedDock = ctx.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
-                    ?.takeIf { it.isNotBlank() }?.split("|")
-                val selectedDock = (savedDock ?: defaultDock).take(6).toMutableList()
-                while (selectedDock.size < 6) selectedDock.add("-")
-                list to selectedDock
-            }
-        } catch (error: Throwable) {
-            android.util.Log.e("NEXO_LOAD", "FAILED theme=$requestedTheme type=${error.javaClass.name}", error)
-            throw error
+        val loaded = withContext(Dispatchers.IO) {
+            val list = loadApps(ctx, requestedTheme)
+            val sys = loadSystemDock(ctx, requestedTheme)
+            val msgs = list.firstOrNull { it.pkg in MESSAGES } ?: sys.getOrNull(1)
+            val chrome = list.find { it.pkg == "com.android.chrome" }
+            val defaultDock = listOfNotNull(sys.getOrNull(0), msgs, chrome, sys.getOrNull(2)).map { it.pkg }
+            val savedDock = ctx.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
+                ?.takeIf { it.isNotBlank() }?.split("|")
+            val selectedDock = (savedDock ?: defaultDock).take(6).toMutableList()
+            while (selectedDock.size < 6) selectedDock.add("-")
+            list to selectedDock
         }
-        android.util.Log.i("NEXO_LOAD", "FINISHED apps=${loaded.first.size} dock=${loaded.second.size}")
         if (iconTheme == requestedTheme) {
             apps = loaded.first
             dockPackages = loaded.second
             dock = loaded.second.mapNotNull { pkg -> loaded.first.find { it.pkg == pkg } }
         }
-        android.util.Log.i("NEXO_LOAD", "STATE_ASSIGNED apps=${apps.size}")
     }
     val packageRefreshScope = rememberCoroutineScope()
     DisposableEffect(ctx) {
@@ -826,17 +817,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     } else {
         homePackages.map { it.takeIf { value -> value != "-" } }
     }
-    SideEffect {
-        android.util.Log.i("NEXO_COMPOSITION", """HOME_STATE:
-apps=${apps.size}
-pageCount=${homePages.size}
-currentPage=$currentPage
-homePackages=${homePackages.size}
-homeSlots=${homeSlots.size}
-drawer=$drawer
-editingHome=$editingHome""")
-    }
-
     val datePattern = when (uiLocale.language) {
         "es" -> "EEEE, d 'de' MMMM"
         "en" -> "EEEE, MMM d"
@@ -979,30 +959,17 @@ editingHome=$editingHome""")
                 }
             }
     ) {
-        android.util.Log.i("NEXO_TRACE", "01_ROOT_BOX_CONTENT_ENTER")
         CompositionLocalProvider(LocalNexoAccent provides personalization.accent.color) {
-        android.util.Log.i("NEXO_TRACE", "02_PROVIDER_CONTENT_ENTER")
         val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
             .background(Color.Black.copy(alpha = if (editingHome) minOf(baseDim, 0.12f) else baseDim)))
         Box(Modifier.fillMaxSize().background(Color(0xFFD6AE70).copy(alpha = personalization.wallpaperWarmTint)))
-        android.util.Log.i("NEXO_TRACE", "03_BACKGROUND_LAYERS_CREATED")
         if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).zIndex(40f).clickable {
             oneHand = false
             ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", false).apply()
         }.testTag("one-hand-exit"))
-        android.util.Log.i("NEXO_TRACE", "04_BEFORE_PAGEGRID_DECLARATION")
         @Composable
         fun PageGrid(page: Int) {
-            android.util.Log.i("NEXO_PAGE", """PAGE_GRID_ENTERED:
-page=$page
-pageCount=${homePages.size}
-currentPage=$currentPage
-apps=${apps.size}
-validPage=${page in homePages.indices}""")
-            SideEffect {
-                android.util.Log.i("NEXO_PAGE", "PAGE_GRID_COMMITTED page=$page")
-            }
             val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == page }.orEmpty()
             val quoteRows = if (page == 0 && quote.isNotBlank()) 2 else 0
             val headerCellCount = HomeGrid.HEADER_CELLS
@@ -1011,15 +978,6 @@ validPage=${page in homePages.indices}""")
                 "$id:${launcherActivity.hostedWidgetPages[id]?.coerceIn(0, 256) ?: 0}:${launcherActivity.widgetHeightDp(id).coerceIn(1, 100_000)}:${launcherActivity.widgetColumnSpan(id).coerceIn(1, 4)}:${launcherActivity.hostedWidgetCells[id]?.coerceIn(0, HomeGrid.CELL_COUNT - 1) ?: -1}"
             }.orEmpty()
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                SideEffect {
-                    android.util.Log.i("NEXO_PAGE", """PAGE_CONSTRAINTS:
-page=$page
-maxWidth=$maxWidth
-maxHeight=$maxHeight
-minWidth=$minWidth
-minHeight=$minHeight
-apps=${apps.size}""")
-                }
                 val gridGap = homeGridGapDp.dp
                 val cellWidth = ((maxWidth - gridGap * 3) / 4).coerceAtLeast(1.dp)
                 val cellHeight = homeGridCellHeightDp(maxHeight.value, quoteRows > 0, gridGap.value).dp
@@ -1049,21 +1007,7 @@ apps=${apps.size}""")
                 val quoteHeight = cellHeight * quoteRows
                 val headerHeight = cellHeight * 2
                 val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
-                Box(Modifier.fillMaxSize().onGloballyPositioned {
-                    if (page == currentPage) gridCoordinates.value = it
-                    android.util.Log.i("NEXO_GRID", """GRID_MEASURED:
-page=$page
-width=${it.size.width}
-height=${it.size.height}
-attached=${it.isAttached}
-currentPage=$currentPage""")
-                }.testTag("home-cell-grid")) {
-                    android.util.Log.i("NEXO_HEADER", """HOME_HEADER_CALL:
-page=$page
-currentPage=$currentPage
-apps=${apps.size}
-headerHeight=$headerHeight
-headerMode=${personalization.headerMode}""")
+                Box(Modifier.fillMaxSize().onGloballyPositioned { if (page == currentPage) gridCoordinates.value = it }.testTag("home-cell-grid")) {
                     HomeHeader(
                         now = now, date = date, weather = w, city = city, headerMode = personalization.headerMode,
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
@@ -1323,39 +1267,14 @@ headerMode=${personalization.headerMode}""")
                 }
             }
         }
-        android.util.Log.i("NEXO_TRACE", "05_AFTER_PAGEGRID_DECLARATION")
-        android.util.Log.i("NEXO_TRACE", "06_BEFORE_COLUMN_CALL")
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
-            .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }
-            .onGloballyPositioned { coordinates ->
-                android.util.Log.i("NEXO_TRACE", """COLUMN_MEASURED:
-width=${coordinates.size.width}
-height=${coordinates.size.height}
-attached=${coordinates.isAttached}""")
-            }) {
-            android.util.Log.i("NEXO_TRACE", "07_COLUMN_CONTENT_ENTER")
-            SideEffect {
-                android.util.Log.i("NEXO_TRACE", "08_COLUMN_CONTENT_COMMITTED")
-            }
+            .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
             // Solo la grilla se desliza. Dock, indicadores y Buscar quedan fijos.
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onGloballyPositioned { coordinates ->
-                android.util.Log.i("NEXO_TRACE", "09_VIEWPORT_BOX_CONTENT_ENTER")
-                android.util.Log.i("NEXO_VIEWPORT", """width=${coordinates.size.width}
-height=${coordinates.size.height}
-attached=${coordinates.isAttached}
-pageCount=${homePages.size}
-currentPage=$currentPage""")
-            }) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
-                    android.util.Log.i("NEXO_TRACE", "10_PAGE_HOST_CONTENT_ENTER")
-                    android.util.Log.i("NEXO_TRACE", """11_PAGE_GRID_CALL_BEFORE:
-currentPage=$currentPage
-pageCount=${homePages.size}
-apps=${apps.size}""")
                     PageGrid(currentPage)
-                    android.util.Log.i("NEXO_TRACE", "12_PAGE_GRID_CALL_AFTER")
                 }
                 // Página vecina, solo mientras arrastrás: entra desde el costado, nunca vacío
                 if (pageSwipeX != 0f) {
