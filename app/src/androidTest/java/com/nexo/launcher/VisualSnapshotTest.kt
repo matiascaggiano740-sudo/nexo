@@ -6,6 +6,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.FileOutputStream
+import android.util.Base64
+import android.util.Log
 import org.junit.Rule
 import org.junit.Test
 
@@ -57,6 +59,13 @@ class VisualSnapshotTest {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)) {
                     "Could not encode $name"
                 }
+            }
+            val bytes = java.io.ByteArrayOutputStream().use { output ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 55, output)
+                output.toByteArray()
+            }
+            Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part ->
+                Log.i("NexoVisualSnapshot", "$name:$index:$part")
             }
         } finally {
             bitmap.recycle()
