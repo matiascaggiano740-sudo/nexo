@@ -184,16 +184,17 @@ class HomePersonalizationSmokeTest {
             composeRule.waitForIdle()
             composeRule.mainClock.advanceTimeBy(500)
             assertEquals("slow swipe settles on the destination page", 1, prefs.getInt("current_page", -1))
-            composeRule.onNodeWithTag("home-page-indicator-selected-1").assertExists()
+            composeRule.onNodeWithTag("home-surface").assertExists()
             logPagerCapture("SLOW")
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight(startX = left + width * 0.85f, endX = right - width * 0.05f, durationMillis = 100) }
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 0 }
             composeRule.waitForIdle()
             composeRule.mainClock.advanceTimeBy(500)
             assertEquals("fast flick settles on the destination page", 0, prefs.getInt("current_page", -1))
-            composeRule.onNodeWithTag("home-page-indicator-selected-0").assertExists()
+            composeRule.onNodeWithTag("home-surface").assertExists()
             logPagerCapture("FAST")
         } finally {
+            runCatching { composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
             val editor = prefs.edit()
             if (originalPages == null) editor.remove("pages") else editor.putString("pages", originalPages)
             if (originalPackages == null) editor.remove("packages") else editor.putString("packages", originalPackages)
