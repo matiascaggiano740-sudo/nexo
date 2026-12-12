@@ -32,7 +32,7 @@ class DrawerCategoryRelaunchTest {
     @Test
     fun organizerCategorySurvivesClosingAndRelaunchingNexo() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val categoryPrefs = context.getSharedPreferences("nexo_app_categories", 0)
+        val categoryPrefs = context.getSharedPreferences("nexo_drawer_assignments", 0)
         val originalCategories = categoryPrefs.all.toMap()
         val apps = loadApps(context)
         val originalManual = categoryPrefs.all
@@ -56,7 +56,7 @@ class DrawerCategoryRelaunchTest {
             composeRule.onNodeWithTag("organizer-category-option-Redes Sociales").performClick()
             composeRule.onNodeWithTag("organizer-finish").performClick()
             composeRule.waitForIdle()
-            assertEquals("Organizer change must be committed before closing NEXO", "Redes Sociales",
+            assertEquals("Organizer change must be committed before closing NEXO", "redes_sociales",
                 categoryPrefs.getString(target.pkg, null))
             composeRule.onNodeWithTag("app-drawer-list")
                 .performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${target.pkg}"))
@@ -80,7 +80,7 @@ class DrawerCategoryRelaunchTest {
             composeRule.onNodeWithTag("drawer-category-Redes Sociales").assertExists()
             composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${target.pkg}").assertCountEquals(1)
             composeRule.onAllNodesWithTag("drawer-app-${target.pkg}").assertCountEquals(1)
-            assertEquals("Manual category remains stored after closing and relaunching NEXO", "Redes Sociales",
+            assertEquals("Manual category remains stored after closing and relaunching NEXO", "redes_sociales",
                 categoryPrefs.getString(target.pkg, null))
             assertTrue("The original automatic classification is genuinely overridden",
                 automaticDrawerCategory(target) != "Redes Sociales")
