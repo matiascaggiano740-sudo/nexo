@@ -832,6 +832,7 @@ class HomeNavigationTest {
                 first.width / density >= expectedPreviewSizeDp - 0.5f)
             assertTrue("Folder preview icons should be evenly spaced", kotlin.math.abs((second.center.x - first.center.x) - (third.center.x - second.center.x)) < 2f)
             tapWithSystemInput("home-folder-Social")
+            composeRule.waitForIdle()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag("folder-panel-title-Social").fetchSemanticsNodes().isNotEmpty()
             }
@@ -957,6 +958,7 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
             }
             tapWithSystemInput("home-folder-Audit")
+            composeRule.waitForIdle()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
             }
