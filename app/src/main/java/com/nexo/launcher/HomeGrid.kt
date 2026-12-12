@@ -61,11 +61,13 @@ internal fun folderPreviewSlots(appCount: Int): List<Int> = when (appCount.coerc
 internal const val HOME_GRID_GAP_DP = 8f
 
 /** Derive widget row occupancy from the live measured launcher grid, never an assumed 100dp cell. */
+@Suppress("UNUSED_PARAMETER")
 internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, gapDp: Float = HOME_GRID_GAP_DP): Float {
-    val lineGaps = if (firstPage) 4 else 5
     val safeHeight = if (availableHeightDp.isFinite()) availableHeightDp.coerceIn(0f, 10_000f) else 0f
     val safeGap = if (gapDp.isFinite()) gapDp.coerceIn(0f, 100f) else HOME_GRID_GAP_DP
-    return ((safeHeight - safeGap * lineGaps) / HomeGrid.ROW_COUNT).coerceIn(1f, 1_000f)
+    // Seven persisted rows share the viewport; the two-row header is one block, leaving five gaps.
+    val visibleGaps = (HomeGrid.ROW_COUNT - HomeGrid.HEADER_ROWS).coerceAtLeast(0)
+    return ((safeHeight - safeGap * visibleGaps) / HomeGrid.ROW_COUNT).coerceIn(1f, 1_000f)
 }
 
 internal fun widgetColumnsForProvider(info: android.appwidget.AppWidgetProviderInfo, cellWidthDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {

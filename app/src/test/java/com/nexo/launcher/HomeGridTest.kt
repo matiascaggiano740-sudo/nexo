@@ -529,13 +529,16 @@ class HomeGridTest {
     }
 
     @Test
-    fun measuredGridRowsAndCollapsedFullSpanGapsFitTheViewport() {
-        val pageWithQuote = homeGridCellHeightDp(500f, firstPage = true, gapDp = 8f)
-        val pageWithoutQuote = homeGridCellHeightDp(500f, firstPage = false, gapDp = 8f)
-        assertEquals(66.85714f, pageWithQuote, 0.01f)
-        assertEquals(65.71429f, pageWithoutQuote, 0.01f)
-        assertEquals(500f, pageWithQuote * 7 + 8f * 4, 0.01f)
-        assertEquals(500f, pageWithoutQuote * 7 + 8f * 5, 0.01f)
+    fun measuredGridRowsUseWholeViewportAndConfiguredSpacing() {
+        val firstPage = homeGridCellHeightDp(500f, firstPage = true, gapDp = 8f)
+        val laterPage = homeGridCellHeightDp(500f, firstPage = false, gapDp = 8f)
+        assertEquals(65.71429f, firstPage, 0.01f)
+        assertEquals(firstPage, laterPage, 0.001f)
+        val visibleGaps = HomeGrid.ROW_COUNT - HomeGrid.HEADER_ROWS
+        assertEquals(500f, firstPage * HomeGrid.ROW_COUNT + 8f * visibleGaps, 0.01f)
+        val customGap = homeGridCellHeightDp(500f, firstPage = false, gapDp = 12f)
+        assertEquals(62.85714f, customGap, 0.01f)
+        assertEquals(500f, customGap * HomeGrid.ROW_COUNT + 12f * visibleGaps, 0.01f)
     }
 
     @Test fun movingToDesiredCellChoosesNearestFreeAndPreservesOtherTokens() {
