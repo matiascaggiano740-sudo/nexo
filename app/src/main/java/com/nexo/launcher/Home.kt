@@ -1202,6 +1202,7 @@ headerMode=${personalization.headerMode}""")
                             }
                         }
                     }
+                    }
                     appCellIndices.forEach { logicalIndex ->
                         val row = logicalIndex / HomeGrid.COLUMN_COUNT
                         val column = logicalIndex % HomeGrid.COLUMN_COUNT
@@ -1594,7 +1595,6 @@ apps=${apps.size}""")
                     .zIndex(30f)
                     .graphicsLayer { alpha = 0.92f; shadowElevation = 14.dp.toPx() }
             )
-        }
         }
     }
     val availableWidgetProviders = launcherActivity?.availableWidgetProviders.orEmpty()
