@@ -85,10 +85,12 @@ children=${(decor as? android.view.ViewGroup)?.childCount}"""
         }
 
         instrumentation.uiAutomation.windows?.forEachIndexed { index, window ->
+            val bounds = android.graphics.Rect()
+            window.getBoundsInScreen(bounds)
             Log.i(
                 "NEXO_DIAG_WINDOW",
                 "WINDOW[$index] type=${window.type} title=${window.title} " +
-                    "bounds=${window.bounds} active=${window.isActive} " +
+                    "bounds=$bounds active=${window.isActive} " +
                     "focused=${window.isFocused}"
             )
         }
