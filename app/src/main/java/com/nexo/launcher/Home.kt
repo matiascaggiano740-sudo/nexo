@@ -1598,7 +1598,6 @@ apps=${apps.size}""")
             }
         },
         onDelete = { index -> showPageManager = false; requestDeleteHomePage(index) })
-    }
 }
 @Composable
 private fun UserFolderDialog(
