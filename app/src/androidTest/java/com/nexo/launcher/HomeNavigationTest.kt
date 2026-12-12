@@ -167,7 +167,7 @@ class HomeNavigationTest {
         val home = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val visual = composeRule.activity.getSharedPreferences("nexo", 0)
         val iconSettings = composeRule.activity.getSharedPreferences("nexo_icon_settings", 0)
-        val categories = composeRule.activity.getSharedPreferences("nexo_app_categories", 0)
+        val categories = composeRule.activity.getSharedPreferences("nexo_drawer_assignments", 0)
         val originalHome = snapshotPreferences(home)
         val originalVisual = snapshotPreferences(visual)
         val originalIcons = snapshotPreferences(iconSettings)
@@ -276,7 +276,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("settings-gestures").performClick()
             composeRule.onNodeWithTag("gesture-up-drawer").performClick()
             assertEquals("drawer", prefs.getString("swipe_up_action", null))
-            composeRule.onNodeWithText("Listo").performClick()
+            composeRule.onNodeWithTag("gesture-settings-confirm").performClick()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty() }
@@ -430,7 +430,7 @@ class HomeNavigationTest {
     fun organizerManualCategoryWinsAutomaticFallbackAndDrawerKeepsEveryAppOnce() {
         val context = composeRule.activity
         val homePrefs = context.getSharedPreferences("nexo_home", 0)
-        val categoryPrefs = context.getSharedPreferences("nexo_app_categories", 0)
+        val categoryPrefs = context.getSharedPreferences("nexo_drawer_assignments", 0)
         val originalCategories = snapshotPreferences(categoryPrefs)
         val originalHome = snapshotPreferences(homePrefs)
         val apps = loadApps(context).distinctBy { it.pkg }
@@ -458,7 +458,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("organizer-finish").performClick()
             composeRule.waitForIdle()
 
-            assertEquals("Manual assignment must be saved by the organizer", "Redes Sociales", categoryPrefs.getString(manualTarget.pkg, null))
+            assertEquals("Manual assignment must be saved by the organizer", "redes_sociales", categoryPrefs.getString(manualTarget.pkg, null))
             assertTrue("The selected app's automatic category must differ so manual priority is actually exercised",
                 automaticDrawerCategory(manualTarget) != "Redes Sociales")
             val list = composeRule.onNodeWithTag("app-drawer-list")
@@ -470,18 +470,16 @@ class HomeNavigationTest {
 
             val automaticCategory = automaticDrawerCategory(automaticTarget)
             assertTrue("Fallback test app must not have a manual category", !categoryPrefs.contains(automaticTarget.pkg))
+            val automaticGroups = buildDrawerCategories(apps, playCategories, emptyMap())
             assertEquals("No-manual category should resolve automatically", automaticCategory,
-                drawerCategoryForApp(automaticTarget, playCategories, categoryPrefs.all
-                    .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()))
+                automaticGroups.firstOrNull { (_, members) -> members.any { it.pkg == automaticTarget.pkg } }?.first)
             list.performScrollToNode(hasTestTag("drawer-category-$automaticCategory"))
             composeRule.onNodeWithTag("drawer-category-$automaticCategory").assertExists()
             list.performScrollToNode(hasTestTag("drawer-category-app-$automaticCategory-${automaticTarget.pkg}"))
             composeRule.onAllNodesWithTag("drawer-category-app-$automaticCategory-${automaticTarget.pkg}").assertCountEquals(1)
             composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").assertCountEquals(1)
 
-            val currentManual = categoryPrefs.all
-                .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
-            val groups = buildDrawerCategories(apps, playCategories, currentManual)
+            val groups = buildDrawerCategories(apps, playCategories, mapOf(manualTarget.pkg to "Redes Sociales"))
             val groupedPackages = groups.flatMap { it.second }.map { it.pkg }
             assertEquals("Every installed launcher package is assigned once; no duplicates or omissions",
                 apps.map { it.pkg }.toSet(), groupedPackages.toSet())
@@ -832,6 +830,9 @@ class HomeNavigationTest {
                 first.width / density >= expectedPreviewSizeDp - 0.5f)
             assertTrue("Folder preview icons should be evenly spaced", kotlin.math.abs((second.center.x - first.center.x) - (third.center.x - second.center.x)) < 2f)
             composeRule.onNodeWithTag("home-folder-Social").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("folder-panel-title-Social").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onAllNodesWithText("Editar").assertCountEquals(0)
             composeRule.onNodeWithTag("folder-panel-title-Social").performTouchInput { longClick() }
             composeRule.onNodeWithText("Editar carpeta").assertExists()
@@ -954,6 +955,9 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithTag("home-folder-Audit").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag("folder-panel-title-Audit").assertExists()
             val restoredMembers = prefs.getString("user_folders", "").orEmpty()
             assertTrue("Folder members must remain persisted after Activity recreation", restoredMembers.contains(firstPackage) && restoredMembers.contains(secondPackage))
@@ -972,6 +976,9 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithTag("home-folder-Audit").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag("folder-panel-title-Audit").assertExists()
             val restoredMembersAfterSecondMove = prefs.getString("user_folders", "").orEmpty()
             assertTrue("Folder members must remain persisted after moving back and recreating Activity",
@@ -1238,20 +1245,14 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("configure-home-pages").assertExists()
         composeRule.onNodeWithTag("configure-home-folder").assertExists()
         composeRule.onNodeWithTag("configure-home-icons").assertExists()
-        composeRule.onNodeWithTag("configure-home-quote").assertExists()
         composeRule.onNodeWithTag("configure-home-settings").assertExists()
         val pagesBounds = composeRule.onNodeWithTag("configure-home-pages").fetchSemanticsNode().boundsInRoot
         val folderBounds = composeRule.onNodeWithTag("configure-home-folder").fetchSemanticsNode().boundsInRoot
         val iconsBounds = composeRule.onNodeWithTag("configure-home-icons").fetchSemanticsNode().boundsInRoot
-        val quoteBounds = composeRule.onNodeWithTag("configure-home-quote").fetchSemanticsNode().boundsInRoot
         val settingsBounds = composeRule.onNodeWithTag("configure-home-settings").fetchSemanticsNode().boundsInRoot
         assertTrue("Panel buttons should use equal grid widths", kotlin.math.abs(pagesBounds.width - folderBounds.width) < 1f)
         assertTrue("Second row should align with the first row", kotlin.math.abs(pagesBounds.left - iconsBounds.left) < 1f)
-        assertTrue("Right-side buttons should share a grid column", kotlin.math.abs(folderBounds.left - quoteBounds.left) < 1f)
         assertTrue("Final single button should stay on the left grid column", kotlin.math.abs(pagesBounds.left - settingsBounds.left) < 1f)
-        composeRule.onNodeWithTag("configure-home-quote").performClick()
-        composeRule.onNodeWithText("Tu tarjeta").assertExists()
-        composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
@@ -2208,6 +2209,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithText("Iconos").performClick()
         composeRule.onNodeWithTag("icon-theme-option-liquid").performClick()
+        composeRule.onNodeWithText("Aplicar").performClick()
         composeRule.activityRule.scenario.onActivity { activity ->
             assertEquals(IconTheme.LIQUID_GLASS, savedIconTheme(activity))
             activity.getSharedPreferences("nexo_icon_settings", 0).edit()

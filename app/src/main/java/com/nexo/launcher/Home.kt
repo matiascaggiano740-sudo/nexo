@@ -1627,7 +1627,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         } },
-        confirmButton = { TextButton(onClick = { showGestureDialog = false }) { Text(localizedUiText("Listo")) } }
+        confirmButton = { TextButton(modifier = Modifier.testTag("gesture-settings-confirm"), onClick = { showGestureDialog = false }) { Text(localizedUiText("Listo")) } }
     )
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
     if (showBackupDialog) AlertDialog(
