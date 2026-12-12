@@ -85,6 +85,7 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import android.view.View
+import android.util.Log
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -2929,6 +2930,7 @@ private fun HomeAppCell(
             .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "DOWN name=$folderName consumed=${down.isConsumed} editing=$latestEditingHome")
                     if (!latestEditingHome && app != null) {
                         // Fuera de edición, mantener quieto 1 s abre el menú; no arranca un drag.
                         var moved = false
@@ -2968,6 +2970,7 @@ private fun HomeAppCell(
                                     detected = change
                                     break
                                 }
+                                if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "MOVE name=$folderName pressed=${change.pressed} consumed=${change.isConsumed} elapsed=$elapsed distance=${delta.getDistance()}")
                                 if (!change.pressed || delta.getDistance() > viewConfiguration.touchSlop) break
                             }
                             detected
@@ -3003,9 +3006,13 @@ private fun HomeAppCell(
                             val distanceSquared = delta.x * delta.x + delta.y * delta.y
                             val touchSlopSquared = viewConfiguration.touchSlop * viewConfiguration.touchSlop
                             val tapTimeout = minOf(viewConfiguration.longPressTimeoutMillis, 300L)
+                            if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "END name=$folderName pressed=${end.pressed} consumed=${end.isConsumed} elapsed=$elapsed distanceSquared=$distanceSquared")
                             if (!end.pressed && elapsed < tapTimeout && distanceSquared <= touchSlopSquared &&
                                 (!end.isConsumed || folderName != null)) {
-                                if (app != null) onAppClick() else onFolderClick()
+                                if (app != null) onAppClick() else {
+                                    if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "OPEN name=$folderName")
+                                    onFolderClick()
+                                }
                             }
                         }
                     }
