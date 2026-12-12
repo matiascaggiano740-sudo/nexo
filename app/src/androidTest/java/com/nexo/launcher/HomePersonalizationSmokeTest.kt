@@ -41,6 +41,44 @@ class HomePersonalizationSmokeTest {
         }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
     }
 
+    @Test fun selectedLiquidGlassThemeScreenshot() = captureSelectedThemeScreenshot(IconTheme.LIQUID_GLASS, "LIQUID_GLASS_HOME")
+
+    @Test fun selectedCrayonThemeScreenshot() = captureSelectedThemeScreenshot(IconTheme.CRAYON, "CRAYON_HOME")
+
+    private fun captureSelectedThemeScreenshot(theme: IconTheme, tag: String) {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_icon_settings", android.content.Context.MODE_PRIVATE)
+        val previousTheme = prefs.getString("theme", "original")
+        prefs.edit().putString("theme", theme.key).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        val activity = composeRule.activity
+        val themedApps = loadApps(activity, theme)
+        check(themedApps.all { it.usesThemeAsset }) { "${theme.title}: at least one app kept its original icon" }
+        check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset }) { "${theme.title}: a dock icon kept its original icon" }
+        fun logCapture(suffix: String) {
+            val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            try {
+                val bytes = java.io.ByteArrayOutputStream().use { output ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output)
+                    output.toByteArray()
+                }
+                Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part ->
+                    Log.i("NexoIconThemeCapture", "${tag}_${suffix}_$index:$part")
+                }
+            } finally { bitmap.recycle() }
+        }
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        logCapture("HOME_DOCK")
+        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+        logCapture("DRAWER")
+        prefs.edit().putString("theme", previousTheme).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+    }
+
     @Test fun settingsScreenshotShowsSegmentedControls() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
