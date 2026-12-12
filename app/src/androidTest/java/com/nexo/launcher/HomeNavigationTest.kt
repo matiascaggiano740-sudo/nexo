@@ -2220,10 +2220,10 @@ class HomeNavigationTest {
         val previousTheme = savedIconTheme(composeRule.activity)
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithText("Iconos").performClick()
-        composeRule.onNodeWithTag("icon-theme-option-liquid").performClick()
+        composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
         composeRule.onNodeWithText("Aplicar").performClick()
         composeRule.activityRule.scenario.onActivity { activity ->
-            assertEquals(IconTheme.LIQUID_GLASS, savedIconTheme(activity))
+            assertEquals(IconTheme.GLASS_WHITE, savedIconTheme(activity))
             activity.getSharedPreferences("nexo_icon_settings", 0).edit()
                 .putString("theme", previousTheme.key).apply()
         }
