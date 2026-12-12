@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import android.util.Log
+import android.util.Base64
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,7 +41,17 @@ class HomePersonalizationSmokeTest {
     @Test fun startupShowsLiveHomeRatherThanRecoveryOrBlankSurface() {
         composeRule.waitForIdle()
         val tree = composeRule.onRoot(useUnmergedTree = true).printToString()
-        Log.i("NexoPersonalizationSmoke", tree.take(12_000))
+        tree.chunked(1_500).forEachIndexed { index, part -> Log.i("NexoPersonalizationSmoke", "TREE_${index}_OF_${(tree.length + 1499) / 1500}:$part") }
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try {
+            val bytes = java.io.ByteArrayOutputStream().use { output ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 55, output)
+                output.toByteArray()
+            }
+            Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part ->
+                Log.i("NexoPersonalizationSmoke", "SCREEN_${index}:$part")
+            }
+        } finally { bitmap.recycle() }
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-clock").assertExists()
         composeRule.onNodeWithTag("open-app-drawer").assertExists()
