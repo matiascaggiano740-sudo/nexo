@@ -1,6 +1,7 @@
-NEXO Launcher 1.0.2 — candidata de validación
+NEXO Launcher 1.0.17
 
-• Corrige la opacidad accidental de los iconos y carpetas del inicio cuando no hay ningún elemento en arrastre.
-• Mantiene el tamaño de iconos, packs, páginas, dock, carpetas, widgets y ajustes existentes.
+- Corrige la composición de la pantalla de inicio para que la grilla y sus elementos vuelvan a mostrarse correctamente.
+- Mejora la estabilidad de los gestos de arrastre y apertura de carpetas.
+- Verifica la actualización OTA firmada y conserva las preferencias existentes.
 
-Candidata no publicada. La instalación requiere confirmación de Android; no borra los datos de NEXO.
+La instalación como actualización requiere la confirmación de Android y no borra los datos de NEXO.
