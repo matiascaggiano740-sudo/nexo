@@ -1271,7 +1271,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            // Solo la grilla se desliza. Dock, indicadores y Buscar quedan fijos.
+            // Solo la grilla se desliza; el dock permanece fijo.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
@@ -1290,54 +1290,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
-            run {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    homePages.indices.forEach { page ->
-                        HomePageIndicator(
-                            page = page,
-                            selected = currentPage == page,
-                            onSelect = { selectHomePage(page) },
-                            onDrop = { payload -> dropAppOnHomePage(page, payload) },
-                            onBoundsChanged = { target, bounds -> pageIndicatorBounds[target] = bounds }
-                        )
-                    }
-                    HomePageIndicator(
-                        page = homePages.size,
-                        selected = false,
-                        isAddPage = true,
-                        onSelect = {
-                            val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
-                            if (commitHomeStructure(ctx, expanded, userFolders, currentPage = expanded.lastIndex)) {
-                                homePages = expanded
-                                selectHomePage(expanded.lastIndex)
-                            }
-                        },
-                        onDrop = { payload -> dropAppOnHomePage(homePages.size, payload) },
-                        onBoundsChanged = { target, bounds -> pageIndicatorBounds[target] = bounds }
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Surface(
-                    color = Color(0xA62D2B2A),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.width(112.dp).height(34.dp)
-                        .testTag("open-app-drawer").clickable { drawer = true }
-                ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text(localizedUiText("⌕"), color = Color.White, fontSize = 18.sp, lineHeight = 20.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Text(localizedUiText("Buscar"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
             Surface(
