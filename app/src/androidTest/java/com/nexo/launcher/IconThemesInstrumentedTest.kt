@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,6 +18,15 @@ class IconThemesInstrumentedTest {
         assertNull(fallbackThemedIcon(original, IconTheme.ORIGINAL))
         assertNotNull(fallbackThemedIcon(original, IconTheme.GLASS_WHITE))
         assertNotNull(fallbackThemedIcon(original, IconTheme.GLASS_DARK))
+        assertNotNull(fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE))
+        assertNotNull(fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE, preserveBrandColor = true))
+        original.eraseColor(android.graphics.Color.RED)
+        val blue = fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE)!!.asAndroidBitmap()
+        val brand = fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE, preserveBrandColor = true)!!.asAndroidBitmap()
+        assertEquals(128, blue.width)
+        assertEquals(android.graphics.Color.WHITE, blue.getPixel(64, 0))
+        assertTrue("standard icons are shifted toward blue", blue.getPixel(64, 64).let { android.graphics.Color.blue(it) > android.graphics.Color.red(it) })
+        assertTrue("brand artwork can retain original colors", android.graphics.Color.red(brand.getPixel(64, 64)) > android.graphics.Color.blue(brand.getPixel(64, 64)))
     }
 
     @Test fun retiredPackPreferencesMigrateToGlassWhiteWithoutChangingOtherSettings() {

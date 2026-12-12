@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -42,15 +43,20 @@ class HomePersonalizationSmokeTest {
         }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
     }
 
-    @Test fun selectorShowsOnlySystemWhiteAndDarkThemes() {
+    @Test fun selectorShowsOnlyFourApprovedThemes() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithTag("configure-home-icons").performClick()
         composeRule.waitForIdle()
-        listOf("original", "glass_white", "glass_dark").forEach { key -> composeRule.onNodeWithTag("icon-theme-option-$key").assertExists() }
+        listOf("original", "glass_white", "glass_dark", "enamel_blue").forEach { key -> composeRule.onNodeWithTag("icon-theme-option-$key").assertExists() }
+        composeRule.onAllNodesWithTag("icon-theme-option-original").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("icon-theme-option-glass_white").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("icon-theme-option-glass_dark").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("icon-theme-option-enamel_blue").assertCountEquals(1)
         composeRule.onNodeWithText("Sistema").assertExists()
         composeRule.onNodeWithText("Vidrio Blanco").assertExists()
         composeRule.onNodeWithText("Vidrio Negro").assertExists()
+        composeRule.onNodeWithText("Esmalte Azul").assertExists()
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try {
             val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
@@ -59,7 +65,8 @@ class HomePersonalizationSmokeTest {
         composeRule.onNodeWithText("Aplicar").performClick()
     }
 
-    @Test fun selectedWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {
+    @Test fun selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {
+        captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
         captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
         captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
         captureSelectedThemeScreenshot(IconTheme.ORIGINAL, "SYSTEM")

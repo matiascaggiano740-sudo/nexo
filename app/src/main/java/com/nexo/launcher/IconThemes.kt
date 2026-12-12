@@ -13,7 +13,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 enum class IconTheme(val key: String, val title: String) {
     ORIGINAL("original", "Sistema"),
     GLASS_WHITE("glass_white", "Vidrio Blanco"),
-    GLASS_DARK("glass_dark", "Vidrio Negro");
+    GLASS_DARK("glass_dark", "Vidrio Negro"),
+    ENAMEL_BLUE("enamel_blue", "Esmalte Azul");
 
     companion object {
         fun fromKey(key: String?): IconTheme = entries.firstOrNull { it.key == key } ?: ORIGINAL
@@ -23,6 +24,7 @@ enum class IconTheme(val key: String, val title: String) {
 /** Every user-provided artwork file bundled for a pack. */
 internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
     IconTheme.ORIGINAL -> intArrayOf()
+    IconTheme.ENAMEL_BLUE -> intArrayOf()
     IconTheme.GLASS_WHITE -> intArrayOf(
         R.drawable.icon_glass_white_phone,
         R.drawable.icon_glass_white_translate,
@@ -89,9 +91,50 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
 }.getOrNull()
 
 /** Generated fallback in the same style, from the phone original. 128px, same as the bundled assets. */
-fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L): ImageBitmap? {
+fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, preserveBrandColor: Boolean = false): ImageBitmap? {
     if (theme == IconTheme.ORIGINAL) return null
     val size = 128
+    if (theme == IconTheme.ENAMEL_BLUE) return runCatching {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
+        val radius = size * 0.29f
+        canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val iconSize = (size * 0.52f).toInt()
+        val icon = Bitmap.createScaledBitmap(original, iconSize, iconSize, true)
+        val iconLeft = (size - iconSize) / 2f
+        val iconTop = (size - iconSize) / 2f
+        val iconRect = android.graphics.RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setShadowLayer(2.5f, 0f, 1f, Color.argb(45, 25, 90, 180))
+        }
+        canvas.drawBitmap(icon, null, iconRect, shadow)
+        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (!preserveBrandColor) {
+            iconPaint.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
+                0.15f, 0.20f, 0.08f, 0f, 15f,
+                0.12f, 0.38f, 0.16f, 0f, 60f,
+                0.08f, 0.25f, 0.55f, 0f, 135f,
+                0f, 0f, 0f, 1f, 0f
+            )))
+        }
+        canvas.drawBitmap(icon, null, iconRect, iconPaint)
+        if (!preserveBrandColor) {
+            canvas.save(); canvas.clipRect(iconRect)
+            canvas.drawRoundRect(iconRect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(iconLeft, iconTop, iconLeft, iconTop + iconSize,
+                    intArrayOf(Color.argb(80, 255, 255, 255), Color.TRANSPARENT, Color.argb(45, 25, 90, 220)),
+                    null, android.graphics.Shader.TileMode.CLAMP)
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
+            })
+            canvas.restore()
+        }
+        icon.recycle()
+        canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.1f; color = Color.argb(32, 40, 90, 150)
+        })
+        out.asImageBitmap()
+    }.getOrNull()
     return runCatching {
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
@@ -132,6 +175,15 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L): Ima
 
 /** Last-resort active-pack treatment; it never returns the untouched system artwork. */
 internal fun glassFallbackEmergency(theme: IconTheme): ImageBitmap {
+    if (theme == IconTheme.ENAMEL_BLUE) {
+        val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawRoundRect(android.graphics.RectF(0f, 0f, 128f, 128f), 36f, 36f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(45, 125, 220) }
+        canvas.drawCircle(64f, 64f, 20f, glyph)
+        return bitmap.asImageBitmap()
+    }
     val dark = theme == IconTheme.GLASS_DARK
     val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -150,6 +202,7 @@ internal fun glassFallbackEmergency(theme: IconTheme): ImageBitmap {
 /** Exact Drive artwork first. Apps without an exact match use the generated fallback below, so none keep the POCO original. */
 fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (theme) {
     IconTheme.ORIGINAL -> null
+    IconTheme.ENAMEL_BLUE -> null
     IconTheme.GLASS_WHITE -> when (packageName) {
         "com.google.android.dialer", "com.android.dialer", "com.miui.dialer" -> R.drawable.icon_glass_white_phone
         "com.google.android.apps.translate" -> R.drawable.icon_glass_white_translate
