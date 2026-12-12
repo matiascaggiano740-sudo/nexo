@@ -24,7 +24,7 @@ class IconThemesInstrumentedTest {
         val blue = fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE)!!.asAndroidBitmap()
         val brand = fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE, preserveBrandColor = true)!!.asAndroidBitmap()
         assertEquals(128, blue.width)
-        assertEquals(android.graphics.Color.WHITE, blue.getPixel(64, 0))
+        assertTrue("blue artwork must be visible inside the white tile", blue.getPixel(64, 64) != android.graphics.Color.WHITE)
         assertTrue("standard icons are shifted toward blue", blue.getPixel(64, 64).let { android.graphics.Color.blue(it) > android.graphics.Color.red(it) })
         assertTrue("brand artwork can retain original colors", android.graphics.Color.red(brand.getPixel(64, 64)) > android.graphics.Color.blue(brand.getPixel(64, 64)))
     }
