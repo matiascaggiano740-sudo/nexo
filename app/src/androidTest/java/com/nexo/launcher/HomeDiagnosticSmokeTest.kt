@@ -20,11 +20,15 @@ class HomeDiagnosticSmokeTest {
 
     @Test fun diagnosticDumpsUnmergedTreeAndState() {
         composeRule.waitForIdle()
-        runCatching {
+        val homeContentAppeared = try {
             composeRule.waitUntil(5_000) {
                 countTag("home-cell-grid", true) > 0 || countTag("crash-recovery-screen", true) > 0
             }
-        }.onFailure { Log.i("NEXO_DIAG", "bounded wait ended: ${it.javaClass.simpleName}") }
+            true
+        } catch (error: Throwable) {
+            Log.e("NEXO_DIAG", "REQUIRED_CONTENT_WAIT_FAILED: ${error.javaClass.name}: ${error.message}", error)
+            false
+        }
         composeRule.waitForIdle()
         composeRule.onRoot(useUnmergedTree = true).printToLog("NEXO_DIAG_UNMERGED")
         composeRule.onRoot(useUnmergedTree = false).printToLog("NEXO_DIAG_MERGED")
@@ -114,5 +118,10 @@ children=${(decor as? android.view.ViewGroup)?.childCount}"""
                 Log.i("NEXO_DIAG_SCREEN", "$index:$part")
             }
         } finally { bitmap.recycle() }
+
+        org.junit.Assert.assertTrue(
+            "Home must render home-cell-grid or crash-recovery-screen within 5000 ms; see NEXO_TRACE and NEXO_DIAG logs.",
+            homeContentAppeared
+        )
     }
 }
