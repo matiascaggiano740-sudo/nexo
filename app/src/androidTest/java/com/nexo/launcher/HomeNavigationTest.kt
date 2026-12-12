@@ -2314,6 +2314,9 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithText("REPARACIÓN COMPLETADA", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("NEXO no cambia el launcher predeterminado. Si una verificación falla, conserva los datos originales y lo indica; no declara corregido el código Kotlin.", substring = true).assertExists()
+        composeRule.onRoot(useUnmergedTree = true).printToString().chunked(1_500).forEachIndexed { index, part ->
+            Log.i("NexoRecoveryCheck", "TREE_$index:$part")
+        }
         composeRule.onNodeWithText("Abrir NEXO").performClick()
         val resumedLauncher = java.util.concurrent.atomic.AtomicBoolean(false)
         composeRule.waitUntil(10_000) {
