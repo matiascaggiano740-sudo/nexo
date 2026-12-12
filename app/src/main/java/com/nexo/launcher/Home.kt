@@ -2952,7 +2952,25 @@ private fun HomeAppCell(
                             onAppClick()
                         }
                     } else {
-                        val longPress = awaitLongPressOrCancellation(down.id)
+                        val longPress = if (folderName != null) {
+                            // El detector raíz de Home puede consumir el DOWN/UP. Para carpetas
+                            // seguimos el mismo puntero sin cancelar por consumo ajeno: así un tap
+                            // abre la carpeta y un long-press seguido de movimiento la arrastra.
+                            var detected: PointerInputChange? = null
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val elapsed = change.uptimeMillis - down.uptimeMillis
+                                val delta = change.position - down.position
+                                if (change.pressed && elapsed >= viewConfiguration.longPressTimeoutMillis &&
+                                    delta.getDistance() <= viewConfiguration.touchSlop) {
+                                    detected = change
+                                    break
+                                }
+                                if (!change.pressed || delta.getDistance() > viewConfiguration.touchSlop) break
+                            }
+                            detected
+                        } else awaitLongPressOrCancellation(down.id)
                         if (longPress != null) {
                             // En edición el long-press sí inicia arrastre; carpetas conservan su arrastre habitual.
                             if (app != null) onLongPress()
