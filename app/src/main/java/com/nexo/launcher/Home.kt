@@ -1542,11 +1542,35 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
             Text(localizedUiText("Tus imágenes de Drive tienen prioridad. Las apps sin imagen propia se generan en el mismo estilo desde su icono original, para que ninguna quede con el original del POCO."), style = MaterialTheme.typography.bodyMedium)
             IconTheme.entries.forEach { option ->
-                Row(Modifier.fillMaxWidth().testTag("icon-theme-option-${option.key}").clickable {
-                    previewTheme = option
-                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = previewTheme == option, onClick = { previewTheme = option })
-                    Text(localizedUiText(option.title), modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                val previewPackage = when (option) {
+                    IconTheme.ORIGINAL -> "com.android.settings"
+                    IconTheme.CRAYON -> "com.android.camera2"
+                    IconTheme.LIQUID_GLASS -> "com.android.chrome"
+                    IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
+                    IconTheme.GLASS_DARK -> "com.google.android.dialer"
+                }
+                val previewResource = themedIconResource(option, previewPackage)
+                val previewBitmap = previewResource?.let { decodeThemeIcon(ctx, it) }
+                    ?: apps.firstOrNull { it.pkg == previewPackage }?.let { app ->
+                        val original = runCatching { ctx.packageManager.getApplicationIcon(previewPackage).toBitmap(128, 128) }.getOrNull()
+                        original?.let { if (option == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, option, previewPackage.hashCode().toLong()) }
+                    }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                        .testTag("icon-theme-option-${option.key}").clickable { previewTheme = option },
+                    color = Color(0xFF211B16), shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        if (previewTheme == option) 2.dp else 1.dp,
+                        if (previewTheme == option) Color(0xFFD6AE70) else Color.White.copy(alpha = 0.12f)
+                    )
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (previewBitmap != null) Image(previewBitmap, null, Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
+                        else Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3A342C)), contentAlignment = Alignment.Center) {
+                            Text("◉", color = Color(0xFFD6AE70), fontSize = 20.sp)
+                        }
+                        Text(localizedUiText(option.title), color = Cream, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    }
                 }
             }
         } },

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +35,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -143,29 +144,29 @@ internal fun NexoSettingsDialog(
                     }
                     SettingsSection("Personalización NEXO") {
                         Text(localizedUiText("Color acento"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            NexoAccent.entries.forEach { option ->
-                                Row(Modifier.fillMaxWidth().testTag("personalization-accent-${option.key}").clickable { onPersonalizationChange(personalization.copy(accent = option)) }.padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = personalization.accent == option, onClick = { onPersonalizationChange(personalization.copy(accent = option)) }, colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = option.color))
-                                    Text(localizedUiText(option.title), color = Color(0xFFF3EEE4), modifier = Modifier.padding(start = 8.dp))
-                                }
-                            }
-                        }
+                        NexoSegmentedControl(
+                            options = NexoAccent.entries,
+                            selected = personalization.accent,
+                            tag = "personalization-accent",
+                            wrap = true,
+                            optionColor = { it.color },
+                            onSelect = { onPersonalizationChange(personalization.copy(accent = it)) }
+                        )
                         PersonalizationSlider("Oscurecer fondo", personalization.wallpaperDim, 0f..0.6f, "personalization-wallpaper-dim", onChange = { onPersonalizationChange(personalization.copy(wallpaperDim = it)) })
                         PersonalizationSlider("Tinte cálido", personalization.wallpaperWarmTint, 0f..0.4f, "personalization-wallpaper-warm", onChange = { onPersonalizationChange(personalization.copy(wallpaperWarmTint = it)) })
                         Text(localizedUiText("Cabecera"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
-                        PersonalizationChoices(NexoHeaderMode.entries, personalization.headerMode, "personalization-header") { onPersonalizationChange(personalization.copy(headerMode = it)) }
+                        NexoSegmentedControl(NexoHeaderMode.entries, personalization.headerMode, "personalization-header") { onPersonalizationChange(personalization.copy(headerMode = it)) }
                         PersonalizationToggle("Mostrar nombres de iconos", personalization.showLabels, "personalization-show-labels") { onPersonalizationChange(personalization.copy(showLabels = it)) }
                         HomeGridSpacingSettings(gridGapDp, onGridGapChange)
                         Text(localizedUiText("Velocidad de página"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
-                        PersonalizationChoices(NexoSwipeSpeed.entries, personalization.swipeSpeed, "personalization-swipe") { onPersonalizationChange(personalization.copy(swipeSpeed = it)) }
+                        NexoSegmentedControl(NexoSwipeSpeed.entries, personalization.swipeSpeed, "personalization-swipe") { onPersonalizationChange(personalization.copy(swipeSpeed = it)) }
                         PersonalizationToggle("Mostrar dock", personalization.dockVisible, "personalization-dock-visible") { onPersonalizationChange(personalization.copy(dockVisible = it)) }
                         if (personalization.dockVisible) {
                             Text(localizedUiText("Cantidad en dock: ${personalization.dockCount}"), color = Color(0xFFF3EEE4), modifier = Modifier.padding(horizontal = 16.dp))
                             Slider(value = personalization.dockCount.toFloat(), onValueChange = { onPersonalizationChange(personalization.copy(dockCount = it.toInt().coerceIn(3, 6))) }, valueRange = 3f..6f, steps = 2, modifier = Modifier.testTag("personalization-dock-count"))
                         }
                         Text(localizedUiText("Vidrio de carpetas"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
-                        PersonalizationChoices(NexoFolderGlass.entries, personalization.folderGlass, "personalization-folder-glass") { onPersonalizationChange(personalization.copy(folderGlass = it)) }
+                        NexoSegmentedControl(NexoFolderGlass.entries, personalization.folderGlass, "personalization-folder-glass") { onPersonalizationChange(personalization.copy(folderGlass = it)) }
                     }
                     SettingsSection("LAUNCHER") {
                         SettingsAction("⌂", "Launcher predeterminado", "Elegí qué inicio abre Android", "Abrir", "settings-default-home") { close(onDefaultHome) }
@@ -370,19 +371,46 @@ private fun PersonalizationSlider(title: String, value: Float, range: ClosedFloa
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun <T> PersonalizationChoices(options: List<T>, selected: T, tag: String, onSelect: (T) -> Unit) where T : Enum<T> {
-    Column {
-        options.forEach { option ->
-            val title = when (option) {
-                is NexoHeaderMode -> option.title
-                is NexoSwipeSpeed -> option.title
-                is NexoFolderGlass -> option.title
-                else -> option.name
-            }
-            Row(Modifier.fillMaxWidth().testTag("$tag-${(option as? NexoHeaderMode)?.key ?: (option as? NexoSwipeSpeed)?.key ?: (option as? NexoFolderGlass)?.key ?: option.name.lowercase()}").clickable { onSelect(option) }.padding(horizontal = 12.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = selected == option, onClick = { onSelect(option) })
-                Text(localizedUiText(title), color = Color(0xFFF3EEE4), modifier = Modifier.padding(start = 8.dp))
+private fun <T> NexoSegmentedControl(
+    options: List<T>, selected: T, tag: String, wrap: Boolean = false,
+    optionColor: ((T) -> Color)? = null, onSelect: (T) -> Unit
+) where T : Enum<T> {
+    fun key(option: T): String = when (option) {
+        is NexoAccent -> option.key
+        is NexoHeaderMode -> option.key
+        is NexoSwipeSpeed -> option.key
+        is NexoFolderGlass -> option.key
+        else -> option.name.lowercase()
+    }
+    fun title(option: T): String = when (option) {
+        is NexoAccent -> option.title
+        is NexoHeaderMode -> option.title
+        is NexoSwipeSpeed -> option.title
+        is NexoFolderGlass -> option.title
+        else -> option.name
+    }
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), color = Color(0xFF211B16),
+        shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.18f))) {
+        FlowRow(Modifier.fillMaxWidth().padding(5.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+            maxItemsInEachRow = if (wrap) 3 else options.size) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Surface(Modifier.weight(1f).testTag("$tag-${key(option)}").clickable { onSelect(option) },
+                    shape = RoundedCornerShape(12.dp), color = if (isSelected) Color(0xFFD6AE70) else Color(0xFF3A342C),
+                    border = if (isSelected) BorderStroke(1.dp, Color(0xFFF0D39F)) else null) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        optionColor?.invoke(option)?.let { color ->
+                            Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(color)); Spacer(Modifier.width(5.dp))
+                        }
+                        Text(localizedUiText(title(option)), color = if (isSelected) Color(0xFF30261A) else Color(0xFFF3EEE4),
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
     }

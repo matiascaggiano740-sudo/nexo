@@ -38,6 +38,25 @@ class HomePersonalizationSmokeTest {
         }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
     }
 
+    @Test fun settingsScreenshotShowsSegmentedControls() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings-content").assertExists()
+        composeRule.onNodeWithTag("personalization-accent-dorado").assertExists()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try {
+            val bytes = java.io.ByteArrayOutputStream().use { output ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output)
+                output.toByteArray()
+            }
+            Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part ->
+                Log.i("NexoSettingsScreenshot", "SETTINGS_SCREEN_$index:$part")
+            }
+        } finally { bitmap.recycle() }
+    }
+
     @Test fun startupShowsLiveHomeRatherThanRecoveryOrBlankSurface() {
         composeRule.waitForIdle()
         val tree = composeRule.onRoot(useUnmergedTree = true).printToString()
