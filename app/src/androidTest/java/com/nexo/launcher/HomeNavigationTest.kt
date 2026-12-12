@@ -831,7 +831,7 @@ class HomeNavigationTest {
             assertTrue("Folder preview icons should match the enlarged inner sizing: expected ${expectedPreviewSizeDp}dp, actual ${first.width / density}dp",
                 first.width / density >= expectedPreviewSizeDp - 0.5f)
             assertTrue("Folder preview icons should be evenly spaced", kotlin.math.abs((second.center.x - first.center.x) - (third.center.x - second.center.x)) < 2f)
-            composeRule.onNodeWithTag("home-folder-Social").performClick()
+            composeRule.onNodeWithTag("home-folder-Social").performTouchInput { click() }
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag("folder-panel-title-Social").fetchSemanticsNodes().isNotEmpty()
             }
@@ -956,7 +956,7 @@ class HomeNavigationTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithTag("home-folder-Audit").performClick()
+            composeRule.onNodeWithTag("home-folder-Audit").performTouchInput { click() }
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
             }
@@ -977,7 +977,7 @@ class HomeNavigationTest {
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithTag("home-folder-Audit").performClick()
+            composeRule.onNodeWithTag("home-folder-Audit").performTouchInput { click() }
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
             }
