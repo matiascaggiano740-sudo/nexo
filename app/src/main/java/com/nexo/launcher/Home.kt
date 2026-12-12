@@ -1271,7 +1271,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
             // Solo la grilla se desliza. Dock, indicadores y Buscar quedan fijos.
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onGloballyPositioned { coordinates ->
+                android.util.Log.d("NEXO_PAGER_DIAG", "width=${coordinates.size.width}, height=${coordinates.size.height}, attached=${coordinates.isAttached}")
+            }) {
                 // Página actual, sigue al dedo
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
                     PageGrid(currentPage)
