@@ -34,7 +34,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -858,7 +858,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         onDragCancel = {
                             val dragStart = pageSwipeX
                             pageSwipeScope.launch {
-                                Animatable(dragStart).animateTo(0f, spring(stiffness = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 240f; NexoSwipeSpeed.NORMAL -> 400f; NexoSwipeSpeed.RAPIDO -> 650f }, dampingRatio = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 0.72f; NexoSwipeSpeed.NORMAL -> 0.9f; NexoSwipeSpeed.RAPIDO -> 1f })) { pageSwipeX = value }
+                                Animatable(dragStart).animateTo(0f, tween(280, easing = LinearOutSlowInEasing)) { pageSwipeX = value }
                             }
                         },
                         onDragEnd = {
@@ -877,13 +877,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 val animation = Animatable(dragStart)
                                 if (direction != 0) {
                                     // Terminar de meter la vecina, que ya se veía entrando
-                                    animation.animateTo(if (direction > 0) -width else width, tween(when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 360; NexoSwipeSpeed.NORMAL -> 240; NexoSwipeSpeed.RAPIDO -> 150 }, easing = FastOutSlowInEasing)) {
+                                    animation.animateTo(if (direction > 0) -width else width, tween(290, easing = LinearOutSlowInEasing)) {
                                         pageSwipeX = value
                                     }
                                     selectHomePage(currentPage + direction)
                                     pageSwipeX = 0f
                                 } else {
-                                    animation.animateTo(0f, spring(stiffness = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 240f; NexoSwipeSpeed.NORMAL -> 400f; NexoSwipeSpeed.RAPIDO -> 650f }, dampingRatio = when (personalization.swipeSpeed) { NexoSwipeSpeed.SUAVE -> 0.72f; NexoSwipeSpeed.NORMAL -> 0.9f; NexoSwipeSpeed.RAPIDO -> 1f })) { pageSwipeX = value }
+                                    animation.animateTo(0f, tween(280, easing = LinearOutSlowInEasing)) { pageSwipeX = value }
                                 }
                             }
                         }

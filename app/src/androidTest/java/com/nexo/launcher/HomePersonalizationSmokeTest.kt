@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,4 +147,55 @@ class HomePersonalizationSmokeTest {
         composeRule.onNodeWithTag("home-clock").assertExists()
         composeRule.onNodeWithTag("open-app-drawer").assertExists()
     }
+    private fun logPagerCapture(tag: String) {
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try {
+            val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
+            Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part ->
+                Log.i("NexoPagerSettleCapture", "${tag}_$index:$part")
+            }
+        } finally { bitmap.recycle() }
+    }
+
+    @Test fun slowAndFastPageSwipesSettleWithoutOvershoot() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        try {
+            val apps = composeRule.activity.packageManager
+                .queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+            check(apps.size >= 2)
+            val pages = listOf(
+                MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = apps[0] },
+                MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = apps[1] }
+            )
+            prefs.edit().putString("pages", pages.joinToString("~") { it.joinToString("|") })
+                .putString("packages", pages.first().joinToString("|")).putInt("current_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft(startX = right * 0.88f, endX = left + width * 0.48f, durationMillis = 700) }
+            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(500)
+            assertEquals("slow swipe settles on the destination page", 1, prefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-page-indicator-selected-1").assertExists()
+            logPagerCapture("SLOW")
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight(startX = left + width * 0.85f, endX = right - width * 0.05f, durationMillis = 100) }
+            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 0 }
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(500)
+            assertEquals("fast flick settles on the destination page", 0, prefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-page-indicator-selected-0").assertExists()
+            logPagerCapture("FAST")
+        } finally {
+            val editor = prefs.edit()
+            if (originalPages == null) editor.remove("pages") else editor.putString("pages", originalPages)
+            if (originalPackages == null) editor.remove("packages") else editor.putString("packages", originalPackages)
+            editor.putInt("current_page", originalPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
 }
