@@ -3005,9 +3005,11 @@ private fun HomeAppCell(
                             val delta = end.position - down.position
                             val distanceSquared = delta.x * delta.x + delta.y * delta.y
                             val touchSlopSquared = viewConfiguration.touchSlop * viewConfiguration.touchSlop
-                            val tapTimeout = minOf(viewConfiguration.longPressTimeoutMillis, 300L)
+                            val tapTimeout = if (folderName != null) viewConfiguration.longPressTimeoutMillis
+                                else minOf(viewConfiguration.longPressTimeoutMillis, 300L)
                             if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "END name=$folderName pressed=${end.pressed} consumed=${end.isConsumed} elapsed=$elapsed distanceSquared=$distanceSquared")
-                            if (!end.pressed && elapsed < tapTimeout && distanceSquared <= touchSlopSquared &&
+                            val isShortFolderTap = folderName != null && elapsed <= tapTimeout
+                            if (!end.pressed && (elapsed < tapTimeout || isShortFolderTap) && distanceSquared <= touchSlopSquared &&
                                 (!end.isConsumed || folderName != null)) {
                                 if (app != null) onAppClick() else {
                                     if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "OPEN name=$folderName")
