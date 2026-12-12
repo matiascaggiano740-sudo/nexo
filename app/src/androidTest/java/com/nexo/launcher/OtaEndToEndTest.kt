@@ -101,18 +101,21 @@ class OtaEndToEndTest {
     }
 
     private fun openUpdater() {
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("home-clock", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("home-clock", useUnmergedTree = true).performTouchInput { longClick() }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("settings-updates").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("open-nexo-settings", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-updates"))
-        composeRule.onNodeWithTag("settings-updates").performClick()
+        composeRule.onNodeWithTag("open-nexo-settings", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("settings-updates", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("settings-content", useUnmergedTree = true).performScrollToNode(hasTestTag("settings-updates"))
+        composeRule.onNodeWithTag("settings-updates", useUnmergedTree = true).performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("update-status-message").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("update-status-message", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
