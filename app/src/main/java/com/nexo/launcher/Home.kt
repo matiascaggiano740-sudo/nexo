@@ -85,7 +85,6 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import android.view.View
-import android.util.Log
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -2930,7 +2929,6 @@ private fun HomeAppCell(
             .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "DOWN name=$folderName consumed=${down.isConsumed} editing=$latestEditingHome")
                     if (!latestEditingHome && app != null) {
                         // Fuera de edición, mantener quieto 1 s abre el menú; no arranca un drag.
                         var moved = false
@@ -2965,12 +2963,12 @@ private fun HomeAppCell(
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 val elapsed = change.uptimeMillis - down.uptimeMillis
                                 val delta = change.position - down.position
-                                if (change.pressed && elapsed >= viewConfiguration.longPressTimeoutMillis &&
-                                    delta.getDistance() <= viewConfiguration.touchSlop) {
+                                // Pointer events may cross long-press time and touch slop together.
+                                // If the timeout elapsed, start the drag even when this same event moved.
+                                if (elapsed >= viewConfiguration.longPressTimeoutMillis) {
                                     detected = change
                                     break
                                 }
-                                if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "MOVE name=$folderName pressed=${change.pressed} consumed=${change.isConsumed} elapsed=$elapsed distance=${delta.getDistance()}")
                                 if (!change.pressed || delta.getDistance() > viewConfiguration.touchSlop) break
                             }
                             detected
@@ -3007,14 +3005,10 @@ private fun HomeAppCell(
                             val touchSlopSquared = viewConfiguration.touchSlop * viewConfiguration.touchSlop
                             val tapTimeout = if (folderName != null) viewConfiguration.longPressTimeoutMillis
                                 else minOf(viewConfiguration.longPressTimeoutMillis, 300L)
-                            if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "END name=$folderName pressed=${end.pressed} consumed=${end.isConsumed} elapsed=$elapsed distanceSquared=$distanceSquared")
                             val isShortFolderTap = folderName != null && elapsed <= tapTimeout
                             if (!end.pressed && (elapsed < tapTimeout || isShortFolderTap) && distanceSquared <= touchSlopSquared &&
                                 (!end.isConsumed || folderName != null)) {
-                                if (app != null) onAppClick() else {
-                                    if (folderName != null) Log.i("NEXO_FOLDER_TRACE", "OPEN name=$folderName")
-                                    onFolderClick()
-                                }
+                                if (app != null) onAppClick() else onFolderClick()
                             }
                         }
                     }
