@@ -118,7 +118,7 @@ private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitm
 }
 
 private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
-    val key="neon-glass-v2:$packageHash"
+    val key="neon-glass-v3:$packageHash"
     neonBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.24f
@@ -145,9 +145,9 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
         canvas.drawBitmap(cyan,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});canvas.drawBitmap(pink,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});cyan.recycle();pink.recycle()
     }
     val halo1=boxBlur(base,16);val halo2=boxBlur(base,11);val halo3=boxBlur(base,7)
-    canvas.drawBitmap(halo1,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=36})
-    canvas.drawBitmap(halo2,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=66})
-    canvas.drawBitmap(halo3,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=102})
+    canvas.drawBitmap(halo1,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=60})
+    canvas.drawBitmap(halo2,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=100})
+    canvas.drawBitmap(halo3,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=150})
     canvas.drawBitmap(base,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG))
     if(!exception&&packageHash!="com.zhiliaoapp.musically".hashCode()) {
         val whiteCore=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
@@ -163,7 +163,7 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
 
 internal fun neonPixelDiagnostics(bitmap:Bitmap):String {
     if(bitmap.width!=192||bitmap.height!=192)return "size=${bitmap.width}x${bitmap.height}"
-    val corner=bitmap.getPixel(8,8);val edge=bitmap.getPixel(96,2);var halo=0
+    val corner=bitmap.getPixel(40,8);val edge=bitmap.getPixel(96,2);var halo=0
     for(y in 18..174 step 2)for(x in 18..174 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 54f..82f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>8)halo++}}
     fun rgb(c:Int)="${Color.red(c)},${Color.green(c)},${Color.blue(c)}"
     return "corner=${rgb(corner)} edge=${rgb(edge)} haloPixels=$halo"
@@ -171,7 +171,7 @@ internal fun neonPixelDiagnostics(bitmap:Bitmap):String {
 
 internal fun neonPixelContract(bitmap:Bitmap):Boolean {
     if(bitmap.width!=192||bitmap.height!=192)return false
-    val corner=bitmap.getPixel(8,8);val edge=bitmap.getPixel(96,2)
+    val corner=bitmap.getPixel(40,8);val edge=bitmap.getPixel(96,2)
     val dark=Color.red(corner) in 10..40 && Color.green(corner) in 10..40 && Color.blue(corner) in 10..45
     val border=Color.red(edge) in 20..65 && Color.green(edge) in 25..75 && Color.blue(edge) in 30..85
     val halo=neonPixelDiagnostics(bitmap).substringAfter("haloPixels=").toIntOrNull()?:0
