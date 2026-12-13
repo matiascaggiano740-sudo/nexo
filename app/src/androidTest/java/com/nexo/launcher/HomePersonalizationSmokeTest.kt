@@ -115,6 +115,8 @@ class HomePersonalizationSmokeTest {
         composeRule.waitForIdle()
     }
 
+
+
     @Test fun settingsScreenshotShowsSegmentedControls() {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
