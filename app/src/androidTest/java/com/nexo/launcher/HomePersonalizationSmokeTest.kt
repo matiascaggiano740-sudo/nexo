@@ -173,7 +173,11 @@ class HomePersonalizationSmokeTest {
                     var blueTones=mutableSetOf<Int>()
                     for(y in center-55..center+55 step 2)for(x in center-55..center+55 step 2){
                         val c=bitmap.getPixel(x,y)
-                        if(android.graphics.Color.alpha(c)>160&&android.graphics.Color.blue(c)>android.graphics.Color.red(c)*1.25f&&android.graphics.Color.blue(c)>android.graphics.Color.green(c)*1.05f)blueTones.add((android.graphics.Color.red(c)/10 shl 16)or(android.graphics.Color.green(c)/10 shl 8)or(android.graphics.Color.blue(c)/10)
+                        val red=android.graphics.Color.red(c);val green=android.graphics.Color.green(c);val blue=android.graphics.Color.blue(c)
+                        if(android.graphics.Color.alpha(c)>160&&blue>red*1.25f&&blue>green*1.05f) {
+                            val bucket=((red/10) shl 16) or ((green/10) shl 8) or (blue/10)
+                            blueTones.add(bucket)
+                        }
                     }
                     check(blueTones.size>=3) { "${theme.title}: $pkg enamel glyph must contain at least three vivid blue shades" }
                 }
