@@ -76,20 +76,38 @@ class IconThemesInstrumentedTest {
         assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(160,128)) > android.graphics.Color.green(result.getPixel(160,8)))
     }
 
-    @Test fun glassPacksGenerateStyledFallbacksForUnmappedApps() {
-        val original = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        assertNull(fallbackThemedIcon(original, IconTheme.ORIGINAL))
-        assertNotNull(fallbackThemedIcon(original, IconTheme.GLASS_WHITE))
-        assertNotNull(fallbackThemedIcon(original, IconTheme.GLASS_DARK))
-        assertNotNull(fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE))
-        assertNotNull(fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE, preserveBrandColor = true))
-        original.eraseColor(android.graphics.Color.RED)
-        val blue = fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE)!!.asAndroidBitmap()
-        val brand = fallbackThemedIcon(original, IconTheme.ENAMEL_BLUE, preserveBrandColor = true)!!.asAndroidBitmap()
-        assertEquals(128, blue.width)
-        assertTrue("blue artwork must be visible inside the white tile", blue.getPixel(64, 64) != android.graphics.Color.WHITE)
-        assertTrue("standard icons are shifted toward blue", blue.getPixel(64, 64).let { android.graphics.Color.blue(it) > android.graphics.Color.red(it) })
-        assertTrue("brand artwork can retain original colors", android.graphics.Color.red(brand.getPixel(64, 64)) > android.graphics.Color.blue(brand.getPixel(64, 64)))
+    @Test fun enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals() {
+        val packages=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.google.android.apps.maps","com.google.android.apps.messaging","com.google.android.youtube","com.google.android.apps.docs","com.google.android.gm","com.google.android.calendar")
+        packages.forEach { pkg ->
+            val original=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(original).drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+            val icon=fallbackThemedIcon(original,IconTheme.ENAMEL_BLUE,seed=pkg.hashCode().toLong())!!.asAndroidBitmap()
+            assertEquals(128,icon.width)
+            assertEquals("$pkg gets a white exterior squircle",android.graphics.Color.WHITE,icon.getPixel(4,64))
+            assertTrue("$pkg gets blue pill, not a blue-tinted white tile",android.graphics.Color.blue(icon.getPixel(26,26))>android.graphics.Color.red(icon.getPixel(26,26)))
+            val whitePixels=(32..96 step 2).sumOf{y->(32..96 step 2).count{x->val c=icon.getPixel(x,y);android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235}}
+            assertTrue("$pkg must have a substantial white glyph",whitePixels>24)
+            original.recycle();icon.recycle()
+        }
+        val chrome=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        chrome.eraseColor(android.graphics.Color.TRANSPARENT)
+        android.graphics.Canvas(chrome).drawCircle(64f,64f,30f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        android.graphics.Canvas(chrome).drawCircle(64f,64f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
+        val preserved=fallbackThemedIcon(chrome,IconTheme.ENAMEL_BLUE,seed="com.android.chrome".hashCode().toLong(),preserveBrandColor=true)!!.asAndroidBitmap()
+        assertTrue("Chrome keeps its original brand color",android.graphics.Color.red(preserved.getPixel(64,64))>200)
+        assertTrue("Chrome sits on the same deep-blue pill",android.graphics.Color.blue(preserved.getPixel(26,26))>android.graphics.Color.red(preserved.getPixel(26,26)))
+        chrome.recycle();preserved.recycle()
+    }
+
+    @Test fun glassPacksPreserveOriginalLogoPixelsRatherThanTintingTheLogo() {
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(64f,64f,34f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
+        val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
+        val black=fallbackThemedIcon(source,IconTheme.GLASS_DARK,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
+        val wc=white.getPixel(128,128);val bc=black.getPixel(128,128)
+        assertTrue("Blanco Relieve preserves source green, not a global blue tint",android.graphics.Color.green(wc)>android.graphics.Color.red(wc)*2)
+        assertTrue("Negro Neón preserves the multicolor original logo",android.graphics.Color.green(bc)>android.graphics.Color.red(bc)*2)
+        source.recycle();white.recycle();black.recycle()
     }
 
     @Test fun retiredPackPreferencesMigrateToGlassWhiteWithoutChangingOtherSettings() {

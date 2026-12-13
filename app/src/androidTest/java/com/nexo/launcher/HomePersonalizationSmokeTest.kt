@@ -62,8 +62,8 @@ class HomePersonalizationSmokeTest {
         composeRule.onAllNodesWithTag("icon-theme-option-glass_dark").assertCountEquals(1)
         composeRule.onAllNodesWithTag("icon-theme-option-enamel_blue").assertCountEquals(1)
         composeRule.onNodeWithText("Sistema").assertExists()
-        composeRule.onNodeWithText("Vidrio Blanco").assertExists()
-        composeRule.onNodeWithText("Vidrio Negro").assertExists()
+        composeRule.onNodeWithText("Blanco Relieve").assertExists()
+        composeRule.onNodeWithText("Negro Neón").assertExists()
         composeRule.onNodeWithText("Esmalte Azul").assertExists()
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try {
@@ -77,14 +77,20 @@ class HomePersonalizationSmokeTest {
         val homePrefs=composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
         val oldPages=homePrefs.getString("pages",null);val oldPackages=homePrefs.getString("packages",null)
         val oldDock=homePrefs.getString("dock_packages",null);val oldPage=homePrefs.getInt("current_page",0)
+        val oldRecents=homePrefs.getString(RECENT_APPS_PREFERENCE,null)
         val personalPrefs=composeRule.activity.getSharedPreferences("nexo_personalization", android.content.Context.MODE_PRIVATE)
         val oldPrimary=personalPrefs.getInt("primary_page",0)
         try {
-            val desired=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.android.chrome","com.google.android.apps.maps")
-                .filter { runCatching { composeRule.activity.packageManager.getApplicationInfo(it,0) }.isSuccess }
+            val desired=listOf(
+                "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.apps.maps",
+                "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs", "com.google.android.gm"
+            )
+            val missing=desired.filter { runCatching { composeRule.activity.packageManager.getApplicationInfo(it,0) }.isFailure }
+            check(missing.isEmpty()) { "Theme screenshot emulator is missing required apps: ${missing.joinToString()}" }
             val page=MutableList(HomeGrid.CELL_COUNT){"-"};desired.forEachIndexed{index,pkg->page[HomeGrid.HEADER_CELLS+index]=pkg}
             homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
-                .putString("packages",page.joinToString("|")).putString("dock_packages",desired.joinToString("|"))
+                .putString("packages",page.joinToString("|")).putString("dock_packages","")
+                .putString(RECENT_APPS_PREFERENCE,desired.joinToString("|"))
                 .putInt("current_page",0).commit()
             personalPrefs.edit().putInt("primary_page",0).commit()
             captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
@@ -96,6 +102,7 @@ class HomePersonalizationSmokeTest {
             if(oldPages==null)edit.remove("pages") else edit.putString("pages",oldPages)
             if(oldPackages==null)edit.remove("packages") else edit.putString("packages",oldPackages)
             if(oldDock==null)edit.remove("dock_packages") else edit.putString("dock_packages",oldDock)
+            if(oldRecents==null)edit.remove(RECENT_APPS_PREFERENCE) else edit.putString(RECENT_APPS_PREFERENCE,oldRecents)
             edit.commit();personalPrefs.edit().putInt("primary_page",oldPrimary).commit();composeRule.activityRule.scenario.recreate();composeRule.waitForIdle()
         }
     }
@@ -108,18 +115,39 @@ class HomePersonalizationSmokeTest {
         composeRule.waitForIdle()
         val activity = composeRule.activity
         val themedApps = loadApps(activity, theme)
-        themedApps.firstOrNull { it.pkg == "com.android.chrome" }?.let { chrome ->
-            val bitmap=chrome.icon.asAndroidBitmap();var colorful=0
-            for(y in 24 until bitmap.height-24 step 4) for(x in 24 until bitmap.width-24 step 4){val c=bitmap.getPixel(x,y);if(android.graphics.Color.alpha(c)>100 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28)colorful++}
-            val chromeInfo=activity.packageManager.getApplicationInfo("com.android.chrome",0)
-            val chromeResources=activity.packageManager.getResourcesForApplication(chromeInfo)
-            val chromeRaw=chromeResources.getDrawable(chromeInfo.icon,null)
-            val rawBitmap=iconArtworkBitmap(chromeRaw,theme)
-            fun chromaCount(b:android.graphics.Bitmap):Int { var n=0;for(y in 0 until b.height step 3)for(x in 0 until b.width step 3){val c=b.getPixel(x,y);if(android.graphics.Color.alpha(c)>100 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28)n++};return n }
-            Log.i("NexoChromeDiag","theme=${theme.key} drawable=${chromeRaw.javaClass.name} raw=${rawBitmap.width}x${rawBitmap.height} rawChroma=${chromaCount(rawBitmap)} rendered=${bitmap.width}x${bitmap.height} renderedChroma=$colorful")
-            if(theme==IconTheme.GLASS_WHITE){for((name,b) in listOf("source" to rawBitmap,"rendered" to bitmap)){val out=java.io.ByteArrayOutputStream();b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP).chunked(1500).forEachIndexed{i,part->Log.i("NexoChromeDiag","${name}_$i:$part")}}}
-            rawBitmap.recycle()
-            check(colorful>20){"${theme.title}: Chrome logo became blank or lost its color"}
+        val requiredPackages=listOf(
+            "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.apps.maps",
+            "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs", "com.google.android.gm"
+        )
+        val requiredApps=requiredPackages.map { pkg ->
+            val app=themedApps.firstOrNull{it.pkg==pkg} ?: error("${theme.title}: missing $pkg from app drawer")
+            check(app.usesThemeAsset || theme==IconTheme.ORIGINAL) { "${theme.title}: $pkg kept its untouched original" }
+            if(theme==IconTheme.ENAMEL_BLUE) {
+                val bitmap=app.icon.asAndroidBitmap();val center=bitmap.width/2
+                if(pkg=="com.android.chrome" || pkg=="com.google.android.chrome") {
+                    var colored=0
+                    for(y in center-16..center+16 step 3)for(x in center-16..center+16 step 3){val c=bitmap.getPixel(x,y);if(maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>32)colored++}
+                    check(colored>6) { "${theme.title}: Chrome must retain its multicolor native logo" }
+                } else {
+                    val pill=bitmap.getPixel(24,center)
+                    check(android.graphics.Color.blue(pill)>android.graphics.Color.red(pill)*1.7f) { "${theme.title}: $pkg has no saturated blue inset pill" }
+                    var white=0
+                    for(y in center-18..center+18 step 3)for(x in center-18..center+18 step 3){val c=bitmap.getPixel(x,y);if(android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235)white++}
+                    check(white>4) { "${theme.title}: $pkg lacks a substantial white brand glyph" }
+                }
+            }
+            if(theme==IconTheme.GLASS_WHITE || theme==IconTheme.GLASS_DARK) {
+                val bitmap=app.icon.asAndroidBitmap();var nonTile=0
+                val center=bitmap.width/2
+                for(y in center-bitmap.width/3 until center+bitmap.width/3 step 4)for(x in center-bitmap.width/3 until center+bitmap.width/3 step 4){
+                    val c=bitmap.getPixel(x,y)
+                    val tileLike=if(theme==IconTheme.GLASS_WHITE) android.graphics.Color.red(c)>242 && android.graphics.Color.green(c)>242 && android.graphics.Color.blue(c)>242
+                        else android.graphics.Color.red(c)<22 && android.graphics.Color.green(c)<22 && android.graphics.Color.blue(c)<22
+                    if(!tileLike)nonTile++
+                }
+                check(nonTile>24) { "${theme.title}: $pkg did not render a visible treated logo" }
+            }
+            app
         }
         check(themedApps.all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: at least one app kept its original icon" }
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
@@ -130,11 +158,6 @@ class HomePersonalizationSmokeTest {
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
             check(bundledIconAssets(theme).isEmpty()) { "${theme.title}: original logos must not be replaced with generic pack resources" }
             check(themedApps.all { themedIconResource(theme, it.pkg) == null }) { "${theme.title}: every app must use its own original artwork" }
-            listOf("com.google.android.apps.youtube.music", "com.google.android.apps.photos", "com.miui.gallery").forEach { pkg ->
-                themedApps.firstOrNull { it.pkg == pkg }?.let { app ->
-                    check(app.usesThemeAsset) { "${theme.title}: $pkg must render through the original-artwork template" }
-                }
-            }
         }
         fun logCapture(suffix: String) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -151,19 +174,19 @@ class HomePersonalizationSmokeTest {
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-cell-grid").assertExists()
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
-            listOf("com.google.android.apps.youtube.music", "com.google.android.apps.photos", "com.miui.gallery").forEach { pkg ->
-                themedApps.firstOrNull { it.pkg == pkg }?.let { app ->
-                    check(app.usesThemeAsset) { "${theme.title}: $pkg must be rendered from its own original logo" }
-                    check(themedIconResource(theme, pkg) == null) { "${theme.title}: $pkg must not use generic pack art" }
-                }
-            }
         }
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().size >= requiredPackages.size }
+        requiredApps.forEach { app -> composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(app.label, substring=false).fetchSemanticsNodes().isNotEmpty() } }
         logCapture("HOME_DOCK")
         composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
-        logCapture("DRAWER")
+        // The drawer is grouped and scrollable; capture the full viewport and verify every package is present in the rendered collection.
+        requiredApps.forEach { app -> check(loadApps(activity,theme).any{it.pkg==app.pkg&&it.usesThemeAsset}) { "${theme.title}: missing ${app.pkg} from drawer data" } }
+        logCapture("DRAWER_TOP")
+        composeRule.onNodeWithTag("app-drawer-list").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        logCapture("DRAWER_SCROLL")
         check(loadApps(activity, theme).all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: an app retained original artwork" }
         check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: a dock item retained original artwork" }
         prefs.edit().putString("theme", previousTheme).commit()
