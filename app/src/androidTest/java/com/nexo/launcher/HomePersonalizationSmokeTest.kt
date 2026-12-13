@@ -168,7 +168,7 @@ class HomePersonalizationSmokeTest {
                     for(y in center-16..center+16 step 3)for(x in center-16..center+16 step 3){val c=bitmap.getPixel(x,y);if(maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>32)colored++}
                     check(colored>6) { "${theme.title}: Chrome must retain its multicolor native logo" }
                 } else {
-                    val corner=bitmap.getPixel(4,4)
+                    val corner=bitmap.getPixel(12,96)
                     check(android.graphics.Color.red(corner)>235&&android.graphics.Color.green(corner)>235&&android.graphics.Color.blue(corner)>235) { "${theme.title}: $pkg must sit directly on a porcelain tile, not a blue pill" }
                     var blueTones=mutableSetOf<Int>()
                     for(y in center-55..center+55 step 2)for(x in center-55..center+55 step 2){
