@@ -122,6 +122,52 @@ class IconThemesInstrumentedTest {
         } finally { prefs.edit().clear().commit() }
     }
 
+    @Test fun sharedGlyphLibraryHasDistinctKnownBrandGlyphsAndCachesResults() {
+        val required = listOf(
+            "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.chrome",
+            "com.google.android.apps.maps", "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs",
+            "com.google.android.gm", "com.whatsapp", "com.whatsapp.w4b", "com.instagram.android", "org.telegram.messenger",
+            "com.spotify.music", "com.google.android.calendar", "com.android.calendar", "com.google.android.dialer", "com.android.phone",
+            "com.google.android.GoogleCamera", "com.android.camera2", "com.android.vending", "com.google.android.finsky",
+            "com.twitter.android", "com.x.android", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
+        )
+        val input=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(input).drawCircle(32f,32f,24f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        required.forEach { pkg ->
+            assertTrue("$pkg has an authored glyph",IconGlyphLibrary.hasOwnGlyph(pkg.hashCode()))
+            val glyph=IconGlyphLibrary.glyph(input,pkg.hashCode())
+            assertEquals(192,glyph.width);assertEquals(192,glyph.height)
+            val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
+            assertTrue("$pkg glyph contains visible pixels",pixels.any{android.graphics.Color.alpha(it)>20})
+            assertSame("$pkg glyph is cached",glyph,IconGlyphLibrary.glyph(input,pkg.hashCode()))
+        }
+        val gmail=IconGlyphLibrary.glyph(input,"com.google.android.gm".hashCode())
+        val photos=IconGlyphLibrary.glyph(input,"com.google.android.apps.photos".hashCode())
+        assertNotSame("known apps have different paths",gmail,photos)
+        val pixels=IntArray(gmail.width*gmail.height);gmail.getPixels(pixels,0,gmail.width,0,0,gmail.width,gmail.height)
+        assertTrue("known glyph contains no original red artwork",pixels.all{android.graphics.Color.alpha(it)==0||(android.graphics.Color.red(it)==255&&android.graphics.Color.green(it)==255&&android.graphics.Color.blue(it)==255)})
+        input.recycle()
+    }
+
+    @Test fun sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt() {
+        val first=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(first).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        val second=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(second).drawRoundRect(13f,8f,51f,56f,3f,3f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
+        val pkgA="org.example.unknown.alpha".hashCode();val pkgB="org.example.unknown.beta".hashCode()
+        assertTrue(!IconGlyphLibrary.hasOwnGlyph(pkgA));assertTrue(!IconGlyphLibrary.hasOwnGlyph(pkgB))
+        val a=IconGlyphLibrary.glyph(first,pkgA);val b=IconGlyphLibrary.glyph(second,pkgB)
+        assertSame(a,IconGlyphLibrary.glyph(first,pkgA));assertNotSame("unknown apps do not share a generic glyph",a,b)
+        fun bounds(bitmap:Bitmap):IntArray {
+            var left=bitmap.width;var top=bitmap.height;var right=-1;var bottom=-1
+            for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)if(android.graphics.Color.alpha(bitmap.getPixel(x,y))>24){left=minOf(left,x);top=minOf(top,y);right=maxOf(right,x);bottom=maxOf(bottom,y)}
+            return intArrayOf(left,top,right,bottom)
+        }
+        assertTrue(bounds(a)[2]-bounds(a)[0]<bounds(b)[2]-bounds(b)[0])
+        assertEquals(1,IconGlyphLibrary.VERSION)
+        first.recycle();second.recycle()
+    }
+
     private fun savedIconThemeForTest(prefs: android.content.SharedPreferences): IconTheme {
         if (IconThemeMigration.migrateRetiredPack(prefs)) return IconTheme.GLASS_WHITE
         return IconTheme.fromKey(prefs.getString("theme", null))
