@@ -260,12 +260,16 @@ class HomePersonalizationSmokeTest {
     }
 
     private fun configureDockForCapture(packages: List<String>) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("wm dismiss-keyguard").close()
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
         val layout = packages + List(6 - packages.size) { "-" }
         prefs.edit().putString("dock_packages", layout.joinToString("|")).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        composeRule.waitUntil(10_000) { packages.all { pkg -> composeRule.onAllNodesWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() &&
+                packages.all { pkg -> composeRule.onAllNodesWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        }
         val rects = packages.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
         assertEquals(packages.size, rects.size)
         composeRule.onNodeWithTag("home-surface").assertExists()
@@ -288,7 +292,8 @@ class HomePersonalizationSmokeTest {
             val launchable = loadApps(composeRule.activity, IconTheme.ORIGINAL)
                 .map { it.pkg }.filter { it != composeRule.activity.packageName }.distinct()
             check(launchable.size >= 6) { "Need six launchable packages for dock counts and fifth-app drag" }
-            configureDockForCapture(listOf(launchable[0]))
+            val singleDockPackage = launchable.firstOrNull { it == "com.android.chrome" } ?: launchable.first()
+            configureDockForCapture(listOf(singleDockPackage))
             configureDockForCapture(launchable.take(4))
 
             val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[4] }
@@ -303,6 +308,9 @@ class HomePersonalizationSmokeTest {
             val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
             val targetNode = composeRule.onNodeWithTag("dock-app-${launchable[0]}", useUnmergedTree = true)
             val target = targetNode.fetchSemanticsNode().boundsInRoot.center
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("screenrecord --time-limit 8 --bit-rate 900000 /sdcard/nexo-dock-drag.mp4 >/dev/null 2>&1 &").close()
+            android.os.SystemClock.sleep(700)
             composeRule.onNodeWithTag("home-page-app").performTouchInput {
                 val origin = source.center - source.topLeft
                 val destination = target - source.topLeft
@@ -325,6 +333,12 @@ class HomePersonalizationSmokeTest {
             composeRule.mainClock.advanceTimeBy(450)
             composeRule.onNodeWithTag("home-surface").assertExists()
             screenshotDock("COUNT_5_AFTER_DRAG")
+            android.os.SystemClock.sleep(7_500)
+            val videoPipe = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("base64 /sdcard/nexo-dock-drag.mp4")
+            val videoText = java.io.FileInputStream(videoPipe.fileDescriptor).bufferedReader().use { it.readText() }
+            videoText.filterNot { it.isWhitespace() }.chunked(1_500).forEachIndexed { index, part -> Log.i("NexoDockDragVideo", "MP4_$index:$part") }
+            videoPipe.close()
         } finally {
             val edit = prefs.edit()
             if (originalDock == null) edit.remove("dock_packages") else edit.putString("dock_packages", originalDock)
