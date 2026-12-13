@@ -348,19 +348,31 @@ private fun blendArgb(a: Int, b: Int, amount: Float): Int {
         (Color.blue(a) * (1f - t) + Color.blue(b) * t).toInt())
 }
 
-/** Small separable box blur; radius 3/256 equals about 12 px on the 1024 px design canvas. */
+/** Separable sliding-window box blur with O(width*height) work per pass, independent of blur radius. */
 private fun boxBlur(input: Bitmap, radius: Int): Bitmap {
-    val w=input.width; val h=input.height; val src=IntArray(w*h); input.getPixels(src,0,w,0,0,w,h)
-    val tmp=IntArray(src.size); val out=IntArray(src.size)
-    for(y in 0 until h) for(x in 0 until w) {
-        var a=0;var r=0;var g=0;var b=0;var n=0
-        for(k in (x-radius).coerceAtLeast(0)..(x+radius).coerceAtMost(w-1)){val c=src[y*w+k];a+=Color.alpha(c);r+=Color.red(c);g+=Color.green(c);b+=Color.blue(c);n++}
-        tmp[y*w+x]=Color.argb(a/n,r/n,g/n,b/n)
+    val w=input.width;val h=input.height;val src=IntArray(w*h);input.getPixels(src,0,w,0,0,w,h)
+    val tmp=IntArray(src.size);val out=IntArray(src.size);val r=radius.coerceAtLeast(0)
+    for(y in 0 until h) {
+        var a=0;var red=0;var green=0;var blue=0;var count=0
+        for(k in 0..r.coerceAtMost(w-1)){val c=src[y*w+k];a+=Color.alpha(c);red+=Color.red(c);green+=Color.green(c);blue+=Color.blue(c);count++}
+        for(x in 0 until w) {
+            tmp[y*w+x]=Color.argb(a/count,red/count,green/count,blue/count)
+            val remove=x-r
+            if(remove>=0){val c=src[y*w+remove];a-=Color.alpha(c);red-=Color.red(c);green-=Color.green(c);blue-=Color.blue(c);count--}
+            val add=x+r+1
+            if(add<w){val c=src[y*w+add];a+=Color.alpha(c);red+=Color.red(c);green+=Color.green(c);blue+=Color.blue(c);count++}
+        }
     }
-    for(y in 0 until h) for(x in 0 until w) {
-        var a=0;var r=0;var g=0;var b=0;var n=0
-        for(k in (y-radius).coerceAtLeast(0)..(y+radius).coerceAtMost(h-1)){val c=tmp[k*w+x];a+=Color.alpha(c);r+=Color.red(c);g+=Color.green(c);b+=Color.blue(c);n++}
-        out[y*w+x]=Color.argb(a/n,r/n,g/n,b/n)
+    for(x in 0 until w) {
+        var a=0;var red=0;var green=0;var blue=0;var count=0
+        for(k in 0..r.coerceAtMost(h-1)){val c=tmp[k*w+x];a+=Color.alpha(c);red+=Color.red(c);green+=Color.green(c);blue+=Color.blue(c);count++}
+        for(y in 0 until h) {
+            out[y*w+x]=Color.argb(a/count,red/count,green/count,blue/count)
+            val remove=y-r
+            if(remove>=0){val c=tmp[remove*w+x];a-=Color.alpha(c);red-=Color.red(c);green-=Color.green(c);blue-=Color.blue(c);count--}
+            val add=y+r+1
+            if(add<h){val c=tmp[add*w+x];a+=Color.alpha(c);red+=Color.red(c);green+=Color.green(c);blue+=Color.blue(c);count++}
+        }
     }
     return Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply{setPixels(out,0,w,0,0,w,h)}
 }
