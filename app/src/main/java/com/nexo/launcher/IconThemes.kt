@@ -118,7 +118,7 @@ private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitm
 }
 
 private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
-    val key="neon-glass-v3:$packageHash"
+    val key="neon-glass-v4:$packageHash"
     neonBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.24f
@@ -127,7 +127,7 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
     canvas.drawRoundRect(0f,0f,size.toFloat(),size*0.36f,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,0f,size*0.36f,0x0FFFFFFF,0x00FFFFFF,android.graphics.Shader.TileMode.CLAMP)})
     val glyph=IconGlyphLibrary.glyph(original,packageHash)
     val exception=isNeonFilledException(packageHash)
-    val margin=size*0.17f;val dst=android.graphics.RectF(margin,margin,size-margin,size-margin)
+    val margin=size*0.16f;val dst=android.graphics.RectF(margin,margin,size-margin,size-margin)
     val sourceMask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(sourceMask).drawBitmap(glyph,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val mask=if(exception) sourceMask.copy(Bitmap.Config.ARGB_8888,false) else neonContourMask(sourceMask,packageHash)
@@ -135,7 +135,7 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
     val colors=if(packageHash=="com.zhiliaoapp.musically".hashCode())intArrayOf(0xFF25F4EE.toInt(),0xFFF2F8FF.toInt(),0xFFFE2C55.toInt()) else intArrayOf(neonColor,neonColor,neonColor)
     val base=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     val shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,colors,floatArrayOf(0f,.5f,1f),android.graphics.Shader.TileMode.CLAMP)
-    Canvas(base).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.shader=shader;xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)})
+    Canvas(base).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.shader=shader})
     Canvas(base).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
     val clip=Path().apply{addRoundRect(full,radius,radius,Path.Direction.CW)}
     canvas.save();canvas.clipPath(clip)
@@ -164,7 +164,7 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
 internal fun neonPixelDiagnostics(bitmap:Bitmap):String {
     if(bitmap.width!=192||bitmap.height!=192)return "size=${bitmap.width}x${bitmap.height}"
     val corner=bitmap.getPixel(40,8);val edge=bitmap.getPixel(96,2);var halo=0
-    for(y in 18..174 step 2)for(x in 18..174 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 54f..82f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>8)halo++}}
+    for(y in 14..178 step 2)for(x in 14..178 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 48f..88f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>4)halo++}}
     fun rgb(c:Int)="${Color.red(c)},${Color.green(c)},${Color.blue(c)}"
     return "corner=${rgb(corner)} edge=${rgb(edge)} haloPixels=$halo"
 }
@@ -202,7 +202,7 @@ private fun neonifyColor(color:Int):Int {
 private fun neonContourMask(source:Bitmap,packageHash:Int):Bitmap {
     val w=source.width;val h=source.height;val alpha=IntArray(w*h);source.getPixels(alpha,0,w,0,0,w,h)
     val out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);val pixels=IntArray(alpha.size)
-    val threshold=if(packageHash=="com.instagram.android".hashCode())4 else 7
+    val threshold=if(packageHash=="com.instagram.android".hashCode())5 else 10
     for(y in 1 until h-1)for(x in 1 until w-1){
         val i=y*w+x
         if(Color.alpha(alpha[i])<32)continue
