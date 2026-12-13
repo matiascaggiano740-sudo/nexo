@@ -55,24 +55,17 @@ internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
     if (!glass) return bitmap
     val original=bitmap.copy(Bitmap.Config.ARGB_8888,false)
     val originalCount=bitmap.alphaPixelCount()
-    val originalColorCount=bitmap.colorPixelCount()
     removeUniformEdgeBackground(bitmap)
     val remaining=bitmap.alphaPixelCount()
-    val remainingColorCount=bitmap.colorPixelCount()
-    if(remaining<(originalCount*0.10f).toInt().coerceAtLeast(64) ||
-        (originalColorCount>48 && remainingColorCount<(originalColorCount*0.55f).toInt())) { bitmap.recycle(); return original }
+    // Reject only destructive cuts; a legitimate multicolor logo can be much smaller than its tile.
+    if(remaining<(originalCount*0.08f).toInt().coerceAtLeast(40)) { bitmap.recycle(); return original }
     original.recycle()
     val trimmed=if(adaptive) trimTransparentLogo(bitmap) else bitmap
     if(trimmed!==bitmap)bitmap.recycle()
     return trimmed
 }
 
-private fun Bitmap.colorPixelCount():Int {
-    val p=IntArray(width*height);getPixels(p,0,width,0,0,width,height)
-    return p.count { c -> if(Color.alpha(c)<80) false else {
-        val mx=maxOf(Color.red(c),Color.green(c),Color.blue(c));val mn=minOf(Color.red(c),Color.green(c),Color.blue(c));mx-mn>28
-    } }
-}
+
 private fun Bitmap.alphaPixelCount():Int { val p=IntArray(width*height);getPixels(p,0,width,0,0,width,height);return p.count{Color.alpha(it)>20} }
 
 /** Remove a light/flat package tile only when it is connected to the outer edge; enclosed logo details stay intact. */
