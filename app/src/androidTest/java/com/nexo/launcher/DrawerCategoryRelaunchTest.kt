@@ -48,7 +48,7 @@ class DrawerCategoryRelaunchTest {
             }
             scenario = ActivityScenario.launch<MainActivity>(launchIntent)
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.onNodeWithTag("drawer-organize-apps").performClick()
             composeRule.onNodeWithTag("organize-apps-list")
                 .performScrollToNode(hasTestTag("organizer-app-${target.pkg}"))
@@ -70,7 +70,7 @@ class DrawerCategoryRelaunchTest {
             }
             scenario = ActivityScenario.launch<MainActivity>(relaunchIntent)
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${target.pkg}")
                     .fetchSemanticsNodes().isNotEmpty()

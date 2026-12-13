@@ -46,7 +46,7 @@ class VisualSnapshotTest {
         val output = File(externalFiles, "nexo-visual-review")
         check(output.mkdirs() || output.isDirectory) { "Could not create screenshot output directory" }
         capture(output, "nexo-$label-home.png")
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         capture(output, "nexo-$label-drawer.png")

@@ -33,7 +33,7 @@ class HomeDiagnosticSmokeTest {
         composeRule.onRoot(useUnmergedTree = true).printToLog("NEXO_DIAG_UNMERGED")
         composeRule.onRoot(useUnmergedTree = false).printToLog("NEXO_DIAG_MERGED")
 
-        val tags = listOf("home-surface", "home-cell-grid", "home-clock", "open-app-drawer", "crash-recovery-screen")
+        val tags = listOf("home-surface", "home-cell-grid", "home-clock", "crash-recovery-screen")
         tags.forEach { tag ->
             val merged = countTag(tag, false)
             val unmerged = countTag(tag, true)

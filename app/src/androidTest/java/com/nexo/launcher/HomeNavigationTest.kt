@@ -239,7 +239,7 @@ class HomeNavigationTest {
         val hiddenBefore = readHiddenAppPackages(context)
         val candidate = requireNotNull(loadApps(context).firstOrNull { it.pkg !in hiddenBefore })
         try {
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.onNodeWithTag("drawer-organize-apps").performClick()
             composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("organizer-app-${candidate.pkg}").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${candidate.pkg}"))
@@ -402,7 +402,7 @@ class HomeNavigationTest {
             prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(seed)).commit()
             val movedToFront = recordRecentAppLaunch(prefs, seed[1])
             assertEquals(listOf(seed[1], seed[0], seed[2]), movedToFront)
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.waitUntil(15_000) {
@@ -450,7 +450,7 @@ class HomeNavigationTest {
         val (manualTarget, automaticTarget) = requireNotNull(candidatePair)
         val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
         try {
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.waitForIdle()
 
             composeRule.onNodeWithTag("drawer-organize-apps").performClick()
@@ -509,7 +509,7 @@ class HomeNavigationTest {
 
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}")
                     .fetchSemanticsNodes().isNotEmpty()
@@ -537,7 +537,7 @@ class HomeNavigationTest {
         assertTrue("The emulator must expose at least one launchable app", target != null)
         val appPackage = target!!.activityInfo.packageName
         val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.waitForIdle()
         val drawer = composeRule.onNodeWithTag("app-drawer-surface").fetchSemanticsNode().boundsInRoot
         val search = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
@@ -568,7 +568,7 @@ class HomeNavigationTest {
         assertTrue("The drawer scroll test needs enough installed launchable apps to create multiple recent rows", availablePackages.size >= 9)
         homePrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(availablePackages)).commit()
         try {
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.waitForIdle()
             val list = composeRule.onNodeWithTag("app-drawer-list")
             // Wait until async app loading has rendered the seeded recent rows; only then
@@ -595,7 +595,7 @@ class HomeNavigationTest {
 
     @Test
     fun downwardSwipeAtTopClosesDrawerFromHeaderArea() {
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.waitForIdle()
         val drawer = composeRule.onNodeWithTag("app-drawer-surface")
         drawer.performTouchInput {
@@ -608,26 +608,26 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
     }
 
     @Test
     fun backFromHomeKeepsLauncherOpen() {
         val activity = composeRule.activity
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
 
         pressBackInNexo()
         composeRule.waitForIdle()
 
         assertTrue("Back on the launcher root must not finish the HOME activity", !activity.isFinishing)
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
     }
 
     @Test
     fun backFromDrawerClosesDrawerAndReturnsToHome() {
         val activity = composeRule.activity
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
 
         pressBackInNexo()
@@ -635,7 +635,7 @@ class HomeNavigationTest {
 
         assertTrue("Closing the app drawer must keep the launcher activity alive", !activity.isFinishing)
         composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
     }
 
     @Test
@@ -646,7 +646,7 @@ class HomeNavigationTest {
         assertTrue("The emulator must provide a launchable app for the IME search test", target != null)
         val packageName = target!!.activityInfo.packageName
         val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.onNodeWithTag("drawer-search-field").performClick()
         val decor = composeRule.activity.window.decorView
         composeRule.waitUntil(15_000) {
@@ -706,7 +706,7 @@ class HomeNavigationTest {
         val hadRecent = recentPrefs.contains(RECENT_APPS_PREFERENCE)
         val originalRecent = recentPrefs.getString(RECENT_APPS_PREFERENCE, null)
         try {
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.onNodeWithTag("drawer-search-field").performClick()
             val resultTag = "drawer-app-$packageName"
             val prefix = label.take(1)
@@ -766,7 +766,7 @@ class HomeNavigationTest {
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("open-app-drawer").performClick()
+            composeRule.openAppDrawerBySwipeUp()
             composeRule.onNodeWithTag("drawer-search-field").performClick()
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(selectedTarget.loadLabel(composeRule.activity.packageManager).toString())
             composeRule.waitUntil(5_000) {
@@ -787,15 +787,11 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun homeSearchIsCompactCenteredAboveTheDock() {
-        val search = composeRule.onNodeWithTag("open-app-drawer").fetchSemanticsNode().boundsInRoot
-        val dock = composeRule.onNodeWithTag("dock-cell-0").fetchSemanticsNode().boundsInRoot
-        val home = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
-        val density = composeRule.activity.resources.displayMetrics.density
-        assertTrue("Home search should be a compact POCO-style pill, not a full-width field: $search", search.width <= 160f * density)
-        assertTrue("Home search should be centered", kotlin.math.abs(search.center.x - home.center.x) < 2f * density)
-        assertTrue("Home search should sit directly above the dock", search.bottom <= dock.top && dock.top - search.bottom < 24f * density)
-        composeRule.onNodeWithText("Buscar").assertExists()
+    fun homeHasNoSearchPillAndSwipeUpOpensDrawer() {
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        composeRule.onAllNodesWithText("Buscar").assertCountEquals(0)
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
     }
 
     @Test
@@ -858,6 +854,9 @@ class HomeNavigationTest {
         val originalFolders = prefs.getString("user_folders", null)
         val originalDock = prefs.getString("dock_packages", null)
         val originalPage = prefs.getInt("current_page", 0)
+        val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val hadDockVisible = personalizationPrefs.contains("dock_visible")
+        val originalDockVisible = personalizationPrefs.getBoolean("dock_visible", true)
         val candidates = composeRule.activity.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
             .mapNotNull { info ->
@@ -867,18 +866,20 @@ class HomeNavigationTest {
             }
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
-        assertTrue("Need three launchable apps for folder drag/swap test", candidates.size >= 3)
+        assertTrue("Need three folder apps and one separate app to populate the dock fixture", candidates.size >= 4)
         val (firstPackage, firstLabel) = candidates[0]
         val (secondPackage, secondLabel) = candidates[1]
         val (swapPackage, _) = candidates[2]
+        val dockPackage = candidates[3].first
         val firstPage = MutableList(28) { "-" }.apply { this[12] = swapPackage }
         val secondPage = MutableList(28) { "-" }
         prefs.edit()
             .putString("user_folders", "[]")
             .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
             .putString("packages", firstPage.joinToString("|"))
-            .putString("dock_packages", "-|-|-|-")
+            .putString("dock_packages", "$dockPackage|-|-|-" )
             .putInt("current_page", 0).commit()
+        personalizationPrefs.edit().putBoolean("dock_visible", true).commit()
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-clock").fetchSemanticsNodes().isNotEmpty() }
@@ -994,6 +995,8 @@ class HomeNavigationTest {
             if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
             if (originalDock == null) edit.remove("dock_packages") else edit.putString("dock_packages", originalDock)
             edit.putInt("current_page", originalPage).commit()
+            if (hadDockVisible) personalizationPrefs.edit().putBoolean("dock_visible", originalDockVisible).commit()
+            else personalizationPrefs.edit().remove("dock_visible").commit()
             composeRule.activityRule.scenario.recreate()
         }
     }
@@ -1602,10 +1605,10 @@ class HomeNavigationTest {
 
     @Test
     fun swipeDownAtTopOfDrawerClosesIt() {
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown() }
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("open-app-drawer").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
     }
 
     @Test
@@ -1736,18 +1739,27 @@ class HomeNavigationTest {
     @Test
     fun longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val appPackage = composeRule.activity.packageManager
+        val launchablePackages = composeRule.activity.packageManager
             .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
-            ?.activityInfo?.packageName
-        assertTrue("The emulator must provide a launchable app for dock drag test", appPackage != null)
-        val page = MutableList(28) { "-" }.apply { this[8] = appPackage!! }
-        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
-            .putString("pages", page.joinToString("|"))
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+        assertTrue("The emulator must provide two launchable apps for dock drag test", launchablePackages.size >= 2)
+        val appPackage = launchablePackages[0]
+        val occupiedDockPackage = launchablePackages[1]
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = homePrefs.getString("pages", null)
+        val originalPackages = homePrefs.getString("packages", null)
+        val originalDock = homePrefs.getString("dock_packages", null)
+        val originalPage = homePrefs.getInt("current_page", 0)
+        val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val hadDockVisible = personalizationPrefs.contains("dock_visible")
+        val originalDockVisible = personalizationPrefs.getBoolean("dock_visible", true)
+        val page = MutableList(28) { "-" }.apply { this[8] = appPackage }
+        homePrefs.edit().putString("pages", page.joinToString("|"))
             .putString("packages", page.joinToString("|"))
-            .putString("dock_packages", "-|-|-|-")
-            .putInt("current_page", 0)
-            .apply()
+            .putString("dock_packages", "$occupiedDockPackage|-|-|-")
+            .putInt("current_page", 0).commit()
+        personalizationPrefs.edit().putBoolean("dock_visible", true).commit()
+        try {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
@@ -1774,6 +1786,16 @@ class HomeNavigationTest {
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         assertEquals("Dragged app must occupy dock slot 1", appPackage, prefs.getString("dock_packages", "")?.split("|")?.getOrNull(0))
         assertEquals("Moving an app to the dock must clear its home cell", "-", prefs.getString("pages", "")?.split("|")?.getOrNull(8))
+        } finally {
+            val edit = homePrefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalDock == null) edit.remove("dock_packages") else edit.putString("dock_packages", originalDock)
+            edit.putInt("current_page", originalPage).commit()
+            if (hadDockVisible) personalizationPrefs.edit().putBoolean("dock_visible", originalDockVisible).commit()
+            else personalizationPrefs.edit().remove("dock_visible").commit()
+            composeRule.activityRule.scenario.recreate()
+        }
     }
 
     @Test
@@ -2176,12 +2198,12 @@ class HomeNavigationTest {
 
     @Test
     fun appDrawerHasNoRedundantCloseButton() {
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.onAllNodesWithTag("close-app-drawer").assertCountEquals(0)
         composeRule.onAllNodesWithText("Cerrar").assertCountEquals(0)
         composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown() }
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("open-app-drawer").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
     }
 
     @Test
@@ -2231,7 +2253,7 @@ class HomeNavigationTest {
 
     @Test
     fun homeIntentClosesDrawerAndReturnsToLauncherScreen() {
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.handleHomeIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
@@ -2239,18 +2261,18 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithTag("open-app-drawer").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
     }
 
     @Test
     fun systemBackClosesTheAppDrawer() {
-        composeRule.onNodeWithTag("open-app-drawer").performClick()
+        composeRule.openAppDrawerBySwipeUp()
         composeRule.onAllNodesWithTag("close-app-drawer").assertCountEquals(0)
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.onBackPressed()
         }
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("open-app-drawer").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
     }
 
     @Test

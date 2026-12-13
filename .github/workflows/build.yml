@@ -53,6 +53,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  visual-icon-themes:
+    name: Capture approved icon themes on Android 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Assert exact source checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.14.4
+
+      - name: Run only HomePersonalizationSmokeTest visual capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            gradle installDebug --no-daemon
+            adb shell cmd locale set-app-locales com.nexo.launcher --locales es-AR
+            adb shell settings put secure show_ime_with_hard_keyboard 1
+            gradle connectedDebugAndroidTest --no-daemon \
+              "-Pandroid.testInstrumentationRunnerArguments.class=com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal"
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: NEXO-icon-theme-visual-captures
+          path: |
+            app/build/reports/androidTests/connected/debug/
+            app/build/outputs/androidTest-results/connected/debug/
+          if-no-files-found: warn
+
   bash32-compat:
     name: Validate diagnostic script with macOS Bash 3.2
     runs-on: macos-15-intel
