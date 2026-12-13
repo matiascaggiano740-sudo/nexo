@@ -118,7 +118,7 @@ private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitm
 }
 
 private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
-    val key="neon-glass-v4:$packageHash"
+    val key="neon-glass-v5:$packageHash"
     neonBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.24f
@@ -135,13 +135,22 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
     val colors=if(packageHash=="com.zhiliaoapp.musically".hashCode())intArrayOf(0xFF25F4EE.toInt(),0xFFF2F8FF.toInt(),0xFFFE2C55.toInt()) else intArrayOf(neonColor,neonColor,neonColor)
     val base=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     val shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,colors,floatArrayOf(0f,.5f,1f),android.graphics.Shader.TileMode.CLAMP)
-    Canvas(base).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.shader=shader})
-    Canvas(base).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
+    if(exception) {
+        val fitted=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+        val colorMatrix=android.graphics.ColorMatrix().apply{setSaturation(1.35f)}
+        val brightness=android.graphics.ColorMatrix(floatArrayOf(1.12f,0f,0f,0f,0f,0f,1.12f,0f,0f,0f,0f,0f,1.12f,0f,0f,0f,0f,0f,1f,0f))
+        colorMatrix.postConcat(brightness)
+        Canvas(fitted).drawBitmap(original,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(colorMatrix)})
+        Canvas(base).drawBitmap(fitted,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG));fitted.recycle()
+    } else {
+        Canvas(base).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.shader=shader})
+        Canvas(base).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
+    }
     val clip=Path().apply{addRoundRect(full,radius,radius,Path.Direction.CW)}
     canvas.save();canvas.clipPath(clip)
     if(packageHash=="com.zhiliaoapp.musically".hashCode()) {
-        val cyan=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(cyan).drawBitmap(base,-size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFF25F4EE.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
-        val pink=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(pink).drawBitmap(base,size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFFFE2C55.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
+        val cyan=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(cyan).drawBitmap(mask,-size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFF25F4EE.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
+        val pink=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(pink).drawBitmap(mask,size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFFFE2C55.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
         canvas.drawBitmap(cyan,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});canvas.drawBitmap(pink,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});cyan.recycle();pink.recycle()
     }
     val halo1=boxBlur(base,30);val halo2=boxBlur(base,21);val halo3=boxBlur(base,13)
