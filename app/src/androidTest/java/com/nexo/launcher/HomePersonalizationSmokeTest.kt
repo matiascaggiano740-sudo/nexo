@@ -111,8 +111,10 @@ class HomePersonalizationSmokeTest {
         themedApps.firstOrNull { it.pkg == "com.android.chrome" }?.let { chrome ->
             val bitmap=chrome.icon.asAndroidBitmap();var colorful=0
             for(y in 24 until bitmap.height-24 step 4) for(x in 24 until bitmap.width-24 step 4){val c=bitmap.getPixel(x,y);if(android.graphics.Color.alpha(c)>100 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28)colorful++}
-            val raw=activity.packageManager.getApplicationIcon("com.android.chrome")
-            val rawBitmap=iconArtworkBitmap(raw,theme)
+            val chromeInfo=activity.packageManager.getApplicationInfo("com.android.chrome",0)
+            val chromeResources=activity.packageManager.getResourcesForApplication(chromeInfo)
+            val chromeRaw=chromeResources.getDrawable(chromeInfo.icon,null)
+            val rawBitmap=iconArtworkBitmap(chromeRaw,theme)
             fun chromaCount(b:android.graphics.Bitmap):Int { var n=0;for(y in 0 until b.height step 3)for(x in 0 until b.width step 3){val c=b.getPixel(x,y);if(android.graphics.Color.alpha(c)>100 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28)n++};return n }
             Log.i("NexoChromeDiag","theme=${theme.key} drawable=${raw.javaClass.name} raw=${rawBitmap.width}x${rawBitmap.height} rawChroma=${chromaCount(rawBitmap)} rendered=${bitmap.width}x${bitmap.height} renderedChroma=$colorful")
             if(theme==IconTheme.GLASS_WHITE){for((name,b) in listOf("source" to rawBitmap,"rendered" to bitmap)){val out=java.io.ByteArrayOutputStream();b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP).chunked(1500).forEachIndexed{i,part->Log.i("NexoChromeDiag","${name}_$i:$part")}}}
