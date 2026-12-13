@@ -52,13 +52,13 @@ internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
     val adaptive = glass && drawable is AdaptiveIconDrawable
     val bitmap = if (adaptive) (drawable as AdaptiveIconDrawable).foreground.toBitmap(128,128,Bitmap.Config.ARGB_8888)
         else drawable.toBitmap(128,128,Bitmap.Config.ARGB_8888)
-    if (!glass || !adaptive) return bitmap
+    if (!glass) return bitmap
     val original=bitmap.copy(Bitmap.Config.ARGB_8888,false)
     val originalCount=bitmap.alphaPixelCount()
     removeUniformEdgeBackground(bitmap)
     if(bitmap.alphaPixelCount()<(originalCount*0.10f).toInt().coerceAtLeast(64)){bitmap.recycle();return original}
     original.recycle()
-    val trimmed=trimTransparentLogo(bitmap)
+    val trimmed=if(adaptive) trimTransparentLogo(bitmap) else bitmap
     if(trimmed!==bitmap)bitmap.recycle()
     return trimmed
 }
@@ -66,34 +66,28 @@ internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
 private fun Bitmap.alphaPixelCount():Int { val p=IntArray(width*height);getPixels(p,0,width,0,0,width,height);return p.count{Color.alpha(it)>20} }
 
 /** Remove a light/flat package tile only when it is connected to the outer edge; enclosed logo details stay intact. */
-internal fun removeUniformEdgeBackground(bitmap: Bitmap, colorDistanceThreshold: Int = 58) {
-    val w=bitmap.width; val h=bitmap.height
-    val pixels=IntArray(w*h); bitmap.getPixels(pixels,0,w,0,0,w,h)
-    val visited=BooleanArray(pixels.size)
-    val queue=java.util.ArrayDeque<Int>()
-    fun isLightNeutral(c:Int):Boolean {
-        if(Color.alpha(c)<180) return false
-        val max=maxOf(Color.red(c),Color.green(c),Color.blue(c)); val min=minOf(Color.red(c),Color.green(c),Color.blue(c))
-        return max>=205 && max-min<=75
+internal fun removeUniformEdgeBackground(bitmap: Bitmap, colorDistanceThreshold: Int = 42) {
+    val w=bitmap.width;val h=bitmap.height
+    val pixels=IntArray(w*h);bitmap.getPixels(pixels,0,w,0,0,w,h)
+    val content=pixels.indices.filter{Color.alpha(pixels[it])>20}
+    if(content.isEmpty())return
+    var left=w;var top=h;var right=-1;var bottom=-1
+    for(i in content){val x=i%w;val y=i/w;if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y}
+    fun isBackground(c:Int):Boolean {
+        if(Color.alpha(c)<165)return false
+        val hi=maxOf(Color.red(c),Color.green(c),Color.blue(c));val lo=minOf(Color.red(c),Color.green(c),Color.blue(c))
+        return hi>=212 && hi-lo<=54
     }
-    fun near(a:Int,b:Int):Boolean {
-        if(Color.alpha(a)<80) return true
-        val delta=kotlin.math.abs(Color.red(a)-Color.red(b))+kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))
-        return delta<=colorDistanceThreshold
-    }
-    fun seed(index:Int) {
-        if(index !in pixels.indices || visited[index] || !isLightNeutral(pixels[index])) return
-        val bg=pixels[index]; queue.add(index)
-        while(queue.isNotEmpty()) {
-            val i=queue.removeFirst()
-            if(i !in pixels.indices || visited[i] || !near(pixels[i],bg)) continue
-            visited[i]=true; pixels[i]=Color.TRANSPARENT
-            val x=i%w; val y=i/w
-            if(x>0)queue.add(i-1);if(x+1<w)queue.add(i+1);if(y>0)queue.add(i-w);if(y+1<h)queue.add(i+w)
+    fun near(a:Int,b:Int):Boolean = Color.alpha(a)>=100 && kotlin.math.abs(Color.red(a)-Color.red(b))+kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))<=colorDistanceThreshold
+    val visited=BooleanArray(pixels.size);val q=java.util.ArrayDeque<Int>()
+    fun seed(start:Int){if(start !in pixels.indices||visited[start]||!isBackground(pixels[start]))return;val base=pixels[start];q.add(start)
+        while(q.isNotEmpty()){val i=q.removeFirst();if(i !in pixels.indices||visited[i]||!near(pixels[i],base))continue
+            visited[i]=true;pixels[i]=Color.TRANSPARENT;val x=i%w;val y=i/w
+            if(x>left)q.add(i-1);if(x<right)q.add(i+1);if(y>top)q.add(i-w);if(y<bottom)q.add(i+w)
         }
     }
-    for(x in 0 until w){seed(x);seed((h-1)*w+x)}
-    for(y in 1 until h-1){seed(y*w);seed(y*w+w-1)}
+    for(x in left..right){seed(top*w+x);seed(bottom*w+x)}
+    for(y in top..bottom){seed(y*w+left);seed(y*w+right)}
     bitmap.setPixels(pixels,0,w,0,0,w,h)
 }
 
