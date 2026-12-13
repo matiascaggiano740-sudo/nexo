@@ -59,28 +59,35 @@ internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
 }
 
 
-/** Remove only a flat background connected to the icon boundary; keep enclosed white details and the source logo. */
-internal fun removeUniformEdgeBackground(bitmap: Bitmap, colorDistanceThreshold: Int = 34) {
+/** Remove a light/flat package tile only when it is connected to the outer edge; enclosed logo details stay intact. */
+internal fun removeUniformEdgeBackground(bitmap: Bitmap, colorDistanceThreshold: Int = 58) {
     val w=bitmap.width; val h=bitmap.height
     val pixels=IntArray(w*h); bitmap.getPixels(pixels,0,w,0,0,w,h)
     val visited=BooleanArray(pixels.size)
     val queue=java.util.ArrayDeque<Int>()
-    fun near(a:Int,b:Int):Boolean =
-        kotlin.math.abs(Color.red(a)-Color.red(b)) + kotlin.math.abs(Color.green(a)-Color.green(b)) + kotlin.math.abs(Color.blue(a)-Color.blue(b)) <= colorDistanceThreshold && Color.alpha(a)>200
-    val seeds=intArrayOf(0,w-1,(h-1)*w,h*w-1)
-    for(seed in seeds){
-        val bg=pixels[seed]
-        if(Color.alpha(bg)<220) continue
-        queue.clear();queue.add(seed)
-        while(queue.isNotEmpty()){
+    fun isLightNeutral(c:Int):Boolean {
+        if(Color.alpha(c)<180) return false
+        val max=maxOf(Color.red(c),Color.green(c),Color.blue(c)); val min=minOf(Color.red(c),Color.green(c),Color.blue(c))
+        return max>=205 && max-min<=75
+    }
+    fun near(a:Int,b:Int):Boolean {
+        if(Color.alpha(a)<80) return true
+        val delta=kotlin.math.abs(Color.red(a)-Color.red(b))+kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))
+        return delta<=colorDistanceThreshold
+    }
+    fun seed(index:Int) {
+        if(index !in pixels.indices || visited[index] || !isLightNeutral(pixels[index])) return
+        val bg=pixels[index]; queue.add(index)
+        while(queue.isNotEmpty()) {
             val i=queue.removeFirst()
             if(i !in pixels.indices || visited[i] || !near(pixels[i],bg)) continue
-            visited[i]=true
-            pixels[i]=Color.TRANSPARENT
-            val x=i%w;val y=i/w
+            visited[i]=true; pixels[i]=Color.TRANSPARENT
+            val x=i%w; val y=i/w
             if(x>0)queue.add(i-1);if(x+1<w)queue.add(i+1);if(y>0)queue.add(i-w);if(y+1<h)queue.add(i+w)
         }
     }
+    for(x in 0 until w){seed(x);seed((h-1)*w+x)}
+    for(y in 1 until h-1){seed(y*w);seed(y*w+w-1)}
     bitmap.setPixels(pixels,0,w,0,0,w,h)
 }
 
