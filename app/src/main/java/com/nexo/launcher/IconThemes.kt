@@ -209,14 +209,14 @@ private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap
     })
     val glyphSize=pill.width()*0.60f;val rect=android.graphics.RectF((size-glyphSize)/2f,(size-glyphSize)/2f,(size+glyphSize)/2f,(size+glyphSize)/2f)
     if(chrome){canvas.drawBitmap(original,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))}
-    else drawEnamelGlyph(canvas,seed,rect)
+    else drawEnamelGlyph(canvas,seed,rect,original)
     canvas.restore()
     canvas.drawRoundRect(full,outerRadius,outerRadius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=0.8f;color=Color.rgb(240,243,248)})
     return out.asImageBitmap()
 }
 
 /** White native brand glyphs for required apps; unknown apps retain their unique launcher silhouette in white. */
-private fun drawEnamelGlyph(canvas:Canvas,seed:Long,r:android.graphics.RectF) {
+private fun drawEnamelGlyph(canvas:Canvas,seed:Long,r:android.graphics.RectF,original:Bitmap) {
     val white=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.FILL}
     val cut=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=enamelBlueMid;style=Paint.Style.FILL}
     val cx=r.centerX();val cy=r.centerY();val w=r.width();val h=r.height()
