@@ -43,11 +43,9 @@ class IconThemesTest {
     }
 
     @Test fun everyWhiteAndDarkListedAssetIsUnique() {
-        listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK).forEach { theme ->
-            val assets = bundledIconAssets(theme)
-            if (theme == IconTheme.GLASS_DARK) assertTrue("Vidrio Negro is generated from original app icons", assets.isEmpty())
-        else assertTrue("${theme.title} should expose its actual Drive artwork", assets.isNotEmpty())
-            assertEquals("${theme.title} asset list should not duplicate entries", assets.size, assets.toSet().size)
-        }
+        val whiteAssets = bundledIconAssets(IconTheme.GLASS_WHITE)
+        assertTrue("Vidrio Blanco should expose its bundled artwork", whiteAssets.isNotEmpty())
+        assertEquals("Vidrio Blanco assets must be unique", whiteAssets.size, whiteAssets.toSet().size)
+        assertTrue("Vidrio Negro uses generated original artwork, not generic bundled glyphs", bundledIconAssets(IconTheme.GLASS_DARK).isEmpty())
     }
 }
