@@ -32,9 +32,9 @@ class IconThemesTest {
     @Test fun whiteAndDarkDriveArtworkMapsStayWithinTheirSelectedPacks() {
         val white = bundledIconAssets(IconTheme.GLASS_WHITE).toSet()
         val dark = bundledIconAssets(IconTheme.GLASS_DARK).toSet()
-        assertNull("Vidrio Blanco renders the app's own logo on its shared tile", themedIconResource(IconTheme.GLASS_WHITE, "com.whatsapp"))
-        assertNull("Vidrio Negro renders the app's own original artwork", themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
-        assertTrue("Vidrio Blanco must not select a packaged logo with a redundant tile", white.isEmpty())
+        assertNull("Vidrio Blanco uses each app's original logo on the shared tile", themedIconResource(IconTheme.GLASS_WHITE, "com.whatsapp"))
+        assertNull("Vidrio Negro uses each app's original artwork", themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
+        assertTrue("Vidrio Blanco avoids duplicated white app backgrounds", white.isEmpty())
         assertTrue("Vidrio Negro must not select a generic replacement icon", dark.isEmpty())
         assertNull(themedIconResource(IconTheme.GLASS_WHITE, "com.unknown.app"))
         assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.unknown.app"))
@@ -43,7 +43,7 @@ class IconThemesTest {
     }
 
     @Test fun everyWhiteAndDarkListedAssetIsUnique() {
-        assertTrue("Vidrio Blanco uses original app artwork on one shared tile", bundledIconAssets(IconTheme.GLASS_WHITE).isEmpty())
-        assertTrue("Vidrio Negro uses original app artwork on one shared tile", bundledIconAssets(IconTheme.GLASS_DARK).isEmpty())
+        assertTrue("Vidrio Blanco uses original app art on a shared tile", bundledIconAssets(IconTheme.GLASS_WHITE).isEmpty())
+        assertTrue("Vidrio Negro uses original app art on a shared tile", bundledIconAssets(IconTheme.GLASS_DARK).isEmpty())
     }
 }
