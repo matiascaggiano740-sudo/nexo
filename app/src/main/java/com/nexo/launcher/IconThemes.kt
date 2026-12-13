@@ -47,10 +47,31 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
 }.getOrNull()
 
 /** Use the foreground artwork, not the stock tile, for adaptive app icons in the generated packs. */
-internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap =
-    if ((theme == IconTheme.GLASS_DARK || theme == IconTheme.GLASS_WHITE) && drawable is AdaptiveIconDrawable) {
+internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
+    val bitmap = if ((theme == IconTheme.GLASS_DARK || theme == IconTheme.GLASS_WHITE) && drawable is AdaptiveIconDrawable) {
         drawable.foreground.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
     } else drawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
+    if (theme != IconTheme.GLASS_DARK && theme != IconTheme.GLASS_WHITE) return bitmap
+    val trimmed = trimTransparentLogo(bitmap)
+    if (trimmed !== bitmap) bitmap.recycle()
+    return trimmed
+}
+
+/** Adaptive foregrounds often contain wide transparent padding around a small logo; crop that padding before the shared 62% template. */
+internal fun trimTransparentLogo(source: Bitmap, alphaThreshold: Int = 20, marginFraction: Float = 0.04f): Bitmap {
+    val w=source.width; val h=source.height
+    val pixels=IntArray(w*h); source.getPixels(pixels,0,w,0,0,w,h)
+    var left=w; var top=h; var right=-1; var bottom=-1
+    for(y in 0 until h) for(x in 0 until w) if(Color.alpha(pixels[y*w+x])>alphaThreshold) {
+        if(x<left)left=x; if(x>right)right=x; if(y<top)top=y; if(y>bottom)bottom=y
+    }
+    if(right<left || bottom<top) return source
+    val margin=(maxOf(right-left+1,bottom-top+1)*marginFraction).toInt().coerceAtLeast(1)
+    val l=(left-margin).coerceAtLeast(0); val t=(top-margin).coerceAtLeast(0)
+    val r=(right+margin+1).coerceAtMost(w); val b=(bottom+margin+1).coerceAtMost(h)
+    if(l==0 && t==0 && r==w && b==h) return source
+    return Bitmap.createBitmap(source,l,t,r-l,b-t)
+}
 
 
 /** Vidrio Negro: exact shared black-glass tile, original logo shape, neon color treatment and soft colored glow. */
@@ -128,8 +149,8 @@ private fun whiteGlassIcon(original: Bitmap): ImageBitmap {
     val shadow=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(shadow).drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN)})
     val blur=boxBlur(shadow,3)
-    canvas.drawBitmap(blur,0f,1f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=64;setShadowLayer(7f,0f,2f,Color.argb(100,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
-    canvas.drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{setShadowLayer(4f,0f,1.5f,Color.argb(90,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
+    canvas.drawBitmap(blur,0f,2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=96;setShadowLayer(9f,0f,2.5f,Color.argb(125,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
+    canvas.drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{setShadowLayer(6f,0f,2f,Color.argb(120,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
     canvas.drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     canvas.restore()
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.5f;color=Color.argb(38,80,95,115)})
