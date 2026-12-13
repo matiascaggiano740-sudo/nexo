@@ -202,11 +202,11 @@ private fun colorizeWhiteGel(mask: Bitmap, packageHash: Int, fallbackPalette: In
 
 internal fun whiteGlassPixelContract(bitmap:Bitmap):Boolean {
     if(bitmap.width!=192||bitmap.height!=192)return false
-    val corner=bitmap.getPixel(45,45)
+    val corner=bitmap.getPixel(32,32)
     val cornerOk=Color.red(corner) in 244..255&&Color.green(corner) in 244..255&&Color.blue(corner) in 244..255
     if(!cornerOk)return false
     var halo=0
-    for(y in 36..156 step 3)for(x in 36..156 step 3){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 39f..65f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>18)halo++}}
+    for(y in 24..168 step 2)for(x in 24..168 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 54f..76f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>4)halo++}}
     return halo>4
 }
 
