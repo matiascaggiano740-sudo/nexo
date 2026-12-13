@@ -38,7 +38,7 @@ class IconThemesInstrumentedTest {
         assertTrue("logo remains after tile removal",android.graphics.Color.blue(source.getPixel(64,64))>200)
         val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(source,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertTrue(android.graphics.Color.red(white.getPixel(16,128))>230)
+        assertTrue(android.graphics.Color.red(white.getPixel(16,96))>230)
         assertTrue(android.graphics.Color.red(dark.getPixel(16,128))<25)
     }
 
@@ -49,9 +49,25 @@ class IconThemesInstrumentedTest {
         assertTrue("trimmed icon should exclude the wide transparent safety margin", trimmed.width < padded.width && trimmed.height < padded.height)
         val white=fallbackThemedIcon(trimmed,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(trimmed,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertTrue(android.graphics.Color.red(white.getPixel(16,128))>230)
+        assertTrue(android.graphics.Color.red(white.getPixel(16,96))>230)
         assertTrue(android.graphics.Color.red(dark.getPixel(16,128)) < 25)
         padded.recycle();if(trimmed!==padded)trimmed.recycle()
+    }
+
+    @Test fun whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo() {
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(64f,64f,32f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(30,170,80)})
+        val result=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.gm".hashCode().toLong())!!.asAndroidBitmap()
+        assertEquals(192,result.width);assertEquals(192,result.height)
+        val corner=result.getPixel(2,2)
+        assertTrue("corner is within frosted blue-white range",android.graphics.Color.red(corner) in 244..255&&android.graphics.Color.green(corner) in 244..255&&android.graphics.Color.blue(corner) in 244..255)
+        var haloPixels=0
+        for(y in 37..155 step 3)for(x in 37..155 step 3){
+            val dx=x-96;val dy=y-96;val distance=kotlin.math.sqrt((dx*dx+dy*dy).toFloat())
+            if(distance in 42f..62f){val c=result.getPixel(x,y);if(android.graphics.Color.alpha(c)>0&&android.graphics.Color.green(c)>android.graphics.Color.red(c))haloPixels++}
+        }
+        assertTrue("colored silhouette halo exists in the ring around the glyph",haloPixels>4)
+        source.recycle();result.recycle()
     }
 
     @Test fun whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles() {
@@ -60,10 +76,11 @@ class IconThemesInstrumentedTest {
         canvas.drawCircle(64f,64f,36f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
         val white=fallbackThemedIcon(src,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(src,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertEquals(256,white.width);assertEquals(256,dark.width)
-        assertTrue("white pack has a clean bright tile",android.graphics.Color.red(white.getPixel(16,128))>235)
+        assertEquals(192,white.width);assertEquals(256,dark.width)
+        val corner=white.getPixel(2,2)
+        assertTrue("white pack corner is frosted blue-white",android.graphics.Color.red(corner)>=244&&android.graphics.Color.blue(corner)>=244)
         assertTrue("dark pack has a black-glass tile",android.graphics.Color.red(dark.getPixel(16,128))<25)
-        assertTrue("both preserve the original green logo",android.graphics.Color.green(white.getPixel(128,128))>android.graphics.Color.red(white.getPixel(128,128)))
+        assertTrue("white pack renders a colored relief glyph",android.graphics.Color.green(white.getPixel(96,96))>android.graphics.Color.red(white.getPixel(96,96)))
         assertTrue("dark version retains the vibrant logo",android.graphics.Color.green(dark.getPixel(128,128))>android.graphics.Color.red(dark.getPixel(128,128)))
     }
 
@@ -106,8 +123,8 @@ class IconThemesInstrumentedTest {
         android.graphics.Canvas(source).drawCircle(64f,64f,34f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
         val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
         val black=fallbackThemedIcon(source,IconTheme.GLASS_DARK,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
-        val wc=white.getPixel(128,128);val bc=black.getPixel(128,128)
-        assertTrue("Blanco Relieve preserves source green, not a global blue tint",android.graphics.Color.green(wc)>android.graphics.Color.red(wc)*2)
+        val wc=white.getPixel(96,96);val bc=black.getPixel(128,128)
+        assertTrue("Blanco Relieve uses a brand-color gel rather than raw source pixels",android.graphics.Color.green(wc)>android.graphics.Color.red(wc))
         assertTrue("Negro Neón preserves the multicolor original logo",android.graphics.Color.green(bc)>android.graphics.Color.red(bc)*2)
         source.recycle();white.recycle();black.recycle()
     }

@@ -27,6 +27,10 @@ internal object IconGlyphLibrary {
     )
 
     fun hasOwnGlyph(packageName: String): Boolean = packageName in knownPackages
+    fun hasOwnGlyph(packageHash: Int): Boolean = knownPackages.any { it.hashCode() == packageHash }
+
+    /** Preserve package-specific paths for the existing seed-based renderer API. */
+    fun glyph(original: Bitmap, packageHash: Int): Bitmap = glyph(original, knownPackages.firstOrNull { it.hashCode() == packageHash } ?: "seed:$packageHash")
 
     /** Returns a cached 192px alpha silhouette. Unknown packages use their unique source alpha, never a category glyph. */
     fun glyph(original: Bitmap, packageName: String): Bitmap {
@@ -48,7 +52,7 @@ internal object IconGlyphLibrary {
             canvas.drawPath(path, paint)
             paint.style = Paint.Style.FILL
         }
-        fun clearCircle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) })
+        fun clearCircle(x: Float, y: Float, r: Float) { canvas.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }) }
         fun circle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, paint)
         fun round(r: RectF, radius: Float) = canvas.drawRoundRect(r, radius, radius, paint)
         fun arc(r: RectF, start: Float, sweep: Float, width: Float) {

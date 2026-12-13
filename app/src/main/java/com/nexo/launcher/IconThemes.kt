@@ -132,28 +132,93 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int): ImageBitmap {
     mask.recycle();colored.recycle();glow.recycle();return out.asImageBitmap()
 }
 
-/** Blanco Relieve: pure-white squircle, original brand artwork with restrained raised shadow. */
-private fun whiteGlassIcon(original: Bitmap, brandColor: Int): ImageBitmap {
-    val size=256;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
-    val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.225f
-    val clip=Path().apply{addRoundRect(full,radius,radius,Path.Direction.CW)}
-    canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})
-    val logoSize=(size*0.64f).toInt();val inset=(size-logoSize)/2f;val rect=android.graphics.RectF(inset,inset,inset+logoSize,inset+logoSize)
-    val mask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
-    Canvas(mask).drawBitmap(original,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    val shadow=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
-    Canvas(shadow).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(darkenColor(brandColor,0.5f),android.graphics.PorterDuff.Mode.SRC_IN)})
-    val blur=boxBlur(shadow,5)
-    canvas.save();canvas.clipPath(clip)
-    canvas.drawBitmap(blur,0f,2.5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=62})
-    canvas.drawBitmap(original,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{setShadowLayer(3f,0f,1.5f,Color.argb(40,0,0,0))})
-    canvas.drawBitmap(original,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+/** Blanco Relieve renderer v2: frosted glass tile, package-specific procedural silhouette, brand-color gel and clipped halo. */
+private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
+    val size = 192
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
+    val radius = size * 0.26f
+    val tile = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
+    val shadow = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(shadow).drawPath(tile, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E5A78AA })
+    val tileShadow = boxBlur(shadow, 11)
+    canvas.drawBitmap(tileShadow, 0f, size * 0.025f, Paint(Paint.ANTI_ALIAS_FLAG))
+    canvas.drawPath(tile, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), intArrayOf(0xFFFFFFFF.toInt(), 0xFFEDF3FC.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+    })
+    val glyph = IconGlyphLibrary.glyph(original, "#${packageHash}")
+    val glyphSize = size * 0.62f
+    val inset = (size - glyphSize) / 2f
+    val dst = android.graphics.RectF(inset, inset, inset + glyphSize, inset + glyphSize)
+    val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(mask).drawBitmap(glyph, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val tinted = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val tint = dominantPalette(original, brandColor, packageHash)
+    val shader = android.graphics.LinearGradient(dst.left, dst.top, dst.right, dst.bottom,
+        intArrayOf(tint[0], tint[1], tint[2]), floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP)
+    Canvas(tinted).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.PorterDuffColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN) })
+    Canvas(tinted).drawRect(dst, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN) })
+    val haloSource = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(haloSource).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        colorFilter = android.graphics.PorterDuffColorFilter(tint[0], android.graphics.PorterDuff.Mode.SRC_IN)
+    })
+    val halo = boxBlur(haloSource, 13)
+    val clip = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
+    canvas.save(); canvas.clipPath(clip)
+    canvas.drawBitmap(halo, size * 0.02f, size * 0.035f, Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 71 })
+    canvas.drawBitmap(tinted, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val shine = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(shine).drawRect(dst.left, dst.top, dst.right, dst.top + dst.height() * 0.34f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, dst.top, 0f, dst.top + dst.height() * 0.34f, 0x4DFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+    })
+    Canvas(shine).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
+    canvas.drawBitmap(shine, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
     canvas.restore()
-    val edge=darkenColor(brandColor,0.78f)
-    canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.25f;color=Color.argb(96,Color.red(edge),Color.green(edge),Color.blue(edge))})
-    mask.recycle();shadow.recycle();blur.recycle();return out.asImageBitmap()
+    canvas.drawPath(tile, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.7f; color = 0xE6FFFFFF.toInt() })
+    shadow.recycle(); tileShadow.recycle(); mask.recycle(); tinted.recycle(); haloSource.recycle(); halo.recycle(); shine.recycle()
+    return out.asImageBitmap()
 }
-private fun darkenColor(color:Int,factor:Float):Int=Color.rgb((Color.red(color)*factor).toInt(),(Color.green(color)*factor).toInt(),(Color.blue(color)*factor).toInt())
+
+private fun dominantPalette(source: Bitmap, fallback: Int, packageHash: Int): IntArray {
+    val ownColors = when (packageHash) {
+        "com.google.android.gm".hashCode(), "com.google.android.apps.docs".hashCode(), "com.google.android.apps.photos".hashCode(), "com.google.android.apps.maps".hashCode(), "com.android.chrome".hashCode(), "com.google.android.chrome".hashCode() -> intArrayOf(0xFFEA4335.toInt(), 0xFF4285F4.toInt(), 0xFF34A853.toInt())
+        "com.whatsapp".hashCode(), "com.whatsapp.w4b".hashCode() -> intArrayOf(0xFF2BD46B.toInt(), 0xFF128C7E.toInt(), 0xFF2BD46B.toInt())
+        "com.instagram.android".hashCode() -> intArrayOf(0xFFF9A03F.toInt(), 0xFFEC2E7A.toInt(), 0xFF7B3FF2.toInt())
+        "org.telegram.messenger".hashCode() -> intArrayOf(0xFF37AEE2.toInt(), 0xFF1E96C8.toInt(), 0xFF37AEE2.toInt())
+        "com.spotify.music".hashCode() -> intArrayOf(0xFF1ED760.toInt(), 0xFF159947.toInt(), 0xFF1ED760.toInt())
+        "com.google.android.youtube".hashCode(), "com.google.android.apps.youtube.music".hashCode() -> intArrayOf(0xFFFF4E45.toInt(), 0xFFE62117.toInt(), 0xFFFF4E45.toInt())
+        "com.google.android.apps.messaging".hashCode() -> intArrayOf(0xFF4285F4.toInt(), 0xFF34A853.toInt(), 0xFF4285F4.toInt())
+        else -> null
+    }
+    if (ownColors != null) return ownColors
+    val colors = mutableMapOf<Int, Int>()
+    val stepX = (source.width / 32).coerceAtLeast(1); val stepY = (source.height / 32).coerceAtLeast(1)
+    for (y in 0 until source.height step stepY) for (x in 0 until source.width step stepX) {
+        val c = source.getPixel(x, y)
+        if (Color.alpha(c) < 160) continue
+        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+        if (maxOf(r, g, b) - minOf(r, g, b) < 28 || minOf(r, g, b) > 238) continue
+        val quantized = (r / 32 shl 16) or (g / 32 shl 8) or (b / 32)
+        colors[quantized] = (colors[quantized] ?: 0) + 1
+    }
+    val picked = colors.entries.sortedByDescending { it.value }.take(3).map { entry ->
+        val r = ((entry.key shr 16) and 7) * 32 + 16
+        val g = ((entry.key shr 8) and 7) * 32 + 16
+        val b = (entry.key and 7) * 32 + 16
+        Color.rgb(r.coerceAtMost(255), g.coerceAtMost(255), b.coerceAtMost(255))
+    }
+    val base = picked.firstOrNull() ?: fallback
+    return intArrayOf(base, picked.getOrNull(1) ?: blendArgb(base, 0xFFEDF3FC.toInt(), 0.30f), picked.getOrNull(2) ?: blendArgb(base, 0xFFFFFFFF.toInt(), 0.35f))
+}
+
+private fun blendArgb(a: Int, b: Int, amount: Float): Int {
+    val t = amount.coerceIn(0f, 1f)
+    return Color.argb(255,
+        (Color.red(a) * (1f - t) + Color.red(b) * t).toInt(),
+        (Color.green(a) * (1f - t) + Color.green(b) * t).toInt(),
+        (Color.blue(a) * (1f - t) + Color.blue(b) * t).toInt())
+}
 
 /** Small separable box blur; radius 3/256 equals about 12 px on the 1024 px design canvas. */
 private fun boxBlur(input: Bitmap, radius: Int): Bitmap {
@@ -249,7 +314,7 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, pres
     if (theme == IconTheme.ORIGINAL) return null
     val size = 128
     if (theme == IconTheme.GLASS_DARK) return runCatching { neonGlassIcon(original, brandColorFor(seed)) }.getOrNull()
-    if (theme == IconTheme.GLASS_WHITE) return runCatching { whiteGlassIcon(original, brandColorFor(seed)) }.getOrNull()
+    if (theme == IconTheme.GLASS_WHITE) return runCatching { whiteGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.ENAMEL_BLUE) return runCatching { enamelBlueIcon(original, seed, preserveBrandColor) }.getOrNull()
     return runCatching {
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
