@@ -425,7 +425,7 @@ private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
 private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
-    val packageHash=seed.toInt();val key="enamel-v4:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val packageHash=seed.toInt();val key="enamel-v5:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=56f
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFFFFFFFF.toInt(),0xFFEDF2F8.toInt(),android.graphics.Shader.TileMode.CLAMP)})
@@ -453,19 +453,15 @@ private fun drawEnamelWhiteDetails(bitmap:Bitmap,packageHash:Int,dst:android.gra
     fun y(v:Float)=dst.top+v*scale
     when(packageHash) {
         "com.google.android.apps.photos".hashCode()-> {
-            // Keep the four rounded pinwheel petals blue; crisp white radial seams and hub separate them.
-            c.drawCircle(center,center,7f,white)
-            for(i in 0..3){
-                c.save();c.rotate(45f+i*90f,center,center)
-                stroke.strokeWidth=2f
-                c.drawLine(center,center-9f,center,center-34f,stroke)
-                c.restore()
-            }
+            // Four pinwheel blades are kept distinct with visible porcelain seams.
+            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt();style=Paint.Style.STROKE;strokeWidth=3f;strokeCap=Paint.Cap.ROUND}
+            c.drawCircle(center,center,5f,seam)
+            for(i in 0..3){c.save();c.rotate(i*90f,center,center);c.drawLine(center,center-6f,center,center-35f,seam);c.restore()}
         }
         "com.google.android.apps.youtube.music".hashCode()-> {
-            // A blue disc with a white ring and a distinct white play triangle.
-            stroke.strokeWidth=4f;c.drawCircle(center,center,dst.width()*.31f,stroke)
-            val p=Path().apply{moveTo(center-7f,center-11f);lineTo(center+12f,center);lineTo(center-7f,center+11f);close()};c.drawPath(p,white)
+            // A broad white ring and a large white play shape read as the original music disc.
+            stroke.strokeWidth=7f;c.drawCircle(center,center,dst.width()*.30f,stroke)
+            val p=Path().apply{moveTo(center-8f,center-14f);lineTo(center+15f,center);lineTo(center-8f,center+14f);close()};c.drawPath(p,white)
         }
         "com.google.android.apps.maps".hashCode()->c.drawCircle(center,y(38f),dst.width()*.075f,white)
         "com.google.android.youtube".hashCode()-> {
