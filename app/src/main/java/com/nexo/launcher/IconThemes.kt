@@ -189,9 +189,9 @@ private fun brandColorFor(seed:Long):Int = when(seed.toInt()) {
     else -> Color.rgb(35,190,125)
 }
 
-private val enamelBlueTop=Color.rgb(110,193,255)
-private val enamelBlueMid=Color.rgb(46,139,255)
-private val enamelBlueBottom=Color.rgb(10,77,255)
+private const val enamelBlueTop:Int=0xFF6EC1FF.toInt()
+private const val enamelBlueMid:Int=0xFF2E8BFF.toInt()
+private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 
 /** Esmalte Azul: pristine white squircle, shared blue gradient inset, then a bold white native glyph. */
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
