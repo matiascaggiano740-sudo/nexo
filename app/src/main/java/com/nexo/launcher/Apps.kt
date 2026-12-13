@@ -23,12 +23,11 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
             val pkg = ri.activityInfo.packageName
             val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
             val originalDrawable = ri.loadIcon(pm)
-            val preserveBrand = theme == IconTheme.ENAMEL_BLUE && pkg in setOf("com.android.chrome", "com.google.android.chrome")
-            val originalBitmap = iconArtworkBitmap(originalDrawable, theme, preserveBrand)
+            val originalBitmap = iconArtworkBitmap(originalDrawable, theme)
             val themeResource = themedIconResource(theme, pkg)
             val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
             val icon = if (theme == IconTheme.ORIGINAL) themedIcon ?: originalBitmap.asImageBitmap()
-                else themedIcon ?: fallbackThemedIcon(originalBitmap, theme, seed = pkg.hashCode().toLong(), preserveBrandColor = preserveBrand) ?: glassFallbackEmergency(theme)
+                else themedIcon ?: fallbackThemedIcon(originalBitmap, theme, seed = pkg.hashCode().toLong(), preserveBrandColor = theme == IconTheme.ENAMEL_BLUE && pkg in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(theme)
             AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, theme != IconTheme.ORIGINAL)
         }.getOrNull() }
         .sortedBy { it.label.lowercase() }
@@ -48,12 +47,11 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<A
         val ri = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return@runCatching null
         val info = ri.activityInfo
         val originalDrawable = info.loadIcon(pm)
-        val preserveBrand = theme == IconTheme.ENAMEL_BLUE && info.packageName in setOf("com.android.chrome", "com.google.android.chrome")
-        val originalBitmap = iconArtworkBitmap(originalDrawable, theme, preserveBrand)
+        val originalBitmap = iconArtworkBitmap(originalDrawable, theme)
         val themeResource = themedIconResource(theme, info.packageName)
         val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
         val icon = if (theme == IconTheme.ORIGINAL) themedIcon ?: originalBitmap.asImageBitmap()
-            else themedIcon ?: fallbackThemedIcon(originalBitmap, theme, seed = info.packageName.hashCode().toLong(), preserveBrandColor = preserveBrand) ?: glassFallbackEmergency(theme)
+            else themedIcon ?: fallbackThemedIcon(originalBitmap, theme, seed = info.packageName.hashCode().toLong(), preserveBrandColor = theme == IconTheme.ENAMEL_BLUE && info.packageName in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(theme)
         AppItem(info.loadLabel(pm).toString(), info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = theme != IconTheme.ORIGINAL)
     }.getOrNull() }
 }
