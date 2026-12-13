@@ -52,9 +52,36 @@ internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
         drawable.foreground.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
     } else drawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
     if (theme != IconTheme.GLASS_DARK && theme != IconTheme.GLASS_WHITE) return bitmap
+    removeUniformEdgeBackground(bitmap)
     val trimmed = trimTransparentLogo(bitmap)
     if (trimmed !== bitmap) bitmap.recycle()
     return trimmed
+}
+
+
+/** Remove only a flat background connected to the icon boundary; keep enclosed white details and the source logo. */
+internal fun removeUniformEdgeBackground(bitmap: Bitmap, colorDistanceThreshold: Int = 34) {
+    val w=bitmap.width; val h=bitmap.height
+    val pixels=IntArray(w*h); bitmap.getPixels(pixels,0,w,0,0,w,h)
+    val visited=BooleanArray(pixels.size)
+    val queue=java.util.ArrayDeque<Int>()
+    fun near(a:Int,b:Int):Boolean =
+        kotlin.math.abs(Color.red(a)-Color.red(b)) + kotlin.math.abs(Color.green(a)-Color.green(b)) + kotlin.math.abs(Color.blue(a)-Color.blue(b)) <= colorDistanceThreshold && Color.alpha(a)>200
+    val seeds=intArrayOf(0,w-1,(h-1)*w,h*w-1)
+    for(seed in seeds){
+        val bg=pixels[seed]
+        if(Color.alpha(bg)<220) continue
+        queue.clear();queue.add(seed)
+        while(queue.isNotEmpty()){
+            val i=queue.removeFirst()
+            if(i !in pixels.indices || visited[i] || !near(pixels[i],bg)) continue
+            visited[i]=true
+            pixels[i]=Color.TRANSPARENT
+            val x=i%w;val y=i/w
+            if(x>0)queue.add(i-1);if(x+1<w)queue.add(i+1);if(y>0)queue.add(i-w);if(y+1<h)queue.add(i+w)
+        }
+    }
+    bitmap.setPixels(pixels,0,w,0,0,w,h)
 }
 
 /** Adaptive foregrounds often contain wide transparent padding around a small logo; crop that padding before the shared 62% template. */
