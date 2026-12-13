@@ -7,9 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
-import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
@@ -93,45 +90,124 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
     BitmapFactory.decodeResource(context.resources, resourceId, options)?.asImageBitmap()
 }.getOrNull()
 
-/** Use only an adaptive icon's foreground for Esmalte Azul so the system/app background never gets tinted. */
-internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme, preserveBrandColor: Boolean = false): Bitmap =
-    if (theme == IconTheme.ENAMEL_BLUE && drawable is AdaptiveIconDrawable) {
+/** Use the foreground artwork, not the stock tile, for adaptive app icons in the generated packs. */
+internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap =
+    if ((theme == IconTheme.GLASS_DARK || theme == IconTheme.ENAMEL_BLUE) && drawable is AdaptiveIconDrawable) {
         drawable.foreground.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
     } else drawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
+
+
+/** Vidrio Negro: exact shared black-glass tile, original logo shape, neon color treatment and soft colored glow. */
+private fun neonGlassDarkIcon(original: Bitmap): ImageBitmap {
+    val size = 256
+    val tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(tile)
+    val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
+    val radius = size * (225f / 1000f)
+    val clipPath = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
+    canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, size.toFloat(), Color.rgb(10,10,10), Color.rgb(26,26,26), android.graphics.Shader.TileMode.CLAMP)
+    })
+    canvas.save(); canvas.clipPath(clipPath)
+    canvas.drawRect(0f, 0f, size.toFloat(), size * 0.48f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, size * 0.48f,
+            intArrayOf(Color.argb(31,255,255,255), Color.argb(12,255,255,255), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.36f, 1f), android.graphics.Shader.TileMode.CLAMP)
+    })
+    val logoSize = size * 0.62f
+    val inset = (size - logoSize) / 2f
+    val rect = android.graphics.RectF(inset, inset, inset + logoSize, inset + logoSize)
+    val source = Bitmap.createScaledBitmap(original, logoSize.toInt(), logoSize.toInt(), true)
+    val neon = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+    val src = IntArray(source.width * source.height); source.getPixels(src, 0, source.width, 0, 0, source.width, source.height)
+    for (i in src.indices) {
+        val c = src[i]
+        if (Color.alpha(c) == 0) continue
+        val hsv = FloatArray(3); Color.colorToHSV(c, hsv)
+        hsv[1] = (hsv[1] * 1.30f).coerceAtMost(1f)
+        hsv[2] = (hsv[2] * 1.20f).coerceAtMost(1f)
+        src[i] = Color.HSVToColor(Color.alpha(c), hsv)
+    }
+    neon.setPixels(src, 0, neon.width, 0, 0, neon.width, neon.height)
+    source.recycle()
+    val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(layer).drawBitmap(neon, null, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val glow = boxBlur(layer, 3)
+    canvas.drawBitmap(glow, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 153 })
+    canvas.drawBitmap(layer, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    // A fine, low-opacity white keyline on the inner logo edge keeps the original silhouette legible.
+    val px = IntArray(size * size); layer.getPixels(px, 0, size, 0, 0, size, size)
+    val edged = px.copyOf()
+    for (y in 1 until size-1) for (x in 1 until size-1) {
+        val idx=y*size+x
+        if (Color.alpha(px[idx]) < 48) continue
+        val edge = arrayOf(idx-1,idx+1,idx-size,idx+size,idx-size-1,idx-size+1,idx+size-1,idx+size+1).any { Color.alpha(px[it]) < 24 }
+        if (edge) {
+            val c=px[idx]; edged[idx]=Color.argb(Color.alpha(c), (Color.red(c)*0.80f+255*0.20f).toInt(), (Color.green(c)*0.80f+255*0.20f).toInt(), (Color.blue(c)*0.80f+255*0.20f).toInt())
+        }
+    }
+    val outline=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888); outline.setPixels(edged,0,size,0,0,size,size)
+    canvas.drawBitmap(outline,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)); canvas.restore()
+    neon.recycle(); layer.recycle(); glow.recycle(); outline.recycle()
+    return tile.asImageBitmap()
+}
+
+/** Small separable box blur; radius 3/256 equals about 12 px on the 1024 px design canvas. */
+private fun boxBlur(input: Bitmap, radius: Int): Bitmap {
+    val w=input.width; val h=input.height; val src=IntArray(w*h); input.getPixels(src,0,w,0,0,w,h)
+    val tmp=IntArray(src.size); val out=IntArray(src.size)
+    for(y in 0 until h) for(x in 0 until w) {
+        var a=0;var r=0;var g=0;var b=0;var n=0
+        for(k in (x-radius).coerceAtLeast(0)..(x+radius).coerceAtMost(w-1)){val c=src[y*w+k];a+=Color.alpha(c);r+=Color.red(c);g+=Color.green(c);b+=Color.blue(c);n++}
+        tmp[y*w+x]=Color.argb(a/n,r/n,g/n,b/n)
+    }
+    for(y in 0 until h) for(x in 0 until w) {
+        var a=0;var r=0;var g=0;var b=0;var n=0
+        for(k in (y-radius).coerceAtLeast(0)..(y+radius).coerceAtMost(h-1)){val c=tmp[k*w+x];a+=Color.alpha(c);r+=Color.red(c);g+=Color.green(c);b+=Color.blue(c);n++}
+        out[y*w+x]=Color.argb(a/n,r/n,g/n,b/n)
+    }
+    return Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply{setPixels(out,0,w,0,0,w,h)}
+}
 
 /** Generated fallback in the same style, from the phone original. 128px, same as the bundled assets. */
 fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, preserveBrandColor: Boolean = false): ImageBitmap? {
     if (theme == IconTheme.ORIGINAL) return null
     val size = 128
+    if (theme == IconTheme.GLASS_DARK) return runCatching { neonGlassDarkIcon(original) }.getOrNull()
     if (theme == IconTheme.ENAMEL_BLUE) return runCatching {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
         val radius = size * 0.29f
         canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val iconSize = (size * 0.56f).toInt()
+        val iconSize = (size * 0.52f).toInt()
         val icon = Bitmap.createScaledBitmap(original, iconSize, iconSize, true)
         val iconLeft = (size - iconSize) / 2f
         val iconTop = (size - iconSize) / 2f
         val iconRect = android.graphics.RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
-        if (preserveBrandColor) {
-            canvas.drawBitmap(icon, null, iconRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        } else {
-            val pixels = IntArray(icon.width * icon.height)
-            icon.getPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
-            for (i in pixels.indices) {
-                val pixel = pixels[i]
-                val alpha = Color.alpha(pixel)
-                if (alpha == 0) continue
-                val luminance = (Color.red(pixel) * 0.213f + Color.green(pixel) * 0.715f + Color.blue(pixel) * 0.072f)
-                val shade = luminance / 255f
-                val red = (28 + 32 * shade).toInt().coerceIn(0, 255)
-                val green = (92 + 95 * shade).toInt().coerceIn(0, 255)
-                val blue = (188 + 67 * shade).toInt().coerceIn(0, 255)
-                pixels[i] = Color.argb(alpha, red, green, blue)
-            }
-            icon.setPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
-            canvas.drawBitmap(icon, null, iconRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setShadowLayer(2.5f, 0f, 1f, Color.argb(45, 25, 90, 180))
+        }
+        canvas.drawBitmap(icon, null, iconRect, shadow)
+        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (!preserveBrandColor) {
+            iconPaint.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
+                0.15f, 0.20f, 0.08f, 0f, 15f,
+                0.12f, 0.38f, 0.16f, 0f, 60f,
+                0.08f, 0.25f, 0.55f, 0f, 135f,
+                0f, 0f, 0f, 1f, 0f
+            )))
+        }
+        canvas.drawBitmap(icon, null, iconRect, iconPaint)
+        if (!preserveBrandColor) {
+            canvas.save(); canvas.clipRect(iconRect)
+            canvas.drawRoundRect(iconRect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(iconLeft, iconTop, iconLeft, iconTop + iconSize,
+                    intArrayOf(Color.argb(80, 255, 255, 255), Color.TRANSPARENT, Color.argb(45, 25, 90, 220)),
+                    null, android.graphics.Shader.TileMode.CLAMP)
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
+            })
+            canvas.restore()
         }
         icon.recycle()
         canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -230,30 +306,5 @@ fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (them
         "com.google.android.calendar", "com.android.calendar" -> R.drawable.icon_glass_white_calendar
         else -> null
     }
-    IconTheme.GLASS_DARK -> when (packageName) {
-        "com.google.android.dialer", "com.android.dialer", "com.miui.dialer" -> R.drawable.icon_glass_dark_phone
-        "com.android.chrome", "com.google.android.chrome" -> R.drawable.icon_glass_dark_chrome
-        "com.android.camera", "com.miui.camera", "com.android.camera2", "com.google.android.GoogleCamera" -> R.drawable.icon_glass_dark_camera
-        "com.google.android.apps.youtube.music" -> R.drawable.icon_glass_dark_music
-        "com.miui.gallery", "com.google.android.apps.photos" -> R.drawable.icon_glass_dark_photos
-        "com.netflix.mediaclient" -> R.drawable.icon_glass_dark_netflix
-        "com.spotify.music" -> R.drawable.icon_glass_dark_spotify
-        "com.instagram.android" -> R.drawable.icon_glass_dark_instagram
-        "com.whatsapp", "com.whatsapp.w4b" -> R.drawable.icon_glass_dark_whatsapp
-        "com.adobe.lrmobile" -> R.drawable.icon_glass_dark_lightroom
-        "com.google.android.apps.translate" -> R.drawable.icon_glass_dark_translate
-        "com.google.android.apps.messaging", "com.android.mms", "com.android.messaging", "com.samsung.android.messaging" -> R.drawable.icon_glass_dark_messages
-        "com.google.android.contacts", "com.android.contacts" -> R.drawable.icon_glass_dark_contacts
-        "com.google.android.apps.walletnfcrel" -> R.drawable.icon_glass_dark_wallet
-        "com.google.android.deskclock", "com.android.deskclock" -> R.drawable.icon_glass_dark_clock
-        "com.facebook.katana" -> R.drawable.icon_glass_dark_facebook
-        "com.facebook.orca" -> R.drawable.icon_glass_dark_messenger
-        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" -> R.drawable.icon_glass_dark_tiktok
-        "com.google.android.gm" -> R.drawable.icon_glass_dark_gmail
-        "com.google.android.apps.maps" -> R.drawable.icon_glass_dark_maps
-        "com.google.android.youtube" -> R.drawable.icon_glass_dark_youtube
-        "com.android.settings" -> R.drawable.icon_glass_dark_settings
-        "com.google.android.calendar", "com.android.calendar" -> R.drawable.icon_glass_dark_calendar
-        else -> null
-    }
+    IconTheme.GLASS_DARK -> null // Always render the original package icon through the neon template.
 }
