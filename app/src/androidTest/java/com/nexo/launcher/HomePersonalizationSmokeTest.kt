@@ -76,6 +76,8 @@ class HomePersonalizationSmokeTest {
         val homePrefs=composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
         val oldPages=homePrefs.getString("pages",null);val oldPackages=homePrefs.getString("packages",null)
         val oldDock=homePrefs.getString("dock_packages",null);val oldPage=homePrefs.getInt("current_page",0)
+        val personalPrefs=composeRule.activity.getSharedPreferences("nexo_personalization", android.content.Context.MODE_PRIVATE)
+        val oldPrimary=personalPrefs.getInt("primary_page",0)
         try {
             val desired=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.android.chrome","com.google.android.apps.maps")
                 .filter { runCatching { composeRule.activity.packageManager.getApplicationInfo(it,0) }.isSuccess }
@@ -83,6 +85,7 @@ class HomePersonalizationSmokeTest {
             homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
                 .putString("packages",page.joinToString("|")).putString("dock_packages",desired.joinToString("|"))
                 .putInt("current_page",0).commit()
+            personalPrefs.edit().putInt("primary_page",0).commit()
             captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
             captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
             captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
@@ -92,7 +95,7 @@ class HomePersonalizationSmokeTest {
             if(oldPages==null)edit.remove("pages") else edit.putString("pages",oldPages)
             if(oldPackages==null)edit.remove("packages") else edit.putString("packages",oldPackages)
             if(oldDock==null)edit.remove("dock_packages") else edit.putString("dock_packages",oldDock)
-            edit.commit();composeRule.activityRule.scenario.recreate();composeRule.waitForIdle()
+            edit.commit();personalPrefs.edit().putInt("primary_page",oldPrimary).commit();composeRule.activityRule.scenario.recreate();composeRule.waitForIdle()
         }
     }
 
@@ -104,6 +107,11 @@ class HomePersonalizationSmokeTest {
         composeRule.waitForIdle()
         val activity = composeRule.activity
         val themedApps = loadApps(activity, theme)
+        themedApps.firstOrNull { it.pkg == "com.android.chrome" }?.let { chrome ->
+            val bitmap=chrome.icon.asAndroidBitmap();var colorful=0
+            for(y in 24 until bitmap.height-24 step 4) for(x in 24 until bitmap.width-24 step 4){val c=bitmap.getPixel(x,y);if(android.graphics.Color.alpha(c)>100 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28)colorful++}
+            check(colorful>20){"${theme.title}: Chrome logo became blank or lost its color"}
+        }
         check(themedApps.all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: at least one app kept its original icon" }
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
             check(bundledIconAssets(theme).isEmpty()) { "${theme.title}: original logo must not be replaced with a generic bundled asset" }
@@ -141,6 +149,7 @@ class HomePersonalizationSmokeTest {
                 }
             }
         }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         logCapture("HOME_DOCK")
         composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
         composeRule.waitForIdle()
