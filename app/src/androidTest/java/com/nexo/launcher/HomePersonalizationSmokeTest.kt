@@ -168,11 +168,14 @@ class HomePersonalizationSmokeTest {
                     for(y in center-16..center+16 step 3)for(x in center-16..center+16 step 3){val c=bitmap.getPixel(x,y);if(maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>32)colored++}
                     check(colored>6) { "${theme.title}: Chrome must retain its multicolor native logo" }
                 } else {
-                    val pill=bitmap.getPixel(24,center)
-                    check(android.graphics.Color.blue(pill)>android.graphics.Color.red(pill)*1.7f) { "${theme.title}: $pkg has no saturated blue inset pill" }
-                    var white=0
-                    for(y in center-18..center+18 step 3)for(x in center-18..center+18 step 3){val c=bitmap.getPixel(x,y);if(android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235)white++}
-                    check(white>4) { "${theme.title}: $pkg lacks a substantial white brand glyph" }
+                    val corner=bitmap.getPixel(4,4)
+                    check(android.graphics.Color.red(corner)>235&&android.graphics.Color.green(corner)>235&&android.graphics.Color.blue(corner)>235) { "${theme.title}: $pkg must sit directly on a porcelain tile, not a blue pill" }
+                    var blueTones=mutableSetOf<Int>()
+                    for(y in center-55..center+55 step 2)for(x in center-55..center+55 step 2){
+                        val c=bitmap.getPixel(x,y)
+                        if(android.graphics.Color.alpha(c)>160&&android.graphics.Color.blue(c)>android.graphics.Color.red(c)*1.25f&&android.graphics.Color.blue(c)>android.graphics.Color.green(c)*1.05f)blueTones.add((android.graphics.Color.red(c)/10 shl 16)or(android.graphics.Color.green(c)/10 shl 8)or(android.graphics.Color.blue(c)/10)
+                    }
+                    check(blueTones.size>=3) { "${theme.title}: $pkg enamel glyph must contain at least three vivid blue shades" }
                 }
             }
             if(theme==IconTheme.GLASS_DARK && app.pkg in setOf("com.google.android.apps.photos","com.google.android.apps.docs","com.android.chrome","com.google.android.apps.maps")) {
