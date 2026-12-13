@@ -245,6 +245,7 @@ fun Home() {
         mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
             ?.takeIf { it.isNotBlank() }?.split("|") ?: emptyList())
     }
+    var dockDropPreview by remember { mutableStateOf(false) }
     // Dock shortcuts are intentional launch points, but are not repeated in the home grid.
     val defaultHomeApps = PRIORITY.mapNotNull { group ->
         group.firstNotNullOfOrNull { pkg -> apps.find { it.pkg == pkg } }
@@ -461,27 +462,31 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank(), reservedCells = appCellsForPage(page))
     }
 
-    fun dropAppOnDock(targetIndex: Int, payload: String) {
+    fun dropAppOnDock(targetIndex: Int, payload: String): Boolean {
         val fromDock = payload.startsWith("dock:")
         val pkg = payload.removePrefix("home:").removePrefix("dock:")
-        if (apps.none { it.pkg == pkg } || targetIndex !in 0 until personalization.dockCount) return
-        val originalTarget = dockPackages.getOrNull(targetIndex) ?: "-"
-        val updated = dockPackages.toMutableList().apply { while (size < 6) add("-") }
-        val sourceDockIndex = updated.indexOf(pkg)
-        if (sourceDockIndex >= 0 && sourceDockIndex != targetIndex) {
-            val displaced = updated[targetIndex]
-            updated[targetIndex] = pkg
-            updated[sourceDockIndex] = displaced
-        } else updated[targetIndex] = pkg
-        dockPackages = updated
-        ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
-        dock = updated.mapNotNull { item -> apps.find { it.pkg == item } }
-        if (!fromDock) {
+        if (apps.none { it.pkg == pkg }) return false
+        val capacity = 5
+        val compact = dockPackages.filter { it.isNotBlank() && it != "-" }.distinct().take(capacity).toMutableList()
+        val sourceDockIndex = compact.indexOf(pkg)
+        if (fromDock) {
+            if (sourceDockIndex < 0 || targetIndex !in compact.indices) return false
+            if (sourceDockIndex != targetIndex) {
+                compact.removeAt(sourceDockIndex)
+                compact.add(targetIndex.coerceIn(0, compact.size), pkg)
+            }
+        } else {
+            if (sourceDockIndex < 0 && compact.size >= capacity) {
+                Toast.makeText(ctx, localizedUiText("El dock ya está completo", ctx), Toast.LENGTH_SHORT).show()
+                return false
+            }
+            if (sourceDockIndex >= 0) compact.removeAt(sourceDockIndex)
+            compact.add(pkg)
             val pages = homePages.map { it.toMutableList() }.toMutableList()
             val sourcePage = pages.indexOfFirst { pkg in it }
             if (sourcePage >= 0) {
                 val sourceSlot = pages[sourcePage].indexOf(pkg)
-                pages[sourcePage][sourceSlot] = if (sourceDockIndex < 0 && originalTarget in apps.map { it.pkg }) originalTarget else "-"
+                pages[sourcePage][sourceSlot] = "-"
                 homePages = pages.map { it.toList() }
                 homePackages = homePages.getOrNull(currentPage).orEmpty()
                 ctx.getSharedPreferences("nexo_home", 0).edit()
@@ -489,6 +494,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     .putString("packages", homePages.firstOrNull().orEmpty().joinToString("|")).apply()
             }
         }
+        val updated = compact + List(6 - compact.size) { "-" }
+        dockPackages = updated
+        ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
+        dock = updated.mapNotNull { item -> apps.find { it.pkg == item } }
+        return true
     }
 
     fun dropAppOnHomePage(targetPage: Int, payload: String) {
@@ -1292,32 +1302,58 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
+            val visibleDockEntries = dockPackages.mapIndexedNotNull { slot, pkg ->
+                if (pkg.isBlank() || pkg == "-") null else apps.find { it.pkg == pkg }?.let { slot to it }
+            }.take(5)
+            val dockDropTarget = remember(dockPackages, apps, personalization.dockCount) {
+                object : DragAndDropTarget {
+                    override fun onStarted(event: DragAndDropEvent) { dockDropPreview = true }
+                    override fun onEnded(event: DragAndDropEvent) { dockDropPreview = false }
+                    override fun onExited(event: DragAndDropEvent) { dockDropPreview = false }
+                    override fun onEntered(event: DragAndDropEvent) { dockDropPreview = true }
+                    override fun onDrop(event: DragAndDropEvent): Boolean {
+                        dockDropPreview = false
+                        val clip = event.toAndroidDragEvent().clipData ?: return false
+                        if (clip.itemCount == 0) return false
+                        val payload = clip.getItemAt(0).text?.toString() ?: return false
+                        return dropAppOnDock(-1, payload)
+                    }
+                }
+            }
             Surface(
                 color = Color(0xB83A342C),
                 shape = RoundedCornerShape(28.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.26f)),
-                modifier = Modifier.fillMaxWidth().height(70.dp)
+                modifier = Modifier.fillMaxWidth().height(70.dp).dragAndDropTarget(
+                    shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
+                        ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = dockDropTarget
+                ).testTag("dock-container")
             ) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    repeat(personalization.dockCount) { dockIndex ->
-                        val dockApp = dockPackages.getOrNull(dockIndex)?.let { pkg -> apps.find { it.pkg == pkg } }
-                        DockCell(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            app = dockApp,
-                            iconSize = (if (personalization.dockCount >= 5) 44f else 52f + 12f * homeIconScale).dp,
-                            showLabel = personalization.showLabels,
-                            index = dockIndex,
-                            editing = editingHome,
-                            onBoundsChanged = { target, bounds -> dockCellBounds[target] = bounds },
-                            onRemove = {
-                                val updated = dockPackages.toMutableList().apply { while (size < 6) add("-"); this[dockIndex] = "-" }
-                                dockPackages = updated
-                                ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
-                                dock = updated.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
-                            },
-                            onDrop = { payload -> dropAppOnDock(dockIndex, payload) }
-                        )
+                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+                    val previewSlot = dockDropPreview && visibleDockEntries.size < 5
+                    val displayedCount = visibleDockEntries.size + if (previewSlot) 1 else 0
+                    val cellWidth = if (displayedCount == 0) 0.dp else minOf(maxWidth / displayedCount, 72.dp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        visibleDockEntries.forEach { (dockIndex, dockApp) ->
+                            DockCell(
+                                modifier = Modifier.width(cellWidth).fillMaxHeight(),
+                                app = dockApp,
+                                iconSize = (if (visibleDockEntries.size >= 5) 44f else 52f + 12f * homeIconScale).dp,
+                                showLabel = personalization.showLabels,
+                                index = dockIndex,
+                                editing = editingHome,
+                                onBoundsChanged = { target, bounds -> dockCellBounds[target] = bounds },
+                                onRemove = {
+                                    val updated = dockPackages.toMutableList().apply { while (size < 6) add("-"); this[dockIndex] = "-" }
+                                    dockPackages = updated
+                                    ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
+                                    dock = updated.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
+                                },
+                                onDrop = { payload -> dropAppOnDock(dockIndex, payload) },
+                                onDragHover = { hovering -> dockDropPreview = hovering && visibleDockEntries.size < 5 }
+                            )
+                        }
+                        if (previewSlot) Spacer(Modifier.width(cellWidth).fillMaxHeight().testTag("dock-drop-preview"))
                     }
                 }
             }
@@ -2713,16 +2749,18 @@ private fun HomePageIndicator(
 private fun DockCell(
     modifier: Modifier, app: AppItem?, index: Int, editing: Boolean, iconSize: Dp, showLabel: Boolean = true,
     onBoundsChanged: (Int, ComposeRect) -> Unit,
-    onRemove: () -> Unit, onDrop: (String) -> Unit
+    onRemove: () -> Unit, onDrop: (String) -> Boolean, onDragHover: (Boolean) -> Unit
 ) {
     val target = remember(index, onDrop) {
         object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) { onDragHover(true) }
+            override fun onExited(event: DragAndDropEvent) { onDragHover(false) }
             override fun onDrop(event: DragAndDropEvent): Boolean {
+                onDragHover(false)
                 val clip = event.toAndroidDragEvent().clipData ?: return false
                 if (clip.itemCount == 0) return false
                 val pkg = clip.getItemAt(0).text?.toString() ?: return false
-                onDrop(pkg)
-                return true
+                return onDrop(pkg)
             }
         }
     }

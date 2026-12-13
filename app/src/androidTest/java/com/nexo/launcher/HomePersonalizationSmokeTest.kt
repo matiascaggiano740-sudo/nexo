@@ -250,4 +250,80 @@ class HomePersonalizationSmokeTest {
         }
     }
 
+    private fun screenshotDock(tag: String) {
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        try {
+            val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, output); output.toByteArray() }
+            Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part -> Log.i("NexoDockCapture", "${tag}_$index:$part") }
+        } finally { bitmap.recycle() }
+    }
+
+    private fun configureDockForCapture(packages: List<String>) {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
+        val layout = packages + List(6 - packages.size) { "-" }
+        prefs.edit().putString("dock_packages", layout.joinToString("|")).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        val rects = packages.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
+        assertEquals(packages.size, rects.size)
+        val bar = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot
+        assertTrue("${packages.size} dock apps must be centered in the full bar", kotlin.math.abs((rects.first().left + rects.last().right) / 2f - bar.center.x) < 4f)
+        rects.zipWithNext().forEach { (a, b) -> assertTrue("Dock items must not overlap", a.right <= b.left + 1f) }
+        screenshotDock("COUNT_${packages.size}")
+    }
+
+    @Test fun dockCentersActualContentsAndAcceptsFifthDraggedApp() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
+        val originalDock = prefs.getString("dock_packages", null)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        try {
+            val launchable = composeRule.activity.packageManager.queryIntentActivities(
+                android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0
+            ).map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+            check(launchable.size >= 6) { "Need six launchable packages for dock counts and fifth-app drag" }
+            configureDockForCapture(listOf(launchable[0]))
+            configureDockForCapture(launchable.take(4))
+
+            val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[4] }
+            prefs.edit().putString("pages", page.joinToString("|"))
+                .putString("packages", page.joinToString("|"))
+                .putString("dock_packages", (launchable.take(4) + List(2) { "-" }).joinToString("|"))
+                .putInt("current_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitForIdle()
+            val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
+            val targetNode = composeRule.onNodeWithTag("dock-app-${launchable[0]}", useUnmergedTree = true)
+            val target = targetNode.fetchSemanticsNode().boundsInRoot.center
+            composeRule.onNodeWithTag("home-page-app").performTouchInput {
+                val origin = source.center - source.topLeft
+                val destination = target - source.topLeft
+                down(origin); advanceEventTime(700)
+                for (step in 1..16) moveTo(origin + (destination - origin) * (step / 16f), 40)
+                up()
+            }
+            composeRule.waitUntil(8_000) {
+                prefs.getString("dock_packages", "")?.split("|")?.count { it.isNotBlank() && it != "-" } == 5
+            }
+            val resulting = prefs.getString("dock_packages", "")!!.split("|").filter { it.isNotBlank() && it != "-" }
+            assertEquals(5, resulting.size)
+            assertTrue(launchable[4] in resulting)
+            composeRule.waitForIdle()
+            val rects = resulting.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
+            val bar = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot
+            assertTrue("Five dock apps must occupy a centered row", kotlin.math.abs((rects.first().left + rects.last().right) / 2f - bar.center.x) < 4f)
+            screenshotDock("COUNT_5_AFTER_DRAG")
+        } finally {
+            val edit = prefs.edit()
+            if (originalDock == null) edit.remove("dock_packages") else edit.putString("dock_packages", originalDock)
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            edit.putInt("current_page", originalPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
 }
