@@ -1522,7 +1522,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     val res = themedIconResource(previewTheme, pkg)
                     val bitmap = res?.let { decodeThemeIcon(ctx, it) }
                         ?: apps.firstOrNull { it.pkg == pkg }?.let { app ->
-                            val original = runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull()
+                            val original = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(pkg), previewTheme, previewTheme == IconTheme.ENAMEL_BLUE && pkg in setOf("com.android.chrome", "com.google.android.chrome")) }.getOrNull()
                             original?.let { if (previewTheme == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, previewTheme, pkg.hashCode().toLong(), preserveBrandColor = previewTheme == IconTheme.ENAMEL_BLUE && pkg in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(previewTheme) }
                         }
                     if (bitmap != null) Image(bitmap, null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
@@ -1539,7 +1539,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val previewResource = themedIconResource(option, previewPackage)
                 val previewBitmap = previewResource?.let { decodeThemeIcon(ctx, it) }
                     ?: apps.firstOrNull { it.pkg == previewPackage }?.let { app ->
-                        val original = runCatching { ctx.packageManager.getApplicationIcon(previewPackage).toBitmap(128, 128) }.getOrNull()
+                        val original = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(previewPackage), option, option == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) }.getOrNull()
                         original?.let { if (option == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, option, previewPackage.hashCode().toLong(), preserveBrandColor = option == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(option) }
                     }
                 Surface(
