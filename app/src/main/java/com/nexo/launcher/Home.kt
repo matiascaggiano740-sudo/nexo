@@ -417,6 +417,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val latestCurrentPage = rememberUpdatedState(currentPage)
     val latestHomePages = rememberUpdatedState(homePages)
     var editingWidgetDragId by remember { mutableIntStateOf(-1) }
+    var widgetDropCell by remember { mutableIntStateOf(-1) }
+    var widgetDropTargetPage by remember { mutableIntStateOf(-1) }
     var selectedWidgetId by remember { mutableIntStateOf(-1) }
     var trashTargetBounds by remember { mutableStateOf<ComposeRect?>(null) }
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
@@ -1024,6 +1026,19 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
                         onLongPress = { editingHome = true }, onWeatherClick = { editCity = true }, onSettings = { showSettingsDialog = true }
                     )
+                    if (editingWidgetDragId >= 0) {
+                        val dragPlacement = widgetPlacements.firstOrNull { it.id == editingWidgetDragId }
+                        if (dragPlacement != null && widgetDropCell >= 0) {
+                            val cell = widgetDropCell.coerceIn(HomeGrid.HEADER_CELLS, HomeGrid.CELL_COUNT - 1)
+                            val ghostX = (cellWidth + gridGap) * (cell % HomeGrid.COLUMN_COUNT)
+                            val ghostY = cellHeight * (cell / HomeGrid.COLUMN_COUNT) + gridGap * ((cell / HomeGrid.COLUMN_COUNT) - 1)
+                            Box(Modifier.offset(ghostX, ghostY).width(cellWidth * dragPlacement.columnSpan + gridGap * (dragPlacement.columnSpan - 1))
+                                .height(widgetSpanHeightDp(dragPlacement.rows, cellHeight.value, gridGap.value).dp)
+                                .clip(RoundedCornerShape(16.dp)).background(LocalNexoAccent.current.copy(alpha = 0.20f))
+                                .border(2.dp, LocalNexoAccent.current.copy(alpha = 0.70f), RoundedCornerShape(16.dp))
+                                .testTag("widget-drop-ghost-$editingWidgetDragId"))
+                        }
+                    }
                     widgetPlacements.forEach { placement ->
                         key(placement.id) {
                         val widgetId = placement.id
@@ -1036,56 +1051,87 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         val y = cellHeight * row + gridGap * (row - 1)
                         val widgetWidth = cellWidth * placement.columnSpan + gridGap * (placement.columnSpan - 1)
                         val widgetHeight = widgetSpanHeightDp(placement.rows, cellHeight.value, gridGap.value).dp
+                        var widgetDragOffset by remember(widgetId) { mutableStateOf(ComposeOffset.Zero) }
+                        var widgetDragging by remember(widgetId) { mutableStateOf(false) }
+                        val widgetDragScale by animateFloatAsState(if (widgetDragging) 0.95f else 1f, tween(150), label = "widget-drag-scale-$widgetId")
                         Box(Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
+                            .graphicsLayer {
+                                translationX = widgetDragOffset.x; translationY = widgetDragOffset.y
+                                scaleX = widgetDragScale; scaleY = widgetDragScale
+                                shadowElevation = if (widgetDragging) 18.dp.toPx() else 0f
+                            }.zIndex(if (widgetDragging) 20f else 0f)
                             .testTag("home-widget-$widgetId").onGloballyPositioned { widgetCoordinates = it }
-                            .pointerInput(widgetId, cellHeight, cellWidth, selectedWidgetId) {
+                            .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    // Si empezó en el tirador de abajo a la derecha, que lo maneje el tirador, no el mover
                                     val handlePx = with(density) { 36.dp.toPx() }
                                     if (selectedWidgetId == widgetId && down.position.x > size.width - handlePx && down.position.y > size.height - handlePx) return@awaitEachGesture
-                                    val startedAt = down.uptimeMillis
-                                    val slop = viewConfiguration.touchSlop
+                                    val startCoords = widgetCoordinates
+                                    val startGrid = gridCoordinates.value
+                                    val startOrigin = if (startCoords != null && startGrid != null) startGrid.localPositionOf(startCoords, ComposeOffset.Zero) else ComposeOffset.Zero
+                                    val grabOffset = down.position
                                     var change = down
-                                    var longPressed = false
+                                    var pressedFor = 0L
+                                    var dragging = false
                                     var cancelled = false
-                                    var rootPosition = widgetCoordinates?.localToRoot(down.position) ?: down.position
+                                    var deltaTotal = ComposeOffset.Zero
+                                    var edgeSince = 0L
+                                    var edgePageDirection = 0
                                     while (change.pressed) {
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
                                         change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        val delta = change.position - down.position
-                                        if (!longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
-                                            longPressed = true
-                                            editingHome = true
-                                            editingWidgetDragId = widgetId
-                                            selectedWidgetId = widgetId
-                                        }
-                                        if (!longPressed && delta.getDistance() > slop) { cancelled = true; break }
-                                        if (longPressed) {
+                                        pressedFor = change.uptimeMillis - down.uptimeMillis
+                                        if (!dragging && pressedFor >= 300L) {
+                                            dragging = true; widgetDragging = true
+                                            editingHome = true; editingWidgetDragId = widgetId; selectedWidgetId = widgetId
                                             change.consume()
-                                            rootPosition = widgetCoordinates?.localToRoot(change.position) ?: change.position
                                         }
-                                    }
-                                    if (!cancelled && !longPressed && change.uptimeMillis - startedAt >= viewConfiguration.longPressTimeoutMillis) {
-                                        longPressed = true; editingHome = true; editingWidgetDragId = widgetId; selectedWidgetId = widgetId
-                                    }
-                                    if (longPressed) {
-                                        if (trashTargetBounds?.contains(rootPosition) == true) {
-                                            launcherActivity?.removeWidget(widgetId)
-                                            selectedWidgetId = -1
-                                        } else {
-                                            val widgetCoords = widgetCoordinates
-                                            val gridCoords = gridCoordinates.value
-                                            if (widgetCoords != null && gridCoords != null) {
-                                                val pointer = gridCoords.localPositionOf(widgetCoords, change.position)
-                                                val topLeft = pointer - down.position
-                                                val targetColumn = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
-                                                val targetRow = ((topLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
-                                                launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + targetColumn)
+                                        if (dragging) {
+                                            val delta = change.positionChange()
+                                            deltaTotal += delta
+                                            widgetDragOffset = deltaTotal
+                                            val previewTopLeft = startOrigin + deltaTotal
+                                            val edgeZone = with(density) { 36.dp.toPx() }
+                                            val direction = when { change.position.x < edgeZone -> -1; change.position.x > size.width - edgeZone -> 1; else -> 0 }
+                                            if (direction == 0) { edgeSince = 0L; edgePageDirection = 0 }
+                                            else if (direction != edgePageDirection) { edgePageDirection = direction; edgeSince = change.uptimeMillis }
+                                            else if (edgeSince > 0L && change.uptimeMillis - edgeSince >= 500L) {
+                                                val nextPage = (currentPage + direction).coerceIn(0, homePages.lastIndex)
+                                                if (nextPage != currentPage) {
+                                                    currentPage = nextPage
+                                                    launcherActivity?.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)?.edit()?.putInt("current_page", nextPage)?.apply()
+                                                    widgetDropTargetPage = nextPage
+                                                }
+                                                edgeSince = change.uptimeMillis
                                             }
+                                            val previewColumn = (previewTopLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
+                                            val previewRow = ((previewTopLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                            widgetDropCell = previewRow * HomeGrid.COLUMN_COUNT + previewColumn
+                                            change.consume()
+                                        } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            cancelled = true; break
                                         }
-                                        editingWidgetDragId = -1
                                     }
+                                    if (dragging && !cancelled) {
+                                        val endRoot = startCoords?.localToRoot(grabOffset + deltaTotal) ?: (grabOffset + deltaTotal)
+                                        if (trashTargetBounds?.contains(endRoot) == true) {
+                                            launcherActivity?.removeWidget(widgetId); selectedWidgetId = -1
+                                        } else if (startGrid != null) {
+                                            val topLeft = startOrigin + deltaTotal
+                                            val col = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
+                                            val row = ((topLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                            val targetPage = widgetDropTargetPage.takeIf { it >= 0 } ?: currentPage
+                                            if (targetPage != currentPage) {
+                                                launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
+                                            }
+                                            launcherActivity?.moveWidgetToCell(widgetId, row * HomeGrid.COLUMN_COUNT + col)
+                                        }
+                                    }
+                                    widgetDragging = false
+                                    widgetDragOffset = ComposeOffset.Zero
+                                    widgetDropCell = -1
+                                    widgetDropTargetPage = -1
+                                    editingWidgetDragId = -1
                                 }
                             }) {
                             if (widgetHostView != null) {
