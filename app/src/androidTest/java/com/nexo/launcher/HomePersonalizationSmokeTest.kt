@@ -102,6 +102,7 @@ class HomePersonalizationSmokeTest {
                 check(themed.width==192&&themed.height==192) { "$pkg Blanco Relieve output dimensions are invalid" }
                 val nonTransparent=IntArray(themed.width*themed.height);themed.getPixels(nonTransparent,0,themed.width,0,0,themed.width,themed.height)
                 check(nonTransparent.count{android.graphics.Color.alpha(it)>0}>2_000) { "$pkg Blanco Relieve logo rendering is missing" }
+                check(whiteGlassPixelContract(themed)) { "$pkg Blanco Relieve pixel contract failed: expected blue-white tile corner and a colored halo around its own glyph" }
                 themed.recycle()
             }
             val unknownA="org.example.unknown.alpha";val unknownB="org.example.unknown.beta"

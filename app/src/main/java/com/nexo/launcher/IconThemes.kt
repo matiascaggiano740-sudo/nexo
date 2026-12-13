@@ -153,12 +153,8 @@ private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int):
     val dst = android.graphics.RectF(inset, inset, inset + glyphSize, inset + glyphSize)
     val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     Canvas(mask).drawBitmap(glyph, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    val tinted = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val tinted = colorizeWhiteGel(mask, packageHash, dominantPalette(original, brandColor, packageHash))
     val tint = dominantPalette(original, brandColor, packageHash)
-    val shader = android.graphics.LinearGradient(dst.left, dst.top, dst.right, dst.bottom,
-        intArrayOf(tint[0], tint[1], tint[2]), floatArrayOf(0f, 0.48f, 1f), android.graphics.Shader.TileMode.CLAMP)
-    Canvas(tinted).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.PorterDuffColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN) })
-    Canvas(tinted).drawRect(dst, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN) })
     val haloSource = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     Canvas(haloSource).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         colorFilter = android.graphics.PorterDuffColorFilter(tint[0], android.graphics.PorterDuff.Mode.SRC_IN)
@@ -178,6 +174,40 @@ private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int):
     canvas.drawPath(tile, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.7f; color = 0xE6FFFFFF.toInt() })
     shadow.recycle(); tileShadow.recycle(); mask.recycle(); tinted.recycle(); haloSource.recycle(); halo.recycle(); shine.recycle()
     return out.asImageBitmap()
+}
+
+private fun colorizeWhiteGel(mask: Bitmap, packageHash: Int, fallbackPalette: IntArray): Bitmap {
+    val out=Bitmap.createBitmap(mask.width,mask.height,Bitmap.Config.ARGB_8888);val c=Canvas(out)
+    val n=mask.width;val w=n.toFloat();val h=n.toFloat();val clear=Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)}
+    fun fill(shape:Path, colors:IntArray) {
+        val layer=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);val lc=Canvas(layer)
+        lc.drawPath(shape,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,w,h,colors,floatArrayOf(0f,.48f,1f),android.graphics.Shader.TileMode.CLAMP)})
+        lc.drawBitmap(mask,0f,0f,clear);c.drawBitmap(layer,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG));layer.recycle()
+    }
+    fun polygon(vararg xy:Float):Path { val p=Path();p.moveTo(xy[0]*w,xy[1]*h);var i=2;while(i<xy.size){p.lineTo(xy[i]*w,xy[i+1]*h);i+=2};p.close();return p }
+    when(packageHash) {
+        "com.google.android.apps.photos".hashCode() -> {
+            val colors=intArrayOf(0xFFEA4335.toInt(),0xFFFBBC04.toInt(),0xFF34A853.toInt(),0xFF4285F4.toInt())
+            val petals=listOf(polygon(.50f,.50f,.50f,.12f,.63f,.12f,.72f,.22f,.70f,.36f),polygon(.50f,.50f,.88f,.50f,.88f,.63f,.78f,.72f,.64f,.70f),polygon(.50f,.50f,.50f,.88f,.37f,.88f,.28f,.78f,.30f,.64f),polygon(.50f,.50f,.12f,.50f,.12f,.37f,.22f,.28f,.36f,.30f))
+            petals.forEachIndexed{i,p->fill(p,intArrayOf(colors[i],colors[(i+1)%4],colors[i]))}
+        }
+        "com.google.android.apps.docs".hashCode() -> {fill(polygon(.48f,.13f,.83f,.75f,.70f,.87f,.38f,.32f),intArrayOf(0xFF34A853.toInt(),0xFF34A853.toInt(),0xFF34A853.toInt()));fill(polygon(.48f,.13f,.38f,.32f,.17f,.72f,.28f,.87f,.50f,.50f),intArrayOf(0xFFFBBC04.toInt(),0xFFFBBC04.toInt(),0xFFFBBC04.toInt()));fill(polygon(.17f,.72f,.83f,.72f,.75f,.87f,.28f,.87f),intArrayOf(0xFF4285F4.toInt(),0xFF4285F4.toInt(),0xFF4285F4.toInt()))}
+        "com.google.android.apps.maps".hashCode() -> {fill(polygon(.50f,.89f,.25f,.55f,.25f,.32f,.38f,.19f,.62f,.19f,.75f,.32f,.75f,.55f),intArrayOf(0xFF4285F4.toInt(),0xFF34A853.toInt(),0xFF34A853.toInt()));fill(polygon(.25f,.32f,.38f,.19f,.62f,.19f,.75f,.32f,.50f,.50f),intArrayOf(0xFFEA4335.toInt(),0xFFFBBC04.toInt(),0xFF34A853.toInt()))}
+        "com.google.android.gm".hashCode() -> {fill(polygon(.15f,.81f,.15f,.23f,.27f,.17f,.51f,.40f,.75f,.17f,.86f,.23f,.86f,.81f,.70f,.81f,.70f,.38f,.51f,.56f,.32f,.38f,.32f,.81f),intArrayOf(0xFFEA4335.toInt(),0xFF4285F4.toInt(),0xFF34A853.toInt()));fill(polygon(.70f,.38f,.86f,.23f,.86f,.81f,.70f,.81f),intArrayOf(0xFFFBBC04.toInt(),0xFF34A853.toInt(),0xFF34A853.toInt()))}
+        "com.android.chrome".hashCode(),"com.google.android.chrome".hashCode() -> {val circle=Path().apply{addCircle(w*.5f,h*.5f,w*.38f,Path.Direction.CW)};fill(circle,intArrayOf(0xFFEA4335.toInt(),0xFFFBBC04.toInt(),0xFF34A853.toInt()));c.drawCircle(w*.5f,h*.5f,w*.13f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFF4285F4.toInt()})}
+        else -> {val colors=if(fallbackPalette.all{it==fallbackPalette[0]})fallbackPalette else intArrayOf(fallbackPalette[0],fallbackPalette[1],fallbackPalette[2]);c.drawRect(0f,0f,w,h,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,w,h,colors,floatArrayOf(0f,.48f,1f),android.graphics.Shader.TileMode.CLAMP)});c.drawBitmap(mask,0f,0f,clear)}
+    }
+    return out
+}
+
+internal fun whiteGlassPixelContract(bitmap:Bitmap):Boolean {
+    if(bitmap.width!=192||bitmap.height!=192)return false
+    val corner=bitmap.getPixel(45,45)
+    val cornerOk=Color.red(corner) in 244..255&&Color.green(corner) in 244..255&&Color.blue(corner) in 244..255
+    if(!cornerOk)return false
+    var halo=0
+    for(y in 36..156 step 3)for(x in 36..156 step 3){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 39f..65f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>18)halo++}}
+    return halo>4
 }
 
 private fun dominantPalette(source: Bitmap, fallback: Int, packageHash: Int): IntArray {
