@@ -16,6 +16,16 @@ class IconThemesInstrumentedTest {
 
 
 
+
+    @Test fun uniformBackgroundRemovalKeepsLogoButMakesAdaptiveTileTransparent() {
+        val source=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        source.eraseColor(android.graphics.Color.WHITE)
+        android.graphics.Canvas(source).drawCircle(32f,32f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        removeUniformEdgeBackground(source)
+        assertEquals(android.graphics.Color.TRANSPARENT,source.getPixel(0,0))
+        assertTrue("center logo remains intact",android.graphics.Color.red(source.getPixel(32,32))>200)
+    }
+
     @Test fun adaptiveForegroundWithTransparentPaddingIsTrimmedForBothGlassPacks() {
         val padded=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(padded).drawCircle(64f,64f,28f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
