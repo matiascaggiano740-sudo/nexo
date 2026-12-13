@@ -158,7 +158,26 @@ class HomePersonalizationSmokeTest {
             check(bundledIconAssets(theme).isEmpty()) { "${theme.title}: original logos must not be replaced with generic pack resources" }
             check(themedApps.all { themedIconResource(theme, it.pkg) == null }) { "${theme.title}: every app must use its own original artwork" }
         }
+        fun dismissPixelLauncherAnrForCapture() {
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            fun warningVisible(): Boolean = automation.windows.orEmpty().any { window ->
+                val root = window.root ?: return@any false
+                root.findAccessibilityNodeInfosByText("Pixel Launcher isn't responding").orEmpty().any { node ->
+                    node.text?.toString()?.contains("Pixel Launcher", ignoreCase = true) == true
+                }
+            }
+            repeat(3) {
+                if (!warningVisible()) return
+                check(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)) {
+                    "Could not dismiss Pixel Launcher ANR dialog before visual capture"
+                }
+                android.os.SystemClock.sleep(350)
+            }
+            check(!warningVisible()) { "Pixel Launcher ANR dialog still covers the real NEXO screen" }
+        }
         fun logCapture(suffix: String) {
+            dismissPixelLauncherAnrForCapture()
+            composeRule.waitForIdle()
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             try {
                 val bytes = java.io.ByteArrayOutputStream().use { output ->
