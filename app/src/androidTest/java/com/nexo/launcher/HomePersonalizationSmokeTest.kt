@@ -221,21 +221,21 @@ class HomePersonalizationSmokeTest {
         }
         fun dismissPixelLauncherAnrForCapture() {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-            fun warningVisible(): Boolean = automation.windows.orEmpty().any { window ->
-                val root = window.root ?: return@any false
-                root.findAccessibilityNodeInfosByText("Pixel Launcher isn't responding").orEmpty().any { node ->
-                    node.text?.toString()?.contains("Pixel Launcher", ignoreCase = true) == true
-                }
+            fun anrDialogRoot(): android.view.accessibility.AccessibilityNodeInfo? = automation.windows.orEmpty().firstNotNullOfOrNull { window ->
+                val root = window.root ?: return@firstNotNullOfOrNull null
+                val labels = listOf("isn't responding", "is not responding", "no responde")
+                if (labels.any { label -> root.findAccessibilityNodeInfosByText(label).orEmpty().isNotEmpty() }) root else null
             }
             repeat(3) {
-                if (!warningVisible()) return
-                check(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)) {
-                    "Could not dismiss Pixel Launcher ANR dialog before visual capture"
-                }
+                val root = anrDialogRoot() ?: return
+                val close = root.findAccessibilityNodeInfosByText("Close app").orEmpty().firstOrNull()
+                    ?: root.findAccessibilityNodeInfosByText("Cerrar aplicación").orEmpty().firstOrNull()
+                if (close != null) close.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                else automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 android.os.SystemClock.sleep(700)
                 composeRule.waitForIdle()
             }
-            check(!warningVisible()) { "Pixel Launcher ANR dialog still covers the real NEXO screen" }
+            check(anrDialogRoot() == null) { "System app ANR dialog still covers the real NEXO screen" }
         }
         fun logCapture(suffix: String) {
             dismissPixelLauncherAnrForCapture()
