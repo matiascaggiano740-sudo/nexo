@@ -144,10 +144,10 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
         val pink=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(pink).drawBitmap(base,size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFFFE2C55.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
         canvas.drawBitmap(cyan,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});canvas.drawBitmap(pink,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});cyan.recycle();pink.recycle()
     }
-    val halo1=boxBlur(base,16);val halo2=boxBlur(base,11);val halo3=boxBlur(base,7)
-    canvas.drawBitmap(halo1,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=60})
-    canvas.drawBitmap(halo2,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=100})
-    canvas.drawBitmap(halo3,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=150})
+    val halo1=boxBlur(base,30);val halo2=boxBlur(base,21);val halo3=boxBlur(base,13)
+    canvas.drawBitmap(halo1,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=96})
+    canvas.drawBitmap(halo2,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=145})
+    canvas.drawBitmap(halo3,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=190})
     canvas.drawBitmap(base,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG))
     if(!exception&&packageHash!="com.zhiliaoapp.musically".hashCode()) {
         val whiteCore=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
