@@ -7,6 +7,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
@@ -90,6 +93,12 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
     BitmapFactory.decodeResource(context.resources, resourceId, options)?.asImageBitmap()
 }.getOrNull()
 
+/** Use only an adaptive icon's foreground for Esmalte Azul so the system/app background never gets tinted. */
+internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme, preserveBrandColor: Boolean = false): Bitmap =
+    if (theme == IconTheme.ENAMEL_BLUE && drawable is AdaptiveIconDrawable) {
+        drawable.foreground.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
+    } else drawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
+
 /** Generated fallback in the same style, from the phone original. 128px, same as the bundled assets. */
 fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, preserveBrandColor: Boolean = false): ImageBitmap? {
     if (theme == IconTheme.ORIGINAL) return null
@@ -100,34 +109,29 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, pres
         val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
         val radius = size * 0.29f
         canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val iconSize = (size * 0.52f).toInt()
+        val iconSize = (size * 0.56f).toInt()
         val icon = Bitmap.createScaledBitmap(original, iconSize, iconSize, true)
         val iconLeft = (size - iconSize) / 2f
         val iconTop = (size - iconSize) / 2f
         val iconRect = android.graphics.RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize)
-        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            setShadowLayer(2.5f, 0f, 1f, Color.argb(45, 25, 90, 180))
-        }
-        canvas.drawBitmap(icon, null, iconRect, shadow)
-        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        if (!preserveBrandColor) {
-            iconPaint.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
-                0.15f, 0.20f, 0.08f, 0f, 15f,
-                0.12f, 0.38f, 0.16f, 0f, 60f,
-                0.08f, 0.25f, 0.55f, 0f, 135f,
-                0f, 0f, 0f, 1f, 0f
-            )))
-        }
-        canvas.drawBitmap(icon, null, iconRect, iconPaint)
-        if (!preserveBrandColor) {
-            canvas.save(); canvas.clipRect(iconRect)
-            canvas.drawRoundRect(iconRect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = android.graphics.LinearGradient(iconLeft, iconTop, iconLeft, iconTop + iconSize,
-                    intArrayOf(Color.argb(80, 255, 255, 255), Color.TRANSPARENT, Color.argb(45, 25, 90, 220)),
-                    null, android.graphics.Shader.TileMode.CLAMP)
-                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
-            })
-            canvas.restore()
+        if (preserveBrandColor) {
+            canvas.drawBitmap(icon, null, iconRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        } else {
+            val pixels = IntArray(icon.width * icon.height)
+            icon.getPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
+            for (i in pixels.indices) {
+                val pixel = pixels[i]
+                val alpha = Color.alpha(pixel)
+                if (alpha == 0) continue
+                val luminance = (Color.red(pixel) * 0.213f + Color.green(pixel) * 0.715f + Color.blue(pixel) * 0.072f)
+                val shade = luminance / 255f
+                val red = (28 + 32 * shade).toInt().coerceIn(0, 255)
+                val green = (92 + 95 * shade).toInt().coerceIn(0, 255)
+                val blue = (188 + 67 * shade).toInt().coerceIn(0, 255)
+                pixels[i] = Color.argb(alpha, red, green, blue)
+            }
+            icon.setPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
+            canvas.drawBitmap(icon, null, iconRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         }
         icon.recycle()
         canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
