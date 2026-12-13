@@ -112,24 +112,99 @@ internal fun trimTransparentLogo(source: Bitmap, alphaThreshold: Int = 20, margi
 }
 
 
-/** Negro Neón: a black squircle, original app artwork and one uniform colored halo. */
-private fun neonGlassIcon(original: Bitmap, brandColor: Int): ImageBitmap {
-    val size=256;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
-    val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.225f
+/** Negro Neón renderer v2: dark glass tile and cached package-specific neon tube silhouette. */
+private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(12 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
+    val key="neon-glass-v2:$packageHash"
+    neonBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
+    val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.24f
+    val tilePath=Path().apply{addRoundRect(full,radius,radius,Path.Direction.CW)}
+    canvas.drawPath(tilePath,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFF171A1F.toInt(),0xFF0A0C0F.toInt(),android.graphics.Shader.TileMode.CLAMP)})
+    canvas.drawRoundRect(0f,0f,size.toFloat(),size*0.36f,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,0f,size*0.36f,0x0FFFFFFF,0x00FFFFFF,android.graphics.Shader.TileMode.CLAMP)})
+    val glyph=IconGlyphLibrary.glyph(original,packageHash)
+    val exception=isNeonFilledException(packageHash)
+    val margin=size*0.17f;val dst=android.graphics.RectF(margin,margin,size-margin,size-margin)
+    val sourceMask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+    Canvas(sourceMask).drawBitmap(glyph,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val mask=if(exception) sourceMask.copy(Bitmap.Config.ARGB_8888,false) else neonContourMask(sourceMask,packageHash)
+    val neonColor=neonColorFor(packageHash,brandColor)
+    val colors=if(packageHash=="com.zhiliaoapp.musically".hashCode())intArrayOf(0xFF25F4EE.toInt(),0xFFF2F8FF.toInt(),0xFFFE2C55.toInt()) else intArrayOf(neonColor,neonColor,neonColor)
+    val base=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+    val shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,colors,floatArrayOf(0f,.5f,1f),android.graphics.Shader.TileMode.CLAMP)
+    Canvas(base).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.shader=shader;xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)})
+    Canvas(base).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
     val clip=Path().apply{addRoundRect(full,radius,radius,Path.Direction.CW)}
-    canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK})
-    val logoSize=(size*0.64f).toInt();val inset=(size-logoSize)/2f;val rect=android.graphics.RectF(inset,inset,inset+logoSize,inset+logoSize)
-    val mask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
-    Canvas(mask).drawBitmap(original,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    val colored=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
-    Canvas(colored).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(brandColor,android.graphics.PorterDuff.Mode.SRC_IN)})
-    val glow=boxBlur(colored,8)
     canvas.save();canvas.clipPath(clip)
-    canvas.drawBitmap(glow,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170})
-    canvas.drawBitmap(original,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    if(packageHash=="com.zhiliaoapp.musically".hashCode()) {
+        val cyan=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(cyan).drawBitmap(base,-size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFF25F4EE.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
+        val pink=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(pink).drawBitmap(base,size*.018f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFFFE2C55.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
+        canvas.drawBitmap(cyan,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});canvas.drawBitmap(pink,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=170});cyan.recycle();pink.recycle()
+    }
+    val halo1=boxBlur(base,16);val halo2=boxBlur(base,11);val halo3=boxBlur(base,7)
+    canvas.drawBitmap(halo1,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=36})
+    canvas.drawBitmap(halo2,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=66})
+    canvas.drawBitmap(halo3,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=102})
+    canvas.drawBitmap(base,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG))
+    if(!exception&&packageHash!="com.zhiliaoapp.musically".hashCode()) {
+        val whiteCore=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+        Canvas(whiteCore).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFFF2F8FF.toInt(),android.graphics.PorterDuff.Mode.SRC_IN);alpha=115})
+        canvas.drawBitmap(whiteCore,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG));whiteCore.recycle()
+    }
     canvas.restore()
-    canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.25f;color=Color.argb(75,Color.red(brandColor),Color.green(brandColor),Color.blue(brandColor))})
-    mask.recycle();colored.recycle();glow.recycle();return out.asImageBitmap()
+    canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=2.3f;color=0xFF2B3038.toInt()})
+    sourceMask.recycle();if(mask!==sourceMask)mask.recycle();base.recycle();halo1.recycle();halo2.recycle();halo3.recycle()
+    neonBitmapCache.put(key,out)
+    return out.asImageBitmap()
+}
+
+internal fun neonPixelContract(bitmap:Bitmap):Boolean {
+    if(bitmap.width!=192||bitmap.height!=192)return false
+    val corner=bitmap.getPixel(50,50)
+    if(Color.red(corner) !in 10..40 || Color.green(corner) !in 10..40 || Color.blue(corner) !in 10..45)return false
+    val edge=bitmap.getPixel(2,96);if(Color.red(edge) !in 35..70 || Color.green(edge) !in 40..80 || Color.blue(edge) !in 45..90)return false
+    var halo=0
+    for(y in 20..172 step 2)for(x in 20..172 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 48f..76f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>18)halo++}}
+    return halo>4
+}
+
+private fun isNeonFilledException(packageHash:Int):Boolean = packageHash in setOf("com.spotify.music".hashCode(),"com.google.android.apps.maps".hashCode(),"com.android.chrome".hashCode(),"com.google.android.chrome".hashCode(),"com.zhiliaoapp.musically".hashCode())
+
+private fun neonColorFor(packageHash:Int,fallback:Int):Int=when(packageHash){
+    "com.whatsapp".hashCode(),"com.whatsapp.w4b".hashCode()->0xFF39FF88.toInt()
+    "org.telegram.messenger".hashCode()->0xFF35CFFF.toInt()
+    "com.google.android.gm".hashCode()->0xFFFF4B3E.toInt()
+    "com.google.android.youtube".hashCode(),"com.google.android.apps.youtube.music".hashCode()->0xFFFF3838.toInt()
+    "com.pinterest".hashCode()->0xFFFF2E4D.toInt()
+    "com.netflix.mediaclient".hashCode()->0xFFFF1F2C.toInt()
+    "com.twitter.android".hashCode(),"com.x.android".hashCode()->0xFFF2F8FF.toInt()
+    "com.google.android.apps.messaging".hashCode()->0xFF35CFFF.toInt()
+    "com.google.android.apps.photos".hashCode(),"com.google.android.apps.docs".hashCode()->0xFF35CFFF.toInt()
+    "com.google.android.calendar".hashCode(),"com.android.calendar".hashCode()->0xFFFFC46B.toInt()
+    else->neonifyColor(fallback)
+}
+
+private fun neonifyColor(color:Int):Int {
+    val hsv=FloatArray(3);Color.colorToHSV(color,hsv);hsv[1]=hsv[1].coerceAtLeast(.85f);hsv[2]=.62f
+    return Color.HSVToColor(hsv)
+}
+
+private fun neonContourMask(source:Bitmap,packageHash:Int):Bitmap {
+    val w=source.width;val h=source.height;val alpha=IntArray(w*h);source.getPixels(alpha,0,w,0,0,w,h)
+    val out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);val pixels=IntArray(alpha.size)
+    val threshold=if(packageHash=="com.instagram.android".hashCode())4 else 7
+    for(y in 1 until h-1)for(x in 1 until w-1){
+        val i=y*w+x
+        if(Color.alpha(alpha[i])<32)continue
+        var edge=false
+        for(dy in -threshold..threshold step 2)for(dx in -threshold..threshold step 2){val xx=x+dx;val yy=y+dy;if(xx in 0 until w&&yy in 0 until h&&Color.alpha(alpha[yy*w+xx])<32)edge=true}
+        if(edge)pixels[i]=0xFFFFFFFF.toInt()
+    }
+    out.setPixels(pixels,0,w,0,0,w,h)
+    return out
 }
 
 /** Blanco Relieve renderer v2: frosted glass tile, package-specific procedural silhouette, brand-color gel and clipped halo. */
@@ -350,7 +425,7 @@ private fun drawEnamelGlyph(canvas:Canvas,seed:Long,r:android.graphics.RectF,ori
 fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, preserveBrandColor: Boolean = false): ImageBitmap? {
     if (theme == IconTheme.ORIGINAL) return null
     val size = 128
-    if (theme == IconTheme.GLASS_DARK) return runCatching { neonGlassIcon(original, brandColorFor(seed)) }.getOrNull()
+    if (theme == IconTheme.GLASS_DARK) return runCatching { neonGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.GLASS_WHITE) return runCatching { whiteGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.ENAMEL_BLUE) return runCatching { enamelBlueIcon(original, seed, preserveBrandColor) }.getOrNull()
     return runCatching {
