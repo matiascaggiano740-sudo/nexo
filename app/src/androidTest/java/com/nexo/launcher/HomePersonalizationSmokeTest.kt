@@ -113,7 +113,11 @@ class HomePersonalizationSmokeTest {
             check(fallbackA!==fallbackB) { "Unknown applications must retain their own silhouette, not share a generic glyph" }
             check(IconGlyphLibrary.glyph(unknownCircle,unknownA)===fallbackA) { "Unknown glyph cache is not reused" }
             glyphSource.recycle();unknownCircle.recycle();unknownSquare.recycle()
-            val page=MutableList(HomeGrid.CELL_COUNT){"-"};desired.forEachIndexed{index,pkg->page[HomeGrid.HEADER_CELLS+index]=pkg}
+            val unknownPackages=listOf("com.android.soundrecorder","com.google.android.apps.dreams")
+            check(unknownPackages.none{IconGlyphLibrary.hasOwnGlyph(it)}) { "Fallback capture apps must not resolve to custom brand glyphs" }
+            val installedPackages=loadApps(composeRule.activity,IconTheme.ORIGINAL).map{it.pkg}.toSet()
+            check(unknownPackages.all{it in installedPackages}) { "Android 35 visual emulator must provide both named unknown fallback apps: ${unknownPackages.filterNot{it in installedPackages}}" }
+            val page=MutableList(HomeGrid.CELL_COUNT){"-"};(desired+unknownPackages).forEachIndexed{index,pkg->page[HomeGrid.HEADER_CELLS+index]=pkg}
             homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
                 .putString("packages",page.joinToString("|")).putString("dock_packages","")
                 .putString(RECENT_APPS_PREFERENCE,desired.joinToString("|"))
@@ -142,7 +146,8 @@ class HomePersonalizationSmokeTest {
         val themedApps = loadApps(activity, theme)
         val requiredPackages=listOf(
             "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.apps.maps",
-            "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs", "com.google.android.gm"
+            "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs", "com.google.android.gm",
+            "com.android.soundrecorder", "com.google.android.apps.dreams"
         )
         val requiredApps=requiredPackages.map { pkg ->
             val app=themedApps.firstOrNull{it.pkg==pkg} ?: error("${theme.title}: missing $pkg from app drawer")

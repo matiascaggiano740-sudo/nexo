@@ -133,7 +133,13 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int): ImageBitmap {
 }
 
 /** Blanco Relieve renderer v2: frosted glass tile, package-specific procedural silhouette, brand-color gel and clipped halo. */
+private val whiteGlassBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(12 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+}
+
 private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
+    val cacheKey="white-glass-v2:$packageHash"
+    whiteGlassBitmapCache.get(cacheKey)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size = 192
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
@@ -173,6 +179,7 @@ private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int):
     canvas.restore()
     canvas.drawPath(tile, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.7f; color = 0xE6FFFFFF.toInt() })
     shadow.recycle(); tileShadow.recycle(); mask.recycle(); tinted.recycle(); haloSource.recycle(); halo.recycle(); shine.recycle()
+    whiteGlassBitmapCache.put(cacheKey, out)
     return out.asImageBitmap()
 }
 
