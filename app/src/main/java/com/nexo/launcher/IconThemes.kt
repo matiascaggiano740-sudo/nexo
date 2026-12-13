@@ -425,15 +425,18 @@ private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
 private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
-    val packageHash=seed.toInt();val key="enamel-v5:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val packageHash=seed.toInt();val key="enamel-v6:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=56f
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFFFFFFFF.toInt(),0xFFEDF2F8.toInt(),android.graphics.Shader.TileMode.CLAMP)})
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=2f;color=0xFFE2EAF2.toInt()})
     val margin=size*.13f;val dst=android.graphics.RectF(margin,margin,size-margin,size-margin)
     if(chrome){canvas.drawBitmap(original,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG));enamelBitmapCache.put(key,out);return out.asImageBitmap()}
+    val musicDisc=packageHash=="com.google.android.apps.youtube.music".hashCode()
     val glyph=IconGlyphLibrary.glyph(original,packageHash)
-    val mask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(mask).drawBitmap(glyph,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val mask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+    if(musicDisc) Canvas(mask).drawCircle(size/2f,size/2f,dst.width()*.46f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})
+    else Canvas(mask).drawBitmap(glyph,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val silhouette=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(silhouette).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,intArrayOf(0xFF7CC4FF.toInt(),0xFF2E8BFF.toInt(),0xFF0B4FE0.toInt()),floatArrayOf(0f,.45f,1f),android.graphics.Shader.TileMode.CLAMP)})
     Canvas(silhouette).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
