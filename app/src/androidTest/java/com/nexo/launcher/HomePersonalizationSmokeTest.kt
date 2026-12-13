@@ -88,6 +88,10 @@ class HomePersonalizationSmokeTest {
         val activity = composeRule.activity
         val themedApps = loadApps(activity, theme)
         check(themedApps.all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: at least one app kept its original icon" }
+        if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
+            check(bundledIconAssets(theme).isEmpty()) { "${theme.title}: original logo must not be replaced with a generic bundled asset" }
+            check(themedApps.all { themedIconResource(theme, it.pkg) == null }) { "${theme.title}: all icons must come from each installed app's original artwork" }
+        }
         check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: a dock icon kept its original icon" }
         fun logCapture(suffix: String) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -103,6 +107,14 @@ class HomePersonalizationSmokeTest {
         }
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-cell-grid").assertExists()
+        if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
+            listOf("com.google.android.apps.youtube.music", "com.google.android.apps.photos", "com.miui.gallery").forEach { pkg ->
+                themedApps.firstOrNull { it.pkg == pkg }?.let { app ->
+                    check(app.usesThemeAsset) { "${theme.title}: $pkg must be rendered from its own original logo" }
+                    check(themedIconResource(theme, pkg) == null) { "${theme.title}: $pkg must not use generic pack art" }
+                }
+            }
+        }
         logCapture("HOME_DOCK")
         composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
         composeRule.waitForIdle()
