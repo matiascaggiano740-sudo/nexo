@@ -142,6 +142,8 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
         colorMatrix.postConcat(brightness)
         Canvas(fitted).drawBitmap(original,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(colorMatrix)})
         Canvas(base).drawBitmap(fitted,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG));fitted.recycle()
+    } else if(packageHash=="com.google.android.apps.photos".hashCode() || packageHash=="com.google.android.apps.docs".hashCode()) {
+        drawNeonSegmentedGlyph(base,mask,dst,packageHash)
     } else {
         Canvas(base).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.shader=shader})
         Canvas(base).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
@@ -168,6 +170,28 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
     sourceMask.recycle();if(mask!==sourceMask)mask.recycle();base.recycle();halo1.recycle();halo2.recycle();halo3.recycle()
     neonBitmapCache.put(key,out)
     return out.asImageBitmap()
+}
+
+private fun drawNeonSegmentedGlyph(target:Bitmap,mask:Bitmap,dst:android.graphics.RectF,packageHash:Int) {
+    val canvas=Canvas(target)
+    fun segment(color:Int,draw:(Canvas)->Unit) {
+        val layer=Bitmap.createBitmap(target.width,target.height,Bitmap.Config.ARGB_8888)
+        draw(Canvas(layer))
+        Canvas(layer).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
+        Canvas(target).drawBitmap(layer,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(color,android.graphics.PorterDuff.Mode.SRC_IN)})
+        layer.recycle()
+    }
+    if(packageHash=="com.google.android.apps.photos".hashCode()) {
+        val colors=intArrayOf(0xFFFF3B30.toInt(),0xFFFFC400.toInt(),0xFF34C759.toInt(),0xFF4285F4.toInt())
+        repeat(4){i->
+            val angle=i*90f
+            segment(colors[i]){c->c.save();c.rotate(angle,target.width/2f,target.height/2f);val p=Path().apply{moveTo(90f,96f);cubicTo(74f,83f,66f,61f,72f,44f);cubicTo(79f,24f,105f,22f,119f,38f);cubicTo(132f,53f,124f,73f,110f,85f);cubicTo(102f,91f,96f,95f,90f,96f);close()};c.drawPath(p,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,colors[i],colors[i],android.graphics.Shader.TileMode.CLAMP)});c.restore()}
+        }
+    } else {
+        segment(0xFF34A853.toInt()){c->c.drawPath(Path().apply{moveTo(89f,29f);lineTo(105f,25f);lineTo(162f,125f);lineTo(145f,133f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,0xFF34A853.toInt(),0xFF188038.toInt(),android.graphics.Shader.TileMode.CLAMP)})}
+        segment(0xFFFBBC04.toInt()){c->c.drawPath(Path().apply{moveTo(88f,29f);lineTo(103f,26f);lineTo(53f,123f);lineTo(42f,146f);lineTo(25f,130f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,0xFFFBBC04.toInt(),0xFFF29900.toInt(),android.graphics.Shader.TileMode.CLAMP)})}
+        segment(0xFF4285F4.toInt()){c->c.drawPath(Path().apply{moveTo(42f,123f);lineTo(159f,123f);lineTo(146f,147f);lineTo(31f,147f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,0xFF4285F4.toInt(),0xFF1967D2.toInt(),android.graphics.Shader.TileMode.CLAMP)})}
+    }
 }
 
 internal fun neonPixelDiagnostics(bitmap:Bitmap):String {

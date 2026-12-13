@@ -183,7 +183,7 @@ class IconThemesInstrumentedTest {
             return intArrayOf(left,top,right,bottom)
         }
         assertTrue(bounds(a)[2]-bounds(a)[0]<bounds(b)[2]-bounds(b)[0])
-        assertEquals(1,IconGlyphLibrary.VERSION)
+        assertEquals(2,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 

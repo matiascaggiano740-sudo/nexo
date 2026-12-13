@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 1
+    const val VERSION = 2
     const val SIZE = 192
     private const val PAD = 22f
     private val cache = object : LruCache<String, Bitmap>(12 * 1024) {
@@ -61,9 +61,21 @@ internal object IconGlyphLibrary {
         val h = packageName.hashCode()
         when {
             h == "com.google.android.apps.photos".hashCode() -> {
-                val colors = listOf(0f, 90f, 180f, 270f)
-                colors.forEach { angle -> canvas.save(); canvas.rotate(angle, c, c); val petal = Path().apply { moveTo(c - 12, c - 8); cubicTo(c - 9, 38f, 86f, 26f, 101f, 43f); cubicTo(116f, 61f, 102f, 84f, c + 12, c + 13); close() }; canvas.drawPath(petal, paint); canvas.restore() }
-                clearCircle(c, c, 9f)
+                // Four broad, rounded blades form the Google Photos pinwheel around a clear hub.
+                repeat(4) { index ->
+                    canvas.save(); canvas.rotate(index * 90f, c, c)
+                    val petal = Path().apply {
+                        moveTo(91f, 96f)
+                        cubicTo(74f, 82f, 65f, 59f, 73f, 42f)
+                        cubicTo(81f, 24f, 105f, 22f, 119f, 37f)
+                        cubicTo(132f, 52f, 124f, 73f, 110f, 84f)
+                        cubicTo(103f, 90f, 97f, 94f, 91f, 96f)
+                        close()
+                    }
+                    canvas.drawPath(petal, paint)
+                    canvas.restore()
+                }
+                clearCircle(c, c, 12f)
             }
             h == "com.google.android.apps.youtube.music".hashCode() -> { circle(c, c, 73f); clearCircle(c, c, 46f); p(arrayOf(79f to 58f, 132f to c, 79f to 134f)) }
             h == "com.android.chrome".hashCode() || h == "com.google.android.chrome".hashCode() -> {
@@ -74,7 +86,13 @@ internal object IconGlyphLibrary {
             h == "com.google.android.apps.maps".hashCode() -> { val pin = Path().apply { moveTo(c, 168f); cubicTo(102f, 129f, 52f, 91f, 52f, 68f); cubicTo(52f, 19f, 140f, 19f, 140f, 68f); cubicTo(140f, 94f, 97f, 137f, c, 168f); close() }; canvas.drawPath(pin, paint); clearCircle(c, 68f, 21f) }
             h == "com.google.android.apps.messaging".hashCode() -> { val b = Path().apply { addRoundRect(RectF(28f, 40f, 164f, 132f), 30f, 30f, Path.Direction.CW); moveTo(54f, 124f); lineTo(40f, 158f); lineTo(87f, 128f); close() }; canvas.drawPath(b, paint); listOf(64f, 96f, 128f).forEach { clearCircle(it, 86f, 6f) } }
             h == "com.google.android.youtube".hashCode() -> { round(RectF(26f, 52f, 166f, 140f), 26f); p(arrayOf(83f to 72f, 125f to 96f, 83f to 120f), stroke = 9f) }
-            h == "com.google.android.apps.docs".hashCode() -> { p(arrayOf(91f to 28f, 159f to 145f, 137f to 162f, 73f to 53f)); p(arrayOf(91f to 28f, 33f to 133f, 52f to 162f, 109f to 57f)); p(arrayOf(33f to 133f, 158f to 133f, 145f to 158f, 48f to 158f)) }
+            h == "com.google.android.apps.docs".hashCode() -> {
+                // Drive's three folded ribbon segments retain an open white triangular center.
+                val top = Path().apply { moveTo(75f, 38f); lineTo(97f, 25f); lineTo(158f, 132f); lineTo(137f, 145f); close() }
+                val left = Path().apply { moveTo(75f, 38f); lineTo(96f, 25f); lineTo(44f, 126f); lineTo(32f, 148f); lineTo(18f, 126f); close() }
+                val base = Path().apply { moveTo(44f, 126f); lineTo(158f, 126f); lineTo(145f, 149f); lineTo(32f, 149f); close() }
+                canvas.drawPath(top, paint); canvas.drawPath(left, paint); canvas.drawPath(base, paint)
+            }
             h == "com.google.android.gm".hashCode() -> p(arrayOf(29f to 148f, 29f to 52f, 48f to 39f, 96f to 77f, 144f to 39f, 163f to 52f, 163f to 148f, 137f to 148f, 137f to 75f, 96f to 108f, 55f to 75f, 55f to 148f))
             h == "com.whatsapp".hashCode() || h == "com.whatsapp.w4b".hashCode() -> { val b = Path().apply { addRoundRect(RectF(35f, 30f, 157f, 149f), 50f, 50f, Path.Direction.CW); moveTo(59f, 135f); lineTo(39f, 164f); lineTo(84f, 147f); close() }; canvas.drawPath(b, paint); arc(RectF(61f, 58f, 130f, 128f), 215f, 240f, 14f); p(arrayOf(81f to 65f, 92f to 78f, 86f to 87f, 105f to 107f, 114f to 101f, 127f to 111f, 119f to 124f, 102f to 124f, 78f to 101f, 73f to 83f)) }
             h == "com.instagram.android".hashCode() -> { paint.style = Paint.Style.STROKE; paint.strokeWidth = 14f; round(RectF(34f, 34f, 158f, 158f), 34f); circle(c, c, 34f); circle(132f, 60f, 7f); paint.style = Paint.Style.FILL }
