@@ -1,0 +1,55 @@
+name: Publish verified NEXO 1.0.18 release assets
+
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/publish-release-assets.yml
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download the verified candidate artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: NEXO-1.0.18-1019-Release-1df705aafa46677fce56fd03e931bbfe547bf994
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 49051574476
+          path: release-assets
+
+      - name: Verify candidate files before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test -s NEXO-1.0.18-1019-release.apk
+          test -s nexo-update.json
+          test -s SHA256.txt
+          test "$(sha256sum NEXO-1.0.18-1019-release.apk | awk '{print toupper($1)}')" = "$(tr -d '\r\n' < SHA256.txt | tr '[:lower:]' '[:upper:]')"
+          python3 - <<'PY'
+          import json
+          m=json.load(open('nexo-update.json'))
+          assert m['applicationId']=='com.nexo.launcher'
+          assert m['versionName']=='1.0.18' and m['versionCode']==1019
+          assert m['sha256'].upper()==open('SHA256.txt').read().strip().upper()
+          assert m['apkUrl'].endswith('/NEXO-1.0.18-1019-release.apk')
+          PY
+
+      - name: Attach APK and manifest to the existing public release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.18
+          files: |
+            release-assets/NEXO-1.0.18-1019-release.apk
+            release-assets/nexo-update.json
+            release-assets/SHA256.txt
+            release-assets/metadata.txt
+          fail_on_unmatched_files: true
+          make_latest: true
