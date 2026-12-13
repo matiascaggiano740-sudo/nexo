@@ -265,6 +265,7 @@ class HomePersonalizationSmokeTest {
         prefs.edit().putString("dock_packages", layout.joinToString("|")).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) { packages.all { pkg -> composeRule.onAllNodesWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
         val rects = packages.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
         assertEquals(packages.size, rects.size)
         val bar = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot
@@ -280,9 +281,8 @@ class HomePersonalizationSmokeTest {
         val originalPackages = prefs.getString("packages", null)
         val originalPage = prefs.getInt("current_page", 0)
         try {
-            val launchable = composeRule.activity.packageManager.queryIntentActivities(
-                android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0
-            ).map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+            val launchable = loadApps(composeRule.activity, IconTheme.ORIGINAL)
+                .map { it.pkg }.filter { it != composeRule.activity.packageName }.distinct()
             check(launchable.size >= 6) { "Need six launchable packages for dock counts and fifth-app drag" }
             configureDockForCapture(listOf(launchable[0]))
             configureDockForCapture(launchable.take(4))

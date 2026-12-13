@@ -1349,7 +1349,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
                                     dock = updated.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
                                 },
-                                onDrop = { payload -> dropAppOnDock(dockIndex, payload) },
+                                onDrop = { payload -> dropAppOnDock(visibleDockEntries.indexOfFirst { it.first == dockIndex }, payload) },
                                 onDragHover = { hovering -> dockDropPreview = hovering && visibleDockEntries.size < 5 }
                             )
                         }
