@@ -437,12 +437,47 @@ private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap
     val silhouette=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(silhouette).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,intArrayOf(0xFF7CC4FF.toInt(),0xFF2E8BFF.toInt(),0xFF0B4FE0.toInt()),floatArrayOf(0f,.45f,1f),android.graphics.Shader.TileMode.CLAMP)})
     Canvas(silhouette).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)})
+    drawEnamelWhiteDetails(silhouette,packageHash,dst)
     val shadow=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(shadow).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(0xFF1E6FE8.toInt(),android.graphics.PorterDuff.Mode.SRC_IN)})
     canvas.drawBitmap(boxBlur(shadow,9),0f,3f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=66})
     canvas.drawBitmap(silhouette,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG))
     val gloss=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas(gloss).drawRect(dst.left,dst.top,dst.right,dst.top+dst.height()*.32f,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,dst.top,0f,dst.top+dst.height()*.32f,0x52FFFFFF,0x00FFFFFF,android.graphics.Shader.TileMode.CLAMP)})
     Canvas(gloss).drawBitmap(mask,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG).apply{xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)});canvas.drawBitmap(gloss,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG))
     mask.recycle();silhouette.recycle();shadow.recycle();gloss.recycle();enamelBitmapCache.put(key,out);return out.asImageBitmap()
+}
+
+private fun drawEnamelWhiteDetails(bitmap:Bitmap,packageHash:Int,dst:android.graphics.RectF) {
+    val c=Canvas(bitmap);val white=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.FILL};val stroke=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
+    val center=bitmap.width/2f;val cy=center;val scale=dst.width()/100f
+    fun x(v:Float)=dst.left+v*scale
+    fun y(v:Float)=dst.top+v*scale
+    when(packageHash) {
+        "com.google.android.apps.photos".hashCode()-> {
+            c.drawCircle(center,center,8f,white)
+            // Thin white separations articulate the four individual enamel blades.
+            for(i in 0..3){c.save();c.rotate(i*90f,center,center);stroke.strokeWidth=3f;c.drawLine(center,y(17f),center,y(39f),stroke);c.restore()}
+        }
+        "com.google.android.apps.youtube.music".hashCode()-> {
+            stroke.strokeWidth=5f;c.drawCircle(center,center,dst.width()*.30f,stroke)
+            val p=Path().apply{moveTo(center-9f,center-13f);lineTo(center+15f,center);lineTo(center-9f,center+13f);close()};c.drawPath(p,white)
+        }
+        "com.google.android.apps.maps".hashCode()->c.drawCircle(center,y(38f),dst.width()*.105f,white)
+        "com.google.android.youtube".hashCode()-> {
+            val p=Path().apply{moveTo(center-10f,center-14f);lineTo(center+15f,center);lineTo(center-10f,center+14f);close()};c.drawPath(p,white)
+        }
+        "com.google.android.apps.messaging".hashCode()-> for(i in -1..1)c.drawCircle(center+i*12f,center,3.5f,white)
+        "com.google.android.apps.docs".hashCode()->c.drawCircle(center,center+4f,5f,white)
+        "com.google.android.gm".hashCode()-> {
+            val p=Path().apply{moveTo(x(18f),y(75f));lineTo(x(18f),y(30f));lineTo(x(25f),y(25f));lineTo(center,y(48f));lineTo(x(75f),y(25f));lineTo(x(82f),y(30f));lineTo(x(82f),y(75f))};stroke.strokeWidth=4f;c.drawPath(p,stroke)
+        }
+        "org.telegram.messenger".hashCode()-> {
+            val p=Path().apply{moveTo(x(20f),y(50f));lineTo(x(82f),y(28f));lineTo(x(68f),y(76f));lineTo(x(53f),y(62f));close()};c.drawPath(p,white)
+        }
+        "com.whatsapp".hashCode(),"com.whatsapp.w4b".hashCode()-> {
+            // White handset knocked out of the enamel speech bubble.
+            stroke.strokeWidth=4f;c.drawArc(android.graphics.RectF(x(31f),y(31f),x(69f),y(69f)),205f,235f,false,stroke)
+        }
+    }
 }
 
 internal fun enamelBluePixelDiagnostics(bitmap:Bitmap):String {
