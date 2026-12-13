@@ -170,7 +170,7 @@ private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int):
     canvas.drawBitmap(tinted, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val shine = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     Canvas(shine).drawRect(dst.left, dst.top, dst.right, dst.top + dst.height() * 0.34f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.LinearGradient(0f, dst.top, 0f, dst.top + dst.height() * 0.34f, 0x4DFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+        this.shader = android.graphics.LinearGradient(0f, dst.top, 0f, dst.top + dst.height() * 0.34f, 0x4DFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
     })
     Canvas(shine).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
     canvas.drawBitmap(shine, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
