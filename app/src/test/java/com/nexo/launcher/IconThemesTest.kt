@@ -33,9 +33,9 @@ class IconThemesTest {
         val white = bundledIconAssets(IconTheme.GLASS_WHITE).toSet()
         val dark = bundledIconAssets(IconTheme.GLASS_DARK).toSet()
         assertEquals(R.drawable.icon_glass_white_whatsapp, themedIconResource(IconTheme.GLASS_WHITE, "com.whatsapp"))
-        assertEquals(R.drawable.icon_glass_dark_spotify, themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
+        assertNull("Vidrio Negro uses each app's own original artwork", themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
         assertEquals(true, themedIconResource(IconTheme.GLASS_WHITE, "com.whatsapp")?.let(white::contains) == true)
-        assertEquals(true, themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music")?.let(dark::contains) == true)
+        assertTrue("Vidrio Negro must not select a generic replacement icon", dark.isEmpty())
         assertNull(themedIconResource(IconTheme.GLASS_WHITE, "com.unknown.app"))
         assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.unknown.app"))
         assertNull(themedIconResource(IconTheme.ORIGINAL, "com.whatsapp"))
@@ -45,7 +45,8 @@ class IconThemesTest {
     @Test fun everyWhiteAndDarkListedAssetIsUnique() {
         listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK).forEach { theme ->
             val assets = bundledIconAssets(theme)
-            assertTrue("${theme.title} should expose its actual Drive artwork", assets.isNotEmpty())
+            if (theme == IconTheme.GLASS_DARK) assertTrue("Vidrio Negro is generated from original app icons", assets.isEmpty())
+        else assertTrue("${theme.title} should expose its actual Drive artwork", assets.isNotEmpty())
             assertEquals("${theme.title} asset list should not duplicate entries", assets.size, assets.toSet().size)
         }
     }
