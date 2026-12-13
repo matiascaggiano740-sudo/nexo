@@ -15,11 +15,25 @@ data class AppItem(val label: String, val pkg: String, val icon: ImageBitmap, va
 private fun originalLauncherDrawable(pm: PackageManager, info: android.content.pm.ActivityInfo): android.graphics.drawable.Drawable {
     val resources=runCatching { pm.getResourcesForApplication(info.applicationInfo) }.getOrNull()
     val ids=listOf(info.icon,info.applicationInfo.icon).distinct().filter{it!=0}
-    for(id in ids){
-        val drawable=runCatching { resources?.getDrawable(id,null) }.getOrNull()
-        if(drawable!=null)return drawable
+    val original=ids.firstNotNullOfOrNull { id -> runCatching { resources?.getDrawable(id,null) }.getOrNull() }
+        ?: info.loadIcon(pm)
+    if(info.packageName!="com.android.chrome" || resources==null)return original
+    fun chroma(drawable:android.graphics.drawable.Drawable):Int=runCatching {
+        val sample=if(drawable is android.graphics.drawable.AdaptiveIconDrawable) drawable.foreground.toBitmap(96,96) else drawable.toBitmap(96,96)
+        val pixels=IntArray(sample.width*sample.height);sample.getPixels(pixels,0,sample.width,0,0,sample.width,sample.height)
+        pixels.count{c->android.graphics.Color.alpha(c)>80 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28}
+    }.getOrDefault(0)
+    var best=original;var bestScore=chroma(original)
+    // Android may expose Chrome's monochrome themed icon as the activity icon; probe only named launcher alternatives.
+    val candidates=listOf("ic_launcher","ic_launcher_round","app_icon","chrome_app_icon","ic_launcher_product_logo","ic_launcher_color")
+    for(name in candidates) for(type in listOf("mipmap","drawable")) {
+        val id=runCatching{resources.getIdentifier(name,type,info.packageName)}.getOrDefault(0)
+        if(id==0||id in ids)continue
+        val candidate=runCatching{resources.getDrawable(id,null)}.getOrNull()?:continue
+        val score=chroma(candidate)
+        if(score>bestScore){best=candidate;bestScore=score}
     }
-    return info.loadIcon(pm)
+    return best
 }
 
 fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem> {
