@@ -425,7 +425,7 @@ private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
 private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
-    val packageHash=seed.toInt();val key="enamel-v2:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val packageHash=seed.toInt();val key="enamel-v3:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=56f
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFFFFFFFF.toInt(),0xFFEDF2F8.toInt(),android.graphics.Shader.TileMode.CLAMP)})
@@ -453,17 +453,23 @@ private fun drawEnamelWhiteDetails(bitmap:Bitmap,packageHash:Int,dst:android.gra
     fun y(v:Float)=dst.top+v*scale
     when(packageHash) {
         "com.google.android.apps.photos".hashCode()-> {
-            c.drawCircle(center,center,8f,white)
-            // Thin white separations articulate the four individual enamel blades.
-            for(i in 0..3){c.save();c.rotate(i*90f,center,center);stroke.strokeWidth=3f;c.drawLine(center,y(17f),center,y(39f),stroke);c.restore()}
+            // A small white hub and diagonal seams separate four rounded pinwheel blades.
+            c.drawCircle(center,center,7f,white)
+            for(i in 0..3){
+                c.save();c.rotate(45f+i*90f,center,center)
+                stroke.strokeWidth=2.5f
+                c.drawLine(center,center-8f,center,center-37f,stroke)
+                c.restore()
+            }
         }
         "com.google.android.apps.youtube.music".hashCode()-> {
-            stroke.strokeWidth=5f;c.drawCircle(center,center,dst.width()*.30f,stroke)
-            val p=Path().apply{moveTo(center-9f,center-13f);lineTo(center+15f,center);lineTo(center-9f,center+13f);close()};c.drawPath(p,white)
+            // White center disk, blue ring left intact, and a small white play mark.
+            c.drawCircle(center,center,dst.width()*.12f,white)
+            val p=Path().apply{moveTo(center-6f,center-9f);lineTo(center+10f,center);lineTo(center-6f,center+9f);close()};c.drawPath(p,white)
         }
-        "com.google.android.apps.maps".hashCode()->c.drawCircle(center,y(38f),dst.width()*.105f,white)
+        "com.google.android.apps.maps".hashCode()->c.drawCircle(center,y(38f),dst.width()*.075f,white)
         "com.google.android.youtube".hashCode()-> {
-            val p=Path().apply{moveTo(center-10f,center-14f);lineTo(center+15f,center);lineTo(center-10f,center+14f);close()};c.drawPath(p,white)
+            val p=Path().apply{moveTo(center-7f,center-10f);lineTo(center+11f,center);lineTo(center-7f,center+10f);close()};c.drawPath(p,white)
         }
         "com.google.android.apps.messaging".hashCode()-> for(i in -1..1)c.drawCircle(center+i*12f,center,3.5f,white)
         "com.google.android.apps.docs".hashCode()->c.drawCircle(center,center+4f,5f,white)
