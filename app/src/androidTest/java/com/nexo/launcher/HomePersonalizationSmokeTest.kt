@@ -98,6 +98,11 @@ class HomePersonalizationSmokeTest {
                 val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
                 check(pixels.any{android.graphics.Color.alpha(it)>20}) { "$pkg own glyph is empty" }
                 check(IconGlyphLibrary.glyph(glyphSource,pkg)===glyph) { "$pkg glyph cache is not reused" }
+                val themed=fallbackThemedIcon(glyphSource,IconTheme.GLASS_WHITE,pkg.hashCode().toLong())!!.asAndroidBitmap()
+                check(themed.width==192&&themed.height==192) { "$pkg Blanco Relieve output dimensions are invalid" }
+                val nonTransparent=IntArray(themed.width*themed.height);themed.getPixels(nonTransparent,0,themed.width,0,0,themed.width,themed.height)
+                check(nonTransparent.count{android.graphics.Color.alpha(it)>0}>2_000) { "$pkg Blanco Relieve logo rendering is missing" }
+                themed.recycle()
             }
             val unknownA="org.example.unknown.alpha";val unknownB="org.example.unknown.beta"
             val unknownCircle=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888).apply{android.graphics.Canvas(this).drawCircle(32f,32f,20f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLUE})}

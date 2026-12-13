@@ -147,7 +147,7 @@ private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int):
     canvas.drawPath(tile, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), intArrayOf(0xFFFFFFFF.toInt(), 0xFFEDF3FC.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
     })
-    val glyph = IconGlyphLibrary.glyph(original, "#${packageHash}")
+    val glyph = IconGlyphLibrary.glyph(original, packageHash)
     val glyphSize = size * 0.62f
     val inset = (size - glyphSize) / 2f
     val dst = android.graphics.RectF(inset, inset, inset + glyphSize, inset + glyphSize)
