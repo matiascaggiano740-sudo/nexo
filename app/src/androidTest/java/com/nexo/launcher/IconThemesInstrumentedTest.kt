@@ -26,6 +26,20 @@ class IconThemesInstrumentedTest {
         assertTrue("center logo remains intact",android.graphics.Color.red(source.getPixel(32,32))>200)
     }
 
+
+    @Test fun adaptiveWhiteTileIsRemovedBeforeRenderingGlassPacks() {
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        source.eraseColor(android.graphics.Color.WHITE)
+        android.graphics.Canvas(source).drawCircle(64f,64f,26f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLUE})
+        removeUniformEdgeBackground(source)
+        assertEquals(android.graphics.Color.TRANSPARENT,source.getPixel(0,0))
+        assertTrue("logo remains after tile removal",android.graphics.Color.blue(source.getPixel(64,64))>200)
+        val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
+        val dark=fallbackThemedIcon(source,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertTrue(android.graphics.Color.red(white.getPixel(0,0))>230)
+        assertTrue(android.graphics.Color.red(dark.getPixel(0,0))<20)
+    }
+
     @Test fun adaptiveForegroundWithTransparentPaddingIsTrimmedForBothGlassPacks() {
         val padded=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(padded).drawCircle(64f,64f,28f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
