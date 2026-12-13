@@ -138,7 +138,7 @@ private val whiteGlassBitmapCache = object : androidx.collection.LruCache<String
 }
 
 private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
-    val cacheKey="white-glass-v2:$packageHash"
+    val cacheKey="white-glass-v3:$packageHash"
     whiteGlassBitmapCache.get(cacheKey)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size = 192
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -154,7 +154,7 @@ private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int):
         shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), intArrayOf(0xFFFFFFFF.toInt(), 0xFFEDF3FC.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
     })
     val glyph = IconGlyphLibrary.glyph(original, packageHash)
-    val glyphSize = size * 0.62f
+    val glyphSize = size * 0.66f
     val inset = (size - glyphSize) / 2f
     val dst = android.graphics.RectF(inset, inset, inset + glyphSize, inset + glyphSize)
     val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

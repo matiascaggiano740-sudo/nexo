@@ -212,7 +212,7 @@ class HomePersonalizationSmokeTest {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             try {
                 val bytes = java.io.ByteArrayOutputStream().use { output ->
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output)
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 50, output)
                     output.toByteArray()
                 }
                 Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part ->
