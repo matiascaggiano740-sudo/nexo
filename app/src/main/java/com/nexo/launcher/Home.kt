@@ -1087,7 +1087,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             change.consume()
                                         }
                                         if (dragging) {
-                                            val delta = change.positionChange()
+                                            val delta = change.position - change.previousPosition
                                             deltaTotal += delta
                                             widgetDragOffset = deltaTotal
                                             val previewTopLeft = startOrigin + deltaTotal
