@@ -93,6 +93,15 @@ class HomePersonalizationSmokeTest {
             check(themedApps.all { themedIconResource(theme, it.pkg) == null }) { "${theme.title}: all icons must come from each installed app's original artwork" }
         }
         check(loadSystemDock(activity, theme).filterNotNull().all { it.usesThemeAsset || theme == IconTheme.ORIGINAL }) { "${theme.title}: a dock icon kept its original icon" }
+        if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
+            check(bundledIconAssets(theme).isEmpty()) { "${theme.title}: original logos must not be replaced with generic pack resources" }
+            check(themedApps.all { themedIconResource(theme, it.pkg) == null }) { "${theme.title}: every app must use its own original artwork" }
+            listOf("com.google.android.apps.youtube.music", "com.google.android.apps.photos", "com.miui.gallery").forEach { pkg ->
+                themedApps.firstOrNull { it.pkg == pkg }?.let { app ->
+                    check(app.usesThemeAsset) { "${theme.title}: $pkg must render through the original-artwork template" }
+                }
+            }
+        }
         fun logCapture(suffix: String) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             try {
