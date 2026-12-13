@@ -445,9 +445,23 @@ private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap
     mask.recycle();silhouette.recycle();shadow.recycle();gloss.recycle();enamelBitmapCache.put(key,out);return out.asImageBitmap()
 }
 
+internal fun enamelBluePixelDiagnostics(bitmap:Bitmap):String {
+    if(bitmap.width!=192||bitmap.height!=192)return "size=${bitmap.width}x${bitmap.height}"
+    val corner=bitmap.getPixel(12,96);val colors=mutableSetOf<Int>()
+    for(y in 28..164 step 2) for(x in 28..164 step 2) {
+        val c=bitmap.getPixel(x,y)
+        if(Color.alpha(c)>128 && Color.blue(c)>Color.red(c)*1.25f && Color.blue(c)>Color.green(c)*1.05f) {
+            val bucket=((Color.red(c)/10) shl 16) or ((Color.green(c)/10) shl 8) or (Color.blue(c)/10)
+            colors.add(bucket)
+        }
+    }
+    return "corner=${Color.red(corner)},${Color.green(corner)},${Color.blue(corner)} blueShadeBuckets=${colors.size}"
+}
+
 internal fun enamelBluePixelContract(bitmap:Bitmap):Boolean {
     if(bitmap.width!=192||bitmap.height!=192)return false
-    val corner=bitmap.getPixel(4,4);if(Color.red(corner)<235||Color.green(corner)<235||Color.blue(corner)<235)return false
+    val corner=bitmap.getPixel(12,96)
+    if(Color.red(corner)<235||Color.green(corner)<235||Color.blue(corner)<235)return false
     val colors=mutableSetOf<Int>()
     for(y in 28..164 step 2) for(x in 28..164 step 2) {
         val c=bitmap.getPixel(x,y)

@@ -134,7 +134,9 @@ class HomePersonalizationSmokeTest {
             Log.i("NexoNeonPixelContract",neonMetrics)
             check(neonPixelContract(neonBitmap)) { "Negro Neón pixel contract failed: $neonMetrics" }
             val enamelBitmap=fallbackThemedIcon(neonSource,IconTheme.ENAMEL_BLUE,"com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
-            check(enamelBluePixelContract(enamelBitmap)) { "Esmalte Azul pixel contract failed: white porcelain tile and three vivid blue enamel shades are required" }
+            val enamelMetrics=enamelBluePixelDiagnostics(enamelBitmap)
+            Log.i("NexoEnamelPixelContract",enamelMetrics)
+            check(enamelBluePixelContract(enamelBitmap)) { "Esmalte Azul pixel contract failed: $enamelMetrics" }
             enamelBitmap.recycle();neonBitmap.recycle();neonSource.recycle()
         } finally {
             val edit=homePrefs.edit().putInt("current_page",oldPage)
