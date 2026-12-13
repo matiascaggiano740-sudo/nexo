@@ -87,6 +87,26 @@ class HomePersonalizationSmokeTest {
             )
             val missing=desired.filter { runCatching { composeRule.activity.packageManager.getApplicationInfo(it,0) }.isFailure }
             check(missing.isEmpty()) { "Theme screenshot emulator is missing required apps: ${missing.joinToString()}" }
+            val glyphSource=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888)
+            glyphSource.eraseColor(android.graphics.Color.TRANSPARENT)
+            android.graphics.Canvas(glyphSource).drawCircle(32f,32f,23f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+            val knownGlyphPackages=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.android.chrome","com.google.android.apps.maps","com.google.android.apps.messaging","com.google.android.youtube","com.google.android.apps.docs","com.google.android.gm","com.whatsapp","com.instagram.android","org.telegram.messenger","com.spotify.music","com.google.android.calendar","com.google.android.dialer","com.google.android.GoogleCamera","com.android.vending","com.twitter.android","com.zhiliaoapp.musically","com.pinterest","com.netflix.mediaclient")
+            knownGlyphPackages.forEach { pkg ->
+                check(IconGlyphLibrary.hasOwnGlyph(pkg)) { "Shared glyph library lacks required brand path $pkg" }
+                val glyph=IconGlyphLibrary.glyph(glyphSource,pkg)
+                check(glyph.width==192&&glyph.height==192) { "$pkg glyph must render at 192px" }
+                val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
+                check(pixels.any{android.graphics.Color.alpha(it)>20}) { "$pkg own glyph is empty" }
+                check(IconGlyphLibrary.glyph(glyphSource,pkg)===glyph) { "$pkg glyph cache is not reused" }
+            }
+            val unknownA="org.example.unknown.alpha";val unknownB="org.example.unknown.beta"
+            val unknownCircle=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888).apply{android.graphics.Canvas(this).drawCircle(32f,32f,20f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLUE})}
+            val unknownSquare=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888).apply{android.graphics.Canvas(this).drawRoundRect(10f,8f,54f,56f,3f,3f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})}
+            check(!IconGlyphLibrary.hasOwnGlyph(unknownA)&&!IconGlyphLibrary.hasOwnGlyph(unknownB)) { "Unknown fallback samples accidentally resolve to authored brand paths" }
+            val fallbackA=IconGlyphLibrary.glyph(unknownCircle,unknownA);val fallbackB=IconGlyphLibrary.glyph(unknownSquare,unknownB)
+            check(fallbackA!==fallbackB) { "Unknown applications must retain their own silhouette, not share a generic glyph" }
+            check(IconGlyphLibrary.glyph(unknownCircle,unknownA)===fallbackA) { "Unknown glyph cache is not reused" }
+            glyphSource.recycle();unknownCircle.recycle();unknownSquare.recycle()
             val page=MutableList(HomeGrid.CELL_COUNT){"-"};desired.forEachIndexed{index,pkg->page[HomeGrid.HEADER_CELLS+index]=pkg}
             homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
                 .putString("packages",page.joinToString("|")).putString("dock_packages","")

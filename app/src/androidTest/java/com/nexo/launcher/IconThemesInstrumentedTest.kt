@@ -136,12 +136,12 @@ class IconThemesInstrumentedTest {
         val input=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(input).drawCircle(32f,32f,24f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
         required.forEach { pkg ->
-            assertTrue("$pkg has an authored glyph",IconGlyphLibrary.hasOwnGlyph(pkg.hashCode()))
-            val glyph=IconGlyphLibrary.glyph(input,pkg.hashCode())
+            assertTrue("$pkg has an authored glyph",IconGlyphLibrary.hasOwnGlyph(pkg))
+            val glyph=IconGlyphLibrary.glyph(input,pkg)
             assertEquals(192,glyph.width);assertEquals(192,glyph.height)
             val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
             assertTrue("$pkg glyph contains visible pixels",pixels.any{android.graphics.Color.alpha(it)>20})
-            assertSame("$pkg glyph is cached",glyph,IconGlyphLibrary.glyph(input,pkg.hashCode()))
+            assertSame("$pkg glyph is cached",glyph,IconGlyphLibrary.glyph(input,pkg))
         }
         val gmail=IconGlyphLibrary.glyph(input,"com.google.android.gm".hashCode())
         val photos=IconGlyphLibrary.glyph(input,"com.google.android.apps.photos".hashCode())
@@ -157,9 +157,9 @@ class IconThemesInstrumentedTest {
         val second=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(second).drawRoundRect(13f,8f,51f,56f,3f,3f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
         val pkgA="org.example.unknown.alpha".hashCode();val pkgB="org.example.unknown.beta".hashCode()
-        assertTrue(!IconGlyphLibrary.hasOwnGlyph(pkgA));assertTrue(!IconGlyphLibrary.hasOwnGlyph(pkgB))
-        val a=IconGlyphLibrary.glyph(first,pkgA);val b=IconGlyphLibrary.glyph(second,pkgB)
-        assertSame(a,IconGlyphLibrary.glyph(first,pkgA));assertNotSame("unknown apps do not share a generic glyph",a,b)
+        assertTrue(!IconGlyphLibrary.hasOwnGlyph("org.example.unknown.alpha"));assertTrue(!IconGlyphLibrary.hasOwnGlyph("org.example.unknown.beta"))
+        val a=IconGlyphLibrary.glyph(first,"org.example.unknown.alpha");val b=IconGlyphLibrary.glyph(second,"org.example.unknown.beta")
+        assertSame(a,IconGlyphLibrary.glyph(first,"org.example.unknown.alpha"));assertNotSame("unknown apps do not share a generic glyph",a,b)
         fun bounds(bitmap:Bitmap):IntArray {
             var left=bitmap.width;var top=bitmap.height;var right=-1;var bottom=-1
             for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)if(android.graphics.Color.alpha(bitmap.getPixel(x,y))>24){left=minOf(left,x);top=minOf(top,y);right=maxOf(right,x);bottom=maxOf(bottom,y)}

@@ -13,33 +13,35 @@ internal object IconGlyphLibrary {
     const val VERSION = 1
     const val SIZE = 192
     private const val PAD = 22f
-    private val cache = LruCache<String, Bitmap>(384)
+    private val cache = object : LruCache<String, Bitmap>(12 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
 
-    private val knownHashes = setOf(
+    private val knownPackages = setOf(
         "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.chrome",
         "com.google.android.apps.maps", "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs",
         "com.google.android.gm", "com.whatsapp", "com.whatsapp.w4b", "com.instagram.android", "org.telegram.messenger",
         "com.spotify.music", "com.google.android.calendar", "com.android.calendar", "com.google.android.dialer", "com.android.phone",
         "com.google.android.GoogleCamera", "com.android.camera2", "com.android.vending", "com.google.android.finsky",
         "com.twitter.android", "com.x.android", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
-    ).mapTo(mutableSetOf()) { it.hashCode() }
+    )
 
-    fun hasOwnGlyph(packageHash: Int): Boolean = packageHash in knownHashes
+    fun hasOwnGlyph(packageName: String): Boolean = packageName in knownPackages
 
     /** Returns a cached 192px alpha silhouette. Unknown packages use their unique source alpha, never a category glyph. */
-    fun glyph(original: Bitmap, packageHash: Int): Bitmap {
-        val key = "glyph-v$VERSION:$packageHash"
+    fun glyph(original: Bitmap, packageName: String): Bitmap {
+        val key = "glyph-v$VERSION:$packageName"
         cache.get(key)?.takeUnless { it.isRecycled }?.let { return it }
         val result = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val c = SIZE / 2f
         val box = RectF(PAD, PAD, SIZE - PAD, SIZE - PAD)
-        fun p(points: Array<Pair<Float, Float>>, close: Boolean = true, stroke: Float = 0f) {
+        fun p(points: Array<Pair<Float, Float>>, closePath: Boolean = true, stroke: Float = 0f) {
             val path = Path().apply {
                 moveTo(points[0].first, points[0].second)
                 for (i in 1 until points.size) lineTo(points[i].first, points[i].second)
-                if (close) close()
+                if (closePath) close()
             }
             paint.style = if (stroke > 0f) Paint.Style.STROKE else Paint.Style.FILL
             paint.strokeWidth = stroke
@@ -52,7 +54,7 @@ internal object IconGlyphLibrary {
         fun arc(r: RectF, start: Float, sweep: Float, width: Float) {
             canvas.drawArc(r, start, sweep, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = width; strokeCap = Paint.Cap.ROUND })
         }
-        val h = packageHash
+        val h = packageName.hashCode()
         when {
             h == "com.google.android.apps.photos".hashCode() -> {
                 val colors = listOf(0f, 90f, 180f, 270f)
