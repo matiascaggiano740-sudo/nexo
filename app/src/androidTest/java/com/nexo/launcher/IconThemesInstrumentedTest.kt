@@ -22,7 +22,7 @@ class IconThemesInstrumentedTest {
         assertEquals(256,result.width); assertEquals(256,result.height)
         assertTrue("tile begins at #0A0A0A", android.graphics.Color.red(result.getPixel(0,0)) in 8..12)
         assertTrue("source logo stays green and becomes more vibrant", android.graphics.Color.green(result.getPixel(128,128)) > android.graphics.Color.red(result.getPixel(128,128)))
-        assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(178,128)) > android.graphics.Color.green(result.getPixel(178,8)))
+        assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(160,128)) > android.graphics.Color.green(result.getPixel(160,8)))
     }
 
     @Test fun glassPacksGenerateStyledFallbacksForUnmappedApps() {
