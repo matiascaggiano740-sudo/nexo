@@ -14,6 +14,33 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class IconThemesInstrumentedTest {
 
+
+
+    @Test fun adaptiveForegroundWithTransparentPaddingIsTrimmedForBothGlassPacks() {
+        val padded=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(padded).drawCircle(64f,64f,28f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        val trimmed=trimTransparentLogo(padded)
+        assertTrue("trimmed icon should exclude the wide transparent safety margin", trimmed.width < padded.width && trimmed.height < padded.height)
+        val white=fallbackThemedIcon(trimmed,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
+        val dark=fallbackThemedIcon(trimmed,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertEquals(android.graphics.Color.WHITE,white.getPixel(0,0))
+        assertTrue(android.graphics.Color.red(dark.getPixel(0,0)) < 25)
+        padded.recycle();if(trimmed!==padded)trimmed.recycle()
+    }
+
+    @Test fun whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles() {
+        val src=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        val canvas=android.graphics.Canvas(src)
+        canvas.drawCircle(64f,64f,36f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
+        val white=fallbackThemedIcon(src,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
+        val dark=fallbackThemedIcon(src,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertEquals(256,white.width);assertEquals(256,dark.width)
+        assertTrue("white pack has a clean bright tile",android.graphics.Color.red(white.getPixel(0,0))>235)
+        assertTrue("dark pack has a black-glass tile",android.graphics.Color.red(dark.getPixel(0,0))<20)
+        assertTrue("both preserve the original green logo",android.graphics.Color.green(white.getPixel(128,128))>android.graphics.Color.red(white.getPixel(128,128)))
+        assertTrue("dark version retains the vibrant logo",android.graphics.Color.green(dark.getPixel(128,128))>android.graphics.Color.red(dark.getPixel(128,128)))
+    }
+
     @Test fun darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile() {
         val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(source)
