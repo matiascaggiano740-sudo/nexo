@@ -7,6 +7,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toBitmap
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
@@ -47,33 +53,7 @@ internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
         R.drawable.icon_glass_white_settings,
         R.drawable.icon_glass_white_calendar
     )
-    IconTheme.GLASS_DARK -> intArrayOf(
-        R.drawable.icon_glass_dark_phone,
-        R.drawable.icon_glass_dark_browser,
-        R.drawable.icon_glass_dark_camera,
-        R.drawable.icon_glass_dark_music,
-        R.drawable.icon_glass_dark_photos,
-        R.drawable.icon_glass_dark_netflix,
-        R.drawable.icon_glass_dark_spotify,
-        R.drawable.icon_glass_dark_instagram,
-        R.drawable.icon_glass_dark_whatsapp,
-        R.drawable.icon_glass_dark_lightroom,
-        R.drawable.icon_glass_dark_translate,
-        R.drawable.icon_glass_dark_messages,
-        R.drawable.icon_glass_dark_contacts,
-        R.drawable.icon_glass_dark_chrome,
-        R.drawable.icon_glass_dark_wallet,
-        R.drawable.icon_glass_dark_clock,
-        R.drawable.icon_glass_dark_facebook,
-        R.drawable.icon_glass_dark_messenger,
-        R.drawable.icon_glass_dark_tiktok,
-        R.drawable.icon_glass_dark_gmail,
-        R.drawable.icon_glass_dark_maps,
-        R.drawable.icon_glass_dark_youtube,
-        R.drawable.icon_glass_dark_gallery,
-        R.drawable.icon_glass_dark_settings,
-        R.drawable.icon_glass_dark_calendar
-    )
+    IconTheme.GLASS_DARK -> intArrayOf() // Every Vidrio Negro icon is generated from its app's original artwork.
 }
 
 fun savedIconTheme(context: Context): IconTheme {
@@ -92,7 +72,7 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
 
 /** Use the foreground artwork, not the stock tile, for adaptive app icons in the generated packs. */
 internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap =
-    if ((theme == IconTheme.GLASS_DARK || theme == IconTheme.ENAMEL_BLUE) && drawable is AdaptiveIconDrawable) {
+    if (theme == IconTheme.GLASS_DARK && drawable is AdaptiveIconDrawable) {
         drawable.foreground.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
     } else drawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
 
@@ -218,37 +198,25 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, pres
     return runCatching {
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    val dark = theme == IconTheme.GLASS_DARK
     val radius = size * (230f / 1024f)
     val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
     val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.LinearGradient(0f, 0f, 0f, size.toFloat(),
-            if (dark) Color.rgb(42, 42, 46) else Color.WHITE,
-            if (dark) Color.rgb(11, 11, 13) else Color.rgb(233, 238, 245),
-            android.graphics.Shader.TileMode.CLAMP)
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, size.toFloat(), Color.WHITE, Color.rgb(233, 238, 245), android.graphics.Shader.TileMode.CLAMP)
     }
     canvas.drawRoundRect(full, radius, radius, background)
     val clip = Path().apply { addRoundRect(full, radius, radius, Path.Direction.CW) }
     canvas.save(); canvas.clipPath(clip)
     val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.LinearGradient(0f, 0f, 0f, size * 0.48f,
-            Color.argb(if (dark) 31 else 102, 255, 255, 255), Color.TRANSPARENT,
-            android.graphics.Shader.TileMode.CLAMP)
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, size * 0.48f, Color.argb(102, 255, 255, 255), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP)
     }
     canvas.drawRect(0f, 0f, size.toFloat(), size * 0.48f, sheen)
     val inset = size * 0.225f
     val icon = Bitmap.createScaledBitmap(original, (size - inset * 2).toInt(), (size - inset * 2).toInt(), true)
     val dst = android.graphics.RectF(inset, inset, size - inset, size - inset)
-    canvas.drawBitmap(icon, null, dst, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        setShadowLayer(size * 0.018f, 0f, size * 0.008f, Color.argb(65, 0, 0, 0))
-    })
+    canvas.drawBitmap(icon, null, dst, Paint(Paint.ANTI_ALIAS_FLAG).apply { setShadowLayer(size * 0.018f, 0f, size * 0.008f, Color.argb(65, 0, 0, 0)) })
     canvas.drawBitmap(icon, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     icon.recycle(); canvas.restore()
-    canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = if (dark) 1.2f else 2f
-        color = Color.argb(if (dark) 26 else 153, 255, 255, 255)
-    })
+    canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { style=Paint.Style.STROKE; strokeWidth=2f; color=Color.argb(153,255,255,255) })
     out.asImageBitmap()
     }.getOrNull()
 }
