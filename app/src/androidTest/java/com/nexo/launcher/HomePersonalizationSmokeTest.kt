@@ -73,10 +73,27 @@ class HomePersonalizationSmokeTest {
     }
 
     @Test fun selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {
-        captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
-        captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
-        captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
-        captureSelectedThemeScreenshot(IconTheme.ORIGINAL, "SYSTEM")
+        val homePrefs=composeRule.activity.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)
+        val oldPages=homePrefs.getString("pages",null);val oldPackages=homePrefs.getString("packages",null)
+        val oldDock=homePrefs.getString("dock_packages",null);val oldPage=homePrefs.getInt("current_page",0)
+        try {
+            val desired=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.android.chrome","com.google.android.apps.maps")
+                .filter { runCatching { composeRule.activity.packageManager.getApplicationInfo(it,0) }.isSuccess }
+            val page=MutableList(HomeGrid.CELL_COUNT){"-"};desired.forEachIndexed{index,pkg->page[index]=pkg}
+            homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
+                .putString("packages",page.joinToString("|")).putString("dock_packages",desired.joinToString("|"))
+                .putInt("current_page",0).commit()
+            captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
+            captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
+            captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
+            captureSelectedThemeScreenshot(IconTheme.ORIGINAL, "SYSTEM")
+        } finally {
+            val edit=homePrefs.edit().putInt("current_page",oldPage)
+            if(oldPages==null)edit.remove("pages") else edit.putString("pages",oldPages)
+            if(oldPackages==null)edit.remove("packages") else edit.putString("packages",oldPackages)
+            if(oldDock==null)edit.remove("dock_packages") else edit.putString("dock_packages",oldDock)
+            edit.commit();composeRule.activityRule.scenario.recreate();composeRule.waitForIdle()
+        }
     }
 
     private fun captureSelectedThemeScreenshot(theme: IconTheme, tag: String) {
