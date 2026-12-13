@@ -232,7 +232,8 @@ class HomePersonalizationSmokeTest {
                 check(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)) {
                     "Could not dismiss Pixel Launcher ANR dialog before visual capture"
                 }
-                android.os.SystemClock.sleep(350)
+                android.os.SystemClock.sleep(700)
+                composeRule.waitForIdle()
             }
             check(!warningVisible()) { "Pixel Launcher ANR dialog still covers the real NEXO screen" }
         }
