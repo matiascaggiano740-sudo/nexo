@@ -175,7 +175,14 @@ class HomePersonalizationSmokeTest {
             }
             if(theme==IconTheme.GLASS_DARK && app.pkg in setOf("com.google.android.apps.photos","com.google.android.apps.docs","com.android.chrome","com.google.android.apps.maps")) {
                 val bitmap=app.icon.asAndroidBitmap();val sampled=mutableSetOf<Int>()
-                for(y in bitmap.height/3 until bitmap.height*2/3 step 2)for(x in bitmap.width/3 until bitmap.width*2/3 step 2){val c=bitmap.getPixel(x,y);if(android.graphics.Color.alpha(c)>60){val hi=maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c));val lo=minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c));if(hi-lo>45)sampled.add((android.graphics.Color.red(c)/40 shl 16) or (android.graphics.Color.green(c)/40 shl 8) or (android.graphics.Color.blue(c)/40)}}
+                for(y in bitmap.height/3 until bitmap.height*2/3 step 2)for(x in bitmap.width/3 until bitmap.width*2/3 step 2){
+                    val c=bitmap.getPixel(x,y)
+                    if(android.graphics.Color.alpha(c)>60){
+                        val hi=maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))
+                        val lo=minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))
+                        if(hi-lo>45)sampled.add((android.graphics.Color.red(c)/40 shl 16) or (android.graphics.Color.green(c)/40 shl 8) or (android.graphics.Color.blue(c)/40))
+                    }
+                }
                 check(sampled.size>=2) { "${theme.title}: ${app.pkg} multicolor filled exception lost its distinct original brand colors" }
             }
             if(theme==IconTheme.GLASS_WHITE || theme==IconTheme.GLASS_DARK) {
