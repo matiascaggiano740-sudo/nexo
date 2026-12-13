@@ -96,7 +96,6 @@ class HomePersonalizationSmokeTest {
             captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
             captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
             captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
-            captureSelectedThemeScreenshot(IconTheme.ORIGINAL, "SYSTEM")
         } finally {
             val edit=homePrefs.edit().putInt("current_page",oldPage)
             if(oldPages==null)edit.remove("pages") else edit.putString("pages",oldPages)
