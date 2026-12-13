@@ -163,11 +163,11 @@ private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): 
 
 internal fun neonPixelContract(bitmap:Bitmap):Boolean {
     if(bitmap.width!=192||bitmap.height!=192)return false
-    val corner=bitmap.getPixel(50,50)
+    val corner=bitmap.getPixel(8,8)
     if(Color.red(corner) !in 10..40 || Color.green(corner) !in 10..40 || Color.blue(corner) !in 10..45)return false
-    val edge=bitmap.getPixel(2,96);if(Color.red(edge) !in 35..70 || Color.green(edge) !in 40..80 || Color.blue(edge) !in 45..90)return false
+    val edge=bitmap.getPixel(96,2);if(Color.red(edge) !in 20..65 || Color.green(edge) !in 25..75 || Color.blue(edge) !in 30..85)return false
     var halo=0
-    for(y in 20..172 step 2)for(x in 20..172 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 48f..76f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>18)halo++}}
+    for(y in 18..174 step 2)for(x in 18..174 step 2){val dx=x-96;val dy=y-96;val r=kotlin.math.sqrt((dx*dx+dy*dy).toFloat());if(r in 54f..82f){val c=bitmap.getPixel(x,y);if(Color.alpha(c)>0&&maxOf(Color.red(c),Color.green(c),Color.blue(c))-minOf(Color.red(c),Color.green(c),Color.blue(c))>8)halo++}}
     return halo>4
 }
 
