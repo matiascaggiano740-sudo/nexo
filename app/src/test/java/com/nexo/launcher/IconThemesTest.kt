@@ -22,6 +22,13 @@ class IconThemesTest {
         }
     }
 
+    @Test fun darkThemeAlwaysUsesOriginalPackageArtInsteadOfGenericBundledGlyphs() {
+        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.google.android.apps.youtube.music"))
+        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.miui.gallery"))
+        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.google.android.apps.photos"))
+        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
+    }
+
     @Test fun whiteAndDarkDriveArtworkMapsStayWithinTheirSelectedPacks() {
         val white = bundledIconAssets(IconTheme.GLASS_WHITE).toSet()
         val dark = bundledIconAssets(IconTheme.GLASS_DARK).toSet()
