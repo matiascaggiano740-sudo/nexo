@@ -2,6 +2,7 @@ package com.nexo.launcher
 
 import android.util.Log
 import android.util.Base64
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
