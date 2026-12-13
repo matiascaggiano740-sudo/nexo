@@ -268,9 +268,13 @@ class HomePersonalizationSmokeTest {
         composeRule.waitUntil(10_000) { packages.all { pkg -> composeRule.onAllNodesWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
         val rects = packages.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
         assertEquals(packages.size, rects.size)
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        composeRule.onNodeWithTag("home-cell-grid").assertExists()
         val bar = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot
         assertTrue("${packages.size} dock apps must be centered in the full bar", kotlin.math.abs((rects.first().left + rects.last().right) / 2f - bar.center.x) < 4f)
         rects.zipWithNext().forEach { (a, b) -> assertTrue("Dock items must not overlap", a.right <= b.left + 1f) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(450)
         screenshotDock("COUNT_${packages.size}")
     }
 
@@ -316,6 +320,10 @@ class HomePersonalizationSmokeTest {
             val rects = resulting.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
             val bar = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot
             assertTrue("Five dock apps must occupy a centered row", kotlin.math.abs((rects.first().left + rects.last().right) / 2f - bar.center.x) < 4f)
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(450)
+            composeRule.onNodeWithTag("home-surface").assertExists()
             screenshotDock("COUNT_5_AFTER_DRAG")
         } finally {
             val edit = prefs.edit()
