@@ -92,6 +92,10 @@ done
 test "$installed" -eq 1 || { echo 'Android installer did not complete the OTA update.' >&2; exit 1; }
 echo "Android PackageInstaller installed versionCode=$TARGET_VERSION_CODE." | tee -a "$ARTIFACTS/installer-confirmation.txt"
 
+# Dismiss Android’s success screen before post-install instrumentation; while it remains open,
+# Android can keep the just-updated launcher package frozen and reject process relaunch.
+adb shell input keyevent 4
+sleep 5
 adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-after-install.txt" || true
 # Run a fresh instrumented process against the updated app after Android killed the old activity.
 set +e
