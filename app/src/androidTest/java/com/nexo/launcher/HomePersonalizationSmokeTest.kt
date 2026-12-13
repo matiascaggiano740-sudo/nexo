@@ -272,6 +272,7 @@ class HomePersonalizationSmokeTest {
         }
         val rects = packages.map { pkg -> composeRule.onNodeWithTag("dock-app-$pkg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
         assertEquals(packages.size, rects.size)
+        packages.forEach { pkg -> composeRule.onAllNodesWithTag("dock-app-$pkg-label", useUnmergedTree = true).assertCountEquals(0) }
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-cell-grid").assertExists()
         val bar = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot

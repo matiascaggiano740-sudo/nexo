@@ -1339,7 +1339,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 modifier = Modifier.width(cellWidth).fillMaxHeight(),
                                 app = dockApp,
                                 iconSize = (if (visibleDockEntries.size >= 5) 44f else 52f + 12f * homeIconScale).dp,
-                                showLabel = personalization.showLabels,
+                                showLabel = false,
                                 index = dockIndex,
                                 editing = editingHome,
                                 onBoundsChanged = { target, bounds -> dockCellBounds[target] = bounds },
