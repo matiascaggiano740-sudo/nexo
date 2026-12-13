@@ -82,7 +82,7 @@ class HomePersonalizationSmokeTest {
         try {
             val desired=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.android.chrome","com.google.android.apps.maps")
                 .filter { runCatching { composeRule.activity.packageManager.getApplicationInfo(it,0) }.isSuccess }
-            val page=MutableList(HomeGrid.CELL_COUNT){"-"};desired.forEachIndexed{index,pkg->page[index]=pkg}
+            val page=MutableList(HomeGrid.CELL_COUNT){"-"};desired.forEachIndexed{index,pkg->page[HomeGrid.HEADER_CELLS+index]=pkg}
             homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
                 .putString("packages",page.joinToString("|")).putString("dock_packages",desired.joinToString("|"))
                 .putInt("current_page",0).commit()
