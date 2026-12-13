@@ -48,16 +48,22 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
 
 /** Use the foreground artwork, not the stock tile, for adaptive app icons in the generated packs. */
 internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
-    val bitmap = if ((theme == IconTheme.GLASS_DARK || theme == IconTheme.GLASS_WHITE) && drawable is AdaptiveIconDrawable) {
-        drawable.foreground.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
-    } else drawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
-    if (theme != IconTheme.GLASS_DARK && theme != IconTheme.GLASS_WHITE) return bitmap
+    val glass = theme == IconTheme.GLASS_DARK || theme == IconTheme.GLASS_WHITE
+    val adaptive = glass && drawable is AdaptiveIconDrawable
+    val bitmap = if (adaptive) (drawable as AdaptiveIconDrawable).foreground.toBitmap(128,128,Bitmap.Config.ARGB_8888)
+        else drawable.toBitmap(128,128,Bitmap.Config.ARGB_8888)
+    if (!glass || !adaptive) return bitmap
+    val original=bitmap.copy(Bitmap.Config.ARGB_8888,false)
+    val originalCount=bitmap.alphaPixelCount()
     removeUniformEdgeBackground(bitmap)
-    val trimmed = trimTransparentLogo(bitmap)
-    if (trimmed !== bitmap) bitmap.recycle()
+    if(bitmap.alphaPixelCount()<(originalCount*0.10f).toInt().coerceAtLeast(64)){bitmap.recycle();return original}
+    original.recycle()
+    val trimmed=trimTransparentLogo(bitmap)
+    if(trimmed!==bitmap)bitmap.recycle()
     return trimmed
 }
 
+private fun Bitmap.alphaPixelCount():Int { val p=IntArray(width*height);getPixels(p,0,width,0,0,width,height);return p.count{Color.alpha(it)>20} }
 
 /** Remove a light/flat package tile only when it is connected to the outer edge; enclosed logo details stay intact. */
 internal fun removeUniformEdgeBackground(bitmap: Bitmap, colorDistanceThreshold: Int = 58) {
@@ -178,18 +184,25 @@ private fun whiteGlassIcon(original: Bitmap): ImageBitmap {
     canvas.save();canvas.clipPath(clip)
     canvas.drawRect(0f,0f,size.toFloat(),size*0.5f,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,0f,size*0.5f,intArrayOf(Color.argb(48,255,255,255),Color.argb(14,255,255,255),Color.TRANSPARENT),floatArrayOf(0f,0.4f,1f),android.graphics.Shader.TileMode.CLAMP)})
     val logoSize=(size*0.62f).toInt(); val left=(size-logoSize)/2f;val rect=android.graphics.RectF(left,left,left+logoSize,left+logoSize)
-    val logo=Bitmap.createScaledBitmap(original,logoSize,logoSize,true)
+    val sourceLogo=Bitmap.createScaledBitmap(original,logoSize,logoSize,true)
+    val logo=enhanceWhiteLogo(sourceLogo)
+    if(logo!==sourceLogo)sourceLogo.recycle()
     val glowColor=sampleLogoColor(logo)
     val shadow=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(shadow).drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.PorterDuffColorFilter(Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN)})
     val blur=boxBlur(shadow,3)
-    canvas.drawBitmap(blur,0f,2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=96;setShadowLayer(9f,0f,2.5f,Color.argb(125,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
-    canvas.drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{setShadowLayer(6f,0f,2f,Color.argb(120,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
+    canvas.drawBitmap(blur,0f,2f,Paint(Paint.ANTI_ALIAS_FLAG).apply{alpha=150;setShadowLayer(12f,0f,3.5f,Color.argb(175,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
+    canvas.drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{setShadowLayer(9f,0f,2.5f,Color.argb(160,Color.red(glowColor),Color.green(glowColor),Color.blue(glowColor)))})
     canvas.drawBitmap(logo,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     canvas.restore()
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.5f;color=Color.argb(38,80,95,115)})
     logo.recycle();shadow.recycle();blur.recycle()
     return out.asImageBitmap()
+}
+private fun enhanceWhiteLogo(source:Bitmap):Bitmap {
+    val out=source.copy(Bitmap.Config.ARGB_8888,true);val p=IntArray(out.width*out.height);out.getPixels(p,0,out.width,0,0,out.width,out.height)
+    for(i in p.indices){val c=p[i];if(Color.alpha(c)==0)continue;val hsv=FloatArray(3);Color.colorToHSV(c,hsv);hsv[1]=(hsv[1]*1.18f).coerceAtMost(1f);hsv[2]=(hsv[2]*1.06f).coerceAtMost(1f);p[i]=Color.HSVToColor(Color.alpha(c),hsv)}
+    out.setPixels(p,0,out.width,0,0,out.width,out.height);return out
 }
 private fun sampleLogoColor(bitmap:Bitmap):Int {
     var r=0;var g=0;var b=0;var n=0
