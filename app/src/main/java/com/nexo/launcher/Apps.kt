@@ -11,6 +11,17 @@ import androidx.core.graphics.drawable.toBitmap
 
 data class AppItem(val label: String, val pkg: String, val icon: ImageBitmap, val intent: Intent, val category: Int = ApplicationInfo.CATEGORY_UNDEFINED, val usesThemeAsset: Boolean = false)
 
+/** Read the package's declared launcher resource directly, bypassing system monochrome/themed-icon substitution. */
+private fun originalLauncherDrawable(pm: PackageManager, info: android.content.pm.ActivityInfo): android.graphics.drawable.Drawable {
+    val resources=runCatching { pm.getResourcesForApplication(info.applicationInfo) }.getOrNull()
+    val ids=listOf(info.icon,info.applicationInfo.icon).distinct().filter{it!=0}
+    for(id in ids){
+        val drawable=runCatching { resources?.getDrawable(id,null) }.getOrNull()
+        if(drawable!=null)return drawable
+    }
+    return info.loadIcon(pm)
+}
+
 fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem> {
     val pm = ctx.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -22,7 +33,7 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
         .mapNotNull { ri -> runCatching {
             val pkg = ri.activityInfo.packageName
             val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
-            val originalDrawable = ri.loadIcon(pm)
+            val originalDrawable = originalLauncherDrawable(pm, ri.activityInfo)
             val originalBitmap = iconArtworkBitmap(originalDrawable, theme)
             val themeResource = themedIconResource(theme, pkg)
             val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
@@ -46,7 +57,7 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<A
     return intents.map { intent -> runCatching {
         val ri = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return@runCatching null
         val info = ri.activityInfo
-        val originalDrawable = info.loadIcon(pm)
+        val originalDrawable = originalLauncherDrawable(pm, info)
         val originalBitmap = iconArtworkBitmap(originalDrawable, theme)
         val themeResource = themedIconResource(theme, info.packageName)
         val themedIcon = themeResource?.let { decodeThemeIcon(ctx, it) }
