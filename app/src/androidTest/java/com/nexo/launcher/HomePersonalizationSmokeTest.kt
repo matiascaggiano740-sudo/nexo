@@ -252,6 +252,8 @@ class HomePersonalizationSmokeTest {
     }
 
     private fun screenshotDock(tag: String) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input tap 280 1360").close()
+        android.os.SystemClock.sleep(800)
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try {
             val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, output); output.toByteArray() }
@@ -280,6 +282,7 @@ class HomePersonalizationSmokeTest {
         rects.zipWithNext().forEach { (a, b) -> assertTrue("Dock items must not overlap", a.right <= b.left + 1f) }
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(450)
+        android.os.SystemClock.sleep(1_200)
         screenshotDock("COUNT_${packages.size}")
     }
 
@@ -309,8 +312,11 @@ class HomePersonalizationSmokeTest {
             val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
             val targetNode = composeRule.onNodeWithTag("dock-app-${launchable[0]}", useUnmergedTree = true)
             val target = targetNode.fetchSemanticsNode().boundsInRoot.center
-            InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("screenrecord --time-limit 8 --bit-rate 900000 /sdcard/nexo-dock-drag.mp4 >/dev/null 2>&1 &").close()
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("rm -f /sdcard/nexo-dock-drag.mp4").close()
+            val recorder = Thread {
+                InstrumentationRegistry.getInstrumentation().uiAutomation
+                    .executeShellCommand("screenrecord --time-limit 8 --bit-rate 900000 /sdcard/nexo-dock-drag.mp4").close()
+            }.apply { name = "nexo-dock-screenrecord"; start() }
             android.os.SystemClock.sleep(700)
             composeRule.onNodeWithTag("home-page-app").performTouchInput {
                 val origin = source.center - source.topLeft
@@ -334,11 +340,16 @@ class HomePersonalizationSmokeTest {
             composeRule.mainClock.advanceTimeBy(450)
             composeRule.onNodeWithTag("home-surface").assertExists()
             screenshotDock("COUNT_5_AFTER_DRAG")
-            android.os.SystemClock.sleep(7_500)
-            val videoPipe = InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("base64 /sdcard/nexo-dock-drag.mp4")
+            recorder.join(10_000)
+            check(!recorder.isAlive) { "Dock screen recording did not finish" }
+            val videoMeta = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("ls -l /sdcard/nexo-dock-drag.mp4")
+            val videoMetaText = java.io.FileInputStream(videoMeta.fileDescriptor).bufferedReader().use { it.readText() }
+            Log.i("NexoDockDragVideo", "FILE:$videoMetaText")
+            videoMeta.close()
+            val videoPipe = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("base64 /sdcard/nexo-dock-drag.mp4")
             val videoText = java.io.FileInputStream(videoPipe.fileDescriptor).bufferedReader().use { it.readText() }
-            videoText.filterNot { it.isWhitespace() }.chunked(1_500).forEachIndexed { index, part -> Log.i("NexoDockDragVideo", "MP4_$index:$part") }
+            check(videoText.contains("AAAA")) { "Recorded dock drag video was empty" }
+            videoText.filterNot { it.isWhitespace() }.chunked(1_000).forEachIndexed { index, part -> Log.i("NexoDockDragVideo", "MP4_$index:$part") }
             videoPipe.close()
         } finally {
             val edit = prefs.edit()
