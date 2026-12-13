@@ -130,7 +130,9 @@ class HomePersonalizationSmokeTest {
             val neonSample="com.google.android.gm"
             val neonSource=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888).apply{android.graphics.Canvas(this).drawCircle(32f,32f,23f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})}
             val neonBitmap=fallbackThemedIcon(neonSource,IconTheme.GLASS_DARK,neonSample.hashCode().toLong())!!.asAndroidBitmap()
-            check(neonPixelContract(neonBitmap)) { "Negro Neón pixel contract failed: dark tile, visible border and neon halo required" }
+            val neonMetrics=neonPixelDiagnostics(neonBitmap)
+            Log.i("NexoNeonPixelContract",neonMetrics)
+            check(neonPixelContract(neonBitmap)) { "Negro Neón pixel contract failed: $neonMetrics" }
             neonBitmap.recycle();neonSource.recycle()
         } finally {
             val edit=homePrefs.edit().putInt("current_page",oldPage)
