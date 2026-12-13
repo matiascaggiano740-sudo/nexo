@@ -143,8 +143,8 @@ class IconThemesInstrumentedTest {
             assertTrue("$pkg glyph contains visible pixels",pixels.any{android.graphics.Color.alpha(it)>20})
             assertSame("$pkg glyph is cached",glyph,IconGlyphLibrary.glyph(input,pkg))
         }
-        val gmail=IconGlyphLibrary.glyph(input,"com.google.android.gm".hashCode())
-        val photos=IconGlyphLibrary.glyph(input,"com.google.android.apps.photos".hashCode())
+        val gmail=IconGlyphLibrary.glyph(input,"com.google.android.gm")
+        val photos=IconGlyphLibrary.glyph(input,"com.google.android.apps.photos")
         assertNotSame("known apps have different paths",gmail,photos)
         val pixels=IntArray(gmail.width*gmail.height);gmail.getPixels(pixels,0,gmail.width,0,0,gmail.width,gmail.height)
         assertTrue("known glyph contains no original red artwork",pixels.all{android.graphics.Color.alpha(it)==0||(android.graphics.Color.red(it)==255&&android.graphics.Color.green(it)==255&&android.graphics.Color.blue(it)==255)})
