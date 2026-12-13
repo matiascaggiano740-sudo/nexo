@@ -97,8 +97,7 @@ jobs:
             gradle installDebug --no-daemon
             adb shell cmd locale set-app-locales com.nexo.launcher --locales es-AR
             adb shell settings put secure show_ime_with_hard_keyboard 1
-            gradle connectedDebugAndroidTest --no-daemon \
-              "-Pandroid.testInstrumentationRunnerArguments.class=com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal"
+            gradle connectedDebugAndroidTest --no-daemon "-Pandroid.testInstrumentationRunnerArguments.class=com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal"
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
