@@ -14,6 +14,10 @@ on:
       - scripts/test-signed-upgrade.sh
       - version.properties
       - app/src/main/java/com/nexo/launcher/Home.kt
+      - app/src/main/java/com/nexo/launcher/IconThemes.kt
+      - app/src/main/java/com/nexo/launcher/Apps.kt
+      - app/src/test/java/com/nexo/launcher/IconThemesTest.kt
+      - app/src/androidTest/java/com/nexo/launcher/IconThemesInstrumentedTest.kt
       - app/src/main/java/com/nexo/launcher/HomeGrid.kt
       - app/src/main/java/com/nexo/launcher/DrawerRecents.kt
       - app/src/main/java/com/nexo/launcher/UpdateUi.kt
