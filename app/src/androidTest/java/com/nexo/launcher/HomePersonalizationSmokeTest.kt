@@ -113,19 +113,20 @@ class HomePersonalizationSmokeTest {
             check(fallbackA!==fallbackB) { "Unknown applications must retain their own silhouette, not share a generic glyph" }
             check(IconGlyphLibrary.glyph(unknownCircle,unknownA)===fallbackA) { "Unknown glyph cache is not reused" }
             glyphSource.recycle();unknownCircle.recycle();unknownSquare.recycle()
-            val unknownPackages=listOf("com.android.soundrecorder","com.google.android.apps.dreams")
-            check(unknownPackages.none{IconGlyphLibrary.hasOwnGlyph(it)}) { "Fallback capture apps must not resolve to custom brand glyphs" }
-            val installedPackages=loadApps(composeRule.activity,IconTheme.ORIGINAL).map{it.pkg}.toSet()
-            check(unknownPackages.all{it in installedPackages}) { "Android 35 visual emulator must provide both named unknown fallback apps: ${unknownPackages.filterNot{it in installedPackages}}" }
+            val installedApps=loadApps(composeRule.activity,IconTheme.ORIGINAL)
+            val unknownPackages=installedApps.filter{!IconGlyphLibrary.hasOwnGlyph(it.pkg)&&it.pkg!=composeRule.activity.packageName}.take(2).map{it.pkg}
+            check(unknownPackages.size==2) { "Need two installed apps without authored brand glyphs; found=${installedApps.filter{!IconGlyphLibrary.hasOwnGlyph(it.pkg)}.map{it.pkg}}" }
+            val namedFallbacks=unknownPackages.map{pkg->installedApps.first{it.pkg==pkg}.let{"${it.label} ($pkg)"}}
+            Log.i("NexoGlyphFallbackSamples","PACK_UNKNOWN_APPS=${namedFallbacks.joinToString("; ")}")
             val page=MutableList(HomeGrid.CELL_COUNT){"-"};(desired+unknownPackages).forEachIndexed{index,pkg->page[HomeGrid.HEADER_CELLS+index]=pkg}
             homePrefs.edit().putString("pages",listOf(page).joinToString("~"){it.joinToString("|")})
                 .putString("packages",page.joinToString("|")).putString("dock_packages","")
                 .putString(RECENT_APPS_PREFERENCE,desired.joinToString("|"))
                 .putInt("current_page",0).commit()
             personalPrefs.edit().putInt("primary_page",0).commit()
-            captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE")
-            captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE")
-            captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK")
+            captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE", unknownPackages)
+            captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE", unknownPackages)
+            captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK", unknownPackages)
         } finally {
             val edit=homePrefs.edit().putInt("current_page",oldPage)
             if(oldPages==null)edit.remove("pages") else edit.putString("pages",oldPages)
@@ -136,7 +137,7 @@ class HomePersonalizationSmokeTest {
         }
     }
 
-    private fun captureSelectedThemeScreenshot(theme: IconTheme, tag: String) {
+    private fun captureSelectedThemeScreenshot(theme: IconTheme, tag: String, unknownPackages: List<String> = emptyList()) {
         val prefs = composeRule.activity.getSharedPreferences("nexo_icon_settings", android.content.Context.MODE_PRIVATE)
         val previousTheme = prefs.getString("theme", "original")
         prefs.edit().putString("theme", theme.key).commit()
@@ -146,9 +147,8 @@ class HomePersonalizationSmokeTest {
         val themedApps = loadApps(activity, theme)
         val requiredPackages=listOf(
             "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.apps.maps",
-            "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs", "com.google.android.gm",
-            "com.android.soundrecorder", "com.google.android.apps.dreams"
-        )
+            "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs", "com.google.android.gm"
+        )+unknownPackages
         val requiredApps=requiredPackages.map { pkg ->
             val app=themedApps.firstOrNull{it.pkg==pkg} ?: error("${theme.title}: missing $pkg from app drawer")
             check(app.usesThemeAsset || theme==IconTheme.ORIGINAL) { "${theme.title}: $pkg kept its untouched original" }
