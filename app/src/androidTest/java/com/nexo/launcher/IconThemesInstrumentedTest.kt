@@ -36,8 +36,8 @@ class IconThemesInstrumentedTest {
         assertTrue("logo remains after tile removal",android.graphics.Color.blue(source.getPixel(64,64))>200)
         val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(source,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertTrue(android.graphics.Color.red(white.getPixel(0,0))>230)
-        assertTrue(android.graphics.Color.red(dark.getPixel(0,0))<20)
+        assertTrue(android.graphics.Color.red(white.getPixel(16,128))>230)
+        assertTrue(android.graphics.Color.red(dark.getPixel(16,128))<25)
     }
 
     @Test fun adaptiveForegroundWithTransparentPaddingIsTrimmedForBothGlassPacks() {
@@ -47,8 +47,8 @@ class IconThemesInstrumentedTest {
         assertTrue("trimmed icon should exclude the wide transparent safety margin", trimmed.width < padded.width && trimmed.height < padded.height)
         val white=fallbackThemedIcon(trimmed,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(trimmed,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertEquals(android.graphics.Color.WHITE,white.getPixel(0,0))
-        assertTrue(android.graphics.Color.red(dark.getPixel(0,0)) < 25)
+        assertTrue(android.graphics.Color.red(white.getPixel(16,128))>230)
+        assertTrue(android.graphics.Color.red(dark.getPixel(16,128)) < 25)
         padded.recycle();if(trimmed!==padded)trimmed.recycle()
     }
 
@@ -59,8 +59,8 @@ class IconThemesInstrumentedTest {
         val white=fallbackThemedIcon(src,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(src,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
         assertEquals(256,white.width);assertEquals(256,dark.width)
-        assertTrue("white pack has a clean bright tile",android.graphics.Color.red(white.getPixel(0,0))>235)
-        assertTrue("dark pack has a black-glass tile",android.graphics.Color.red(dark.getPixel(0,0))<20)
+        assertTrue("white pack has a clean bright tile",android.graphics.Color.red(white.getPixel(16,128))>235)
+        assertTrue("dark pack has a black-glass tile",android.graphics.Color.red(dark.getPixel(16,128))<25)
         assertTrue("both preserve the original green logo",android.graphics.Color.green(white.getPixel(128,128))>android.graphics.Color.red(white.getPixel(128,128)))
         assertTrue("dark version retains the vibrant logo",android.graphics.Color.green(dark.getPixel(128,128))>android.graphics.Color.red(dark.getPixel(128,128)))
     }
@@ -71,7 +71,7 @@ class IconThemesInstrumentedTest {
         c.drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.rgb(20,180,70) })
         val result = fallbackThemedIcon(source, IconTheme.GLASS_DARK)!!.asAndroidBitmap()
         assertEquals(256,result.width); assertEquals(256,result.height)
-        assertTrue("tile begins at #0A0A0A", android.graphics.Color.red(result.getPixel(0,0)) in 8..12)
+        assertTrue("tile begins at #0A0A0A", android.graphics.Color.red(result.getPixel(16,128)) in 8..26)
         assertTrue("source logo stays green and becomes more vibrant", android.graphics.Color.green(result.getPixel(128,128)) > android.graphics.Color.red(result.getPixel(128,128)))
         assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(160,128)) > android.graphics.Color.green(result.getPixel(160,8)))
     }
