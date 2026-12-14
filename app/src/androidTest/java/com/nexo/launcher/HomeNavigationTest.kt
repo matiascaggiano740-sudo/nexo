@@ -2249,7 +2249,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performScrollTo()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
-        composeRule.onNodeWithText("Blanco Relieve").assertExists()
+        composeRule.onAllNodesWithText("Blanco Relieve").assertCountEquals(2)
         composeRule.onNodeWithText("Aplicar").performClick()
         composeRule.activityRule.scenario.onActivity { activity ->
             assertEquals(IconTheme.GLASS_WHITE, savedIconTheme(activity))
