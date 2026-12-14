@@ -59,4 +59,11 @@ class IconThemesTest {
     }
 
 
+    @Test fun sharedGeneratedThemesRoutePhotosAndMusicThroughRenderer() {
+        listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO).forEach { theme ->
+            assertNull("$theme does not substitute generic theme artwork for Photos", themedIconResource(theme, "com.google.android.apps.photos"))
+            assertNull("$theme does not substitute generic theme artwork for YT Music", themedIconResource(theme, "com.google.android.apps.youtube.music"))
+        }
+    }
+
 }

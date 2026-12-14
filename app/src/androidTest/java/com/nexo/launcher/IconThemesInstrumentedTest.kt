@@ -147,6 +147,38 @@ class IconThemesInstrumentedTest {
         source.recycle()
     }
 
+    @Test fun photosAndYoutubeMusicGlyphsAreDistinctReadableBrandMarksAcrossPacks() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val photosPkg = "com.google.android.apps.photos"
+        val musicPkg = "com.google.android.apps.youtube.music"
+        val photos = IconGlyphLibrary.glyph(source, photosPkg)
+        val music = IconGlyphLibrary.glyph(source, musicPkg)
+        assertNotSame("Photos and YT Music have separate paths", photos, music)
+        fun whiteCount(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Int {
+            var n = 0
+            for (y in top until bottom) for (x in left until right) if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 200) n++
+            return n
+        }
+        val center = photos.getPixel(96, 96)
+        assertEquals("Photos center remains a separated white hub", 0, android.graphics.Color.alpha(center))
+        assertTrue("Photos has four substantial separated petals", listOf(photos.getPixel(96, 34), photos.getPixel(158, 96), photos.getPixel(96, 158), photos.getPixel(34, 96)).count { android.graphics.Color.alpha(it) > 200 } == 4)
+        assertTrue("YT Music has a narrow, not filled, ring at its center", android.graphics.Color.alpha(music.getPixel(96, 96)) == 0)
+        assertTrue("YT Music disc/play path is broad enough to read", whiteCount(music, 58, 58, 134, 134) > 3000)
+        val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
+        expectedThemes.forEach { theme ->
+            listOf(photosPkg, musicPkg).forEach { pkg ->
+                val rendered = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertEquals("${theme.key}/$pkg bitmap size", 192, rendered.width)
+                val bounds = IntArray(rendered.width * rendered.height)
+                rendered.getPixels(bounds, 0, rendered.width, 0, 0, rendered.width, rendered.height)
+                assertTrue("${theme.key}/$pkg has visible logo pixels", bounds.count { android.graphics.Color.alpha(it) > 200 } > 900)
+                rendered.recycle()
+            }
+        }
+        source.recycle()
+    }
+
     @Test fun glassPacksPreserveOriginalLogoPixelsRatherThanTintingTheLogo() {
         val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(source).drawCircle(64f,64f,34f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
@@ -212,8 +244,26 @@ class IconThemesInstrumentedTest {
             return intArrayOf(left,top,right,bottom)
         }
         assertTrue(bounds(a)[2]-bounds(a)[0]<bounds(b)[2]-bounds(b)[0])
-        assertEquals(2,IconGlyphLibrary.VERSION)
+        assertEquals(3,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
+    }
+
+    @Test fun unknownAppsKeepDistinctNonEmptyRenderedFallbacksInAllGeneratedPacks() {
+        val circle = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(circle).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        val square = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(square).drawRoundRect(10f,8f,54f,56f,4f,4f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
+        val a="org.example.unknown.alpha";val b="org.example.unknown.beta"
+        listOf(IconTheme.GLASS_WHITE,IconTheme.GLASS_DARK,IconTheme.ENAMEL_BLUE,IconTheme.AZUL_MARINO,IconTheme.CREMA_MARINO).forEach { theme ->
+            val ia=fallbackThemedIcon(circle,theme,a.hashCode().toLong())!!.asAndroidBitmap()
+            val ib=fallbackThemedIcon(square,theme,b.hashCode().toLong())!!.asAndroidBitmap()
+            assertEquals("${theme.key} unknown fallback dimensions",ia.width,ib.width)
+            assertTrue("${theme.key} fallback A contains visible silhouette",IntArray(ia.width*ia.height).also{ia.getPixels(it,0,ia.width,0,0,ia.width,ia.height)}.count{android.graphics.Color.alpha(it)>32}>500)
+            val pa=IntArray(ia.width*ia.height);val pb=IntArray(ib.width*ib.height);ia.getPixels(pa,0,ia.width,0,0,ia.width,ia.height);ib.getPixels(pb,0,ib.width,0,0,ib.width,ib.height)
+            assertTrue("${theme.key} unknown silhouettes differ",pa.indices.any{pa[it]!=pb[it]})
+            ia.recycle();ib.recycle()
+        }
+        circle.recycle();square.recycle()
     }
 
     private fun savedIconThemeForTest(prefs: android.content.SharedPreferences): IconTheme {

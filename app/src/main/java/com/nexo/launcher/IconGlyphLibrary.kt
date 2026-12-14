@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 2
+    const val VERSION = 3
     const val SIZE = 192
     private const val PAD = 22f
     private val cache = object : LruCache<String, Bitmap>(12 * 1024) {
@@ -61,23 +61,36 @@ internal object IconGlyphLibrary {
         val h = packageName.hashCode()
         when {
             h == "com.google.android.apps.photos".hashCode() -> {
-                // Four broad, rounded blades form the Google Photos pinwheel around a clear hub.
+                // Four separate, broad rounded blades with a clear hub and diagonal seams form the Photos pinwheel.
                 repeat(4) { index ->
                     canvas.save(); canvas.rotate(index * 90f, c, c)
                     val petal = Path().apply {
-                        moveTo(91f, 96f)
-                        cubicTo(74f, 82f, 65f, 59f, 73f, 42f)
-                        cubicTo(81f, 24f, 105f, 22f, 119f, 37f)
-                        cubicTo(132f, 52f, 124f, 73f, 110f, 84f)
-                        cubicTo(103f, 90f, 97f, 94f, 91f, 96f)
+                        moveTo(91f, 79f)
+                        cubicTo(75f, 68f, 59f, 51f, 65f, 34f)
+                        cubicTo(72f, 14f, 99f, 11f, 117f, 24f)
+                        cubicTo(137f, 39f, 130f, 62f, 113f, 74f)
+                        cubicTo(105f, 79f, 98f, 81f, 91f, 79f)
                         close()
                     }
                     canvas.drawPath(petal, paint)
                     canvas.restore()
                 }
-                clearCircle(c, c, 12f)
+                clearCircle(c, c, 17f)
+                val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 5f
+                    strokeCap = Paint.Cap.ROUND; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+                }
+                repeat(4) { i ->
+                    canvas.save(); canvas.rotate(45f + i * 90f, c, c)
+                    canvas.drawLine(c, c - 17f, c, c - 61f, seam)
+                    canvas.restore()
+                }
             }
-            h == "com.google.android.apps.youtube.music".hashCode() -> { circle(c, c, 73f); clearCircle(c, c, 46f); p(arrayOf(79f to 58f, 132f to c, 79f to 134f)) }
+            h == "com.google.android.apps.youtube.music".hashCode() -> {
+                // A distinct disc: narrow cut-out ring around a separate, bold play triangle.
+                circle(c, c, 75f); clearCircle(c, c, 61f)
+                p(arrayOf(79f to 52f, 145f to c, 79f to 140f))
+            }
             h == "com.android.chrome".hashCode() || h == "com.google.android.chrome".hashCode() -> {
                 circle(c, c, 75f); clearCircle(c, c, 32f); clearCircle(c, c, 23f)
                 val cuts = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 8f; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }

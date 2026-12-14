@@ -118,7 +118,7 @@ private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitm
 }
 
 private fun neonGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
-    val key="neon-glass-v5:$packageHash"
+    val key="neon-glass-v6-glyph-${IconGlyphLibrary.VERSION}:$packageHash"
     neonBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=size*0.24f
@@ -185,8 +185,9 @@ private fun drawNeonSegmentedGlyph(target:Bitmap,mask:Bitmap,dst:android.graphic
         val colors=intArrayOf(0xFFFF3B30.toInt(),0xFFFFC400.toInt(),0xFF34C759.toInt(),0xFF4285F4.toInt())
         repeat(4){i->
             val angle=i*90f
-            segment(colors[i]){c->c.save();c.rotate(angle,target.width/2f,target.height/2f);val p=Path().apply{moveTo(90f,96f);cubicTo(74f,83f,66f,61f,72f,44f);cubicTo(79f,24f,105f,22f,119f,38f);cubicTo(132f,53f,124f,73f,110f,85f);cubicTo(102f,91f,96f,95f,90f,96f);close()};c.drawPath(p,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,colors[i],colors[i],android.graphics.Shader.TileMode.CLAMP)});c.restore()}
+            segment(colors[i]){c->c.save();c.rotate(angle,target.width/2f,target.height/2f);val p=Path().apply{moveTo(91f,88f);cubicTo(75f,77f,60f,59f,67f,39f);cubicTo(73f,20f,99f,17f,116f,29f);cubicTo(136f,43f,128f,67f,111f,80f);cubicTo(104f,85f,97f,88f,91f,88f);close()};c.drawPath(p,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,colors[i],colors[i],android.graphics.Shader.TileMode.CLAMP)});c.restore()}
         }
+        Canvas(target).drawCircle(target.width/2f,target.height/2f,12f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFF0A0C0F.toInt()})
     } else {
         segment(0xFF34A853.toInt()){c->c.drawPath(Path().apply{moveTo(89f,29f);lineTo(105f,25f);lineTo(162f,125f);lineTo(145f,133f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,0xFF34A853.toInt(),0xFF188038.toInt(),android.graphics.Shader.TileMode.CLAMP)})}
         segment(0xFFFBBC04.toInt()){c->c.drawPath(Path().apply{moveTo(88f,29f);lineTo(103f,26f);lineTo(53f,123f);lineTo(42f,146f);lineTo(25f,130f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,0xFFFBBC04.toInt(),0xFFF29900.toInt(),android.graphics.Shader.TileMode.CLAMP)})}
@@ -253,7 +254,7 @@ private val whiteGlassBitmapCache = object : androidx.collection.LruCache<String
 }
 
 private fun whiteGlassIcon(original: Bitmap, brandColor: Int, packageHash: Int): ImageBitmap {
-    val cacheKey="white-glass-v3:$packageHash"
+    val cacheKey="white-glass-v4-glyph-${IconGlyphLibrary.VERSION}:$packageHash"
     whiteGlassBitmapCache.get(cacheKey)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size = 192
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -310,8 +311,14 @@ private fun colorizeWhiteGel(mask: Bitmap, packageHash: Int, fallbackPalette: In
     when(packageHash) {
         "com.google.android.apps.photos".hashCode() -> {
             val colors=intArrayOf(0xFFEA4335.toInt(),0xFFFBBC04.toInt(),0xFF34A853.toInt(),0xFF4285F4.toInt())
-            val petals=listOf(polygon(.50f,.50f,.50f,.12f,.63f,.12f,.72f,.22f,.70f,.36f),polygon(.50f,.50f,.88f,.50f,.88f,.63f,.78f,.72f,.64f,.70f),polygon(.50f,.50f,.50f,.88f,.37f,.88f,.28f,.78f,.30f,.64f),polygon(.50f,.50f,.12f,.50f,.12f,.37f,.22f,.28f,.36f,.30f))
-            petals.forEachIndexed{i,p->fill(p,intArrayOf(colors[i],colors[(i+1)%4],colors[i]))}
+            val petals=listOf(
+                Path().apply{moveTo(.50f*w,.45f*h);cubicTo(.40f*w,.34f*h,.34f*w,.21f*h,.39f*w,.13f*h);cubicTo(.45f*w,.02f*h,.61f*w,.03f*h,.68f*w,.12f*h);cubicTo(.75f*w,.22f*h,.67f*w,.36f*h,.57f*w,.45f*h);close()},
+                Path().apply{moveTo(.55f*w,.50f*h);cubicTo(.66f*w,.40f*h,.79f*w,.34f*h,.87f*w,.39f*h);cubicTo(.98f*w,.45f*h,.97f*w,.61f*h,.88f*w,.68f*h);cubicTo(.78f*w,.75f*h,.64f*w,.67f*h,.55f*w,.57f*h);close()},
+                Path().apply{moveTo(.50f*w,.55f*h);cubicTo(.60f*w,.66f*h,.66f*w,.79f*h,.61f*w,.87f*h);cubicTo(.55f*w,.98f*h,.39f*w,.97f*h,.32f*w,.88f*h);cubicTo(.25f*w,.78f*h,.33f*w,.64f*h,.43f*w,.55f*h);close()},
+                Path().apply{moveTo(.45f*w,.50f*h);cubicTo(.34f*w,.60f*h,.21f*w,.66f*h,.13f*w,.61f*h);cubicTo(.02f*w,.55f*h,.03f*w,.39f*h,.12f*w,.32f*h);cubicTo(.22f*w,.25f*h,.36f*w,.33f*h,.45f*w,.43f*h);close()}
+            )
+            petals.forEachIndexed{i,p->fill(p,intArrayOf(colors[i],colors[i],colors[i]))}
+            c.drawCircle(w*.5f,h*.5f,w*.075f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFFFFFFF.toInt()})
         }
         "com.google.android.apps.docs".hashCode() -> {fill(polygon(.48f,.13f,.83f,.75f,.70f,.87f,.38f,.32f),intArrayOf(0xFF34A853.toInt(),0xFF34A853.toInt(),0xFF34A853.toInt()));fill(polygon(.48f,.13f,.38f,.32f,.17f,.72f,.28f,.87f,.50f,.50f),intArrayOf(0xFFFBBC04.toInt(),0xFFFBBC04.toInt(),0xFFFBBC04.toInt()));fill(polygon(.17f,.72f,.83f,.72f,.75f,.87f,.28f,.87f),intArrayOf(0xFF4285F4.toInt(),0xFF4285F4.toInt(),0xFF4285F4.toInt()))}
         "com.google.android.apps.maps".hashCode() -> {fill(polygon(.50f,.89f,.25f,.55f,.25f,.32f,.38f,.19f,.62f,.19f,.75f,.32f,.75f,.55f),intArrayOf(0xFF4285F4.toInt(),0xFF34A853.toInt(),0xFF34A853.toInt()));fill(polygon(.25f,.32f,.38f,.19f,.62f,.19f,.75f,.32f,.50f,.50f),intArrayOf(0xFFEA4335.toInt(),0xFFFBBC04.toInt(),0xFF34A853.toInt()))}
@@ -425,7 +432,7 @@ private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
 private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
-    val packageHash=seed.toInt();val key="enamel-v9:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val packageHash=seed.toInt();val key="enamel-v10-glyph-${IconGlyphLibrary.VERSION}:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=56f
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFFFFFFFF.toInt(),0xFFEDF2F8.toInt(),android.graphics.Shader.TileMode.CLAMP)})
@@ -435,10 +442,16 @@ private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap
     val musicDisc=packageHash=="com.google.android.apps.youtube.music".hashCode()
     val glyph=IconGlyphLibrary.glyph(original,packageHash)
     val mask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
-    if(musicDisc) Canvas(mask).drawCircle(size/2f,size/2f,dst.width()*.46f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})
-    else if(packageHash=="com.google.android.apps.photos".hashCode()) {
+    if(musicDisc) {
+        val mc=Canvas(mask);val white=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE}
+        mc.drawCircle(size/2f,size/2f,dst.width()*.46f,white)
+        mc.drawCircle(size/2f,size/2f,dst.width()*.355f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt()})
+        val play=Path().apply{moveTo(size*.405f,size*.315f);lineTo(size*.665f,size*.50f);lineTo(size*.405f,size*.685f);close()}
+        mc.drawPath(play,white)
+    } else if(packageHash=="com.google.android.apps.photos".hashCode()) {
         val mc=Canvas(mask);val blade=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE}
-        repeat(4){i->mc.save();mc.rotate(i*90f,size/2f,size/2f);val p=Path().apply{moveTo(96f,96f);cubicTo(80f,82f,72f,61f,79f,45f);cubicTo(86f,29f,105f,28f,116f,41f);cubicTo(126f,52f,120f,70f,108f,85f);cubicTo(104f,90f,100f,94f,96f,96f);close()};mc.drawPath(p,blade);mc.restore()}
+        repeat(4){i->mc.save();mc.rotate(i*90f,size/2f,size/2f);val p=Path().apply{moveTo(96f,88f);cubicTo(75f,77f,60f,59f,67f,39f);cubicTo(73f,20f,99f,17f,116f,29f);cubicTo(136f,43f,128f,67f,111f,80f);cubicTo(104f,85f,97f,88f,96f,88f);close()};mc.drawPath(p,blade);mc.restore()}
+        mc.drawCircle(size/2f,size/2f,15f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt()})
     } else Canvas(mask).drawBitmap(glyph,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val silhouette=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(silhouette).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,intArrayOf(0xFF7CC4FF.toInt(),0xFF2E8BFF.toInt(),0xFF0B4FE0.toInt()),floatArrayOf(0f,.45f,1f),android.graphics.Shader.TileMode.CLAMP)})
@@ -459,15 +472,16 @@ private fun drawEnamelWhiteDetails(bitmap:Bitmap,packageHash:Int,dst:android.gra
     fun y(v:Float)=dst.top+v*scale
     when(packageHash) {
         "com.google.android.apps.photos".hashCode()-> {
-            // A porcelain hub and four slim seams define the rounded, clockwise pinwheel.
-            c.drawCircle(center,center,6f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt()})
-            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt();style=Paint.Style.STROKE;strokeWidth=2f;strokeCap=Paint.Cap.ROUND}
-            for(i in 0..3){c.save();c.rotate(45f+i*90f,center,center);c.drawLine(center,center-5f,center,center-35f,seam);c.restore()}
+            // Clear hub and fine porcelain seams separate the four large pinwheel petals.
+            val porcelain=0xFFEDF2F8.toInt()
+            c.drawCircle(center,center,7f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=porcelain})
+            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=porcelain;style=Paint.Style.STROKE;strokeWidth=1.4f;strokeCap=Paint.Cap.ROUND}
+            for(i in 0..3){c.save();c.rotate(45f+i*90f,center,center);c.drawLine(center,center-7f,center,center-39f,seam);c.restore()}
         }
         "com.google.android.apps.youtube.music".hashCode()-> {
-            // One narrow white annulus and a centered play triangle on a solid blue disc.
-            stroke.strokeWidth=3f;c.drawCircle(center,center,dst.width()*.36f,stroke)
-            val p=Path().apply{moveTo(center-8f,center-12f);lineTo(center+13f,center);lineTo(center-8f,center+12f);close()};c.drawPath(p,white)
+            // A fine white annulus and prominent play mark remain legible inside the large enamel glyph.
+            stroke.strokeWidth=2.5f;c.drawCircle(center,center,dst.width()*.405f,stroke)
+            val p=Path().apply{moveTo(center-20f,center-29f);lineTo(center+29f,center);lineTo(center-20f,center+29f);close()};c.drawPath(p,white)
         }
         "com.google.android.apps.maps".hashCode()->c.drawCircle(center,y(38f),dst.width()*.075f,white)
         "com.google.android.youtube".hashCode()-> {
