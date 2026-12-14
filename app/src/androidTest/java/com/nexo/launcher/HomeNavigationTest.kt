@@ -29,7 +29,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -2248,17 +2247,18 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("personalization-header-clock_weather"))
             composeRule.onNodeWithTag("personalization-header-clock_weather").performClick()
+            assertEquals("clock_weather", personalizationPrefs.getString("header_mode", null))
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("close-nexo-settings").performClick()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.waitForIdle()
             composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("home-date-full").fetchSemanticsNodes().isNotEmpty() &&
-                    composeRule.onAllNodesWithTag("home-weather-full").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("home-date-full", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home-weather-full", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            val dateNode = composeRule.onNodeWithTag("home-date-full").fetchSemanticsNode()
-            val weatherNode = composeRule.onNodeWithTag("home-weather-full").fetchSemanticsNode()
+            val dateNode = composeRule.onNodeWithTag("home-date-full", useUnmergedTree = true).fetchSemanticsNode()
+            val weatherNode = composeRule.onNodeWithTag("home-weather-full", useUnmergedTree = true).fetchSemanticsNode()
             val dateText = dateNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
             val weatherText = weatherNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
             assertTrue("Date must not be ellipsized: $dateText", !dateText.contains("…") && !dateText.contains("..."))
