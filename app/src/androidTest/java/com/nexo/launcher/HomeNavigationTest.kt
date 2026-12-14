@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -2236,6 +2237,32 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-indicator-selected-1").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
+    }
+
+    @Test
+    fun homeDateAndWeatherAreExposedAsCompleteMultilineText() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val previous = prefs.getString("header_mode", null)
+        try {
+            prefs.edit().putString("header_mode", "clock_weather").commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-date-full").fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home-weather-full").fetchSemanticsNodes().isNotEmpty()
+            }
+            val dateNode = composeRule.onNodeWithTag("home-date-full").fetchSemanticsNode()
+            val weatherNode = composeRule.onNodeWithTag("home-weather-full").fetchSemanticsNode()
+            val dateText = dateNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+            val weatherText = weatherNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+            assertTrue("Date must not be ellipsized: $dateText", !dateText.contains("…") && !dateText.contains("..."))
+            assertTrue("Weather/location must not be ellipsized: $weatherText", !weatherText.contains("…") && !weatherText.contains("..."))
+            assertTrue("Header must allow the complete text to wrap", weatherNode.boundsInRoot.height > 0f)
+        } finally {
+            val editor = prefs.edit()
+            if (previous == null) editor.remove("header_mode") else editor.putString("header_mode", previous)
+            editor.commit()
+            composeRule.activityRule.scenario.recreate()
+        }
     }
 
     @Test
