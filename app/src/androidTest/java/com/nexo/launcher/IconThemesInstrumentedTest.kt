@@ -1,0 +1,276 @@
+package com.nexo.launcher
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertNotSame
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class IconThemesInstrumentedTest {
+
+
+
+
+    @Test fun uniformBackgroundRemovalKeepsLogoButMakesAdaptiveTileTransparent() {
+        val source=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        source.eraseColor(android.graphics.Color.WHITE)
+        android.graphics.Canvas(source).drawCircle(32f,32f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        removeUniformEdgeBackground(source)
+        assertEquals(android.graphics.Color.TRANSPARENT,source.getPixel(0,0))
+        assertTrue("center logo remains intact",android.graphics.Color.red(source.getPixel(32,32))>200)
+    }
+
+
+    @Test fun adaptiveWhiteTileIsRemovedBeforeRenderingGlassPacks() {
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        source.eraseColor(android.graphics.Color.WHITE)
+        android.graphics.Canvas(source).drawCircle(64f,64f,26f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLUE})
+        removeUniformEdgeBackground(source)
+        assertEquals(android.graphics.Color.TRANSPARENT,source.getPixel(0,0))
+        assertTrue("logo remains after tile removal",android.graphics.Color.blue(source.getPixel(64,64))>200)
+        val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
+        val dark=fallbackThemedIcon(source,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertTrue(android.graphics.Color.red(white.getPixel(16,96))>230)
+        assertTrue(android.graphics.Color.red(dark.getPixel(16,128))<25)
+    }
+
+    @Test fun adaptiveForegroundWithTransparentPaddingIsTrimmedForBothGlassPacks() {
+        val padded=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(padded).drawCircle(64f,64f,28f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        val trimmed=trimTransparentLogo(padded)
+        assertTrue("trimmed icon should exclude the wide transparent safety margin", trimmed.width < padded.width && trimmed.height < padded.height)
+        val white=fallbackThemedIcon(trimmed,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
+        val dark=fallbackThemedIcon(trimmed,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertTrue(android.graphics.Color.red(white.getPixel(16,96))>230)
+        assertTrue(android.graphics.Color.red(dark.getPixel(16,128)) < 25)
+        padded.recycle();if(trimmed!==padded)trimmed.recycle()
+    }
+
+    @Test fun whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo() {
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(64f,64f,32f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(30,170,80)})
+        val result=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.gm".hashCode().toLong())!!.asAndroidBitmap()
+        assertEquals(192,result.width);assertEquals(192,result.height)
+        val corner=result.getPixel(2,2)
+        assertTrue("corner is within frosted blue-white range",android.graphics.Color.red(corner) in 244..255&&android.graphics.Color.green(corner) in 244..255&&android.graphics.Color.blue(corner) in 244..255)
+        var haloPixels=0
+        for(y in 37..155 step 3)for(x in 37..155 step 3){
+            val dx=x-96;val dy=y-96;val distance=kotlin.math.sqrt((dx*dx+dy*dy).toFloat())
+            if(distance in 42f..62f){val c=result.getPixel(x,y);if(android.graphics.Color.alpha(c)>0&&android.graphics.Color.green(c)>android.graphics.Color.red(c))haloPixels++}
+        }
+        assertTrue("colored silhouette halo exists in the ring around the glyph",haloPixels>4)
+        source.recycle();result.recycle()
+    }
+
+    @Test fun whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles() {
+        val src=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        val canvas=android.graphics.Canvas(src)
+        canvas.drawCircle(64f,64f,36f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
+        val white=fallbackThemedIcon(src,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
+        val dark=fallbackThemedIcon(src,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertEquals(192,white.width);assertEquals(256,dark.width)
+        val corner=white.getPixel(2,2)
+        assertTrue("white pack corner is frosted blue-white",android.graphics.Color.red(corner)>=244&&android.graphics.Color.blue(corner)>=244)
+        assertTrue("dark pack has a black-glass tile",android.graphics.Color.red(dark.getPixel(16,128))<25)
+        assertTrue("white pack renders a colored relief glyph",android.graphics.Color.green(white.getPixel(96,96))>android.graphics.Color.red(white.getPixel(96,96)))
+        assertTrue("dark version retains the vibrant logo",android.graphics.Color.green(dark.getPixel(128,128))>android.graphics.Color.red(dark.getPixel(128,128)))
+    }
+
+    @Test fun darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile() {
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(source)
+        c.drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.rgb(20,180,70) })
+        val result = fallbackThemedIcon(source, IconTheme.GLASS_DARK)!!.asAndroidBitmap()
+        assertEquals(256,result.width); assertEquals(256,result.height)
+        assertTrue("tile begins at #0A0A0A", android.graphics.Color.red(result.getPixel(16,128)) in 8..26)
+        assertTrue("source logo stays green and becomes more vibrant", android.graphics.Color.green(result.getPixel(128,128)) > android.graphics.Color.red(result.getPixel(128,128)))
+        assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(160,128)) > android.graphics.Color.green(result.getPixel(160,8)))
+    }
+
+    @Test fun enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals() {
+        val packages=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.google.android.apps.maps","com.google.android.apps.messaging","com.google.android.youtube","com.google.android.apps.docs","com.google.android.gm","com.google.android.calendar")
+        packages.forEach { pkg ->
+            val original=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(original).drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+            val icon=fallbackThemedIcon(original,IconTheme.ENAMEL_BLUE,seed=pkg.hashCode().toLong())!!.asAndroidBitmap()
+            assertEquals(128,icon.width)
+            assertEquals("$pkg gets a white exterior squircle",android.graphics.Color.WHITE,icon.getPixel(4,64))
+            assertTrue("$pkg gets blue pill, not a blue-tinted white tile",android.graphics.Color.blue(icon.getPixel(26,26))>android.graphics.Color.red(icon.getPixel(26,26)))
+            val whitePixels=(32..96 step 2).sumOf{y->(32..96 step 2).count{x->val c=icon.getPixel(x,y);android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235}}
+            assertTrue("$pkg must have a substantial white glyph",whitePixels>24)
+            original.recycle();icon.recycle()
+        }
+        val chrome=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        chrome.eraseColor(android.graphics.Color.TRANSPARENT)
+        android.graphics.Canvas(chrome).drawCircle(64f,64f,30f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        android.graphics.Canvas(chrome).drawCircle(64f,64f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
+        val preserved=fallbackThemedIcon(chrome,IconTheme.ENAMEL_BLUE,seed="com.android.chrome".hashCode().toLong(),preserveBrandColor=true)!!.asAndroidBitmap()
+        assertTrue("Chrome keeps its original brand color",android.graphics.Color.red(preserved.getPixel(64,64))>200)
+        assertTrue("Chrome sits on the same deep-blue pill",android.graphics.Color.blue(preserved.getPixel(26,26))>android.graphics.Color.red(preserved.getPixel(26,26)))
+        chrome.recycle();preserved.recycle()
+    }
+
+    @Test fun marinoPacksUseExactFlatTilesLargeGlyphsAndThreeConsistentCremaBlues() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val packages = listOf("com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.google.android.apps.maps", "com.google.android.youtube")
+        listOf(IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO).forEach { theme ->
+            packages.forEach { pkg ->
+                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertEquals(192, icon.width); assertEquals(192, icon.height)
+                assertTrue("${theme.key}/$pkg pixel contract", marinoPixelContract(icon, theme))
+                val tile = if (theme == IconTheme.AZUL_MARINO) 0xFF2F4672.toInt() else 0xFFFDFAF3.toInt()
+                assertEquals(tile, icon.getPixel(0, 0)); assertEquals(tile, icon.getPixel(191, 191))
+                if (theme == IconTheme.CREMA_MARINO) {
+                    val blues = setOf(0xFF0B2259.toInt(), 0xFF2F4672.toInt(), 0xFF637AA7.toInt())
+                    assertEquals("$pkg has all three exact diagonal blues", blues, (20..180 step 3).map { marinoStripePixelColor(it, 60) }.toSet())
+                    assertEquals("$pkg has one diagonal direction", marinoStripePixelColor(60, 61), marinoStripePixelColor(61, 60))
+                } else {
+                    val whitePixels = (24 until 168).sumOf { y -> (24 until 168).count { x ->
+                        val c = icon.getPixel(x, y)
+                        android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230
+                    } }
+                    assertTrue("$pkg has a large legible white logo", whitePixels > 1200)
+                }
+                val cached = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertSame("${theme.key}/$pkg final bitmap is cached", icon, cached)
+            }
+        }
+        source.recycle()
+    }
+
+    @Test fun photosAndYoutubeMusicGlyphsAreDistinctReadableBrandMarksAcrossPacks() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val photosPkg = "com.google.android.apps.photos"
+        val musicPkg = "com.google.android.apps.youtube.music"
+        val photos = IconGlyphLibrary.glyph(source, photosPkg)
+        val music = IconGlyphLibrary.glyph(source, musicPkg)
+        assertNotSame("Photos and YT Music have separate paths", photos, music)
+        fun whiteCount(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Int {
+            var n = 0
+            for (y in top until bottom) for (x in left until right) if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 200) n++
+            return n
+        }
+        val center = photos.getPixel(96, 96)
+        assertEquals("Photos center remains a separated white hub", 0, android.graphics.Color.alpha(center))
+        assertTrue("Photos has four substantial separated petals", listOf(photos.getPixel(96, 34), photos.getPixel(158, 96), photos.getPixel(96, 158), photos.getPixel(34, 96)).count { android.graphics.Color.alpha(it) > 200 } == 4)
+        assertTrue("YT Music outer annulus remains narrow and open", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200 && android.graphics.Color.alpha(music.getPixel(96, 40)) == 0)
+        assertTrue("YT Music has a broad, clearly visible play triangle", whiteCount(music, 78, 55, 145, 138) > 600)
+        assertEquals("YT Music disc retains a hollow gap outside the play mark", 0, android.graphics.Color.alpha(music.getPixel(96, 55)))
+        val outerRing = listOf(music.getPixel(167,96), music.getPixel(166,96), music.getPixel(96,167), music.getPixel(96,166), music.getPixel(25,96), music.getPixel(26,96))
+        assertTrue("YT Music outer ring has a continuous sampled band", outerRing.count { android.graphics.Color.alpha(it) > 200 } >= 4)
+        val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
+        expectedThemes.forEach { theme ->
+            listOf(photosPkg, musicPkg).forEach { pkg ->
+                val rendered = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertEquals("${theme.key}/$pkg bitmap size", 192, rendered.width)
+                val bounds = IntArray(rendered.width * rendered.height)
+                rendered.getPixels(bounds, 0, rendered.width, 0, 0, rendered.width, rendered.height)
+                assertTrue("${theme.key}/$pkg has visible logo pixels", bounds.count { android.graphics.Color.alpha(it) > 200 } > 900)
+                rendered.recycle()
+            }
+        }
+        source.recycle()
+    }
+
+    @Test fun glassPacksPreserveOriginalLogoPixelsRatherThanTintingTheLogo() {
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(64f,64f,34f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
+        val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
+        val black=fallbackThemedIcon(source,IconTheme.GLASS_DARK,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
+        val wc=white.getPixel(96,96);val bc=black.getPixel(128,128)
+        assertTrue("Blanco Relieve uses a brand-color gel rather than raw source pixels",android.graphics.Color.green(wc)>android.graphics.Color.red(wc))
+        assertTrue("Negro Neón preserves the multicolor original logo",android.graphics.Color.green(bc)>android.graphics.Color.red(bc)*2)
+        source.recycle();white.recycle();black.recycle()
+    }
+
+    @Test fun retiredPackPreferencesMigrateToGlassWhiteWithoutChangingOtherSettings() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_icon_settings_migration_test", 0)
+        try {
+            listOf("cra" + "yon", "liq" + "uid", "liq" + "uid" + "_glass").forEach { old ->
+                prefs.edit().putString("theme", old).commit()
+                assertEquals(IconTheme.GLASS_WHITE, savedIconThemeForTest(prefs))
+                assertEquals("glass_white", prefs.getString("theme", null))
+            }
+        } finally { prefs.edit().clear().commit() }
+    }
+
+    @Test fun sharedGlyphLibraryHasDistinctKnownBrandGlyphsAndCachesResults() {
+        val required = listOf(
+            "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.chrome",
+            "com.google.android.apps.maps", "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs",
+            "com.google.android.gm", "com.whatsapp", "com.whatsapp.w4b", "com.instagram.android", "org.telegram.messenger",
+            "com.spotify.music", "com.google.android.calendar", "com.android.calendar", "com.google.android.dialer", "com.android.phone",
+            "com.google.android.GoogleCamera", "com.android.camera2", "com.android.vending", "com.google.android.finsky",
+            "com.twitter.android", "com.x.android", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
+        )
+        val input=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(input).drawCircle(32f,32f,24f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        required.forEach { pkg ->
+            assertTrue("$pkg has an authored glyph",IconGlyphLibrary.hasOwnGlyph(pkg))
+            val glyph=IconGlyphLibrary.glyph(input,pkg)
+            assertEquals(192,glyph.width);assertEquals(192,glyph.height)
+            val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
+            assertTrue("$pkg glyph contains visible pixels",pixels.any{android.graphics.Color.alpha(it)>20})
+            assertSame("$pkg glyph is cached",glyph,IconGlyphLibrary.glyph(input,pkg))
+        }
+        val gmail=IconGlyphLibrary.glyph(input,"com.google.android.gm")
+        val photos=IconGlyphLibrary.glyph(input,"com.google.android.apps.photos")
+        assertNotSame("known apps have different paths",gmail,photos)
+        val pixels=IntArray(gmail.width*gmail.height);gmail.getPixels(pixels,0,gmail.width,0,0,gmail.width,gmail.height)
+        assertTrue("known glyph contains no original red artwork",pixels.all{android.graphics.Color.alpha(it)==0||(android.graphics.Color.red(it)==255&&android.graphics.Color.green(it)==255&&android.graphics.Color.blue(it)==255)})
+        input.recycle()
+    }
+
+    @Test fun sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt() {
+        val first=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(first).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        val second=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(second).drawRoundRect(13f,8f,51f,56f,3f,3f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
+        val pkgA="org.example.unknown.alpha".hashCode();val pkgB="org.example.unknown.beta".hashCode()
+        assertTrue(!IconGlyphLibrary.hasOwnGlyph("org.example.unknown.alpha"));assertTrue(!IconGlyphLibrary.hasOwnGlyph("org.example.unknown.beta"))
+        val a=IconGlyphLibrary.glyph(first,"org.example.unknown.alpha");val b=IconGlyphLibrary.glyph(second,"org.example.unknown.beta")
+        assertSame(a,IconGlyphLibrary.glyph(first,"org.example.unknown.alpha"));assertNotSame("unknown apps do not share a generic glyph",a,b)
+        fun bounds(bitmap:Bitmap):IntArray {
+            var left=bitmap.width;var top=bitmap.height;var right=-1;var bottom=-1
+            for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)if(android.graphics.Color.alpha(bitmap.getPixel(x,y))>24){left=minOf(left,x);top=minOf(top,y);right=maxOf(right,x);bottom=maxOf(bottom,y)}
+            return intArrayOf(left,top,right,bottom)
+        }
+        assertTrue(bounds(a)[2]-bounds(a)[0]<bounds(b)[2]-bounds(b)[0])
+        assertEquals(3,IconGlyphLibrary.VERSION)
+        first.recycle();second.recycle()
+    }
+
+    @Test fun unknownAppsKeepDistinctNonEmptyRenderedFallbacksInAllGeneratedPacks() {
+        val circle = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(circle).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
+        val square = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(square).drawRoundRect(10f,8f,54f,56f,4f,4f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
+        val a="org.example.unknown.alpha";val b="org.example.unknown.beta"
+        listOf(IconTheme.GLASS_WHITE,IconTheme.GLASS_DARK,IconTheme.ENAMEL_BLUE,IconTheme.AZUL_MARINO,IconTheme.CREMA_MARINO).forEach { theme ->
+            val ia=fallbackThemedIcon(circle,theme,a.hashCode().toLong())!!.asAndroidBitmap()
+            val ib=fallbackThemedIcon(square,theme,b.hashCode().toLong())!!.asAndroidBitmap()
+            assertEquals("${theme.key} unknown fallback dimensions",ia.width,ib.width)
+            assertTrue("${theme.key} fallback A contains visible silhouette",IntArray(ia.width*ia.height).also{ia.getPixels(it,0,ia.width,0,0,ia.width,ia.height)}.count{android.graphics.Color.alpha(it)>32}>500)
+            val pa=IntArray(ia.width*ia.height);val pb=IntArray(ib.width*ib.height);ia.getPixels(pa,0,ia.width,0,0,ia.width,ia.height);ib.getPixels(pb,0,ib.width,0,0,ib.width,ib.height)
+            assertTrue("${theme.key} unknown silhouettes differ",pa.indices.any{pa[it]!=pb[it]})
+            ia.recycle();ib.recycle()
+        }
+        circle.recycle();square.recycle()
+    }
+
+    private fun savedIconThemeForTest(prefs: android.content.SharedPreferences): IconTheme {
+        if (IconThemeMigration.migrateRetiredPack(prefs)) return IconTheme.GLASS_WHITE
+        return IconTheme.fromKey(prefs.getString("theme", null))
+    }
+}

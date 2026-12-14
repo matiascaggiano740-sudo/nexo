@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nexo_lock_service_description">NEXO non accede ai contenuti dello schermo. Il servizio avvia il blocco schermo di Android solo quando usi il gesto del doppio tocco.</string>
+</resources>

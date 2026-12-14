@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nexo_lock_service_description">NEXO는 화면 내용을 읽지 않습니다. 이 서비스는 두 번 탭하는 동작을 사용할 때만 Android 화면 잠금을 실행합니다.</string>
+</resources>

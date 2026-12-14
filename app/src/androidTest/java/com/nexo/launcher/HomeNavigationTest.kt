@@ -2290,6 +2290,8 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
             composeRule.mainClock.advanceTimeBy(400)
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
+            composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitForIdle()
             assertEquals("Single-page horizontal swipe is a no-op", 0, homePrefs.getInt("current_page", -1))
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
@@ -2306,8 +2308,10 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
             composeRule.mainClock.advanceTimeBy(400)
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
+            composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitForIdle()
-            assertEquals("Last-page left swipe never advances or creates a blank page", 1, homePrefs.getInt("current_page", -1))
+            assertEquals("Last-page left/right swipe never advances or creates a blank page", 1, homePrefs.getInt("current_page", -1))
             assertEquals("Only the two configured pages remain", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
         } finally {
