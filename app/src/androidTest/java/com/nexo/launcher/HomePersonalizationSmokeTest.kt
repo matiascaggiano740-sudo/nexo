@@ -241,9 +241,16 @@ class HomePersonalizationSmokeTest {
             dismissPixelLauncherAnrForCapture()
             val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
             val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
-            if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
-            automation.executeShellCommand("wm dismiss-keyguard").close()
+            if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").use { it.readBytes() }
+            val keyguard=activity.getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            if(keyguard.isKeyguardLocked) {
+                val dismissed=java.util.concurrent.CountDownLatch(1)
+                keyguard.requestDismissKeyguard(activity,object:android.app.KeyguardManager.KeyguardDismissCallback(){override fun onDismissSucceeded(){dismissed.countDown()};override fun onDismissCancelled(){dismissed.countDown()};override fun onDismissError(){dismissed.countDown()}})
+                dismissed.await(3,java.util.concurrent.TimeUnit.SECONDS)
+            }
+            automation.executeShellCommand("wm dismiss-keyguard").use { it.readBytes() }
             composeRule.waitForIdle()
+            check(!keyguard.isKeyguardLocked) { "Android keyguard still covers NEXO before capture" }
             composeRule.onNodeWithTag("home-surface").assertExists()
             val bitmap = automation.takeScreenshot()
             try {
@@ -259,11 +266,22 @@ class HomePersonalizationSmokeTest {
         // Ensure the emulator is awake, keyguard dismissed, and NEXO resumed before capturing.
         val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
-        if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
-        automation.executeShellCommand("wm dismiss-keyguard").close()
-        android.os.SystemClock.sleep(350)
+        if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").use { it.readBytes() }
+        val keyguard=activity.getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        if(keyguard.isKeyguardLocked) {
+            val dismissed=java.util.concurrent.CountDownLatch(1)
+            keyguard.requestDismissKeyguard(activity,object:android.app.KeyguardManager.KeyguardDismissCallback(){
+                override fun onDismissSucceeded(){dismissed.countDown()}
+                override fun onDismissCancelled(){dismissed.countDown()}
+                override fun onDismissError(){dismissed.countDown()}
+            })
+            dismissed.await(3,java.util.concurrent.TimeUnit.SECONDS)
+        }
+        automation.executeShellCommand("wm dismiss-keyguard").use { it.readBytes() }
+        android.os.SystemClock.sleep(500)
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
+        check(!keyguard.isKeyguardLocked) { "Android keyguard still covers NEXO; refusing to capture a lockscreen as Home" }
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-cell-grid").assertExists()
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
