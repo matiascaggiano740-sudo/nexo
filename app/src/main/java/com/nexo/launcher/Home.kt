@@ -1562,21 +1562,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (showIconThemeDialog) AlertDialog(
         onDismissRequest = { showIconThemeDialog = false },
         title = { Text(localizedUiText("Estilo de iconos")) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-            Row {
-                listOf("com.whatsapp", "com.instagram.android", "com.android.chrome", "com.google.android.gm", "com.spotify.music", "com.google.android.apps.photos").forEach { pkg ->
-                    val res = themedIconResource(previewTheme, pkg)
-                    val bitmap = res?.let { decodeThemeIcon(ctx, it) }
-                        ?: apps.firstOrNull { it.pkg == pkg }?.let { app ->
-                            val original = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(pkg), previewTheme) }.getOrNull()
-                            original?.let { if (previewTheme == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, previewTheme, pkg.hashCode().toLong(), preserveBrandColor = previewTheme == IconTheme.ENAMEL_BLUE && pkg in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(previewTheme) }
-                        }
-                    if (bitmap != null) Image(bitmap, null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
-                }
-            }
-            Text(localizedUiText("Tus imágenes de Drive tienen prioridad. Las apps sin imagen propia se generan en el mismo estilo desde su icono original, para que ninguna quede con el original del POCO."), style = MaterialTheme.typography.bodyMedium)
-            IconTheme.entries.forEach { option ->
-                val previewPackage = when (option) {
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                val previewPackage = when (previewTheme) {
                     IconTheme.ORIGINAL -> "com.android.settings"
                     IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
                     IconTheme.GLASS_DARK -> "com.google.android.dialer"
@@ -1584,31 +1572,68 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     IconTheme.AZUL_MARINO -> "com.google.android.youtube"
                     IconTheme.CREMA_MARINO -> "com.google.android.apps.maps"
                 }
-                val previewResource = themedIconResource(option, previewPackage)
-                val previewBitmap = previewResource?.let { decodeThemeIcon(ctx, it) }
-                    ?: apps.firstOrNull { it.pkg == previewPackage }?.let { app ->
-                        val original = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(previewPackage), option) }.getOrNull()
-                        original?.let { if (option == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, option, previewPackage.hashCode().toLong(), preserveBrandColor = option == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(option) }
+                val selectedPreview = apps.firstOrNull { it.pkg == previewPackage }?.let {
+                    val source = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(previewPackage), previewTheme) }.getOrNull()
+                    source?.let { bitmap ->
+                        if (previewTheme == IconTheme.ORIGINAL) bitmap.asImageBitmap()
+                        else fallbackThemedIcon(bitmap, previewTheme, previewPackage.hashCode().toLong(), preserveBrandColor = previewTheme == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(previewTheme)
                     }
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                        .testTag("icon-theme-option-${option.key}").clickable { previewTheme = option },
-                    color = Color(0xFF211B16), shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        if (previewTheme == option) 2.dp else 1.dp,
-                        if (previewTheme == option) Color(0xFFD6AE70) else Color.White.copy(alpha = 0.12f)
-                    )
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (previewBitmap != null) Image(previewBitmap, null, Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
-                        else Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3A342C)), contentAlignment = Alignment.Center) {
-                            Text("◉", color = Color(0xFFD6AE70), fontSize = 20.sp)
+                }
+                if (selectedPreview != null) Image(
+                    bitmap = selectedPreview,
+                    contentDescription = localizedUiText(previewTheme.title),
+                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(22.dp)).testTag("icon-theme-preview-image")
+                )
+                Text(localizedUiText(previewTheme.title), color = Cream, style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1, softWrap = false, modifier = Modifier.testTag("icon-theme-preview-name"))
+                Spacer(Modifier.height(14.dp))
+                IconTheme.entries.chunked(3).forEach { rowOptions ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                        rowOptions.forEach { option ->
+                            val packageName = when (option) {
+                                IconTheme.ORIGINAL -> "com.android.settings"
+                                IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
+                                IconTheme.GLASS_DARK -> "com.google.android.dialer"
+                                IconTheme.ENAMEL_BLUE -> "com.android.chrome"
+                                IconTheme.AZUL_MARINO -> "com.google.android.youtube"
+                                IconTheme.CREMA_MARINO -> "com.google.android.apps.maps"
+                            }
+                            val optionIcon = apps.firstOrNull { it.pkg == packageName }?.let {
+                                val source = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(packageName), option) }.getOrNull()
+                                source?.let { bitmap ->
+                                    if (option == IconTheme.ORIGINAL) bitmap.asImageBitmap()
+                                    else fallbackThemedIcon(bitmap, option, packageName.hashCode().toLong(), preserveBrandColor = option == IconTheme.ENAMEL_BLUE && packageName in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(option)
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f).testTag("icon-theme-option-${option.key}")
+                                    .clickable { previewTheme = option }.padding(vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(76.dp).testTag("icon-theme-tile-${option.key}"),
+                                    shape = RoundedCornerShape(17.dp),
+                                    color = Color(0xFF211B16),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        if (previewTheme == option) 2.dp else 1.dp,
+                                        if (previewTheme == option) Color(0xFFD6AE70) else Color.White.copy(alpha = 0.12f)
+                                    )
+                                ) {
+                                    if (optionIcon != null) Image(optionIcon, null, Modifier.fillMaxSize().padding(7.dp).clip(RoundedCornerShape(13.dp)))
+                                    else Box(Modifier.fillMaxSize().padding(7.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF3A342C)), contentAlignment = Alignment.Center) {
+                                        Text("◉", color = Color(0xFFD6AE70), fontSize = 20.sp)
+                                    }
+                                }
+                                Text(localizedUiText(option.title), color = Cream, modifier = Modifier.padding(top = 5.dp),
+                                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
                         }
-                        Text(localizedUiText(option.title), color = Cream, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-        } },
+        },
         confirmButton = { TextButton(onClick = {
             iconTheme = previewTheme
             ctx.getSharedPreferences("nexo_icon_settings", 0).edit().putString("theme", previewTheme.key).apply()

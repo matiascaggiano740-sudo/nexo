@@ -2242,7 +2242,11 @@ class HomeNavigationTest {
         val previousTheme = savedIconTheme(composeRule.activity)
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithText("Iconos").performClick()
+        composeRule.onNodeWithTag("icon-theme-preview-image").assertExists()
+        composeRule.onNodeWithTag("icon-theme-preview-name").assertExists()
+        composeRule.onNodeWithTag("icon-theme-tile-glass_white").assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
+        composeRule.onNodeWithText("Blanco Relieve").assertExists()
         composeRule.onNodeWithText("Aplicar").performClick()
         composeRule.activityRule.scenario.onActivity { activity ->
             assertEquals(IconTheme.GLASS_WHITE, savedIconTheme(activity))
