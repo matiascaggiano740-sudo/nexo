@@ -6,8 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IconThemesTest {
-    @Test fun onlyFourThemesAreSelectableAndOldKeysAreNotThemeOptions() {
-        assertEquals(listOf("original", "glass_white", "glass_dark", "enamel_blue"), IconTheme.entries.map { it.key })
+    @Test fun sixThemesAreSelectableInRequiredStableOrder() {
+        assertEquals(listOf("original", "glass_white", "glass_dark", "enamel_blue", "azul_marino", "crema_marino"), IconTheme.entries.map { it.key })
+        assertEquals("Azul Marino", IconTheme.AZUL_MARINO.title)
+        assertEquals("Crema Marino", IconTheme.CREMA_MARINO.title)
+        assertEquals(IconTheme.AZUL_MARINO, IconTheme.fromKey("azul_marino"))
+        assertEquals(IconTheme.CREMA_MARINO, IconTheme.fromKey("crema_marino"))
         assertEquals(IconTheme.ORIGINAL, IconTheme.fromKey("unknown"))
         assertEquals("Sistema", IconTheme.ORIGINAL.title)
         assertEquals("Blanco Relieve", IconTheme.GLASS_WHITE.title)
@@ -42,8 +46,17 @@ class IconThemesTest {
         assertEquals(0, bundledIconAssets(IconTheme.ORIGINAL).size)
     }
 
+    @Test fun marinoThemesHaveStableKeysAndNoBundledAssets() {
+        assertEquals("azul_marino", IconTheme.AZUL_MARINO.key)
+        assertEquals("crema_marino", IconTheme.CREMA_MARINO.key)
+        assertTrue(bundledIconAssets(IconTheme.AZUL_MARINO).isEmpty())
+        assertTrue(bundledIconAssets(IconTheme.CREMA_MARINO).isEmpty())
+    }
+
     @Test fun everyWhiteAndDarkListedAssetIsUnique() {
         assertTrue("Vidrio Blanco uses original app art on a shared tile", bundledIconAssets(IconTheme.GLASS_WHITE).isEmpty())
         assertTrue("Vidrio Negro uses original app art on a shared tile", bundledIconAssets(IconTheme.GLASS_DARK).isEmpty())
     }
+
+
 }

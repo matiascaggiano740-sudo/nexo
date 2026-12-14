@@ -1581,6 +1581,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
                     IconTheme.GLASS_DARK -> "com.google.android.dialer"
                     IconTheme.ENAMEL_BLUE -> "com.android.chrome"
+                    IconTheme.AZUL_MARINO -> "com.google.android.youtube"
+                    IconTheme.CREMA_MARINO -> "com.google.android.apps.maps"
                 }
                 val previewResource = themedIconResource(option, previewPackage)
                 val previewBitmap = previewResource?.let { decodeThemeIcon(ctx, it) }

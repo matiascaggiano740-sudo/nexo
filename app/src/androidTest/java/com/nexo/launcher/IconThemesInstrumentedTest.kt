@@ -118,6 +118,35 @@ class IconThemesInstrumentedTest {
         chrome.recycle();preserved.recycle()
     }
 
+    @Test fun marinoPacksUseExactFlatTilesLargeGlyphsAndThreeConsistentCremaBlues() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val packages = listOf("com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.google.android.apps.maps", "com.google.android.youtube")
+        listOf(IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO).forEach { theme ->
+            packages.forEach { pkg ->
+                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertEquals(192, icon.width); assertEquals(192, icon.height)
+                assertTrue("${theme.key}/$pkg pixel contract", marinoPixelContract(icon, theme))
+                val tile = if (theme == IconTheme.AZUL_MARINO) 0xFF2F4672.toInt() else 0xFFFDFAF3.toInt()
+                assertEquals(tile, icon.getPixel(0, 0)); assertEquals(tile, icon.getPixel(191, 191))
+                if (theme == IconTheme.CREMA_MARINO) {
+                    val blues = setOf(0xFF0B2259.toInt(), 0xFF2F4672.toInt(), 0xFF637AA7.toInt())
+                    assertEquals("$pkg has all three exact diagonal blues", blues, (20..180 step 3).map { marinoStripePixelColor(it, 60) }.toSet())
+                    assertEquals("$pkg has one diagonal direction", marinoStripePixelColor(60, 61), marinoStripePixelColor(61, 60))
+                } else {
+                    val whitePixels = (24 until 168).sumOf { y -> (24 until 168).count { x ->
+                        val c = icon.getPixel(x, y)
+                        android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230
+                    } }
+                    assertTrue("$pkg has a large legible white logo", whitePixels > 1200)
+                }
+                val cached = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertSame("${theme.key}/$pkg final bitmap is cached", icon, cached)
+            }
+        }
+        source.recycle()
+    }
+
     @Test fun glassPacksPreserveOriginalLogoPixelsRatherThanTintingTheLogo() {
         val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(source).drawCircle(64f,64f,34f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})

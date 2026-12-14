@@ -17,7 +17,9 @@ enum class IconTheme(val key: String, val title: String) {
     ORIGINAL("original", "Sistema"),
     GLASS_WHITE("glass_white", "Blanco Relieve"),
     GLASS_DARK("glass_dark", "Negro Neón"),
-    ENAMEL_BLUE("enamel_blue", "Esmalte Azul");
+    ENAMEL_BLUE("enamel_blue", "Esmalte Azul"),
+    AZUL_MARINO("azul_marino", "Azul Marino"),
+    CREMA_MARINO("crema_marino", "Crema Marino");
 
     companion object {
         fun fromKey(key: String?): IconTheme = entries.firstOrNull { it.key == key } ?: ORIGINAL
@@ -26,10 +28,8 @@ enum class IconTheme(val key: String, val title: String) {
 
 /** Every user-provided artwork file bundled for a pack. */
 internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
-    IconTheme.ORIGINAL -> intArrayOf()
-    IconTheme.ENAMEL_BLUE -> intArrayOf()
-    IconTheme.GLASS_WHITE -> intArrayOf() // Original logo receives the shared Blanco Relieve treatment.
-    IconTheme.GLASS_DARK -> intArrayOf() // Original logo receives the shared Negro Neón treatment.
+    IconTheme.ORIGINAL, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO -> intArrayOf()
+    IconTheme.ENAMEL_BLUE, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK -> intArrayOf()
 }
 
 fun savedIconTheme(context: Context): IconTheme {
@@ -48,7 +48,7 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
 
 /** Use the foreground artwork, not the stock tile, for adaptive app icons in the generated packs. */
 internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
-    val packArtwork = theme == IconTheme.GLASS_DARK || theme == IconTheme.GLASS_WHITE || theme == IconTheme.ENAMEL_BLUE
+    val packArtwork = theme != IconTheme.ORIGINAL
     val adaptive = packArtwork && drawable is AdaptiveIconDrawable
     val bitmap = if (adaptive) (drawable as AdaptiveIconDrawable).foreground.toBitmap(128,128,Bitmap.Config.ARGB_8888)
         else drawable.toBitmap(128,128,Bitmap.Config.ARGB_8888)
@@ -546,12 +546,78 @@ private fun drawEnamelGlyph(canvas:Canvas,seed:Long,r:android.graphics.RectF,ori
     }
 }
 
+private const val AZUL_MARINO_TILE = 0xFF2F4672.toInt()
+private const val CREMA_MARINO_TILE = 0xFFFDFAF3.toInt()
+private val cremaMarinoBands = intArrayOf(0xFF0B2259.toInt(), 0xFF2F4672.toInt(), 0xFF637AA7.toInt())
+private val marinoBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(12 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+/** Marino renderers share each app's authored alpha glyph; only color and tile treatment differ. */
+private fun marinoIcon(original: Bitmap, theme: IconTheme, packageHash: Int): ImageBitmap {
+    require(theme == IconTheme.AZUL_MARINO || theme == IconTheme.CREMA_MARINO)
+    val key = "${theme.key}-renderer-v1-glyph-v${IconGlyphLibrary.VERSION}:$packageHash"
+    marinoBitmapCache.get(key)?.takeUnless { it.isRecycled }?.let { return it.asImageBitmap() }
+    val size = IconGlyphLibrary.SIZE
+    val tile = if (theme == IconTheme.AZUL_MARINO) AZUL_MARINO_TILE else CREMA_MARINO_TILE
+    val glyph = IconGlyphLibrary.glyph(original, packageHash)
+    val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(mask).drawBitmap(glyph, null, android.graphics.Rect(0, 0, size, size), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val fill = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    if (theme == IconTheme.AZUL_MARINO) {
+        fill.eraseColor(Color.WHITE)
+    } else {
+        // Every stripe is parallel: x+y stays constant along the same 45-degree direction.
+        val pixels = IntArray(size * size)
+        for (y in 0 until size) for (x in 0 until size) pixels[y * size + x] = marinoStripePixelColor(x, y)
+        fill.setPixels(pixels, 0, size, 0, 0, size, size)
+    }
+    Canvas(fill).drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+    })
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    out.eraseColor(tile)
+    Canvas(out).drawBitmap(fill, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
+    mask.recycle(); fill.recycle()
+    marinoBitmapCache.put(key, out)
+    return out.asImageBitmap()
+}
+
+/** Three flat navy/blue tones. The diagonal boundaries all have slope -1; no alternating bands. */
+internal fun marinoStripePixelColor(x: Int, y: Int): Int = cremaMarinoBands[Math.floorMod(Math.floorDiv(x + y, 42), cremaMarinoBands.size)]
+
+internal fun marinoPixelContract(bitmap: Bitmap, theme: IconTheme): Boolean {
+    if (bitmap.width != IconGlyphLibrary.SIZE || bitmap.height != IconGlyphLibrary.SIZE) return false
+    val tile = when (theme) { IconTheme.AZUL_MARINO -> AZUL_MARINO_TILE; IconTheme.CREMA_MARINO -> CREMA_MARINO_TILE; else -> return false }
+    if (listOf(bitmap.getPixel(0, 0), bitmap.getPixel(191, 0), bitmap.getPixel(0, 191), bitmap.getPixel(191, 191)).any { it != tile }) return false
+    var glyphPixels = 0
+    val bands = IntArray(cremaMarinoBands.size)
+    for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+        val color = bitmap.getPixel(x, y)
+        if (color == tile) continue
+        glyphPixels++
+        if (theme == IconTheme.AZUL_MARINO) {
+            val toWhite = kotlin.math.abs(Color.red(color) - 255) + kotlin.math.abs(Color.green(color) - 255) + kotlin.math.abs(Color.blue(color) - 255)
+            val toTile = kotlin.math.abs(Color.red(color) - Color.red(tile)) + kotlin.math.abs(Color.green(color) - Color.green(tile)) + kotlin.math.abs(Color.blue(color) - Color.blue(tile))
+            if (minOf(toWhite, toTile) > 100) return false
+        } else {
+            val expected = marinoStripePixelColor(x, y)
+            val bandDistance = kotlin.math.abs(Color.red(color) - Color.red(expected)) + kotlin.math.abs(Color.green(color) - Color.green(expected)) + kotlin.math.abs(Color.blue(color) - Color.blue(expected))
+            val tileDistance = kotlin.math.abs(Color.red(color) - Color.red(tile)) + kotlin.math.abs(Color.green(color) - Color.green(tile)) + kotlin.math.abs(Color.blue(color) - Color.blue(tile))
+            if (minOf(bandDistance, tileDistance) > 90) return false
+            bands[cremaMarinoBands.indexOf(expected)]++
+        }
+    }
+    return glyphPixels >= 1800 && (theme == IconTheme.AZUL_MARINO || bands.all { it > 180 })
+}
+
 fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, preserveBrandColor: Boolean = false): ImageBitmap? {
     if (theme == IconTheme.ORIGINAL) return null
     val size = 128
     if (theme == IconTheme.GLASS_DARK) return runCatching { neonGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.GLASS_WHITE) return runCatching { whiteGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.ENAMEL_BLUE) return runCatching { enamelBlueIcon(original, seed, preserveBrandColor) }.getOrNull()
+    if (theme == IconTheme.AZUL_MARINO || theme == IconTheme.CREMA_MARINO) return runCatching { marinoIcon(original, theme, seed.toInt()) }.getOrNull()
     return runCatching {
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
@@ -580,6 +646,13 @@ fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, pres
 
 /** Last-resort active-pack treatment; it never returns the untouched system artwork. */
 internal fun glassFallbackEmergency(theme: IconTheme): ImageBitmap {
+    if (theme == IconTheme.AZUL_MARINO || theme == IconTheme.CREMA_MARINO) {
+        val bitmap = Bitmap.createBitmap(IconGlyphLibrary.SIZE, IconGlyphLibrary.SIZE, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(if (theme == IconTheme.AZUL_MARINO) AZUL_MARINO_TILE else CREMA_MARINO_TILE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (theme == IconTheme.AZUL_MARINO) Color.WHITE else cremaMarinoBands[1]; textSize = 112f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+        Canvas(bitmap).drawText("?", 96f, 137f, paint)
+        return bitmap.asImageBitmap()
+    }
     if (theme == IconTheme.ENAMEL_BLUE) {
         val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -605,9 +678,4 @@ internal fun glassFallbackEmergency(theme: IconTheme): ImageBitmap {
 }
 
 /** Exact Drive artwork first. Apps without an exact match use the generated fallback below, so none keep the POCO original. */
-fun themedIconResource(theme: IconTheme, packageName: String): Int? = when (theme) {
-    IconTheme.ORIGINAL -> null
-    IconTheme.ENAMEL_BLUE -> null
-    IconTheme.GLASS_WHITE -> null // Render each original logo on the shared saturated relief tile.
-    IconTheme.GLASS_DARK -> null // Always render each original package logo through the neon template.
-}
+fun themedIconResource(theme: IconTheme, packageName: String): Int? = null
