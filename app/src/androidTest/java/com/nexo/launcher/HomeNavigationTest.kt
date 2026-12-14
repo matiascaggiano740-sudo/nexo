@@ -2247,7 +2247,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("icon-theme-preview-image").assertExists()
         composeRule.onNodeWithTag("icon-theme-preview-name").assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performScrollTo()
-        composeRule.onNodeWithTag("icon-theme-tile-glass_white").assertExists()
+        composeRule.onNodeWithTag("icon-theme-option-glass_white").assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
         composeRule.onNodeWithText("Blanco Relieve").assertExists()
         composeRule.onNodeWithText("Aplicar").performClick()
