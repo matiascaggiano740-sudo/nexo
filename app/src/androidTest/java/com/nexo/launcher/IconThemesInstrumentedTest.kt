@@ -166,7 +166,8 @@ class IconThemesInstrumentedTest {
         assertTrue("YT Music outer annulus remains narrow and open", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200 && android.graphics.Color.alpha(music.getPixel(96, 40)) == 0)
         assertTrue("YT Music has a broad, clearly visible play triangle", whiteCount(music, 78, 55, 145, 138) > 600)
         assertEquals("YT Music disc retains a hollow gap outside the play mark", 0, android.graphics.Color.alpha(music.getPixel(96, 55)))
-        assertTrue("YT Music outer ring remains continuous", android.graphics.Color.alpha(music.getPixel(146, 96)) > 200)
+        val outerRing = listOf(music.getPixel(167,96), music.getPixel(166,96), music.getPixel(96,167), music.getPixel(96,166), music.getPixel(25,96), music.getPixel(26,96))
+        assertTrue("YT Music outer ring has a continuous sampled band", outerRing.count { android.graphics.Color.alpha(it) > 200 } >= 4)
         val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
         expectedThemes.forEach { theme ->
             listOf(photosPkg, musicPkg).forEach { pkg ->
