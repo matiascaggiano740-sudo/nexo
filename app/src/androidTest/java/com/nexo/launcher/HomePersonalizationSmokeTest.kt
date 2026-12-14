@@ -251,6 +251,14 @@ class HomePersonalizationSmokeTest {
                 }
             } finally { bitmap.recycle() }
         }
+        // Ensure the emulator is awake and NEXO is the foreground resumed activity before capturing.
+        val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        if(!power.isInteractive) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
+            android.os.SystemClock.sleep(400)
+        }
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-cell-grid").assertExists()
         if (theme == IconTheme.GLASS_WHITE || theme == IconTheme.GLASS_DARK) {
