@@ -1324,6 +1324,20 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         }
+        // Transparent page drag targets overlay Home without taking space or drawing page dots.
+        if (homePages.size > 1) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (personalization.dockVisible) 92.dp else 28.dp).wrapContentWidth().height(40.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                homePages.indices.forEach { pageIndex ->
+                    HomePageIndicator(
+                        page = pageIndex,
+                        selected = pageIndex == currentPage,
+                        onDrop = { payload -> dropAppOnHomePage(pageIndex, payload) },
+                        onBoundsChanged = { id, bounds -> pageIndicatorBounds[id] = bounds }
+                    )
+                }
+            }
+        }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
@@ -1342,20 +1356,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             Box(Modifier.fillMaxSize().graphicsLayer { translationX = neighborX }) {
                                 PageGrid(neighbor)
                             }
-                        }
-                    }
-                }
-                // Zero-alpha targets are overlaid inside the viewport; they draw nothing and reserve no layout height.
-                if (homePages.size > 1) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
-                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).wrapContentWidth().height(40.dp),
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        homePages.indices.forEach { pageIndex ->
-                            HomePageIndicator(
-                                page = pageIndex,
-                                selected = pageIndex == currentPage,
-                                onDrop = { payload -> dropAppOnHomePage(pageIndex, payload) },
-                                onBoundsChanged = { id, bounds -> pageIndicatorBounds[id] = bounds }
-                            )
                         }
                     }
                 }

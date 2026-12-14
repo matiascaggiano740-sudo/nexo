@@ -2308,7 +2308,7 @@ class HomeNavigationTest {
             composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitForIdle()
             assertEquals("Last-page left swipe never advances or creates a blank page", 1, homePrefs.getInt("current_page", -1))
-            assertEquals("Only the two configured pages remain", 2, homePrefs.getString("pages", "").split("~").size)
+            assertEquals("Only the two configured pages remain", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
         } finally {
             restorePreferences(homePrefs, oldHome)
