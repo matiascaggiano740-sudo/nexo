@@ -239,8 +239,13 @@ class HomePersonalizationSmokeTest {
         }
         fun logCapture(suffix: String) {
             dismissPixelLauncherAnrForCapture()
+            val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+            if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
+            automation.executeShellCommand("wm dismiss-keyguard").close()
             composeRule.waitForIdle()
-            val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            composeRule.onNodeWithTag("home-surface").assertExists()
+            val bitmap = automation.takeScreenshot()
             try {
                 val bytes = java.io.ByteArrayOutputStream().use { output ->
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 50, output)
@@ -251,12 +256,12 @@ class HomePersonalizationSmokeTest {
                 }
             } finally { bitmap.recycle() }
         }
-        // Ensure the emulator is awake and NEXO is the foreground resumed activity before capturing.
+        // Ensure the emulator is awake, keyguard dismissed, and NEXO resumed before capturing.
         val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
-        if(!power.isInteractive) {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
-            android.os.SystemClock.sleep(400)
-        }
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
+        automation.executeShellCommand("wm dismiss-keyguard").close()
+        android.os.SystemClock.sleep(350)
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-surface").assertExists()
