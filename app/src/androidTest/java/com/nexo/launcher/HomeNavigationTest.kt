@@ -2244,7 +2244,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithText("Iconos").performClick()
         composeRule.onNodeWithTag("icon-theme-preview-image").assertExists()
         composeRule.onNodeWithTag("icon-theme-preview-name").assertExists()
-        composeRule.onNodeWithTag("icon-theme-grid-container").performScrollToNode(hasTestTag("icon-theme-tile-glass_white"))
+        composeRule.onNodeWithTag("icon-theme-grid-container").performScrollToNode(hasTestTag("icon-theme-option-glass_white"))
         composeRule.onNodeWithTag("icon-theme-tile-glass_white").assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
         composeRule.onNodeWithText("Blanco Relieve").assertExists()
