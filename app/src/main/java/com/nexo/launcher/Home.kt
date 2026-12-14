@@ -1345,21 +1345,18 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         }
                     }
                 }
-            }
-            if (homePages.size > 1) {
-                Row(
-                    Modifier.fillMaxWidth().height(30.dp).testTag("home-page-indicators"),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    homePages.indices.forEach { pageIndex ->
-                        HomePageIndicator(
-                            page = pageIndex,
-                            selected = pageIndex == currentPage,
-                            onSelect = { selectHomePage(pageIndex) },
-                            onDrop = { payload -> dropAppOnHomePage(pageIndex, payload) },
-                            onBoundsChanged = { id, bounds -> pageIndicatorBounds[id] = bounds }
-                        )
+                // Zero-alpha targets are overlaid inside the viewport; they draw nothing and reserve no layout height.
+                if (homePages.size > 1) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
+                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).wrapContentWidth().height(40.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        homePages.indices.forEach { pageIndex ->
+                            HomePageIndicator(
+                                page = pageIndex,
+                                selected = pageIndex == currentPage,
+                                onDrop = { payload -> dropAppOnHomePage(pageIndex, payload) },
+                                onBoundsChanged = { id, bounds -> pageIndicatorBounds[id] = bounds }
+                            )
+                        }
                     }
                 }
             }
@@ -2773,10 +2770,8 @@ private fun HomeEditActionCard(
 private fun HomePageIndicator(
     page: Int,
     selected: Boolean,
-    onSelect: () -> Unit,
     onDrop: (String) -> Unit,
-    onBoundsChanged: (Int, ComposeRect) -> Unit,
-    isAddPage: Boolean = false
+    onBoundsChanged: (Int, ComposeRect) -> Unit
 ) {
     val context = LocalContext.current
     val target = remember(page, onDrop) {
@@ -2793,13 +2788,11 @@ private fun HomePageIndicator(
     Box(Modifier.size(40.dp)
         .onGloballyPositioned { coordinates -> onBoundsChanged(page, coordinates.boundsInRoot()) }
         .testTag(if (selected) "home-page-indicator-selected-$page" else "home-page-indicator-$page")
-        .semantics { contentDescription = localizeUiText(if (isAddPage) "Crear página ${page + 1}" else if (selected) "Ir a la página ${page + 1}, seleccionada" else "Ir a la página ${page + 1}", context) }
-        .clickable(onClick = onSelect)
         .dragAndDropTarget(
             shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = target
         ), contentAlignment = Alignment.Center) {
-        Text(localizedUiText(if (isAddPage) "+" else if (selected) "●" else "○"), color = if (selected) LocalNexoAccent.current else Color.White.copy(alpha = 0.72f), fontSize = if (isAddPage) 18.sp else 12.sp)
+        Spacer(Modifier.fillMaxSize())
     }
 }
 

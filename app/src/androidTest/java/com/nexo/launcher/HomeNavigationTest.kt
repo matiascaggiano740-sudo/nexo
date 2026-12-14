@@ -2271,6 +2271,53 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun horizontalSwipeNeverOpensSettingsAtSingleOrLastPage() {
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val personalPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val oldHome = snapshotPreferences(homePrefs)
+        val oldPersonal = snapshotPreferences(personalPrefs)
+        try {
+            val launchable = composeRule.activity.packageManager
+                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+            assertTrue("Swipe regression needs two installed launchable apps", launchable.size >= 2)
+            val singlePage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[0] }
+            homePrefs.edit().putString("pages", singlePage.joinToString("|"))
+                .putString("packages", singlePage.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            personalPrefs.edit().putInt("primary_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitForIdle()
+            assertEquals("Single-page horizontal swipe is a no-op", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
+
+            val secondPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[1] }
+            homePrefs.edit().putString("pages", listOf(singlePage, secondPage).joinToString("~") { it.joinToString("|") })
+                .putString("packages", singlePage.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 1 }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitForIdle()
+            assertEquals("Last-page left swipe never advances or creates a blank page", 1, homePrefs.getInt("current_page", -1))
+            assertEquals("Only the two configured pages remain", 2, homePrefs.getString("pages", "").split("~").size)
+            composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
+        } finally {
+            restorePreferences(homePrefs, oldHome)
+            restorePreferences(personalPrefs, oldPersonal)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun iconPackSelectionIsReachableFromHomeEdit() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         val previousTheme = savedIconTheme(composeRule.activity)
