@@ -425,7 +425,7 @@ private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
 private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
-    val packageHash=seed.toInt();val key="enamel-v8:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val packageHash=seed.toInt();val key="enamel-v9:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=56f
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFFFFFFFF.toInt(),0xFFEDF2F8.toInt(),android.graphics.Shader.TileMode.CLAMP)})
@@ -459,15 +459,15 @@ private fun drawEnamelWhiteDetails(bitmap:Bitmap,packageHash:Int,dst:android.gra
     fun y(v:Float)=dst.top+v*scale
     when(packageHash) {
         "com.google.android.apps.photos".hashCode()-> {
-            // Pure-white hairlines and a clear hub separate each of the four blue pinwheel petals.
-            c.drawCircle(center,center,7f,white)
-            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=3.5f;strokeCap=Paint.Cap.ROUND}
-            for(i in 0..3){c.save();c.rotate(45f+i*90f,center,center);c.drawLine(center,center-9f,center,center-37f,seam);c.restore()}
+            // A porcelain hub and four slim seams define the rounded, clockwise pinwheel.
+            c.drawCircle(center,center,6f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt()})
+            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt();style=Paint.Style.STROKE;strokeWidth=2f;strokeCap=Paint.Cap.ROUND}
+            for(i in 0..3){c.save();c.rotate(45f+i*90f,center,center);c.drawLine(center,center-5f,center,center-35f,seam);c.restore()}
         }
         "com.google.android.apps.youtube.music".hashCode()-> {
-            // One defined white ring plus a larger, clearly visible play triangle on the blue disc.
-            stroke.strokeWidth=5f;c.drawCircle(center,center,dst.width()*.31f,stroke)
-            val p=Path().apply{moveTo(center-12f,center-18f);lineTo(center+19f,center);lineTo(center-12f,center+18f);close()};c.drawPath(p,white)
+            // One narrow white annulus and a centered play triangle on a solid blue disc.
+            stroke.strokeWidth=3f;c.drawCircle(center,center,dst.width()*.36f,stroke)
+            val p=Path().apply{moveTo(center-8f,center-12f);lineTo(center+13f,center);lineTo(center-8f,center+12f);close()};c.drawPath(p,white)
         }
         "com.google.android.apps.maps".hashCode()->c.drawCircle(center,y(38f),dst.width()*.075f,white)
         "com.google.android.youtube".hashCode()-> {
