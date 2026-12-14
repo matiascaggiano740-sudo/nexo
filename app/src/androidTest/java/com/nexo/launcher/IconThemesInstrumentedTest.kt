@@ -163,8 +163,8 @@ class IconThemesInstrumentedTest {
         val center = photos.getPixel(96, 96)
         assertEquals("Photos center remains a separated white hub", 0, android.graphics.Color.alpha(center))
         assertTrue("Photos has four substantial separated petals", listOf(photos.getPixel(96, 34), photos.getPixel(158, 96), photos.getPixel(96, 158), photos.getPixel(34, 96)).count { android.graphics.Color.alpha(it) > 200 } == 4)
-        assertTrue("YT Music has a narrow, not filled, ring at its center", android.graphics.Color.alpha(music.getPixel(96, 96)) == 0)
-        assertTrue("YT Music disc/play path is broad enough to read", whiteCount(music, 58, 58, 134, 134) > 3000)
+        assertTrue("YT Music outer annulus remains narrow and open", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200 && android.graphics.Color.alpha(music.getPixel(96, 40)) == 0)
+        assertTrue("YT Music has a broad play mark but retains hollow disc space", whiteCount(music, 58, 58, 134, 134) > 3000 && android.graphics.Color.alpha(music.getPixel(134, 96)) == 0)
         val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
         expectedThemes.forEach { theme ->
             listOf(photosPkg, musicPkg).forEach { pkg ->
