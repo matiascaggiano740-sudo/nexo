@@ -241,14 +241,14 @@ class HomePersonalizationSmokeTest {
             dismissPixelLauncherAnrForCapture()
             val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
             val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
-            if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").use { it.readBytes() }
+            if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP")
             val keyguard=activity.getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
             if(keyguard.isKeyguardLocked) {
                 val dismissed=java.util.concurrent.CountDownLatch(1)
                 keyguard.requestDismissKeyguard(activity,object:android.app.KeyguardManager.KeyguardDismissCallback(){override fun onDismissSucceeded(){dismissed.countDown()};override fun onDismissCancelled(){dismissed.countDown()};override fun onDismissError(){dismissed.countDown()}})
                 dismissed.await(3,java.util.concurrent.TimeUnit.SECONDS)
             }
-            automation.executeShellCommand("wm dismiss-keyguard").use { it.readBytes() }
+            automation.executeShellCommand("wm dismiss-keyguard")
             composeRule.waitForIdle()
             check(!keyguard.isKeyguardLocked) { "Android keyguard still covers NEXO before capture" }
             composeRule.onNodeWithTag("home-surface").assertExists()
@@ -266,7 +266,7 @@ class HomePersonalizationSmokeTest {
         // Ensure the emulator is awake, keyguard dismissed, and NEXO resumed before capturing.
         val power=activity.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
-        if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").use { it.readBytes() }
+        if(!power.isInteractive) automation.executeShellCommand("input keyevent KEYCODE_WAKEUP")
         val keyguard=activity.getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
         if(keyguard.isKeyguardLocked) {
             val dismissed=java.util.concurrent.CountDownLatch(1)
@@ -277,7 +277,7 @@ class HomePersonalizationSmokeTest {
             })
             dismissed.await(3,java.util.concurrent.TimeUnit.SECONDS)
         }
-        automation.executeShellCommand("wm dismiss-keyguard").use { it.readBytes() }
+        automation.executeShellCommand("wm dismiss-keyguard")
         android.os.SystemClock.sleep(500)
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
