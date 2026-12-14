@@ -2251,6 +2251,8 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("close-nexo-settings").performClick()
             composeRule.waitForIdle()
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("home-date-full").fetchSemanticsNodes().isNotEmpty() &&
                     composeRule.onAllNodesWithTag("home-weather-full").fetchSemanticsNodes().isNotEmpty()
