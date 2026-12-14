@@ -2241,11 +2241,16 @@ class HomeNavigationTest {
 
     @Test
     fun homeDateAndWeatherAreExposedAsCompleteMultilineText() {
-        val prefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
-        val previous = prefs.getString("header_mode", null)
+        val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val previousPersonalization = snapshotPreferences(personalizationPrefs)
         try {
-            prefs.edit().putString("header_mode", "clock_weather").commit()
-            composeRule.activityRule.scenario.recreate()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("personalization-header-clock_weather"))
+            composeRule.onNodeWithTag("personalization-header-clock_weather").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("close-nexo-settings").performClick()
+            composeRule.waitForIdle()
             composeRule.waitUntil(10_000) {
                 composeRule.onAllNodesWithTag("home-date-full").fetchSemanticsNodes().isNotEmpty() &&
                     composeRule.onAllNodesWithTag("home-weather-full").fetchSemanticsNodes().isNotEmpty()
@@ -2258,9 +2263,7 @@ class HomeNavigationTest {
             assertTrue("Weather/location must not be ellipsized: $weatherText", !weatherText.contains("…") && !weatherText.contains("..."))
             assertTrue("Header must allow the complete text to wrap", weatherNode.boundsInRoot.height > 0f)
         } finally {
-            val editor = prefs.edit()
-            if (previous == null) editor.remove("header_mode") else editor.putString("header_mode", previous)
-            editor.commit()
+            restorePreferences(personalizationPrefs, previousPersonalization)
             composeRule.activityRule.scenario.recreate()
         }
     }
