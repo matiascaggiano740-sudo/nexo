@@ -1563,7 +1563,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onDismissRequest = { showIconThemeDialog = false },
         title = { Text(localizedUiText("Estilo de iconos")) },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("icon-theme-grid-container"), horizontalAlignment = Alignment.CenterHorizontally) {
                 val previewPackage = when (previewTheme) {
                     IconTheme.ORIGINAL -> "com.android.settings"
                     IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
