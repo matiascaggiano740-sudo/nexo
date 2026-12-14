@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -163,7 +164,7 @@ internal fun NexoSettingsDialog(
                         PersonalizationToggle("Mostrar dock", personalization.dockVisible, "personalization-dock-visible") { onPersonalizationChange(personalization.copy(dockVisible = it)) }
                         if (personalization.dockVisible) {
                             Text(localizedUiText("Cantidad en dock: ${personalization.dockCount}"), color = Color(0xFFF3EEE4), modifier = Modifier.padding(horizontal = 16.dp))
-                            Slider(value = personalization.dockCount.toFloat(), onValueChange = { onPersonalizationChange(personalization.copy(dockCount = it.toInt().coerceIn(3, 6))) }, valueRange = 3f..6f, steps = 2, modifier = Modifier.testTag("personalization-dock-count"))
+                            Slider(value = personalization.dockCount.toFloat(), onValueChange = { onPersonalizationChange(personalization.copy(dockCount = it.toInt().coerceIn(3, 6))) }, valueRange = 3f..6f, steps = 2, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)), modifier = Modifier.testTag("personalization-dock-count"))
                         }
                         Text(localizedUiText("Vidrio de carpetas"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
                         NexoSegmentedControl(NexoFolderGlass.entries, personalization.folderGlass, "personalization-folder-glass") { onPersonalizationChange(personalization.copy(folderGlass = it)) }
@@ -367,7 +368,7 @@ private fun LanguageChoiceRow(
 private fun PersonalizationSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onChange: (Float) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(localizedUiText("$title · ${(value * 100).toInt()}%"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.bodyMedium)
-        Slider(value = value, onValueChange = onChange, valueRange = range, modifier = Modifier.testTag(tag))
+        Slider(value = value, onValueChange = onChange, valueRange = range, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)), modifier = Modifier.testTag(tag))
     }
 }
 
@@ -430,7 +431,7 @@ private fun HomeGridSpacingSettings(gapDp: Float, onChange: (Float) -> Unit) {
         Text(localizedUiText("Separación de la cuadrícula"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall)
         Text(localizedUiText("Ajustá el espacio entre apps y widgets."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
         Slider(value = gapDp, onValueChange = onChange, valueRange = 4f..14f, steps = 4,
-            modifier = Modifier.fillMaxWidth().testTag("home-grid-gap-slider"))
+            colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)), modifier = Modifier.fillMaxWidth().testTag("home-grid-gap-slider"))
         Text("${localizedUiText("Separación actual")}: ${gapDp.toInt()} dp", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -501,6 +502,7 @@ private fun HomeIconSizeSettings(
             value = iconScale.coerceIn(0f, 1f),
             onValueChange = onIconScaleChange,
             valueRange = 0f..1f,
+            colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)),
             modifier = Modifier.fillMaxWidth().testTag("home-icon-size-slider")
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

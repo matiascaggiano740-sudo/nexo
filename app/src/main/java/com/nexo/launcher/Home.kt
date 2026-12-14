@@ -1018,7 +1018,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
                 val quoteHeight = cellHeight * quoteRows
-                val headerHeight = cellHeight * 2
+                val headerHeight = maxOf(cellHeight * 2, 132.dp)
                 val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { if (page == currentPage) gridCoordinates.value = it }.testTag("home-cell-grid")) {
                     HomeHeader(
@@ -2092,7 +2092,10 @@ private fun HomeHeader(
             // Engranaje fuera del header: en uso normal no se muestra nada acá, queda limpio.
             // El engranaje vive solo en la barrita de edición (poco-edit-toolbar, Ajustes).
         }
-        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(
+            localizedUiText(date), color = Color.White, fontSize = 14.sp,
+            softWrap = true, modifier = Modifier.fillMaxWidth().testTag("home-date-full")
+        )
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Spacer(Modifier.height(4.dp))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Surface(
             color = Glass,
@@ -2106,8 +2109,8 @@ private fun HomeHeader(
                     localizedUiText(weather?.let { "${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else "Cargando clima..."),
                     color = Color.White,
                     fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = true,
+                    modifier = Modifier.weight(1f).testTag("home-weather-full")
                 )
             }
         }
