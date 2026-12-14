@@ -425,7 +425,7 @@ private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
 private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
-    val packageHash=seed.toInt();val key="enamel-v7:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
+    val packageHash=seed.toInt();val key="enamel-v8:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
     val full=android.graphics.RectF(0f,0f,size.toFloat(),size.toFloat());val radius=56f
     canvas.drawRoundRect(full,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(0f,0f,size.toFloat(),size.toFloat(),0xFFFFFFFF.toInt(),0xFFEDF2F8.toInt(),android.graphics.Shader.TileMode.CLAMP)})
@@ -438,7 +438,7 @@ private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap
     if(musicDisc) Canvas(mask).drawCircle(size/2f,size/2f,dst.width()*.46f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE})
     else if(packageHash=="com.google.android.apps.photos".hashCode()) {
         val mc=Canvas(mask);val blade=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE}
-        repeat(4){i->mc.save();mc.rotate(i*90f,size/2f,size/2f);val p=Path().apply{moveTo(94f,96f);cubicTo(78f,82f,73f,63f,79f,48f);cubicTo(85f,32f,103f,29f,114f,40f);cubicTo(126f,52f,120f,72f,108f,87f);cubicTo(103f,92f,98f,96f,94f,96f);close()};mc.drawPath(p,blade);mc.restore()}
+        repeat(4){i->mc.save();mc.rotate(i*90f,size/2f,size/2f);val p=Path().apply{moveTo(96f,96f);cubicTo(80f,82f,72f,61f,79f,45f);cubicTo(86f,29f,105f,28f,116f,41f);cubicTo(126f,52f,120f,70f,108f,85f);cubicTo(104f,90f,100f,94f,96f,96f);close()};mc.drawPath(p,blade);mc.restore()}
     } else Canvas(mask).drawBitmap(glyph,null,dst,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val silhouette=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
     Canvas(silhouette).drawRect(dst,Paint(Paint.ANTI_ALIAS_FLAG).apply{shader=android.graphics.LinearGradient(dst.left,dst.top,dst.right,dst.bottom,intArrayOf(0xFF7CC4FF.toInt(),0xFF2E8BFF.toInt(),0xFF0B4FE0.toInt()),floatArrayOf(0f,.45f,1f),android.graphics.Shader.TileMode.CLAMP)})
@@ -459,10 +459,10 @@ private fun drawEnamelWhiteDetails(bitmap:Bitmap,packageHash:Int,dst:android.gra
     fun y(v:Float)=dst.top+v*scale
     when(packageHash) {
         "com.google.android.apps.photos".hashCode()-> {
-            // The circle center is the blue porcelain hub; the seams stay fine enough to show the four petals.
-            c.drawCircle(center,center,6f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt()})
-            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xFFEDF2F8.toInt();style=Paint.Style.STROKE;strokeWidth=2f;strokeCap=Paint.Cap.ROUND}
-            for(i in 0..3){c.save();c.rotate(45f+i*90f,center,center);c.drawLine(center,center-7f,center,center-29f,seam);c.restore()}
+            // Pure-white hairlines and a clear hub separate each of the four blue pinwheel petals.
+            c.drawCircle(center,center,7f,white)
+            val seam=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=3.5f;strokeCap=Paint.Cap.ROUND}
+            for(i in 0..3){c.save();c.rotate(45f+i*90f,center,center);c.drawLine(center,center-9f,center,center-37f,seam);c.restore()}
         }
         "com.google.android.apps.youtube.music".hashCode()-> {
             // One defined white ring plus a larger, clearly visible play triangle on the blue disc.
