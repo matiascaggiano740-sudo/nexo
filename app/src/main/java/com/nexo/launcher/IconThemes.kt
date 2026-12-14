@@ -586,6 +586,16 @@ private fun marinoIcon(original: Bitmap, theme: IconTheme, packageHash: Int): Im
 /** Three flat navy/blue tones. The diagonal boundaries all have slope -1; no alternating bands. */
 internal fun marinoStripePixelColor(x: Int, y: Int): Int = cremaMarinoBands[Math.floorMod(Math.floorDiv(x + y, 42), cremaMarinoBands.size)]
 
+private fun rgbSegmentDistance(color: Int, start: Int, end: Int): Float {
+    val sr = Color.red(start).toFloat(); val sg = Color.green(start).toFloat(); val sb = Color.blue(start).toFloat()
+    val dr = (Color.red(end) - sr); val dg = (Color.green(end) - sg); val db = (Color.blue(end) - sb)
+    val length = dr * dr + dg * dg + db * db
+    val t = if (length == 0f) 0f else (((Color.red(color)-sr)*dr + (Color.green(color)-sg)*dg + (Color.blue(color)-sb)*db) / length).coerceIn(0f,1f)
+    val rr = sr + t * dr; val rg = sg + t * dg; val rb = sb + t * db
+    val er = Color.red(color)-rr; val eg = Color.green(color)-rg; val eb = Color.blue(color)-rb
+    return kotlin.math.sqrt(er*er + eg*eg + eb*eb)
+}
+
 internal fun marinoPixelContract(bitmap: Bitmap, theme: IconTheme): Boolean {
     if (bitmap.width != IconGlyphLibrary.SIZE || bitmap.height != IconGlyphLibrary.SIZE) return false
     val tile = when (theme) { IconTheme.AZUL_MARINO -> AZUL_MARINO_TILE; IconTheme.CREMA_MARINO -> CREMA_MARINO_TILE; else -> return false }
@@ -597,14 +607,11 @@ internal fun marinoPixelContract(bitmap: Bitmap, theme: IconTheme): Boolean {
         if (color == tile) continue
         glyphPixels++
         if (theme == IconTheme.AZUL_MARINO) {
-            val toWhite = kotlin.math.abs(Color.red(color) - 255) + kotlin.math.abs(Color.green(color) - 255) + kotlin.math.abs(Color.blue(color) - 255)
-            val toTile = kotlin.math.abs(Color.red(color) - Color.red(tile)) + kotlin.math.abs(Color.green(color) - Color.green(tile)) + kotlin.math.abs(Color.blue(color) - Color.blue(tile))
-            if (minOf(toWhite, toTile) > 100) return false
+            if (rgbSegmentDistance(color, tile, Color.WHITE) > 12f) return false
         } else {
             val expected = marinoStripePixelColor(x, y)
-            val bandDistance = kotlin.math.abs(Color.red(color) - Color.red(expected)) + kotlin.math.abs(Color.green(color) - Color.green(expected)) + kotlin.math.abs(Color.blue(color) - Color.blue(expected))
-            val tileDistance = kotlin.math.abs(Color.red(color) - Color.red(tile)) + kotlin.math.abs(Color.green(color) - Color.green(tile)) + kotlin.math.abs(Color.blue(color) - Color.blue(tile))
-            if (minOf(bandDistance, tileDistance) > 90) return false
+            val nearestStripe = cremaMarinoBands.minOf { rgbSegmentDistance(color, tile, it) }
+            if (nearestStripe > 14f) return false
             bands[cremaMarinoBands.indexOf(expected)]++
         }
     }
