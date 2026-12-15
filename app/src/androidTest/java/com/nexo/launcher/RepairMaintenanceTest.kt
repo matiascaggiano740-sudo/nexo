@@ -53,6 +53,9 @@ class RepairMaintenanceTest {
         .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
         .map { it.activityInfo.packageName }.filter { it != ctx.packageName }.distinct()
 
+    // A synthetic unknown ID is treated as uninstalled only through the explicit test probe.
+    private fun uninstalledFixture() = "com.nexo.test.uninstalled.fixture"
+
 
 
 
@@ -170,7 +173,7 @@ class RepairMaintenanceTest {
     @Test
     fun uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts() {
         val app = launchablePackages().first()
-        val ghost = knownUninstalledPackage()
+        val ghost = uninstalledFixture()
         val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
         val originalHome = snapshot(homePrefs)
         val originalSnapshot = readSnapshotFile()
@@ -226,7 +229,7 @@ class RepairMaintenanceTest {
     @Test
     fun deepRepairReindexesAndFixesMixedPackThenReportsHealthy() {
         val app = launchablePackages().first()
-        val ghost = knownUninstalledPackage()
+        val ghost = uninstalledFixture()
         val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
         val iconPrefs = ctx.getSharedPreferences("nexo_icon_settings", 0)
         val cachePrefs = ctx.getSharedPreferences("nexo_cached_category", 0)
