@@ -1,0 +1,329 @@
+package com.nexo.launcher
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class RepairMaintenanceTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val ctx: Context get() = composeRule.activity
+
+    private fun snapshot(prefs: SharedPreferences): Map<String, Any?> = prefs.all.toMap()
+
+    private fun restore(prefs: SharedPreferences, snapshot: Map<String, Any?>) {
+        val editor = prefs.edit().clear()
+        snapshot.forEach { (key, value) ->
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            }
+        }
+        editor.commit()
+    }
+
+    private fun launchablePackages(): List<String> = ctx.packageManager
+        .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+        .map { it.activityInfo.packageName }.filter { it != ctx.packageName }.distinct()
+
+    private fun pageWith(vararg cells: Pair<Int, String>): String {
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }
+        cells.forEach { (index, value) -> page[index] = value }
+        return page.joinToString("|")
+    }
+
+    private fun waitForHome() {
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-grid").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun cleanupHomeAndSnapshot(
+        homePrefs: SharedPreferences, originalHome: Map<String, Any?>,
+        originalSnapshot: ByteArray?
+    ) {
+        restore(homePrefs, originalHome)
+        val file = File(ctx.filesDir, RepairEngine.SNAPSHOT_FILE)
+        if (originalSnapshot == null) file.delete() else file.writeBytes(originalSnapshot)
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+    }
+
+    private fun readSnapshotFile(): ByteArray? =
+        File(ctx.filesDir, RepairEngine.SNAPSHOT_FILE).takeIf { it.exists() }?.readBytes()
+
+    private fun replaceSnapshotFile(bytes: ByteArray?) {
+        val file = File(ctx.filesDir, RepairEngine.SNAPSHOT_FILE)
+        if (bytes == null) file.delete() else file.writeBytes(bytes)
+    }
+
+    @After
+    fun resetRecoveryMarkers() {
+        runCatching {
+            ctx.getSharedPreferences("nexo_recovery", Context.MODE_PRIVATE).edit().clear().commit()
+            File(ctx.filesDir, "nexo_last_crash.json").delete()
+        }
+    }
+
+    @Test
+    fun simulatedRestartKeepsValidStateAndLeavesValidLastGoodSnapshot() {
+        val packages = launchablePackages()
+        assertTrue("Se necesita al menos una app instalada", packages.isNotEmpty())
+        val app = packages[0]
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            val seeded = pageWith(8 to app)
+            homePrefs.edit().putString("pages", seeded).putString("packages", app)
+                .putString("dock_packages", "$app|-|-|-").putInt("current_page", 0).commit()
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            val saved = RepairEngine.readLastGoodSnapshot(ctx)
+            assertNotNull("La copia buena existe tras un estado válido", saved)
+            assertEquals(seeded, saved!!.getJSONObject("home").getString("pages"))
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+            assertEquals("Reiniciar no cambia la distribución", seeded, homePrefs.getString("pages", ""))
+            assertNull("Un reinicio normal no registra incidente", CrashRecovery.readIncident(ctx))
+            assertNull("Un reinicio normal no abre la pantalla de recuperación", composeRule.onAllNodesWithTag("crash-recovery-screen").fetchSemanticsNodes().firstOrNull())
+        } finally {
+            cleanupHomeAndSnapshot(homePrefs, originalHome, originalSnapshot)
+        }
+    }
+
+    @Test
+    fun damagedMainLayoutIsRestoredFromLastGoodSnapshotWithoutErrorScreen() {
+        val app = launchablePackages().first()
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            val seeded = pageWith(8 to app)
+            homePrefs.edit().putString("pages", seeded).putString("packages", app)
+                .putString("dock_packages", "$app|-|-|-").putInt("current_page", 0).commit()
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            assertNotNull("Copia buena lista", RepairEngine.readLastGoodSnapshot(ctx))
+            homePrefs.edit().putString("pages", "dañado|incompleto").commit()
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+            assertEquals("La copia principal dañada se restaura desde la copia buena", seeded, homePrefs.getString("pages", ""))
+            assertTrue("El dock válido sobrevive", homePrefs.getString("dock_packages", "").orEmpty().startsWith(app))
+            composeRule.onAllNodesWithTag("crash-recovery-screen").assertCountEquals(0)
+        } finally {
+            cleanupHomeAndSnapshot(homePrefs, originalHome, originalSnapshot)
+        }
+    }
+
+    @Test
+    fun cacheCleanupRemovesOnlyStaleEntriesAndDeepRepairRebuildsCache() {
+        val app = launchablePackages().first()
+        val cachePrefs = ctx.getSharedPreferences("nexo_cached_category", 0)
+        val originalCache = snapshot(cachePrefs)
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            cachePrefs.edit().clear().putString(app, "Herramientas").putString("com.nexo.ghost.cache", "Social").commit()
+            val repairs = RepairEngine.autoRepairOnStartup(ctx)
+            assertTrue("La entrada fantasma se reparó", repairs >= 1)
+            assertFalse("La caché de una app inexistente se invalida", cachePrefs.contains("com.nexo.ghost.cache"))
+            assertEquals("La caché de una app instalada se conserva", "Herramientas", cachePrefs.getString(app, null))
+
+            cachePrefs.edit().clear().putString(app, "Herramientas").commit()
+            val result = runBlocking { RepairEngine.deepRepair(ctx) { } }
+            assertTrue("La revisión profunda completa reconstruye la caché", result.completed)
+            assertEquals("La caché local se reconstruye vacía", 0, cachePrefs.all.size)
+        } finally {
+            restore(cachePrefs, originalCache)
+            cleanupHomeAndSnapshot(homePrefs, originalHome, originalSnapshot)
+        }
+    }
+
+    @Test
+    fun uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts() {
+        val app = launchablePackages().first()
+        val ghost = "com.nexo.ghost.uninstalled"
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            homePrefs.edit()
+                .putString("pages", pageWith(8 to app, 9 to ghost, 10 to "folder:MiCarpeta"))
+                .putString("packages", app)
+                .putString("user_folders", "[{\"name\":\"MiCarpeta\",\"packages\":[\"$app\",\"$ghost\"]}]")
+                .putString("dock_packages", "$ghost|$app|-|-").putInt("current_page", 0).commit()
+            val repairs = RepairEngine.autoRepairOnStartup(ctx)
+            assertTrue("Se repararon accesos fantasma", repairs >= 3)
+            val cells = homePrefs.getString("pages", "").orEmpty().split("|")
+            assertEquals("La app instalada conserva su celda", app, cells[8])
+            assertEquals("El acceso fantasma se limpia sin mover el resto", "-", cells[9])
+            assertEquals("La carpeta con app instalada permanece", "folder:MiCarpeta", cells[10])
+            val folders = homePrefs.getString("user_folders", "").orEmpty()
+            assertTrue("La carpeta conserva la app instalada", folders.contains(app))
+            assertFalse("La carpeta no conserva la app desinstalada", folders.contains(ghost))
+            val dock = homePrefs.getString("dock_packages", "").orEmpty().split("|")
+            assertEquals("El dock limpia la app fantasma", "-", dock[0])
+            assertEquals("El dock conserva la app instalada en su lugar", app, dock[1])
+            assertFalse("No queda rastro fantasma en el dock", homePrefs.getString("dock_packages", "").orEmpty().contains(ghost))
+        } finally {
+            cleanupHomeAndSnapshot(homePrefs, originalHome, originalSnapshot)
+        }
+    }
+
+    @Test
+    fun widgetProviderUnavailableAtStartupKeepsIdAndMetadata() {
+        val widgetPrefs = ctx.getSharedPreferences("nexo_widgets", 0)
+        val originalWidgets = snapshot(widgetPrefs)
+        val fakeId = 987654
+        try {
+            widgetPrefs.edit().clear().putString("ids", fakeId.toString()).putString("pages", "$fakeId:0")
+                .putInt("height_$fakeId", 132).putInt("span_$fakeId", 4).putInt("cell_$fakeId", 8).commit()
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+            assertEquals("El ID del widget se conserva aunque el provider no esté disponible", fakeId.toString(), widgetPrefs.getString("ids", ""))
+            assertTrue("La página del widget se conserva", widgetPrefs.getString("pages", "").orEmpty().contains("$fakeId:0"))
+            assertEquals("La altura se conserva", 132, widgetPrefs.getInt("height_$fakeId", -1))
+            assertEquals("El span se conserva", 4, widgetPrefs.getInt("span_$fakeId", -1))
+            assertEquals("La celda se conserva", 8, widgetPrefs.getInt("cell_$fakeId", -1))
+            assertEquals("El ID sigue registrado en la actividad", listOf(fakeId), composeRule.activity.hostedWidgetIds.toList())
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("crash-recovery-screen").assertCountEquals(0)
+        } finally {
+            restore(widgetPrefs, originalWidgets)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun deepRepairReindexesAndFixesMixedPackThenReportsHealthy() {
+        val app = launchablePackages().first()
+        val ghost = "com.nexo.ghost.deep"
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val iconPrefs = ctx.getSharedPreferences("nexo_icon_settings", 0)
+        val cachePrefs = ctx.getSharedPreferences("nexo_cached_category", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalIcons = snapshot(iconPrefs)
+        val originalCache = snapshot(cachePrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            val seeded = pageWith(8 to app, 9 to ghost)
+            homePrefs.edit().putString("pages", seeded).putString("packages", app)
+                .putString("dock_packages", "$app|-|-|-").putInt("current_page", 0).commit()
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            iconPrefs.edit().putString("theme", "pack_mezclado_invalido").commit()
+            cachePrefs.edit().putString("com.nexo.ghost.cache", "Social").commit()
+            val progress = mutableListOf<String>()
+            val result = runBlocking { RepairEngine.deepRepair(ctx) { progress += it } }
+            assertTrue("La revisión se completó", result.completed)
+            assertTrue("Reporta progreso simple", progress.isNotEmpty())
+            assertTrue("Resultado humano de reparación: ${result.summary}", result.summary == "Se reparó 1 cosa" || result.summary.startsWith("Se repararon "))
+            val cells = homePrefs.getString("pages", "").orEmpty().split("|")
+            assertEquals("La app instalada permanece", app, cells[8])
+            assertEquals("La app ausente se quita", "-", cells[9])
+            assertEquals("El pack inválido vuelve al original sin mezclar", IconTheme.ORIGINAL, savedIconTheme(ctx))
+            assertTrue("La caché local se reconstruye", cachePrefs.all.isEmpty())
+            val second = runBlocking { RepairEngine.deepRepair(ctx) { } }
+            assertEquals("Un segundo repaso informa que NEXO está bien", "NEXO está bien", second.summary)
+            assertTrue(second.completed)
+        } finally {
+            restore(homePrefs, originalHome)
+            restore(iconPrefs, originalIcons)
+            restore(cachePrefs, originalCache)
+            replaceSnapshotFile(originalSnapshot)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun repairButtonInSettingsRunsDeepRepairAndPreservesData() {
+        val app = launchablePackages().first()
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val iconPrefs = ctx.getSharedPreferences("nexo_icon_settings", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalIcons = snapshot(iconPrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            val seeded = pageWith(8 to app)
+            homePrefs.edit().putString("pages", seeded).putString("packages", app)
+                .putString("dock_packages", "$app|-|-|-").putInt("current_page", 0).commit()
+            iconPrefs.edit().putString("theme", IconTheme.GLASS_WHITE.key).commit()
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            composeRule.activityRule.scenario.recreate()
+            waitForHome()
+
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-repair"))
+            composeRule.onNodeWithTag("settings-repair").performClick()
+            composeRule.onNodeWithTag("repair-dialog").assertExists()
+            composeRule.onNodeWithTag("repair-start").performClick()
+            composeRule.waitUntil(20_000) {
+                composeRule.onAllNodesWithTag("repair-summary").fetchSemanticsNodes().isNotEmpty()
+            }
+            val summaryNode = composeRule.onNodeWithTag("repair-summary").fetchSemanticsNode()
+            val summary = summaryNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+            assertTrue("Resultado humano esperado, fue: $summary", summary == "NEXO está bien" || summary.startsWith("Se reparó ") || summary.startsWith("Se repararon "))
+            assertEquals("La distribución no se pierde tras revisar y reparar", seeded, homePrefs.getString("pages", ""))
+            assertEquals("El dock se preserva", "$app|-|-|-", homePrefs.getString("dock_packages", ""))
+            assertEquals("El pack se preserva", IconTheme.GLASS_WHITE.key, savedIconTheme(ctx).key)
+            composeRule.onNodeWithTag("repair-close").performClick()
+        } finally {
+            restore(homePrefs, originalHome)
+            restore(iconPrefs, originalIcons)
+            replaceSnapshotFile(originalSnapshot)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun automaticRepairIsFastAndDoesNotBlockTheMainThread() {
+        val app = launchablePackages().first()
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            homePrefs.edit().putString("pages", pageWith(8 to app)).putString("packages", app)
+                .putString("dock_packages", "$app|-|-|-").putInt("current_page", 0).commit()
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val start = android.os.SystemClock.uptimeMillis()
+            var totalRepairs = 0
+            for (i in 0 until 5) {
+                instrumentation.runOnMainSync { totalRepairs += RepairEngine.autoRepairOnStartup(ctx) }
+            }
+            val elapsed = android.os.SystemClock.uptimeMillis() - start
+            assertEquals("Un estado sano no requiere reparaciones", 0, totalRepairs)
+            assertTrue("La reparación automática es rápida ($elapsed ms para 5 pasadas)", elapsed < 3_000)
+        } finally {
+            cleanupHomeAndSnapshot(homePrefs, originalHome, originalSnapshot)
+        }
+    }
+}

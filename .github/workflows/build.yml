@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       home_test_filter:
-        description: Temporary validation selector for the four repaired regression tests; remove after this focused run
+        description: Temporary focused selector: four repaired regression tests plus repair maintenance tests; remove after validation
         required: false
         type: string
-        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations
+        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest
 
 permissions:
   actions: read
@@ -210,7 +210,7 @@ jobs:
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-four-regressions') && 'com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-four-regressions') && 'com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
 
       - uses: actions/upload-artifact@v6
         if: always()
