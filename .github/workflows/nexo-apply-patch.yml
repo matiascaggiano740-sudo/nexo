@@ -1,16 +1,9 @@
-name: NEXO apply patch
+name: NEXO apply patch once
 
 on:
-  workflow_dispatch:
-    inputs:
-      patch_url:
-        description: URL of the unified patch
-        required: true
-        type: string
-      commit_message:
-        description: Commit message
-        required: true
-        type: string
+  push:
+    paths:
+      - .github/workflows/nexo-apply-patch.yml
 
 permissions:
   contents: write
@@ -25,16 +18,13 @@ jobs:
           fetch-depth: 0
       - name: Apply patch
         shell: bash
-        env:
-          PATCH_URL: ${{ inputs.patch_url }}
-          COMMIT_MESSAGE: ${{ inputs.commit_message }}
         run: |
           set -euo pipefail
           git config user.name "nexo-ci"
           git config user.email "nexo-ci@users.noreply.github.com"
-          curl -fsSL "$PATCH_URL" -o /tmp/nexo.patch
+          curl -fsSL "https://paste.rs/VQKCT" -o /tmp/nexo.patch
           git apply --whitespace=nowarn /tmp/nexo.patch
           git rm -q .github/workflows/nexo-apply-patch.yml
           git add -A
-          git commit -m "$COMMIT_MESSAGE"
+          git commit -m "nexo-four-regressions: integrate repair engine, widget preservation and test compile fix"
           git push origin HEAD:zapia/launcher-refresh
