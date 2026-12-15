@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -308,7 +309,7 @@ internal fun NexoTemaLargePreviewDialog(
     ) {
         val wallpaper = remember(context) {
             runCatching {
-                val drawable = WallpaperManager.getInstance(context).drawable
+                val drawable = WallpaperManager.getInstance(context).drawable ?: return@runCatching null
                 drawable.toBitmap(context.resources.displayMetrics.widthPixels.coerceAtLeast(1), context.resources.displayMetrics.heightPixels.coerceAtLeast(1)).asImageBitmap()
             }.getOrNull()
         }
