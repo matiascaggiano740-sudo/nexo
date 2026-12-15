@@ -580,6 +580,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             Toast.makeText(ctx, localizedUiText("No se encontró una celda de destino", ctx), Toast.LENGTH_SHORT).show()
             return
         }
+        if (!payload.startsWith("dock:")) {
+            val sourcePage = homePages.indexOfFirst { it.getOrNull(cell) == token }
+            if (sourcePage == currentPage) return
+        }
         val pages = homePages.map { it.toList() }
         val widgetCells = (pages.indices).associateWith { page ->
             widgetPlacementsForPage(page).flatMapTo(mutableSetOf()) { it.occupiedCells }
