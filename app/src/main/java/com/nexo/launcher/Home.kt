@@ -467,7 +467,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
 
     fun widgetPlacementsForPage(page: Int, cellHeightDp: Float = launcherActivity?.homeCellHeightDp?.floatValue ?: 72f): List<HomeWidgetPlacement> {
         val activity = launcherActivity ?: return emptyList()
-        val specs = activity.hostedWidgetIds.filter { activity.hostedWidgetPages[it] == page }.map { id ->
+        val specs = activity.hostedWidgetIds.filter { activity.hostedWidgetPages[it] == page && activity.isWidgetProviderBound(it) }.map { id ->
             HomeWidgetSpec(id, activity.widgetColumnSpan(id), widgetRowsForHeight(activity.widgetHeightDp(id), cellHeightDp), activity.hostedWidgetCells[id])
         }
         return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank(), reservedCells = appCellsForPage(page))
@@ -1022,7 +1022,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }.testTag("one-hand-exit"))
         @Composable
         fun PageGrid(page: Int) {
-            val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == page }.orEmpty()
+            val pageWidgetIds = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == page && launcherActivity.isWidgetProviderBound(it) }.orEmpty()
             val quoteRows = if (page == 0 && quote.isNotBlank()) 2 else 0
             val headerCellCount = HomeGrid.HEADER_CELLS
             val pageAppCellCount = (if (homePages.getOrNull(page).orEmpty().isEmpty() && page == 0) defaultHomeApps.size else homePages.getOrNull(page).orEmpty().count { it != "-" }) + headerCellCount + quoteRows * 4

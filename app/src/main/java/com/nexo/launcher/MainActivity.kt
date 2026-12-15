@@ -375,6 +375,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    fun isWidgetProviderBound(id: Int): Boolean =
+        runCatching { AppWidgetManager.getInstance(this).getAppWidgetInfo(id) != null }.getOrDefault(false)
+
     private fun savedAppCellsForPage(page: Int): Set<Int> {
         val raw = getSharedPreferences("nexo_home", MODE_PRIVATE).getString("pages", "").orEmpty().split("~").getOrNull(page).orEmpty()
         return raw.split("|").mapIndexedNotNull { index, token ->
