@@ -1,23 +1,37 @@
-FAIL com.nexo.launcher.BlockFPerformanceTest#deepRepairRunsOffTheMainThreadAndKeepsUiResponsive
+FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored
 
-java.lang.AssertionError: El hilo principal atendió 2 tareas durante la revisión
+org.junit.ComparisonFailure: Dropping a folder back onto its own cell must be a no-op expected:<-|-|-|-|-|-|-|-|[-|-|-|-|com.android.settings|-|-|-|folder:Audit]|-|-|-|-|-|-|-|-|-|-...> but was:<-|-|-|-|-|-|-|-|[folder:Audit|-|-|-|com.android.settings|-|-|-|-]|-|-|-|-|-|-|-|-|-|-...>
+at org.junit.Assert.assertEquals(Assert.java:117)
+at com.nexo.launcher.HomeNavigationTest.folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored(HomeNavigationTest.kt:932)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#doubleTapEmptyHomeCellDoesNotTriggerLockFeature
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.doubleTapEmptyHomeCellDoesNotTriggerLockFeature(HomeNavigationTest.kt:1311)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:1913)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{55a837a u0 com.nexo.launcher/.MainActivity t64}
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.BlockFPerformanceTest.deepRepairRunsOffTheMainThreadAndKeepsUiResponsive(BlockFPerformanceTest.kt:95)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:727)
 
 
-FAIL com.nexo.launcher.BlockFPerformanceTest#drawerWithManyIconsOpensAndScrollsWithoutBlockingTheMainThread
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
 
-java.lang.IllegalArgumentException: Can't scroll to index 200, it is out of bounds [0, 83)
-at androidx.compose.foundation.internal.InlineClassHelperKt.throwIllegalArgumentException(InlineClassHelper.kt:34)
-at androidx.compose.foundation.lazy.layout.LazyLayoutSemanticsModifierNode$updateCachedSemanticsValues$3.invoke(LazyLayoutSemantics.kt:273)
-at androidx.compose.foundation.lazy.layout.LazyLayoutSemanticsModifierNode$updateCachedSemanticsValues$3.invoke(LazyLayoutSemantics.kt:205)
-at androidx.compose.ui.test.ActionsKt$scrollToIndex$2.invoke(Actions.kt:171)
-at androidx.compose.ui.test.ActionsKt$scrollToIndex$2.invoke(Actions.kt:170)
-at androidx.compose.ui.test.AndroidSynchronization_androidKt.runOnUiThread$lambda$0(AndroidSynchronization.android.kt:39)
-at androidx.compose.ui.test.AndroidSynchronization_androidKt.$r8$lambda$opyMdTZ52jorqLaIG4SKpPr_Zno(Unknown Source:0)
-at androidx.compose.ui.test.AndroidSynchronization_androidKt$$ExternalSyntheticLambda0.call(D8$$SyntheticClass:0)
-at java.util.concurrent.FutureTask.run(FutureTask.java:264)
-at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
-at java.util.concurrent.FutureTask.run(FutureTask.java:264)
-at android.
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:657)
