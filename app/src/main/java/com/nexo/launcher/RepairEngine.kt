@@ -66,9 +66,12 @@ internal object RepairEngine {
         val iconPrefs = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
         val iconTheme = iconPrefs.getString("theme", IconTheme.ORIGINAL.key) ?: IconTheme.ORIGINAL.key
         if (IconTheme.entries.none { it.key == iconTheme }) return null
+        val selectedThemeId = NexoTemasStore.selectedThemeId(context)
+        if (NexoTema.orden.none { it.id == selectedThemeId }) return null
         return JSONObject().put("version", SNAPSHOT_VERSION).put("savedAt", System.currentTimeMillis())
             .put("home", homeJson)
             .put("icon", JSONObject().put("theme", iconTheme))
+            .put("nexoTheme", JSONObject().put("selectedThemeId", selectedThemeId))
             .put("personalization", scalarPreferences(context.getSharedPreferences("nexo_personalization", Context.MODE_PRIVATE)))
             .put("visual", scalarPreferences(context.getSharedPreferences("nexo", Context.MODE_PRIVATE)))
             .put("appearance", scalarPreferences(context.getSharedPreferences("nexo_appearance", Context.MODE_PRIVATE)))
@@ -79,8 +82,13 @@ internal object RepairEngine {
         val home = json.optJSONObject("home") ?: return false
         if (!validLayout(home.optString("pages", ""))) return false
         val icon = json.optJSONObject("icon") ?: return false
-        val theme = icon.optString("theme", IconTheme.ORIGINAL.key)
-        return IconTheme.entries.any { it.key == theme }
+        val iconTheme = icon.optString("theme", IconTheme.ORIGINAL.key)
+        if (IconTheme.entries.none { it.key == iconTheme }) return false
+        // Older snapshots legitimately omit nexoTheme; when present, validate the stable ID.
+        val nexoTheme = json.optJSONObject("nexoTheme") ?: return true
+        if (!nexoTheme.has("selectedThemeId")) return true
+        val selectedThemeId = nexoTheme.optString("selectedThemeId", "")
+        return NexoTema.orden.any { it.id == selectedThemeId }
     }
 
     internal fun readLastGoodSnapshot(context: Context): JSONObject? {
@@ -355,8 +363,19 @@ internal object RepairEngine {
             if (runCatching { cacheEdits.commit() }.getOrDefault(false)) repairs += staleKeys.size
         }
 
-        // Tema: un ID dañado o inexistente vuelve a NEXO Original; la reparación nunca cambia
-        // un tema ni un pack válidos.
+        // Restaurar selectedThemeId desde la copia buena solo si el ID persistido está dañado.
+        // Snapshots antiguos sin el campo usan el valor seguro NEXO Original. No se escribe el
+        // pack aquí: es independiente y debe conservar la elección hecha desde Iconos.
+        val themePrefs = app.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE)
+        val currentThemeId = themePrefs.all[NexoTemasStore.KEY_THEME] as? String
+        if (currentThemeId == null || NexoTema.orden.none { it.id == currentThemeId }) {
+            val snapshotThemeId = snapshotRoot?.optJSONObject("nexoTheme")
+                ?.optString("selectedThemeId", null)
+                ?.takeIf { id -> NexoTema.orden.any { it.id == id } }
+            val safeThemeId = snapshotThemeId ?: NexoTema.ORIGINAL.id
+            runCatching { themePrefs.edit().putString(NexoTemasStore.KEY_THEME, safeThemeId).commit() }
+        }
+        // Normalize only if necessary; valid theme/pack choices remain untouched.
         NexoTemasStore.normalize(app)
 
         // 9. Si todavía no existe copia buena y el estado es válido, se guarda una.

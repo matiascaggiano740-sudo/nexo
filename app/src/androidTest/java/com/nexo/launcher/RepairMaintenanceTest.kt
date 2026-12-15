@@ -326,4 +326,78 @@ class RepairMaintenanceTest {
             cleanupHomeAndSnapshot(homePrefs, originalHome, originalSnapshot)
         }
     }
+
+    @Test
+    fun lastGoodSnapshotRestoresSelectedThemeIdWithoutChangingIndependentIconPack() {
+        val app = launchablePackages().first()
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val themePrefs = ctx.getSharedPreferences(NexoTemasStore.PREFS, 0)
+        val iconPrefs = ctx.getSharedPreferences("nexo_icon_settings", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalThemes = snapshot(themePrefs)
+        val originalIcons = snapshot(iconPrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            val seeded = pageWith(8 to app)
+            homePrefs.edit().putString("pages", seeded).putString("packages", app).putInt("current_page", 0).commit()
+            NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
+            NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            val saved = RepairEngine.readLastGoodSnapshot(ctx)
+            assertNotNull("Se guarda una copia válida", saved)
+            assertEquals("crema_marino", saved!!.getJSONObject("nexoTheme").getString("selectedThemeId"))
+
+            homePrefs.edit().putString("pages", "corrupt-layout").commit()
+            themePrefs.edit().putString(NexoTemasStore.KEY_THEME, "invalid-theme-id").commit()
+            RepairEngine.autoRepairOnStartup(ctx)
+
+            assertEquals("La distribución se restaura desde la copia buena", seeded, homePrefs.getString("pages", null))
+            assertEquals("Se restaura el ID explícito del tema", NexoTema.CREMA_MARINO, NexoTemasStore.selectedTheme(ctx))
+            assertEquals("Restaurar el tema no reemplaza el pack independiente", IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
+        } finally {
+            restore(homePrefs, originalHome)
+            restore(themePrefs, originalThemes)
+            restore(iconPrefs, originalIcons)
+            replaceSnapshotFile(originalSnapshot)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun legacyLastGoodSnapshotWithoutSelectedThemeIdRestoresSafely() {
+        val app = launchablePackages().first()
+        val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+        val themePrefs = ctx.getSharedPreferences(NexoTemasStore.PREFS, 0)
+        val iconPrefs = ctx.getSharedPreferences("nexo_icon_settings", 0)
+        val originalHome = snapshot(homePrefs)
+        val originalThemes = snapshot(themePrefs)
+        val originalIcons = snapshot(iconPrefs)
+        val originalSnapshot = readSnapshotFile()
+        try {
+            val seeded = pageWith(8 to app)
+            homePrefs.edit().putString("pages", seeded).putString("packages", app).putInt("current_page", 0).commit()
+            NexoTemasStore.applyTheme(ctx, NexoTema.NOCHE_CALIDA)
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            val current = RepairEngine.readLastGoodSnapshot(ctx) ?: error("Snapshot válido esperado")
+            current.remove("nexoTheme") // Simulate a version-1 snapshot created before selectedThemeId was stored.
+            replaceSnapshotFile(current.toString().toByteArray(Charsets.UTF_8))
+
+            homePrefs.edit().putString("pages", "corrupt-layout").commit()
+            themePrefs.edit().putString(NexoTemasStore.KEY_THEME, "invalid-theme-id").commit()
+            RepairEngine.autoRepairOnStartup(ctx)
+
+            assertEquals("El snapshot legado sigue restaurando el layout", seeded, homePrefs.getString("pages", null))
+            assertEquals("Sin ID legado y con el actual dañado, se aplica el tema seguro del modelo", NexoTema.ORIGINAL, NexoTemasStore.selectedTheme(ctx))
+            assertEquals("El fallback de tema no pisa el pack independiente", IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(ctx))
+        } finally {
+            restore(homePrefs, originalHome)
+            restore(themePrefs, originalThemes)
+            restore(iconPrefs, originalIcons)
+            replaceSnapshotFile(originalSnapshot)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
+    }
+
 }
