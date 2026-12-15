@@ -1,12 +1,1 @@
-FAIL com.nexo.launcher.RepairMaintenanceTest#deepRepairReindexesAndFixesMixedPackThenReportsHealthy
-
-java.lang.IllegalStateException: El emulador debe incluir un paquete realmente desinstalado conocido por Android
-at com.nexo.launcher.RepairMaintenanceTest.knownUninstalledPackage(RepairMaintenanceTest.kt:66)
-at com.nexo.launcher.RepairMaintenanceTest.deepRepairReindexesAndFixesMixedPackThenReportsHealthy(RepairMaintenanceTest.kt:239)
-
-
-FAIL com.nexo.launcher.RepairMaintenanceTest#uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts
-
-java.lang.IllegalStateException: El emulador debe incluir un paquete realmente desinstalado conocido por Android
-at com.nexo.launcher.RepairMaintenanceTest.knownUninstalledPackage(RepairMaintenanceTest.kt:66)
-at com.nexo.launcher.RepairMaintenanceTest.uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts(RepairMaintenanceTest.kt:183)
+sin xml de fallos
