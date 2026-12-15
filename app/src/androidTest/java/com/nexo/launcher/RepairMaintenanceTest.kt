@@ -53,6 +53,19 @@ class RepairMaintenanceTest {
         .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
         .map { it.activityInfo.packageName }.filter { it != ctx.packageName }.distinct()
 
+
+    /** Use a package Android knows is uninstalled; unknown IDs are intentionally preserved. */
+    private fun knownUninstalledPackage(): String {
+        val pm = ctx.packageManager
+        val installed = pm.getInstalledPackages(0).mapTo(HashSet()) { it.packageName }
+        return pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES)
+            .asSequence().map { it.packageName }.distinct()
+            .firstOrNull { candidate ->
+                candidate !in installed && runCatching { pm.getPackageInfo(candidate, 0) }.isFailure &&
+                    runCatching { pm.getPackageInfo(candidate, PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
+            } ?: error("El emulador debe incluir un paquete realmente desinstalado conocido por Android")
+    }
+
     private fun pageWith(vararg cells: Pair<Int, String>): String {
         val page = MutableList(HomeGrid.CELL_COUNT) { "-" }
         cells.forEach { (index, value) -> page[index] = value }
@@ -167,7 +180,7 @@ class RepairMaintenanceTest {
     @Test
     fun uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts() {
         val app = launchablePackages().first()
-        val ghost = "com.nexo.ghost.uninstalled"
+        val ghost = knownUninstalledPackage()
         val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
         val originalHome = snapshot(homePrefs)
         val originalSnapshot = readSnapshotFile()
@@ -223,7 +236,7 @@ class RepairMaintenanceTest {
     @Test
     fun deepRepairReindexesAndFixesMixedPackThenReportsHealthy() {
         val app = launchablePackages().first()
-        val ghost = "com.nexo.ghost.deep"
+        val ghost = knownUninstalledPackage()
         val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
         val iconPrefs = ctx.getSharedPreferences("nexo_icon_settings", 0)
         val cachePrefs = ctx.getSharedPreferences("nexo_cached_category", 0)
