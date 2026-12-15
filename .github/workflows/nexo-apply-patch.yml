@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
       - name: Apply patch
         run: |
-          curl -fsSL https://paste.rs/kqJIM -o /tmp/nexo.patch
+          curl -fsSL https://paste.rs/6d5Vl -o /tmp/nexo.patch
           git apply --whitespace=nowarn /tmp/nexo.patch
           git config user.name nexo-ci
           git config user.email ci@nexo.local
