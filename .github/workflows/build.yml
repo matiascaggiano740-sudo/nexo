@@ -10,11 +10,11 @@ on:
         description: "Temporary focused selector: four repaired regression tests plus repair maintenance tests; remove after validation"
         required: false
         type: string
-        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest
+        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 concurrency:
   group: nexo-ci-${{ github.ref }}
@@ -210,7 +210,31 @@ jobs:
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-four-regressions') && 'com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-four-regressions') && 'com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
+
+      - name: Publicar resumen de fallos instrumentados
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          lines = []
+          for f in glob.glob('app/build/outputs/androidTest-results/connected/debug/**/*.xml', recursive=True):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception as exc:
+                  lines.append('parse %s: %s' % (f, exc)); continue
+              for tc in root.iter('testcase'):
+                  for fail in list(tc.iter('failure')) + list(tc.iter('error')):
+                      lines.append('FAIL %s#%s\n%s\n%s' % (tc.get('classname'), tc.get('name'), (fail.get('message') or '')[:600], (fail.text or '')[:1200]))
+          open('ci-failure.txt', 'w').write('\n\n'.join(lines) or 'sin xml de fallos')
+          print('%d fallos' % len(lines))
+          PY
+          git config user.name nexo-ci
+          git config user.email ci@nexo.local
+          git add -f ci-failure.txt
+          git commit -m "nexo-ci: failure summary" || true
+          git push origin HEAD:zapia/launcher-refresh || true
 
       - uses: actions/upload-artifact@v6
         if: always()
