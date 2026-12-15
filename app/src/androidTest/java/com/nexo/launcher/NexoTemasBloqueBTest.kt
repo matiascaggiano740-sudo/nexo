@@ -78,12 +78,12 @@ class NexoTemasBloqueBTest {
             // Las seis tarjetas existen en pantalla con su nombre visible.
             composeRule.onNodeWithTag("nexo-tema-card-original").assertExists()
             composeRule.onNodeWithTag("nexo-tema-card-amanecer").assertExists()
-            composeRule.onNodeWithTag("nexo-tema-card-noche_calida").assertExists()
+            composeRule.onNodeWithTag("nexo-tema-card-noche_calida", useUnmergedTree = true).assertExists()
             composeRule.onNodeWithTag("nexo-tema-card-esmalte").assertExists()
             composeRule.onNodeWithTag("nexo-tema-card-marino_profundo").assertExists()
             composeRule.onNodeWithTag("nexo-tema-card-crema_marino").assertExists()
-            composeRule.onNodeWithTag("nexo-tema-name-original").assertExists()
-            composeRule.onNodeWithTag("nexo-tema-pack-original").assertExists()
+            composeRule.onNodeWithTag("nexo-tema-name-original", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("nexo-tema-pack-original", useUnmergedTree = true).assertExists()
         } finally {
             resetTemas()
         }
@@ -104,7 +104,7 @@ class NexoTemasBloqueBTest {
 
             openSettingsTemas()
             // La tilde queda en Noche Cálida, no en el tema del pack actual (Marino Profundo).
-            composeRule.onNodeWithTag("nexo-tema-applied-noche_calida").assertExists()
+            composeRule.onNodeWithTag("nexo-tema-applied-noche_calida", useUnmergedTree = true).assertExists()
             composeRule.onAllNodesWithTag("nexo-tema-applied-marino_profundo", useUnmergedTree = true).assertCountEquals(0)
             composeRule.onAllNodesWithTag("nexo-tema-applied-amanecer", useUnmergedTree = true).assertCountEquals(0)
             // Accesibilidad: nombre, pack y estado aplicado en la descripción de la tarjeta.
