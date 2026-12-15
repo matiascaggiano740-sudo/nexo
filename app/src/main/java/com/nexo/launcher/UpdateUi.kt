@@ -91,12 +91,18 @@ internal fun NexoSettingsDialog(
     onIconScaleChange: (Float) -> Unit,
     showLabels: Boolean,
     personalization: NexoPersonalization,
-    onPersonalizationChange: (NexoPersonalization) -> Unit
+    onPersonalizationChange: (NexoPersonalization) -> Unit,
+    temaPreviewActivity: MainActivity? = null,
+    temaPreviewCurrentPage: Int = 0,
+    temaPreviewQuoteVisible: Boolean = false
 ) {
     val accentColor = personalization.accent.color
+    val ctx = LocalContext.current
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
     var showComments by remember { mutableStateOf(false) }
+    var previewTema by remember { mutableStateOf<NexoTema?>(null) }
+    var previewData by remember { mutableStateOf<NexoTemaPreviewData?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
     fun close(after: () -> Unit = onDismiss) {
@@ -104,10 +110,10 @@ internal fun NexoSettingsDialog(
         scope.launch { delay(180); after() }
     }
     BackHandler(enabled = true) {
-        if (languagePickerVisible) languagePickerVisible = false else close()
+        if (previewTema != null) previewTema = null else if (languagePickerVisible) languagePickerVisible = false else close()
     }
     Dialog(
-        onDismissRequest = { if (languagePickerVisible) languagePickerVisible = false else close() },
+        onDismissRequest = { if (previewTema != null) previewTema = null else if (languagePickerVisible) languagePickerVisible = false else close() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         val contentAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "settings-fade")
@@ -134,6 +140,17 @@ internal fun NexoSettingsDialog(
                     modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).testTag("settings-content"), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
                     SettingsSection("APARIENCIA") {
+                        NexoTemasSection(
+                            selectedThemeId = NexoTemasStore.selectedThemeId(ctx),
+                            previewApps = previewApps,
+                            onOpenPreview = { tema ->
+                                previewData = readNexoTemaPreviewData(
+                                    ctx, temaPreviewActivity, temaPreviewCurrentPage,
+                                    temaPreviewQuoteVisible, homeCellHeightDp
+                                )
+                                previewTema = tema
+                            }
+                        )
                         SettingsAction("◉", "Estilo de iconos", "Elegí el aspecto de tus apps", "Cambiar", "settings-icons") { close(onIcons) }
                         HomeIconSizeSettings(
                             previewApps = previewApps,
@@ -204,6 +221,18 @@ internal fun NexoSettingsDialog(
         }
         if (showComments) NexoCommentsDialog(onDismiss = { showComments = false })
         }
+    }
+    val temaToPreview = previewTema
+    val dataToPreview = previewData
+    if (temaToPreview != null && dataToPreview != null) {
+        NexoTemaLargePreviewDialog(
+            tema = temaToPreview,
+            data = dataToPreview,
+            activity = temaPreviewActivity,
+            homeCellHeightDp = homeCellHeightDp,
+            showLabels = showLabels,
+            onDismiss = { previewTema = null; previewData = null }
+        )
     }
 }
 

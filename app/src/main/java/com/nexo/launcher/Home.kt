@@ -1691,7 +1691,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             ctx.getSharedPreferences("nexo_home", 0).edit().putFloat("home_icon_scale", homeIconScale).apply()
         },
         personalization = personalization,
-        onPersonalizationChange = ::updatePersonalization
+        onPersonalizationChange = ::updatePersonalization,
+        temaPreviewActivity = launcherActivity,
+        temaPreviewCurrentPage = currentPage,
+        temaPreviewQuoteVisible = quote.isNotBlank()
     )
     if (showRepairDialog) RepairDialog(
         busy = repairBusy,

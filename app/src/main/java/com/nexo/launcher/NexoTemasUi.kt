@@ -31,4 +31,527 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.\�y�rب
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Bloque B: apartado Temas dentro de Ajustes. Solo muestra la grilla y la vista
+ * previa grande de solo lectura. Aplicar tema / Aplicar solo iconos llega en
+ * el Bloque C; acá esos botones no guardan nada.
+ */
+internal data class NexoTemaCardModel(
+    val tema: NexoTema,
+    val nombre: String,
+    val packTitulo: String,
+    val aplicado: Boolean
+)
+
+internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardModel> =
+    NexoTema.orden.map { tema ->
+        val packTitulo = when (tema.iconPack) {
+            IconTheme.ORIGINAL -> "Sistema"
+            IconTheme.GLASS_WHITE -> "Vidrio Blanco"
+            IconTheme.GLASS_DARK -> "Vidrio Negro"
+            IconTheme.ENAMEL_BLUE -> "Esmalte Azul"
+            IconTheme.AZUL_MARINO -> "Azul Marino"
+            IconTheme.CREMA_MARINO -> "Crema Marino"
+        }
+        NexoTemaCardModel(tema, tema.titulo, packTitulo, tema.id == selectedThemeId)
+    }
+
+internal fun nexoTemaColor(argb: Long): Color = Color(argb.toInt())
+
+/** Vista real del usuario para la mini y la gran vista previa. Solo se lee. */
+internal data class NexoTemaPreviewData(
+    val pages: List<List<String>>,
+    val currentPage: Int,
+    val folders: List<Pair<String, List<String>>>,
+    val dockTokens: List<String>,
+    val quoteVisible: Boolean,
+    val widgetPlacements: List<HomeWidgetPlacement>
+)
+
+internal fun readNexoTemaPreviewData(
+    context: Context,
+    activity: MainActivity?,
+    currentPage: Int,
+    quoteVisible: Boolean,
+    cellHeightDp: Float
+): NexoTemaPreviewData {
+    val prefs = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
+    val rawPages = prefs.getString("pages", null)
+    val pages = if (rawPages.isNullOrBlank()) emptyList()
+        else rawPages.split("~").map { page -> page.split("|").map { it.ifBlank { "-" } } }
+    val safePage = currentPage.coerceIn(0, (pages.lastIndex).coerceAtLeast(0))
+    val dockTokens = prefs.getString("dock_packages", null)
+        ?.takeIf { it.isNotBlank() }?.split("|")?.filter { it.isNotBlank() } ?: emptyList()
+    val folders = runCatching {
+        val raw = prefs.getString("user_folders", "[]") ?: "[]"
+        val array = org.json.JSONArray(raw)
+        (0 until array.length()).mapNotNull { i ->
+            val obj = array.optJSONObject(i) ?: return@mapNotNull null
+            val name = obj.optString("name").trim()
+            val pkgs = obj.optJSONArray("packages") ?: org.json.JSONArray()
+            val values = (0 until pkgs.length()).mapNotNull { pkgs.optString(it).takeIf { v -> v.isNotBlank() } }
+            if (name.isBlank() || values.isEmpty()) null else name to values
+        }
+    }.getOrDefault(emptyList())
+    val placements = if (activity == null || pages.isEmpty()) emptyList() else runCatching {
+        val reserved = pages[safePage].mapIndexedNotNull { index, token ->
+            index.takeIf { index in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT && token != "-" }
+        }.toSet()
+        val specs = activity.hostedWidgetIds
+            .filter { activity.hostedWidgetPages[it] == safePage && activity.isWidgetProviderBound(it) }
+            .map { id ->
+                HomeWidgetSpec(
+                    id,
+                    activity.widgetColumnSpan(id),
+                    widgetRowsForHeight(activity.widgetHeightDp(id), cellHeightDp),
+                    activity.hostedWidgetCells[id]
+                )
+            }
+        HomeGrid.placeWidgets(specs, quoteVisible = quoteVisible && safePage == 0, reservedCells = reserved)
+    }.getOrDefault(emptyList())
+    return NexoTemaPreviewData(pages, safePage, folders, dockTokens, quoteVisible, placements)
+}
+
+@Composable
+internal fun NexoTemasSection(
+    selectedThemeId: String,
+    previewApps: List<AppItem>,
+    onOpenPreview: (NexoTema) -> Unit
+) {
+    val models = remember(selectedThemeId) { nexoTemaCardModels(selectedThemeId) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+        Text(
+            localizedUiText("Temas"),
+            color = Color(0xFFF3EEE4), style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+        Text(
+            localizedUiText("Tocá un tema para ver cómo quedaría tu inicio y tu cajón."),
+            color = Color(0xFFBDB4A7), style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxWidth().height(560.dp).testTag("nexo-temas-grid"),
+            contentPadding = PaddingValues(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            userScrollEnabled = false
+        ) {
+            items(models, key = { it.tema.id }) { model ->
+                NexoTemaCard(model, previewApps) { onOpenPreview(model.tema) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NexoTemaCard(
+    model: NexoTemaCardModel,
+    previewApps: List<AppItem>,
+    onClick: () -> Unit
+) {
+    val tokens = model.tema.tokens
+    val accent = nexoTemaColor(tokens.accent)
+    val borderColor = if (model.aplicado) accent else Color.White.copy(alpha = 0.14f)
+    val description = if (model.aplicado) {
+        "${model.nombre}, ${model.packTitulo}, aplicado"
+    } else {
+        "${model.nombre}, ${model.packTitulo}, no aplicado"
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(nexoTemaColor(tokens.card))
+            .border(if (model.aplicado) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description; role = Role.Button }
+            .testTag("nexo-tema-card-${model.tema.id}"),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.fillMaxWidth().padding(8.dp)) {
+            NexoTemaMiniPreview(model.tema, previewApps)
+            if (model.aplicado) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accent)
+                        .testTag("nexo-tema-applied-${model.tema.id}")
+                        .semantics { contentDescription = "Tema aplicado" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✓", color = nexoTemaColor(tokens.onAccent), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Text(
+            localizedUiText(model.nombre),
+            color = nexoTemaColor(tokens.drawerText),
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("nexo-tema-name-${model.tema.id}")
+        )
+        Text(
+            localizedUiText(model.packTitulo),
+            color = nexoTemaColor(tokens.drawerText).copy(alpha = 0.72f),
+            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).testTag("nexo-tema-pack-${model.tema.id}")
+        )
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+/** Mini vista previa construida con tokens reales e iconos del tema temporal. */
+@Composable
+private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
+    val context = LocalContext.current
+    var themedApps by remember(tema) { mutableStateOf<List<AppItem>>(emptyList()) }
+    LaunchedEffect(tema) {
+        themedApps = withContext(Dispatchers.IO) { runCatching { loadApps(context, tema.iconPack) }.getOrDefault(emptyList()) }
+    }
+    val apps = themedApps.ifEmpty { previewApps }
+    val tokens = tema.tokens
+    Column(
+        Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(12.dp))
+            .background(nexoTemaColor(tokens.drawer))
+            .testTag("nexo-tema-mini-${tema.id}"),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Cabecera con la píldora del tema.
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(14.dp)).background(nexoTemaColor(tokens.headerPill))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(
+                localizedUiText(tema.titulo),
+                color = nexoTemaColor(tokens.headerText),
+                fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        // Iconos reales renderizados con el pack del tema (3 en fila).
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            apps.take(3).forEach { app ->
+                Image(
+                    app.icon, localizedUiText(app.label),
+                    Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            repeat((3 - apps.take(3).size).coerceAtLeast(0)) { Spacer(Modifier.size(34.dp)) }
+        }
+        Spacer(Modifier.weight(1f))
+        // Dock con el fondo real del token del tema.
+        Box(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp).fillMaxWidth().height(22.dp)
+                .clip(RoundedCornerShape(11.dp)).background(nexoTemaColor(tokens.dock))
+        )
+    }
+}
+
+@Composable
+internal fun NexoTemaLargePreviewDialog(
+    tema: NexoTema,
+    data: NexoTemaPreviewData,
+    activity: MainActivity?,
+    homeCellHeightDp: Float,
+    showLabels: Boolean,
+    initialDrawer: Boolean = false,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var showDrawer by remember(tema.id) { mutableStateOf(initialDrawer) }
+    var themedApps by remember(tema) { mutableStateOf<List<AppItem>>(emptyList()) }
+    var themedDockByPackage by remember(tema) { mutableStateOf<Map<String, AppItem>>(emptyMap()) }
+    LaunchedEffect(tema) {
+        val loaded = withContext(Dispatchers.IO) { runCatching { loadApps(context, tema.iconPack) }.getOrDefault(emptyList()) }
+        themedApps = loaded
+        themedDockByPackage = loaded.associateBy { it.pkg }
+    }
+    val tokens = tema.tokens
+    val accent = nexoTemaColor(tokens.accent)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF171411))
+                .testTag("nexo-tema-preview"),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Volver: cierra solo la vista previa, sin guardar nada.
+                TextButton(onClick = onDismiss, modifier = Modifier.testTag("nexo-tema-preview-back")) {
+                    Text(localizedUiText("Volver"), color = Color(0xFFF3EEE4))
+                }
+                Text(
+                    localizedUiText(tema.titulo),
+                    color = Color(0xFFF3EEE4), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).testTag("nexo-tema-preview-title"),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(
+                    onClick = { showDrawer = false },
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (!showDrawer) accent else Color.Transparent)
+                        .testTag("nexo-tema-preview-home")
+                ) {
+                    Text(
+                        localizedUiText("Home"),
+                        color = if (!showDrawer) nexoTemaColor(tokens.onAccent) else Color(0xFFF3EEE4)
+                    )
+                }
+                TextButton(
+                    onClick = { showDrawer = true },
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (showDrawer) accent else Color.Transparent)
+                        .testTag("nexo-tema-preview-drawer")
+                ) {
+                    Text(
+                        localizedUiText("Cajón"),
+                        color = if (showDrawer) nexoTemaColor(tokens.onAccent) else Color(0xFFF3EEE4)
+                    )
+                }
+            }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(nexoTemaColor(tokens.drawer))
+                    .testTag(if (showDrawer) "nexo-tema-preview-drawer-surface" else "nexo-tema-preview-home-surface")
+            ) {
+                if (showDrawer) {
+                    NexoTemaDrawerPreview(themedApps, tokens)
+                } else {
+                    NexoTemaHomePreview(themedApps, themedDockByPackage, data, activity, homeCellHeightDp, showLabels, tokens)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .testTag("nexo-tema-preview-actions"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                // Bloque C: todavía no se implementa la persistencia. Solo cierra.
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("nexo-tema-apply-theme")
+                ) { Text(localizedUiText("Aplicar tema"), color = Color(0xFFF3EEE4)) }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("nexo-tema-apply-icons")
+                ) { Text(localizedUiText("Aplicar solo iconos"), color = Color(0xFFF3EEE4)) }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("nexo-tema-preview-cancel")
+                ) { Text(localizedUiText("Cancelar"), color = Color(0xFFF3EEE4)) }
+            }
+        }
+    }
+}
+
+/** Home de solo lectura: layout real del usuario, iconos del tema temporal, dock y widgets como marco. */
+@Composable
+private fun NexoTemaHomePreview(
+    apps: List<AppItem>,
+    dockByPackage: Map<String, AppItem>,
+    data: NexoTemaPreviewData,
+    activity: MainActivity?,
+    homeCellHeightDp: Float,
+    showLabels: Boolean,
+    tokens: NexoThemeTokens
+) {
+    val byPackage = remember(apps) { apps.associateBy { it.pkg } }
+    val pageTokens = data.pages.getOrNull(data.currentPage).orEmpty()
+    val slots = List(HomeGrid.CELL_COUNT) { index -> pageTokens.getOrNull(index)?.takeIf { it.isNotBlank() } ?: "-" }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val widthDp = maxWidth.value.coerceAtLeast(1f)
+        val columns = HomeGrid.COLUMN_COUNT.toFloat()
+        val gapDp = HOME_GRID_GAP_DP
+        val cellWidthDp = ((widthDp - gapDp * (columns - 1f)) / columns).coerceAtLeast(1f)
+        val cellHeightDp = homeCellHeightDp.coerceAtLeast(1f)
+        val iconSize = (cellWidthDp * 0.62f).coerceIn(18f, 56f).dp
+        val header = nexoTemaColor(tokens.headerPill)
+        Column(Modifier.fillMaxSize().padding(14.dp)) {
+            // Cabecera real del tema (píldora + hora).
+            val now = remember { java.time.LocalDateTime.now() }
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(header)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .testTag("nexo-tema-preview-header")
+            ) {
+                Text(
+                    localizedUiText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))),
+                    color = nexoTemaColor(tokens.headerText), fontSize = 28.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.weight(1f).fillMaxWidth().testTag("nexo-tema-preview-grid")) {
+                // Carolina de apps/carpetas en sus celdas reales. Sin clics ni gestos.
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(gapDp.dp)
+                ) {
+                    (HomeGrid.HEADER_ROWS until HomeGrid.ROW_COUNT).forEach { row ->
+                        Row(
+                            Modifier.fillMaxWidth().weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(gapDp.dp)
+                        ) {
+                            (0 until HomeGrid.COLUMN_COUNT).forEach { column ->
+                                val index = row * HomeGrid.COLUMN_COUNT + column
+                                val token = slots.getOrNull(index) ?: "-"
+                                Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    when {
+                                        token == "-" || token.isBlank() -> Spacer(Modifier.size(iconSize))
+                                        token.startsWith("folder:") -> {
+                                            val folderName = token.removePrefix("folder:")
+                                            val folderApps = data.folders.find { it.first == folderName }?.second.orEmpty()
+                                                .mapNotNull { byPackage[it] }.take(9)
+                                            FolderIcon(
+                                                folderName, folderApps, iconSize,
+                                                onClick = {}, interactive = false, showLabel = showLabels,
+                                                testTag = "nexo-tema-preview-folder-$folderName"
+                                            )
+                                        }
+                                        else -> {
+                                            val app = byPackage[token]
+                                            if (app != null) {
+                                                AppIcon(
+                                                    app, iconSize, nexoTemaColor(tokens.drawerText),
+                                                    showLabel = showLabels,
+                                                    longPressEnabled = false,
+                                                    testTag = "nexo-tema-preview-app-${app.pkg}"
+                                                )
+                                            } else {
+                                                Spacer(Modifier.size(iconSize))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Widgets: host vivo si la arquitectura lo permite; si no, marco en la misma posición y tamaño.
+                data.widgetPlacements.forEach { placement ->
+                    val row = placement.firstCell / HomeGrid.COLUMN_COUNT
+                    val column = placement.firstCell % HomeGrid.COLUMN_COUNT
+                    val x = ((cellWidthDp + gapDp) * column).dp
+                    val y = ((cellHeightDp + gapDp) * (row - HomeGrid.HEADER_ROWS)).coerceAtLeast(0f).dp
+                    val w = (cellWidthDp * placement.columnSpan + gapDp * (placement.columnSpan - 1)).dp
+                    val h = widgetSpanHeightDp(placement.rows, cellHeightDp, gapDp).dp
+                    Box(
+                        Modifier.padding(start = x, top = y).width(w).height(h)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(nexoTemaColor(tokens.card).copy(alpha = 0.55f))
+                            .border(1.dp, nexoTemaColor(tokens.folderBorder), RoundedCornerShape(16.dp))
+                            .testTag("nexo-tema-preview-widget-${placement.id}")
+                    ) {
+                        val hostView = remember(placement.id) { activity?.createWidgetHostView(placement.id) }
+                        if (hostView != null) {
+                            AndroidView(factory = { hostView }, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
+            // Dock real con el fondo del token del tema.
+            if (data.dockTokens.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                        .background(nexoTemaColor(tokens.dock)).padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("nexo-tema-preview-dock"),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    data.dockTokens.take(6).forEach { pkg ->
+                        val app = dockByPackage[pkg] ?: byPackage[pkg]
+                        if (app != null) {
+                            AppIcon(
+                                app, iconSize * 0.85f, nexoTemaColor(tokens.drawerText),
+                                showLabel = false, longPressEnabled = false,
+                                expandLabelToConstraints = true,
+                                testTag = "nexo-tema-preview-dock-app-${app.pkg}"
+                            )
+                        } else {
+                            Spacer(Modifier.width(iconSize))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Cajón de solo lectura con las apps reales renderizadas con el pack del tema. */
+@Composable
+private fun NexoTemaDrawerPreview(apps: List<AppItem>, tokens: NexoThemeTokens) {
+    val textColor = nexoTemaColor(tokens.drawerText)
+    val visible = remember(apps) { apps.take(24) }
+    Column(
+        Modifier.fillMaxSize().padding(16.dp).testTag("nexo-tema-preview-drawer-list")
+    ) {
+        Text(
+            localizedUiText("Aplicaciones"),
+            color = textColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.testTag("nexo-tema-preview-drawer-title")
+        )
+        Spacer(Modifier.height(10.dp))
+        visible.chunked(4).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                row.forEach { app ->
+                    AppIcon(
+                        app, 44.dp, textColor,
+                        showLabel = true, longPressEnabled = false,
+                        testTag = "nexo-tema-preview-drawer-app-${app.pkg}"
+                    )
+                }
+                repeat((4 - row.size).coerceAtLeast(0)) { Spacer(Modifier.width(56.dp)) }
+            }
+        }
+        if (visible.isEmpty()) {
+            Text(
+                localizedUiText("Las aplicaciones aparecerán acá."),
+                color = textColor.copy(alpha = 0.65f), fontSize = 13.sp,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                .background(nexoTemaColor(tokens.divider))
+        )
+    }
+}
