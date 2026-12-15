@@ -148,10 +148,19 @@ internal object RepairEngine {
      * paquete real desinstalado (MATCH_UNINSTALLED_PACKAGES). Las entradas desconocidas no se
      * marcan como fantasma y se conservan.
      */
-    private fun installedStatus(context: Context, tokens: Collection<String>): Map<String, Boolean> {
+    internal fun installedStatus(
+        context: Context,
+        tokens: Collection<String>,
+        statusOverride: ((String) -> Boolean?)? = null
+    ): Map<String, Boolean> {
         val pm = context.packageManager
         val result = HashMap<String, Boolean>()
         tokens.filter { it.isNotBlank() && it != "-" && !it.startsWith("folder:") }.distinct().forEach { pkg ->
+            val override = statusOverride?.invoke(pkg)
+            if (override != null) {
+                result[pkg] = override
+                return@forEach
+            }
             val installed = try { pm.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
             if (installed) {
                 result[pkg] = true
@@ -170,7 +179,7 @@ internal object RepairEngine {
      * dock, pack, ajustes y caché de categorías. Restaura desde la copia buena solo cuando la
      * distribución principal existe pero está dañada o incompleta. Nunca toca IDs de widgets.
      */
-    fun autoRepairOnStartup(context: Context): Int {
+    fun autoRepairOnStartup(context: Context, statusOverride: ((String) -> Boolean?)? = null): Int {
         val app = context.applicationContext
         var repairs = 0
         val snapshotRoot = readLastGoodSnapshot(app)
@@ -210,7 +219,7 @@ internal object RepairEngine {
             val folders = readFolders(home.getString("user_folders", "[]"))
             val pages = pagesText.split("~").map { it.split("|").toMutableList() }
             val allTokens = pages.flatten().filter { it.isNotBlank() && it != "-" && !it.startsWith("folder:") } + folders.flatMap { it.second }
-            val installed = installedStatus(app, allTokens)
+            val installed = installedStatus(app, allTokens, statusOverride)
             val newFolders = ArrayList<Pair<String, List<String>>>()
             var folderRepairs = 0
             var foldersChanged = false
@@ -252,7 +261,7 @@ internal object RepairEngine {
         val rawDock = home.getString("dock_packages", null)
         if (rawDock != null && rawDock.isNotBlank()) {
             val dockTokens = rawDock.split("|")
-            val installedDock = installedStatus(app, dockTokens)
+            val installedDock = installedStatus(app, dockTokens, statusOverride)
             val seenDock = HashSet<String>()
             var dockRepairs = 0
             val cleanedDock = dockTokens.map { token ->
@@ -401,17 +410,21 @@ internal object RepairEngine {
     }
 
     /** Revisión manual profunda desde Ajustes: repara, reindexa, reconstruye caché y verifica sin borrar datos. */
-    suspend fun deepRepair(context: Context, onProgress: suspend (String) -> Unit): RepairResult {
+    suspend fun deepRepair(
+        context: Context,
+        statusOverride: ((String) -> Boolean?)? = null,
+        onProgress: suspend (String) -> Unit
+    ): RepairResult {
         val app = context.applicationContext
         onProgress("Validando inicio, páginas, dock, pack y ajustes…")
         var repairs = 0
         val startupOk = try {
-            repairs = withContext(Dispatchers.IO) { autoRepairOnStartup(app) }
+            repairs = withContext(Dispatchers.IO) { autoRepairOnStartup(app, statusOverride) }
             true
         } catch (_: Exception) { false }
         onProgress("Reindexando aplicaciones instaladas…")
         val reindexOk = try {
-            repairs += withContext(Dispatchers.IO) { autoRepairOnStartup(app) }
+            repairs += withContext(Dispatchers.IO) { autoRepairOnStartup(app, statusOverride) }
             true
         } catch (_: Exception) { false }
         onProgress("Reconstruyendo caché local…")

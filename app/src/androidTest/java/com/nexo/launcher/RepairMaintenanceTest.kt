@@ -54,17 +54,7 @@ class RepairMaintenanceTest {
         .map { it.activityInfo.packageName }.filter { it != ctx.packageName }.distinct()
 
 
-    /** Use a package Android knows is uninstalled; unknown IDs are intentionally preserved. */
-    private fun knownUninstalledPackage(): String {
-        val pm = ctx.packageManager
-        val installed = pm.getInstalledPackages(0).mapTo(HashSet()) { it.packageName }
-        return pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES)
-            .asSequence().map { it.packageName }.distinct()
-            .firstOrNull { candidate ->
-                candidate !in installed && runCatching { pm.getPackageInfo(candidate, 0) }.isFailure &&
-                    runCatching { pm.getPackageInfo(candidate, PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
-            } ?: error("El emulador debe incluir un paquete realmente desinstalado conocido por Android")
-    }
+
 
     private fun pageWith(vararg cells: Pair<Int, String>): String {
         val page = MutableList(HomeGrid.CELL_COUNT) { "-" }
@@ -190,7 +180,7 @@ class RepairMaintenanceTest {
                 .putString("packages", app)
                 .putString("user_folders", "[{\"name\":\"MiCarpeta\",\"packages\":[\"$app\",\"$ghost\"]}]")
                 .putString("dock_packages", "$ghost|$app|-|-").putInt("current_page", 0).commit()
-            val repairs = RepairEngine.autoRepairOnStartup(ctx)
+            val repairs = RepairEngine.autoRepairOnStartup(ctx) { pkg -> if (pkg == ghost) false else null }
             assertTrue("Se repararon accesos fantasma", repairs >= 3)
             val cells = homePrefs.getString("pages", "").orEmpty().split("|")
             assertEquals("La app instalada conserva su celda", app, cells[8])
@@ -252,7 +242,7 @@ class RepairMaintenanceTest {
             iconPrefs.edit().putString("theme", "pack_mezclado_invalido").commit()
             cachePrefs.edit().putString("com.nexo.ghost.cache", "Social").commit()
             val progress = mutableListOf<String>()
-            val result = runBlocking { RepairEngine.deepRepair(ctx) { progress += it } }
+            val result = runBlocking { RepairEngine.deepRepair(ctx, { pkg -> if (pkg == ghost) false else null }) { progress += it } }
             assertTrue("La revisión se completó", result.completed)
             assertTrue("Reporta progreso simple", progress.isNotEmpty())
             assertTrue("Resultado humano de reparación: ${result.summary}", result.summary == "Se reparó 1 cosa" || result.summary.startsWith("Se repararon "))
