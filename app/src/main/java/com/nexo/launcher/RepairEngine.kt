@@ -135,11 +135,26 @@ internal object RepairEngine {
         return array.toString()
     }
 
+    /**
+     * Estado de los paquetes del layout: true instalado, false solo si Android lo conoce como
+     * paquete real desinstalado (MATCH_UNINSTALLED_PACKAGES). Las entradas desconocidas no se
+     * marcan como fantasma y se conservan.
+     */
     private fun installedStatus(context: Context, tokens: Collection<String>): Map<String, Boolean> {
         val pm = context.packageManager
-        return tokens.filter { it.isNotBlank() && it != "-" && !it.startsWith("folder:") }.distinct().associateWith { pkg ->
-            try { pm.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
+        val result = HashMap<String, Boolean>()
+        tokens.filter { it.isNotBlank() && it != "-" && !it.startsWith("folder:") }.distinct().forEach { pkg ->
+            val installed = try { pm.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
+            if (installed) {
+                result[pkg] = true
+            } else {
+                val knownUninstalled = try {
+                    pm.getPackageInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES); true
+                } catch (_: Exception) { false }
+                if (knownUninstalled) result[pkg] = false
+            }
         }
+        return result
     }
 
     /**
@@ -331,8 +346,9 @@ internal object RepairEngine {
         // 8. Caché de categorías: solo se invalidan entradas de paquetes ya no instalados.
         val categoryCache = app.getSharedPreferences("nexo_cached_category", Context.MODE_PRIVATE)
         val cachedKeys = categoryCache.all.keys.toList()
-        val installedCached = installedStatus(app, cachedKeys)
-        val staleKeys = cachedKeys.filter { installedCached[it] == false }
+        val staleKeys = cachedKeys.filter { pkg ->
+            runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isFailure
+        }
         if (staleKeys.isNotEmpty()) {
             val cacheEdits = categoryCache.edit()
             staleKeys.forEach { cacheEdits.remove(it) }
