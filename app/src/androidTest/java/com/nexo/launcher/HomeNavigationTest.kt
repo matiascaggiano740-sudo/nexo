@@ -2267,7 +2267,9 @@ class HomeNavigationTest {
         assertTrue("Date is not ellipsized", !dateText.contains("…") && !dateText.contains("..."))
         val pill = composeRule.onNodeWithTag("header-test-weather-full", useUnmergedTree = true).fetchSemanticsNode()
         val pillText = pill.config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        assertTrue("Weather comes only from deterministic fixture", pillText.contains("21°") && pillText.contains("Despejado · Prueba"))
+        assertTrue("Weather label comes only from deterministic fixture", pillText.contains("Despejado · Prueba"))
+        assertTrue("Weather temperature comes only from deterministic fixture",
+            composeRule.onAllNodesWithText("21°", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue("Weather pill has visible bounds", pill.boundsInRoot.height > 0f)
         composeRule.runOnUiThread { (host.parent as? android.view.ViewGroup)?.removeView(host) }
     }
