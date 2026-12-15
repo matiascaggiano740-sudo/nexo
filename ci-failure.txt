@@ -1,8 +1,29 @@
-FAIL com.nexo.launcher.NexoTemasBloqueATest#temaYpackSonIndependientes
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
 
-java.lang.AssertionError: expected:<ORIGINAL> but was:<NOCHE_CALIDA>
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{e3b4396 u0 com.nexo.launcher/.MainActivity t64}
 at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.NexoTemasBloqueATest.temaYpackSonIndependientes(NexoTemasBloqueATest.kt:50)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:727)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:657)
+
+
+FAIL com.nexo.launcher.RepairMaintenanceTest#deepRepairReindexesAndFixesMixedPackThenReportsHealthy
+
+org.junit.ComparisonFailure: La app ausente se quita expected:<[-]> but was:<[com.nexo.ghost.deep]>
+at org.junit.Assert.assertEquals(Assert.java:117)
+at com.nexo.launcher.RepairMaintenanceTest.deepRepairReindexesAndFixesMixedPackThenReportsHealthy(RepairMaintenanceTest.kt:248)
+
+
+FAIL com.nexo.launcher.RepairMaintenanceTest#uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts
+
+java.lang.AssertionError: Se repararon accesos fantasma
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.RepairMaintenanceTest.uninstalledAppIsRemovedFromHomeFolderAndDockWithoutLeavingGhosts(RepairMaintenanceTest.kt:181)
