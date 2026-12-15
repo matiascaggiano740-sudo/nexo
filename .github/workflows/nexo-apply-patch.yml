@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
       - name: Apply patch
         run: |
-          curl -fsSL https://paste.rs/63XcT -o /tmp/nexo.patch
+          echo 'ZGlmZiAtLWdpdCBhL2FwcC9zcmMvbWFpbi9qYXZhL2NvbS9uZXhvL2xhdW5jaGVyL0hvbWUua3QgYi9hcHAvc3JjL21haW4vamF2YS9jb20vbmV4by9sYXVuY2hlci9Ib21lLmt0CmluZGV4IGUzNTljZjMuLjBlMWZiMTYgMTAwNjQ0Ci0tLSBhL2FwcC9zcmMvbWFpbi9qYXZhL2NvbS9uZXhvL2xhdW5jaGVyL0hvbWUua3QKKysrIGIvYXBwL3NyYy9tYWluL2phdmEvY29tL25leG8vbGF1bmNoZXIvSG9tZS5rdApAQCAtNTgwLDYgKzU4MCwxMCBAQCB2YXIgbGFzdFBhY2thZ2VSZWZyZXNoIGJ5IHJlbWVtYmVyIHsgbXV0YWJsZVN0YXRlT2YoMCkgfQogICAgICAgICAgICAgVG9hc3QubWFrZVRleHQoY3R4LCBsb2NhbGl6ZWRVaVRleHQoIk5vIHNlIGVuY29udHLDsyB1bmEgY2VsZGEgZGUgZGVzdGlubyIsIGN0eCksIFRvYXN0LkxFTkdUSF9TSE9SVCkuc2hvdygpCiAgICAgICAgICAgICByZXR1cm4KICAgICAgICAgfQorICAgICAgICBpZiAoIXBheWxvYWQuc3RhcnRzV2l0aCgiZG9jazoiKSkgeworICAgICAgICAgICAgdmFsIHNvdXJjZVBhZ2UgPSBob21lUGFnZXMuaW5kZXhPZkZpcnN0IHsgaXQuZ2V0T3JOdWxsKGNlbGwpID09IHRva2VuIH0KKyAgICAgICAgICAgIGlmIChzb3VyY2VQYWdlID09IGN1cnJlbnRQYWdlKSByZXR1cm4KKyAgICAgICAgfQogICAgICAgICB2YWwgcGFnZXMgPSBob21lUGFnZXMubWFwIHsgaXQudG9MaXN0KCkgfQogICAgICAgICB2YWwgd2lkZ2V0Q2VsbHMgPSAocGFnZXMuaW5kaWNlcykuYXNzb2NpYXRlV2l0aCB7IHBhZ2UgLT4KICAgICAgICAgICAgIHdpZGdldFBsYWNlbWVudHNGb3JQYWdlKHBhZ2UpLmZsYXRNYXBUbyhtdXRhYmxlU2V0T2YoKSkgeyBpdC5vY2N1cGllZENlbGxzIH0K' | base64 -d > /tmp/nexo.patch
           git apply --whitespace=nowarn /tmp/nexo.patch
           git config user.name nexo-ci
           git config user.email ci@nexo.local
