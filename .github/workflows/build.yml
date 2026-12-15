@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       home_test_filter:
-        description: Temporary focused selector: four repaired regression tests plus repair maintenance tests; remove after validation
+        description: "Temporary focused selector: four repaired regression tests plus repair maintenance tests; remove after validation"
         required: false
         type: string
         default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest
