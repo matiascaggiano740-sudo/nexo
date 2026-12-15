@@ -1,10 +1,12 @@
 package com.nexo.launcher
 
 import android.content.Context
+import android.app.WallpaperManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -46,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -281,6 +284,11 @@ internal fun NexoTemaLargePreviewDialog(
     homeCellHeightDp: Float,
     showLabels: Boolean,
     initialDrawer: Boolean = false,
+    now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
+    date: String = "",
+    weather: WeatherInfo? = null,
+    city: String = "",
+    headerMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -298,11 +306,24 @@ internal fun NexoTemaLargePreviewDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
-            Modifier.fillMaxSize().background(Color(0xFF171411))
-                .testTag("nexo-tema-preview"),
-            horizontalAlignment = Alignment.CenterHorizontally
+        val wallpaper = remember(context) {
+            runCatching {
+                val drawable = WallpaperManager.getInstance(context).drawable
+                drawable.toBitmap(context.resources.displayMetrics.widthPixels.coerceAtLeast(1), context.resources.displayMetrics.heightPixels.coerceAtLeast(1)).asImageBitmap()
+            }.getOrNull()
+        }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)).clickable { onDismiss() }
+                .testTag("nexo-tema-preview"), contentAlignment = Alignment.Center
         ) {
+            if (wallpaper != null) Image(wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Column(
+                Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 8.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(Color(0xFF171411).copy(alpha = 0.86f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                    .testTag("nexo-tema-preview-panel"),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -353,7 +374,7 @@ internal fun NexoTemaLargePreviewDialog(
                 if (showDrawer) {
                     NexoTemaDrawerPreview(themedApps, tokens)
                 } else {
-                    NexoTemaHomePreview(themedApps, themedDockByPackage, data, activity, homeCellHeightDp, showLabels, tokens)
+                    NexoTemaHomePreview(themedApps, themedDockByPackage, data, activity, homeCellHeightDp, showLabels, tokens, now, date, weather, city, headerMode)
                 }
             }
             Row(
@@ -361,19 +382,15 @@ internal fun NexoTemaLargePreviewDialog(
                     .testTag("nexo-tema-preview-actions"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
-                // Bloque C: todavía no se implementa la persistencia. Solo cierra.
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("nexo-tema-apply-theme")
-                ) { Text(localizedUiText("Aplicar tema"), color = Color(0xFFF3EEE4)) }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("nexo-tema-apply-icons")
-                ) { Text(localizedUiText("Aplicar solo iconos"), color = Color(0xFFF3EEE4)) }
+                // Bloque C: acciones visibles pero deshabilitadas, sin guardar ni cerrar.
+                TextButton(onClick = {}, enabled = false, modifier = Modifier.testTag("nexo-tema-apply-theme")) { Text(localizedUiText("Aplicar tema")) }
+                TextButton(onClick = {}, enabled = false, modifier = Modifier.testTag("nexo-tema-apply-icons")) { Text(localizedUiText("Aplicar solo iconos")) }
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("nexo-tema-preview-cancel")
                 ) { Text(localizedUiText("Cancelar"), color = Color(0xFFF3EEE4)) }
+            }
+            Text(localizedUiText("Aplicar se habilita en el Bloque C."), color = Color(0xFFBDB4A7), fontSize = 10.sp)
             }
         }
     }
@@ -388,7 +405,12 @@ private fun NexoTemaHomePreview(
     activity: MainActivity?,
     homeCellHeightDp: Float,
     showLabels: Boolean,
-    tokens: NexoThemeTokens
+    tokens: NexoThemeTokens,
+    now: java.time.LocalDateTime,
+    date: String,
+    weather: WeatherInfo?,
+    city: String,
+    headerMode: NexoHeaderMode
 ) {
     val byPackage = remember(apps) { apps.associateBy { it.pkg } }
     val pageTokens = data.pages.getOrNull(data.currentPage).orEmpty()
@@ -402,18 +424,16 @@ private fun NexoTemaHomePreview(
         val iconSize = (cellWidthDp * 0.62f).coerceIn(18f, 56f).dp
         val header = nexoTemaColor(tokens.headerPill)
         Column(Modifier.fillMaxSize().padding(14.dp)) {
-            // Cabecera real del tema (píldora + hora).
-            val now = remember { java.time.LocalDateTime.now() }
+            // Datos y modo de cabecera actuales, con el token temporal del tema.
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(header)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .testTag("nexo-tema-preview-header")
+                Modifier.fillMaxWidth().height(maxOf((cellHeightDp * 2f).dp, 168.dp)).clip(RoundedCornerShape(22.dp)).background(header)
+                    .padding(horizontal = 16.dp, vertical = 10.dp).testTag("nexo-tema-preview-header")
             ) {
-                Text(
-                    localizedUiText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))),
-                    color = nexoTemaColor(tokens.headerText), fontSize = 28.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
-                )
+                Column {
+                    Text(localizedUiText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))), color = nexoTemaColor(tokens.headerText), fontSize = 28.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                    if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = nexoTemaColor(tokens.headerText), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Text(localizedUiText(weather?.let { "${it.temp}° · ${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else city), color = nexoTemaColor(tokens.headerText), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
             Spacer(Modifier.height(14.dp))
             Box(Modifier.weight(1f).fillMaxWidth().testTag("nexo-tema-preview-grid")) {
@@ -477,10 +497,7 @@ private fun NexoTemaHomePreview(
                             .border(1.dp, nexoTemaColor(tokens.folderBorder), RoundedCornerShape(16.dp))
                             .testTag("nexo-tema-preview-widget-${placement.id}")
                     ) {
-                        val hostView = remember(placement.id) { activity?.createWidgetHostView(placement.id) }
-                        if (hostView != null) {
-                            AndroidView(factory = { hostView }, modifier = Modifier.fillMaxSize())
-                        }
+                        Text(localizedUiText("Widget"), color = nexoTemaColor(tokens.drawerText).copy(alpha = 0.72f), fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
                     }
                 }
             }

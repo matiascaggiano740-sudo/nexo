@@ -1694,7 +1694,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onPersonalizationChange = ::updatePersonalization,
         temaPreviewActivity = launcherActivity,
         temaPreviewCurrentPage = currentPage,
-        temaPreviewQuoteVisible = quote.isNotBlank()
+        temaPreviewQuoteVisible = quote.isNotBlank(),
+        temaPreviewNow = now, temaPreviewDate = date, temaPreviewWeather = w,
+        temaPreviewCity = city, temaPreviewHeaderMode = personalization.headerMode
     )
     if (showRepairDialog) RepairDialog(
         busy = repairBusy,

@@ -94,7 +94,12 @@ internal fun NexoSettingsDialog(
     onPersonalizationChange: (NexoPersonalization) -> Unit,
     temaPreviewActivity: MainActivity? = null,
     temaPreviewCurrentPage: Int = 0,
-    temaPreviewQuoteVisible: Boolean = false
+    temaPreviewQuoteVisible: Boolean = false,
+    temaPreviewNow: java.time.LocalDateTime = java.time.LocalDateTime.now(),
+    temaPreviewDate: String = "",
+    temaPreviewWeather: WeatherInfo? = null,
+    temaPreviewCity: String = "",
+    temaPreviewHeaderMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER
 ) {
     val accentColor = personalization.accent.color
     val ctx = LocalContext.current
@@ -231,6 +236,8 @@ internal fun NexoSettingsDialog(
             activity = temaPreviewActivity,
             homeCellHeightDp = homeCellHeightDp,
             showLabels = showLabels,
+            now = temaPreviewNow, date = temaPreviewDate, weather = temaPreviewWeather,
+            city = temaPreviewCity, headerMode = temaPreviewHeaderMode,
             onDismiss = { previewTema = null; previewData = null }
         )
     }

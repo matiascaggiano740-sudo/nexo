@@ -2,6 +2,7 @@ package com.nexo.launcher
 
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -82,7 +83,7 @@ class NexoTemasBloqueBTest {
             composeRule.onNodeWithTag("nexo-tema-card-esmalte").assertExists()
             composeRule.onNodeWithTag("nexo-tema-card-marino_profundo").assertExists()
             composeRule.onNodeWithTag("nexo-tema-card-crema_marino").assertExists()
-            composeRule.onNodeWithTag("nexo-tema-name-original", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("nexo-tema-name-original").assertExists()
             composeRule.onNodeWithTag("nexo-tema-pack-original", useUnmergedTree = true).assertExists()
         } finally {
             resetTemas()
@@ -104,7 +105,7 @@ class NexoTemasBloqueBTest {
 
             openSettingsTemas()
             // La tilde queda en Noche Cálida, no en el tema del pack actual (Marino Profundo).
-            composeRule.onNodeWithTag("nexo-tema-applied-noche_calida", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("nexo-tema-applied-noche_calida").assertExists()
             composeRule.onAllNodesWithTag("nexo-tema-applied-marino_profundo", useUnmergedTree = true).assertCountEquals(0)
             composeRule.onAllNodesWithTag("nexo-tema-applied-amanecer", useUnmergedTree = true).assertCountEquals(0)
             // Accesibilidad: nombre, pack y estado aplicado en la descripción de la tarjeta.
@@ -171,6 +172,32 @@ class NexoTemasBloqueBTest {
             assertEquals(homeBefore, snapshotHome())
         } finally {
             resetTemas()
+        }
+    }
+
+    @Test fun tocarFueraCierraSinCambiarTemaPackLayoutWidgetsNiConfiguracion() {
+        val names = listOf("nexo_temas", "nexo_icon_settings", "nexo_home", "nexo_personalization", "nexo_widgets", "nexo")
+        fun snapshot() = names.associateWith { ctx.getSharedPreferences(it, 0).all.toMap() }
+        val original = snapshot()
+        try {
+            resetTemas()
+            NexoTemasStore.applyTheme(ctx, NexoTema.NOCHE_CALIDA)
+            NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
+            val before = snapshot(); val themeBefore = NexoTemasStore.selectedThemeId(ctx); val packBefore = NexoTemasStore.selectedIconPack(ctx)
+            openSettingsTemas(); openPreview("amanecer")
+            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertExists().assertIsNotEnabled()
+            composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertExists().assertIsNotEnabled()
+            assertEquals(before, snapshot())
+            composeRule.onNodeWithTag("nexo-tema-preview", useUnmergedTree = true).performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, 2f)) }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+            assertEquals(themeBefore, NexoTemasStore.selectedThemeId(ctx)); assertEquals(packBefore, NexoTemasStore.selectedIconPack(ctx)); assertEquals(before, snapshot())
+        } finally {
+            names.forEach { name ->
+                val prefs = ctx.getSharedPreferences(name, 0); prefs.edit().clear().commit()
+                prefs.edit().also { editor -> original[name].orEmpty().forEach { (key,value) -> when(value) {
+                    is String -> editor.putString(key,value); is Boolean -> editor.putBoolean(key,value); is Int -> editor.putInt(key,value); is Long -> editor.putLong(key,value); is Float -> editor.putFloat(key,value); is Set<*> -> editor.putStringSet(key,value.filterIsInstance<String>().toSet())
+                } } }.commit()
+            }
         }
     }
 
