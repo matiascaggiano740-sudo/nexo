@@ -1,0 +1,28 @@
+name: nexo fix test
+on:
+  push:
+    branches: [zapia/launcher-refresh]
+    paths: ['.github/workflows/nexo-fix-test.yml']
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+      - run: |
+          python3 - <<'PY'
+          p='app/src/androidTest/java/com/nexo/launcher/NexoTemasBloqueBTest.kt'
+          s=open(p).read()
+          for t in ['nexo-tema-card-noche_calida','nexo-tema-name-original','nexo-tema-pack-original','nexo-tema-applied-noche_calida']:
+              s=s.replace('onNodeWithTag("'+t+'")', 'onNodeWithTag("'+t+'", useUnmergedTree = true)')
+          open(p,'w').write(s)
+          PY
+          rm -f .github/workflows/nexo-fix-test.yml
+          git config user.name nexo-ci
+          git config user.email ci@nexo.local
+          git add app/src/androidTest/java/com/nexo/launcher/NexoTemasBloqueBTest.kt .github/workflows/nexo-fix-test.yml
+          git commit -m "repair-theme-ci: buscar tarjeta, nombre, pack y tilde en el arbol sin fusionar (Bloque B)"
+          git push origin HEAD:zapia/launcher-refresh
