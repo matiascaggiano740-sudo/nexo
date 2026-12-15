@@ -1833,19 +1833,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
         }
         val targetPage = pages[currentPage]
-        val pageWidgetArea = launcherActivity?.hostedWidgetIds?.filter { launcherActivity.hostedWidgetPages[it] == currentPage }
-            ?.sumOf { id -> widgetRowsForHeight(launcherActivity.widgetHeightDp(id), launcherActivity.homeCellHeightDp.floatValue) * 4 } ?: 0
-        val quoteCellArea = if (currentPage == 0) 8 else 0
-        val pageOffset = (8 + pageWidgetArea).coerceAtMost(28)
-        val pageCellLimit = (28 - pageOffset - quoteCellArea).coerceAtLeast(0)
-        val visibleRange = pageOffset until (28 - quoteCellArea).coerceAtLeast(pageOffset)
-        val emptyRelative = targetPage.drop(pageOffset).take(pageCellLimit).indexOfFirst { it == "-" }
-        val emptySlot = if (emptyRelative >= 0) pageOffset + emptyRelative else -1
+        // Única fuente de verdad: mismas celdas ocupadas por widgets y mismo índice lógico que el render.
+        val occupiedWidgetCells = widgetPlacementsForPage(currentPage).flatMapTo(mutableSetOf()) { it.occupiedCells }
+        val availableCells = HomeGrid.availableAppCells(occupiedWidgetCells, quoteVisible = quote.isNotBlank())
+        val availableSet = availableCells.toSet()
+        val emptySlot = availableCells.firstOrNull { targetPage.getOrNull(it) == "-" } ?: -1
         val folderSlot = when {
-            existingFolderSlot in visibleRange -> existingFolderSlot
-            reusableIndex in visibleRange -> reusableIndex
+            existingFolderSlot in availableSet -> existingFolderSlot
+            reusableIndex in availableSet -> reusableIndex
             emptySlot >= 0 -> emptySlot
-            pageCellLimit > 0 && targetPage.size < pageOffset + pageCellLimit -> maxOf(targetPage.size, pageOffset).also { slot -> while (targetPage.size <= slot) targetPage.add("-") }
+            availableCells.isNotEmpty() && targetPage.size < availableCells.last() + 1 -> availableCells.last().also { slot -> while (targetPage.size <= slot) targetPage.add("-") }
             else -> -1
         }
         if (folderSlot < 0) {
