@@ -570,12 +570,19 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         val isFolder = token.startsWith("folder:") && userFolders.any { it.first == token.removePrefix("folder:") }
         if (!isFolder && apps.none { it.pkg == token }) return
         val bounds = latestCellBounds.value
-        val cell = bounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+        val rawCell = bounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
             ?: bounds.minByOrNull { (_, rect) ->
                 val dx = rect.center.x - rootPosition.x
                 val dy = rect.center.y - rootPosition.y
                 dx * dx + dy * dy
             }?.key
+        // Las celdas pueden registrarse por posición visual cuando hay celdas ocupadas por widgets;
+        // se convierten al índice lógico de la grilla antes de mover o comparar con el origen.
+        val logicalCells = HomeGrid.availableAppCells(
+            widgetPlacementsForPage(currentPage).flatMapTo(mutableSetOf()) { it.occupiedCells },
+            quoteVisible = quote.isNotBlank()
+        )
+        val cell = rawCell?.let { key -> logicalCells.getOrNull(key)?.takeIf { key !in logicalCells } ?: key }
         if (cell == null) {
             Toast.makeText(ctx, localizedUiText("No se encontró una celda de destino", ctx), Toast.LENGTH_SHORT).show()
             return
