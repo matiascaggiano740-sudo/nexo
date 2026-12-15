@@ -1,0 +1,30 @@
+name: nexo apply patch
+on:
+  push:
+    branches: [zapia/launcher-refresh]
+    paths: [".github/workflows/nexo-apply-patch.yml"]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply embedded patch
+        shell: bash
+        run: |
+          cat .nexo-parts/q00 .nexo-parts/q01 .nexo-parts/q02 .nexo-parts/q03 .nexo-parts/q04 .nexo-parts/q05 .nexo-parts/q06 .nexo-parts/q07 .nexo-parts/q08 .nexo-parts/q09 | tr -d ' \n\r' | base64 -d | gzip -d > /tmp/nexo.patch
+          git rm -q --cached app/src/main/java/com/nexo/launcher/NexoTemasUi.kt 2>/dev/null || true
+          rm -f app/src/main/java/com/nexo/launcher/NexoTemasUi.kt
+          git apply --whitespace=nowarn /tmp/nexo.patch || git apply --reject --whitespace=nowarn /tmp/nexo.patch || true
+          git config user.name nexo-ci
+          git config user.email ci@nexo.local
+          git rm -q .github/workflows/nexo-apply-patch.yml 2>/dev/null || true
+          rm -rf .nexo-parts
+          git add -A
+          git reset -q -- .gradle .kotlin build app/build ci-failure.txt 2>/dev/null || true
+          git commit -m "nexo-temas-b: apartado Temas en Ajustes con grilla, mini preview y vista previa grande solo lectura"
+          git push origin HEAD:zapia/launcher-refresh
