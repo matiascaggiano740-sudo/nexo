@@ -1,30 +1,8 @@
-FAIL com.nexo.launcher.HomeNavigationTest#doubleTapEmptyHomeCellDoesNotTriggerLockFeature
+FAIL com.nexo.launcher.NexoTemasBloqueATest#temaYpackSonIndependientes
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.doubleTapEmptyHomeCellDoesNotTriggerLockFeature(HomeNavigationTest.kt:1311)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:1913)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
-
-java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{3692450 u0 com.nexo.launcher/.MainActivity t64}
+java.lang.AssertionError: expected:<ORIGINAL> but was:<NOCHE_CALIDA>
 at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:727)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:657)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.NexoTemasBloqueATest.temaYpackSonIndependientes(NexoTemasBloqueATest.kt:50)
