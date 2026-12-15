@@ -355,6 +355,10 @@ internal object RepairEngine {
             if (runCatching { cacheEdits.commit() }.getOrDefault(false)) repairs += staleKeys.size
         }
 
+        // Tema: un ID dañado o inexistente vuelve a NEXO Original; la reparación nunca cambia
+        // un tema ni un pack válidos.
+        NexoTemasStore.normalize(app)
+
         // 9. Si todavía no existe copia buena y el estado es válido, se guarda una.
         if (snapshotRoot == null && !pagesText.isNullOrBlank() && validLayout(pagesText)) saveLastGoodSnapshot(app)
         return repairs
