@@ -10,7 +10,7 @@ on:
         description: "Temporary focused selector: four repaired regression tests plus repair maintenance tests; remove after validation"
         required: false
         type: string
-        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest
+        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest,com.nexo.launcher.NexoTemasBloqueATest
 
 permissions:
   actions: read
@@ -210,7 +210,7 @@ jobs:
         env:
           NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-four-regressions') && 'com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'nexo-four-regressions') && 'com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest,com.nexo.launcher.NexoTemasBloqueATest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest' }}
 
       - name: Publicar resumen de fallos instrumentados
         if: failure()
