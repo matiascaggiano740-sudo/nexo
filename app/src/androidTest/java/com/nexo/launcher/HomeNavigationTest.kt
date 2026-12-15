@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
@@ -2291,7 +2292,7 @@ class HomeNavigationTest {
             assertEquals("Before single-page swipes, page is 0", 0, homePrefs.getInt("current_page", -1))
             var left = Offset.Zero; var right = Offset.Zero
             composeRule.onNodeWithTag("home-surface").performTouchInput {
-                left = Offset(size.width * .8f, size.height * .5f); right = Offset(size.width * .2f, size.height * .5f)
+                left = Offset(visibleSize.width * .8f, visibleSize.height * .5f); right = Offset(visibleSize.width * .2f, visibleSize.height * .5f)
             }
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
             composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()

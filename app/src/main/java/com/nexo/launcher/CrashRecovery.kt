@@ -160,6 +160,11 @@ internal object CrashRecovery {
         } catch (_: Exception) { /* A diagnostic write failure must not affect the launcher. */ }
     }
 
+    /** Persists an atomic, validated copy of the last known good launcher state. */
+    fun saveLastGoodSnapshot(context: Context) {
+        RepairEngine.saveLastGoodSnapshot(context)
+    }
+
     fun finishRepair(context: Context, incident: CrashIncident?, result: RepairResult): Boolean {
         if (!result.completed || result.checks.isEmpty() || result.checks.any { !it.ok }) return false
         val report = JSONObject().put("date", System.currentTimeMillis()).put("version", BuildConfig.VERSION_NAME)

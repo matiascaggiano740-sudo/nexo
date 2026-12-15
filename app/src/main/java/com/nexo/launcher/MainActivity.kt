@@ -19,6 +19,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
@@ -33,6 +40,9 @@ class MainActivity : ComponentActivity() {
     val homeCellHeightDp = androidx.compose.runtime.mutableFloatStateOf(72f)
     val homeCellHeightMeasured = androidx.compose.runtime.mutableStateOf(false)
     val widgetLayoutGeneration = androidx.compose.runtime.mutableIntStateOf(0)
+    val repairGeneration = mutableIntStateOf(0)
+    val manualRepairBusy = mutableStateOf(false)
+    private val repairScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val availableWidgetProviders = mutableStateListOf<AppWidgetProviderInfo>()
     private var pendingWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var pendingWidgetPage: Int = 0
@@ -46,6 +56,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Reparación automática, rápida y silenciosa antes de leer cualquier estado persistido.
+        runCatching { RepairEngine.autoRepairOnStartup(applicationContext) }
         val isLauncherEntry = intent?.action == Intent.ACTION_MAIN && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.hasCategory(Intent.CATEGORY_LAUNCHER))
         val startupFailures = if (savedInstanceState == null && isLauncherEntry) CrashRecovery.beginStartup(this) else CrashRecovery.startupFailureCount(this)
         if (startupFailures >= 2 && CrashRecovery.readIncident(this) == null) CrashRecovery.writeInterruptedIncident(this)
@@ -105,16 +117,15 @@ class MainActivity : ComponentActivity() {
         }.toMap()
         val manager = AppWidgetManager.getInstance(this)
         storedWidgetIds.forEach { id ->
-            if (manager.getAppWidgetInfo(id) == null) {
-                widgetHost.deleteAppWidgetId(id)
-                widgetPrefs.edit().remove("height_$id").remove("span_$id").remove("cell_$id").apply()
-            } else {
-                hostedWidgetIds.add(id)
-                hostedWidgetPages[id] = storedWidgetPages[id] ?: 0
-                widgetPrefs.getInt("height_$id", -1).takeIf { it > 0 }?.let { hostedWidgetHeights[id] = it }
-                widgetPrefs.getInt("span_$id", -1).takeIf { it in 1..4 }?.let { hostedWidgetSpans[id] = it }
-                widgetPrefs.getInt("cell_$id", -1).takeIf { it >= HomeGrid.HEADER_CELLS }?.let { hostedWidgetCells[id] = it }
-            }
+            // Un proveedor puede no estar disponible temporalmente (reinicio, app desinstalada y
+            // reinstalada, otro usuario). Se preservan ID, página, tamaño y configuración; nunca
+            // se borra un binding por no resolver el provider en este instante.
+            @Suppress("UNUSED_VARIABLE") val providerAvailable = runCatching { manager.getAppWidgetInfo(id) != null }.getOrDefault(false)
+            hostedWidgetIds.add(id)
+            hostedWidgetPages[id] = storedWidgetPages[id] ?: 0
+            widgetPrefs.getInt("height_$id", -1).takeIf { it > 0 }?.let { hostedWidgetHeights[id] = it }
+            widgetPrefs.getInt("span_$id", -1).takeIf { it in 1..4 }?.let { hostedWidgetSpans[id] = it }
+            widgetPrefs.getInt("cell_$id", -1).takeIf { it >= HomeGrid.HEADER_CELLS }?.let { hostedWidgetCells[id] = it }
         }
         widgetPrefs.edit().putString("ids", hostedWidgetIds.joinToString(","))
             .putString("pages", hostedWidgetPages.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
@@ -159,7 +170,34 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         if (::widgetHost.isInitialized) widgetHost.stopListening()
+        runCatching { CrashRecovery.saveLastGoodSnapshot(applicationContext) }
         super.onStop()
+    }
+
+    /** Revisión manual profunda desde Ajustes: no bloquea la UI y no permite repeticiones simultáneas. */
+    fun startDeepRepair(onProgress: (String) -> Unit) {
+        if (manualRepairBusy.value) return
+        manualRepairBusy.value = true
+        repairScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    RepairEngine.deepRepair(applicationContext) { message ->
+                        runOnUiThread { onProgress(message) }
+                    }
+                }
+            } catch (error: Exception) {
+                RepairResult(emptyList(), "La revisión se interrumpió (${error.javaClass.simpleName}); no se borró nada.", false)
+            }
+            if (result.completed) {
+                repairGeneration.intValue++
+                widgetLayoutGeneration.intValue++
+                if (::widgetHost.isInitialized) {
+                    runCatching { widgetHost.stopListening(); widgetHost.startListening() }
+                }
+            }
+            onProgress(result.summary)
+            manualRepairBusy.value = false
+        }
     }
 
     /** Always use Android's live system wallpaper, whether NEXO was opened as HOME or by its app icon. */
@@ -776,6 +814,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        repairScope.cancel()
         super.onDestroy()
     }
 

@@ -26,6 +26,8 @@ internal object IconGlyphLibrary {
         "com.twitter.android", "com.x.android", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
     )
 
+    fun clearCache() { cache.evictAll() }
+
     fun hasOwnGlyph(packageName: String): Boolean = packageName in knownPackages
     fun hasOwnGlyph(packageHash: Int): Boolean = knownPackages.any { it.hashCode() == packageHash }
 

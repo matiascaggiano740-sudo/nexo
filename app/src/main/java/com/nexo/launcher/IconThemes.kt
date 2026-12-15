@@ -32,6 +32,15 @@ internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
     IconTheme.ENAMEL_BLUE, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK -> intArrayOf()
 }
 
+/** Reconstruye la caché de iconos (revisión manual profunda); se regenera al dibujar cada icono. */
+internal fun clearIconThemeCaches() {
+    neonBitmapCache.evictAll()
+    whiteGlassBitmapCache.evictAll()
+    enamelBitmapCache.evictAll()
+    marinoBitmapCache.evictAll()
+    IconGlyphLibrary.clearCache()
+}
+
 fun savedIconTheme(context: Context): IconTheme {
     val prefs = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
     val saved = prefs.getString("theme", "original")

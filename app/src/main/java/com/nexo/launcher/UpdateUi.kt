@@ -78,6 +78,7 @@ internal fun NexoSettingsDialog(
     onBackup: () -> Unit,
     onUpdates: () -> Unit,
     onDiagnostics: () -> Unit,
+    onRepair: () -> Unit = {},
     onGestures: () -> Unit,
     onEditHome: () -> Unit = {},
     oneHandEnabled: Boolean = false,
@@ -187,6 +188,7 @@ internal fun NexoSettingsDialog(
                     SettingsSection("ACTUALIZACIONES") {
                         SettingsAction("↻", "Actualizaciones", "Consultá versión y novedades", "Buscar", "settings-updates") { close(onUpdates) }
                         SettingsAction("⌁", "Diagnóstico de NEXO", "Incidentes y última reparación, solo en este teléfono", "Ver", "settings-diagnostics") { close(onDiagnostics) }
+                        SettingsAction("⚒", "Revisar y reparar", "Revisa inicio, apps, dock, iconos y widgets sin borrar datos", "Revisar", "settings-repair") { close(onRepair) }
                     }
                     SettingsSection("COMUNIDAD") {
                         SettingsAction("✉", "Comentarios", "Contame qué te gusta y qué mejorarías", "Escribir", "settings-comments") { showComments = true }

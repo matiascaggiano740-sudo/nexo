@@ -1647,6 +1647,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         confirmButton = { TextButton(onClick = {
             iconTheme = previewTheme
             ctx.getSharedPreferences("nexo_icon_settings", 0).edit().putString("theme", previewTheme.key).apply()
+            CrashRecovery.saveLastGoodSnapshot(ctx)
             showIconThemeDialog = false
         }) { Text(localizedUiText("Aplicar")) } }
     )
