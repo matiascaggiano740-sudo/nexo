@@ -177,13 +177,18 @@ private fun commitHomeStructure(
     dockPackages: List<String>? = null,
     currentPage: Int? = null
 ): Boolean {
+    if (pages.isEmpty() || pages.size > RecoveryMaintenance.MAX_PAGES_TO_REPAIR || pages.any { it.size != HomeGrid.CELL_COUNT }) return false
+    val serialized = pages.joinToString("~") { it.joinToString("|") }
+    if (!RecoveryMaintenance.validateSerializedLayout(serialized)) return false
     val editor = ctx.getSharedPreferences("nexo_home", 0).edit()
         .putString("user_folders", serializeUserFolders(folders))
-        .putString("pages", pages.joinToString("~") { it.joinToString("|") })
+        .putString("pages", serialized)
         .putString("packages", pages.firstOrNull().orEmpty().joinToString("|"))
     dockPackages?.let { editor.putString("dock_packages", it.joinToString("|")) }
-    currentPage?.let { editor.putInt("current_page", it) }
-    return editor.commit()
+    currentPage?.let { editor.putInt("current_page", it.coerceIn(0, pages.lastIndex)) }
+    val saved = editor.commit()
+    if (saved) CrashRecovery.saveLastGoodSnapshot(ctx)
+    return saved
 }
 
 private fun drawerCategoryKey(name: String): String {
@@ -334,6 +339,10 @@ fun Home() {
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showGestureDialog by remember { mutableStateOf(false) }
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
+    var showRepairDialog by remember { mutableStateOf(false) }
+    var repairProgress by remember { mutableStateOf("") }
+    var repairSummary by remember { mutableStateOf("") }
+    val repairBusy = launcherActivity?.manualRepairBusy?.value ?: false
     var swipeUpAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_up_action", "drawer") ?: "drawer") }
     var swipeDownAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_down_action", "none") ?: "none") }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
@@ -483,22 +492,26 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 return false
             }
             if (sourceDockIndex >= 0) compact.removeAt(sourceDockIndex)
-            compact.add(pkg)
+            val insertionIndex = if (targetIndex >= 0) targetIndex.coerceIn(0, compact.size) else compact.size
+            compact.add(insertionIndex, pkg)
             val pages = homePages.map { it.toMutableList() }.toMutableList()
             val sourcePage = pages.indexOfFirst { pkg in it }
             if (sourcePage >= 0) {
                 val sourceSlot = pages[sourcePage].indexOf(pkg)
                 pages[sourcePage][sourceSlot] = "-"
+                val savedPages = pages.joinToString("~") { it.joinToString("|") }
+                val savedHome = ctx.getSharedPreferences("nexo_home", 0).edit()
+                    .putString("pages", savedPages).putString("packages", pages.firstOrNull().orEmpty().joinToString("|")).commit()
+                if (!savedHome) return false
                 homePages = pages.map { it.toList() }
                 homePackages = homePages.getOrNull(currentPage).orEmpty()
-                ctx.getSharedPreferences("nexo_home", 0).edit()
-                    .putString("pages", homePages.joinToString("~") { it.joinToString("|") })
-                    .putString("packages", homePages.firstOrNull().orEmpty().joinToString("|")).apply()
             }
         }
         val updated = compact + List(6 - compact.size) { "-" }
+        val dockSaved = ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).commit()
+        if (!dockSaved) return false
+        CrashRecovery.saveLastGoodSnapshot(ctx)
         dockPackages = updated
-        ctx.getSharedPreferences("nexo_home", 0).edit().putString("dock_packages", updated.joinToString("|")).apply()
         dock = updated.mapNotNull { item -> apps.find { it.pkg == item } }
         return true
     }
@@ -547,7 +560,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         homePages = expanded
         currentPage = newPage
         homePackages = expanded[newPage]
-        ctx.getSharedPreferences("nexo_home", 0).edit().putInt("current_page", newPage).apply()
+        ctx.getSharedPreferences("nexo_home", 0).edit().putInt("current_page", newPage).commit()
+        CrashRecovery.saveLastGoodSnapshot(ctx)
         return true
     }
 
@@ -661,6 +675,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         primaryPage = nextPrimaryPage
         homePages = updatedPages
         homePackages = updatedPages.getOrNull(currentPage).orEmpty()
+        CrashRecovery.saveLastGoodSnapshot(ctx)
     }
 
     fun requestDeleteHomePage(index: Int) {
@@ -692,6 +707,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
         homePages = savedPages
         homePackages = savedPages.getOrNull(currentPage).orEmpty()
+        CrashRecovery.saveLastGoodSnapshot(ctx)
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -810,6 +826,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             delay(30 * 60_000L)
         }
     }
+    LaunchedEffect(personalization.headerMode, city) {
+        if (personalization.headerMode != NexoHeaderMode.CLOCK_WEATHER || city.isBlank()) return@LaunchedEffect
+        weather = withContext(Dispatchers.IO) { loadWeather(city) } ?: weather
+    }
     LaunchedEffect(photoTick) { photo = withContext(Dispatchers.IO) { loadCardPhoto(ctx) } }
 
     // Keep the HOME activity alive at its root; Back closes the drawer only after the IME hides.
@@ -842,6 +862,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val w = weather
 
     val latestSelectHomePage = rememberUpdatedState<(Int) -> Unit> { selectHomePage(it) }
+    val latestCurrentPageForSwipe = rememberUpdatedState(currentPage)
     val latestCreateEmptyPage = rememberUpdatedState<() -> Boolean> { createAndSelectEmptyHomePage() }
     val latestDropDraggedToken = rememberUpdatedState<(String, ComposeOffset) -> Unit> { payload, pos -> dropDraggedTokenOnCell(payload, pos) }
     val latestRemoveHomeItem = rememberUpdatedState<(String) -> Unit> { removeHomeItem(it) }
@@ -856,14 +877,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview) {
                 if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null && homePages.size > 1) {
                     var dragStartTime = 0L
+                    var dragStartPage = latestCurrentPageForSwipe.value
                     detectHorizontalDragGestures(
-                        onDragStart = { dragStartTime = SystemClock.uptimeMillis() },
+                        onDragStart = { dragStartTime = SystemClock.uptimeMillis(); dragStartPage = latestCurrentPageForSwipe.value },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             val proposed = pageSwipeX + amount
                             pageSwipeX = when {
-                                currentPage == 0 && proposed > 0f -> 0f
-                                currentPage == homePages.lastIndex && proposed < 0f -> 0f
+                                dragStartPage == 0 && proposed > 0f -> 0f
+                                dragStartPage == homePages.lastIndex && proposed < 0f -> 0f
                                 else -> proposed
                             }
                         },
@@ -878,11 +900,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             val width = size.width.toFloat().coerceAtLeast(1f)
                             val elapsed = (SystemClock.uptimeMillis() - dragStartTime).coerceAtLeast(1L)
                             val velocityPxPerSec = dragStart / elapsed.toFloat() * 1000f
+                            val gestureTargetPage = when {
+                                dragStart < 0f && dragStartPage < homePages.lastIndex -> dragStartPage + 1
+                                dragStart > 0f && dragStartPage > 0 -> dragStartPage - 1
+                                else -> dragStartPage
+                            }
                             val distanceThreshold = width * 0.25f
                             val velocityThreshold = 800f
                             val direction = when {
-                                (dragStart < -distanceThreshold || velocityPxPerSec < -velocityThreshold) && currentPage < homePages.lastIndex -> 1
-                                (dragStart > distanceThreshold || velocityPxPerSec > velocityThreshold) && currentPage > 0 -> -1
+                                dragStartPage < homePages.lastIndex && (dragStart < -distanceThreshold || velocityPxPerSec < -velocityThreshold) -> 1
+                                dragStartPage > 0 && (dragStart > distanceThreshold || velocityPxPerSec > velocityThreshold) -> -1
                                 else -> 0
                             }
                             pageSwipeScope.launch {
@@ -892,7 +919,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     animation.animateTo(if (direction > 0) -width else width, tween(290, easing = LinearOutSlowInEasing)) {
                                         pageSwipeX = value
                                     }
-                                    selectHomePage(currentPage + direction)
+                                    val destinationPage = gestureTargetPage
+                                    selectHomePage(destinationPage)
                                     pageSwipeX = 0f
                                 } else {
                                     animation.animateTo(0f, tween(280, easing = LinearOutSlowInEasing)) { pageSwipeX = value }
@@ -1018,7 +1046,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
                 val quoteHeight = cellHeight * quoteRows
-                val headerHeight = cellHeight * 2
+                val headerHeight = maxOf(cellHeight * 2, 168.dp)
                 val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { if (page == currentPage) gridCoordinates.value = it }.testTag("home-cell-grid")) {
                     HomeHeader(
@@ -1324,20 +1352,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         }
-        // Transparent page drag targets overlay Home without taking space or drawing page dots.
-        if (homePages.size > 1) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
-            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (personalization.dockVisible) 92.dp else 28.dp).wrapContentWidth().height(40.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                homePages.indices.forEach { pageIndex ->
-                    HomePageIndicator(
-                        page = pageIndex,
-                        selected = pageIndex == currentPage,
-                        onDrop = { payload -> dropAppOnHomePage(pageIndex, payload) },
-                        onBoundsChanged = { id, bounds -> pageIndicatorBounds[id] = bounds }
-                    )
-                }
-            }
-        }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
@@ -1566,6 +1580,20 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             )
         }
     }
+    // Transparent non-layout targets are siblings of Home, never inside the measured grid or dock.
+    if (homePages.size > 1) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (personalization.dockVisible) 108.dp else 28.dp).wrapContentWidth().height(40.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                homePages.indices.forEach { pageIndex ->
+                    HomePageIndicator(
+                        page = pageIndex,
+                        selected = pageIndex == currentPage,
+                        onDrop = { payload -> dropAppOnHomePage(pageIndex, payload) },
+                        onBoundsChanged = { id, bounds -> pageIndicatorBounds[id] = bounds }
+                    )
+                }
+            }
+        }
     val availableWidgetProviders = launcherActivity?.availableWidgetProviders.orEmpty()
     if (availableWidgetProviders.isNotEmpty()) WidgetPickerScreen(
         providers = availableWidgetProviders,
@@ -1585,12 +1613,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 IconTheme.AZUL_MARINO -> "com.google.android.youtube"
                 IconTheme.CREMA_MARINO -> "com.google.android.apps.maps"
             }
-            val previewBitmap = apps.firstOrNull { it.pkg == previewPackage }?.let { app ->
-                val original = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(previewPackage), previewTheme) }.getOrNull()
-                original?.let { if (previewTheme == IconTheme.ORIGINAL) it.asImageBitmap() else fallbackThemedIcon(it, previewTheme, previewPackage.hashCode().toLong(), preserveBrandColor = previewTheme == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(previewTheme) }
-            }
-            if (previewBitmap != null) Image(previewBitmap, null, Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)))
-            Text(localizedUiText(previewTheme.title), color = Cream, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            val previewBitmap = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(previewPackage), previewTheme) }.getOrNull()
+                ?.let { original -> if (previewTheme == IconTheme.ORIGINAL) original.asImageBitmap() else fallbackThemedIcon(original, previewTheme, previewPackage.hashCode().toLong(), preserveBrandColor = previewTheme == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(previewTheme) }
+            if (previewBitmap != null) Image(previewBitmap, null, Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).testTag("icon-theme-preview-image"))
+            else Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF3A342C)).testTag("icon-theme-preview-image"))
+            Text(localizedUiText(previewTheme.title), color = Cream, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.testTag("icon-theme-preview-name"))
             Spacer(Modifier.height(12.dp))
             IconTheme.entries.chunked(2).forEach { rowOptions ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1630,6 +1657,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
         onDiagnostics = { showSettingsDialog = false; showDiagnosticsDialog = true },
+        onRepair = { showSettingsDialog = false; showRepairDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
         onEditHome = { showSettingsDialog = false; editingHome = true },
         oneHandEnabled = oneHand,
@@ -1652,6 +1680,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         },
         personalization = personalization,
         onPersonalizationChange = ::updatePersonalization
+    )
+    if (showRepairDialog) RepairDialog(
+        busy = repairBusy,
+        progress = repairProgress,
+        summary = repairSummary,
+        onDismiss = { if (!repairBusy) showRepairDialog = false },
+        onStart = { launcherActivity?.startDeepRepair { message -> repairProgress = message; repairSummary = message } }
     )
     if (showDiagnosticsDialog) AlertDialog(
         onDismissRequest = { showDiagnosticsDialog = false },
@@ -1898,7 +1933,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
                 homePages = mutable; homePackages = mutable[currentPage]
                 launcherActivity?.moveWidgetPages(from, to)
-                ctx.getSharedPreferences("nexo_home", 0).edit().putString("pages", mutable.joinToString("~") { it.joinToString("|") }).putString("packages", mutable.firstOrNull().orEmpty().joinToString("|")).apply()
+                val savedPages = mutable.joinToString("~") { it.joinToString("|") }
+                val committed = ctx.getSharedPreferences("nexo_home", 0).edit().putString("pages", savedPages).putString("packages", mutable.firstOrNull().orEmpty().joinToString("|")).commit()
+                if (committed) CrashRecovery.saveLastGoodSnapshot(ctx)
             }
         },
         onDelete = { index -> showPageManager = false; requestDeleteHomePage(index) })
@@ -2047,13 +2084,14 @@ private fun HomeAppsDialog(
 }
 
 @Composable
-private fun HomeHeader(
+internal fun HomeHeader(
     now: LocalDateTime,
     date: String,
     weather: WeatherInfo?,
     city: String,
     headerMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER,
     modifier: Modifier = Modifier,
+    testTagPrefix: String? = null,
     onLongPress: () -> Unit,
     onWeatherClick: () -> Unit,
     onSettings: () -> Unit
@@ -2070,12 +2108,12 @@ private fun HomeHeader(
                 maxLines = 1,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Light,
-                modifier = Modifier.weight(1f).testTag("home-clock").combinedClickable(onClick = {}, onLongClick = onLongPress)
+                modifier = Modifier.weight(1f).testTag(testTagPrefix?.let { "$it-clock" } ?: "home-clock").combinedClickable(onClick = {}, onLongClick = onLongPress)
             )
             // Engranaje fuera del header: en uso normal no se muestra nada acá, queda limpio.
             // El engranaje vive solo en la barrita de edición (poco-edit-toolbar, Ajustes).
         }
-        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip, modifier = Modifier.fillMaxWidth().testTag(testTagPrefix?.let { "$it-date-full" } ?: "home-date-full"))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Spacer(Modifier.height(4.dp))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Surface(
             color = Glass,
@@ -2089,8 +2127,10 @@ private fun HomeHeader(
                     localizedUiText(weather?.let { "${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else "Cargando clima..."),
                     color = Color.White,
                     fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 3,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.weight(1f).testTag(testTagPrefix?.let { "$it-weather-full" } ?: "home-weather-full")
                 )
             }
         }

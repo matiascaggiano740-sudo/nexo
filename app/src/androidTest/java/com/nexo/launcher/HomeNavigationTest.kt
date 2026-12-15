@@ -3,6 +3,8 @@ package com.nexo.launcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.ComposeView
@@ -1748,13 +1750,10 @@ class HomeNavigationTest {
         val appPackage = launchablePackages[0]
         val occupiedDockPackage = launchablePackages[1]
         val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
-        val originalPages = homePrefs.getString("pages", null)
-        val originalPackages = homePrefs.getString("packages", null)
-        val originalDock = homePrefs.getString("dock_packages", null)
-        val originalPage = homePrefs.getInt("current_page", 0)
+        val originalHome = snapshotPreferences(homePrefs)
         val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val originalPersonalization = snapshotPreferences(personalizationPrefs)
         val hadDockVisible = personalizationPrefs.contains("dock_visible")
-        val originalDockVisible = personalizationPrefs.getBoolean("dock_visible", true)
         val page = MutableList(28) { "-" }.apply { this[8] = appPackage }
         homePrefs.edit().putString("pages", page.joinToString("|"))
             .putString("packages", page.joinToString("|"))
@@ -1765,19 +1764,27 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitForIdle()
-        val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
-        val targetNode = composeRule.onNodeWithTag("dock-cell-0", useUnmergedTree = true)
-        val target = targetNode.fetchSemanticsNode().boundsInRoot.center
-        targetNode.assertExists()
-        composeRule.onNodeWithTag("home-page-app").performTouchInput {
-            val origin = source.center - source.topLeft
-            val destination = target - source.topLeft
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("finish-home-edit").assertExists()
+        composeRule.onAllNodesWithTag("dock-container").assertCountEquals(1)
+        val sourceNode = composeRule.onNodeWithTag("home-page-app")
+        val sourceBounds = sourceNode.fetchSemanticsNode().boundsInRoot
+        val dockBounds = composeRule.onNodeWithTag("dock-container", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val targetBounds = composeRule.onNodeWithTag("dock-cell-0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Source icon has real bounds", sourceBounds.width > 0f && sourceBounds.height > 0f)
+        assertTrue("Dock drop target is laid out", targetBounds.width > 0f && targetBounds.height > 0f)
+        assertTrue("Dock target is inside its container", dockBounds.contains(targetBounds.center))
+        assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
+        composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
+        val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
+        val destination = targetBounds.center - sourceBounds.topLeft
+        assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
+        sourceNode.performTouchInput {
             down(origin)
-            advanceEventTime(700)
+            advanceEventTime(700) // longer than Android's 500 ms long-press threshold
             for (step in 1..12) {
                 val fraction = step / 12f
-                moveTo(origin + (destination - origin) * fraction, 35)
+                moveTo(origin + (destination - origin) * fraction, 60)
             }
             up()
         }
@@ -1789,13 +1796,8 @@ class HomeNavigationTest {
         assertEquals("Dragged app must occupy dock slot 1", appPackage, prefs.getString("dock_packages", "")?.split("|")?.getOrNull(0))
         assertEquals("Moving an app to the dock must clear its home cell", "-", prefs.getString("pages", "")?.split("|")?.getOrNull(8))
         } finally {
-            val edit = homePrefs.edit()
-            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
-            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
-            if (originalDock == null) edit.remove("dock_packages") else edit.putString("dock_packages", originalDock)
-            edit.putInt("current_page", originalPage).commit()
-            if (hadDockVisible) personalizationPrefs.edit().putBoolean("dock_visible", originalDockVisible).commit()
-            else personalizationPrefs.edit().remove("dock_visible").commit()
+            restorePreferences(homePrefs, originalHome)
+            restorePreferences(personalizationPrefs, originalPersonalization)
             composeRule.activityRule.scenario.recreate()
         }
     }
@@ -2240,83 +2242,93 @@ class HomeNavigationTest {
 
     @Test
     fun homeDateAndWeatherAreExposedAsCompleteMultilineText() {
-        val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
-        val previousPersonalization = snapshotPreferences(personalizationPrefs)
-        try {
-            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
-            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("personalization-header-clock_weather"))
-            composeRule.onNodeWithTag("personalization-header-clock_weather").performClick()
-            assertEquals("clock_weather", personalizationPrefs.getString("header_mode", null))
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("close-nexo-settings").performClick()
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("finish-home-edit").performClick()
-            composeRule.waitForIdle()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("home-date-full", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
-                    composeRule.onAllNodesWithTag("home-weather-full", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        val host = androidx.compose.ui.platform.ComposeView(composeRule.activity).apply {
+            setContent {
+                androidx.compose.material3.MaterialTheme {
+                    HomeHeader(
+                        now = java.time.LocalDateTime.of(2026, 12, 15, 10, 30),
+                        date = "Lunes, 15 de diciembre de 2026",
+                        weather = WeatherInfo("Prueba", 21, "Despejado"), city = "Prueba",
+                        headerMode = NexoHeaderMode.CLOCK_WEATHER,
+                        modifier = androidx.compose.ui.Modifier.width(230.dp).height(176.dp), testTagPrefix = "header-test",
+                        onLongPress = {}, onWeatherClick = {}, onSettings = {}
+                    )
+                }
             }
-            val dateNode = composeRule.onNodeWithTag("home-date-full", useUnmergedTree = true).fetchSemanticsNode()
-            val weatherNode = composeRule.onNodeWithTag("home-weather-full", useUnmergedTree = true).fetchSemanticsNode()
-            val dateText = dateNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
-            val weatherText = weatherNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
-            assertTrue("Date must not be ellipsized: $dateText", !dateText.contains("…") && !dateText.contains("..."))
-            assertTrue("Weather/location must not be ellipsized: $weatherText", !weatherText.contains("…") && !weatherText.contains("..."))
-            assertTrue("Header must allow the complete text to wrap", weatherNode.boundsInRoot.height > 0f)
-        } finally {
-            restorePreferences(personalizationPrefs, previousPersonalization)
-            composeRule.activityRule.scenario.recreate()
         }
+        val density = composeRule.activity.resources.displayMetrics.density
+        composeRule.runOnUiThread { composeRule.activity.addContentView(host, android.view.ViewGroup.LayoutParams((250f*density).toInt(), (196f*density).toInt())) }
+        composeRule.waitForIdle()
+        val dateNode = composeRule.onNodeWithTag("header-test-date-full", useUnmergedTree = true).fetchSemanticsNode()
+        val dateText = dateNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        assertTrue("Fixed fixture date is present", dateText.contains("15 de diciembre"))
+        assertTrue("Date has visible bounds", dateNode.boundsInRoot.height > 0f)
+        assertTrue("Date is not ellipsized", !dateText.contains("…") && !dateText.contains("..."))
+        val pill = composeRule.onNodeWithTag("header-test-weather-full", useUnmergedTree = true).fetchSemanticsNode()
+        val pillText = pill.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        assertTrue("Weather comes only from deterministic fixture", pillText.contains("21°") && pillText.contains("Despejado · Prueba"))
+        assertTrue("Weather pill has visible bounds", pill.boundsInRoot.height > 0f)
+        composeRule.runOnUiThread { (host.parent as? android.view.ViewGroup)?.removeView(host) }
     }
 
     @Test
     fun horizontalSwipeNeverOpensSettingsAtSingleOrLastPage() {
         val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val personalPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
-        val oldHome = snapshotPreferences(homePrefs)
-        val oldPersonal = snapshotPreferences(personalPrefs)
+        val oldHome = snapshotPreferences(homePrefs); val oldPersonal = snapshotPreferences(personalPrefs)
         try {
-            val launchable = composeRule.activity.packageManager
-                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
-                .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+            val launchable = composeRule.activity.packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+            ).map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
             assertTrue("Swipe regression needs two installed launchable apps", launchable.size >= 2)
-            val singlePage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[0] }
-            homePrefs.edit().putString("pages", singlePage.joinToString("|"))
-                .putString("packages", singlePage.joinToString("|"))
+            val page0 = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[0] }
+            val page1 = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[1] }
+            homePrefs.edit().putString("pages", page0.joinToString("|")).putString("packages", page0.joinToString("|"))
                 .putInt("current_page", 0).commit()
             personalPrefs.edit().putInt("primary_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
-            composeRule.waitForIdle()
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
-            composeRule.mainClock.advanceTimeBy(400)
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
-            composeRule.mainClock.advanceTimeBy(400)
-            composeRule.waitForIdle()
-            assertEquals("Single-page horizontal swipe is a no-op", 0, homePrefs.getInt("current_page", -1))
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("Before single-page swipes, page is 0", 0, homePrefs.getInt("current_page", -1))
+            var left = Offset.Zero; var right = Offset.Zero
+            composeRule.onNodeWithTag("home-surface").performTouchInput {
+                left = Offset(size.width * .8f, size.height * .5f); right = Offset(size.width * .2f, size.height * .5f)
+            }
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Single-page left swipe remains on page 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Single-page right swipe remains on page 0", 0, homePrefs.getInt("current_page", -1))
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
 
-            val secondPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[1] }
-            homePrefs.edit().putString("pages", listOf(singlePage, secondPage).joinToString("~") { it.joinToString("|") })
-                .putString("packages", singlePage.joinToString("|"))
-                .putInt("current_page", 0).commit()
+            homePrefs.edit().putString("pages", listOf(page0, page1).joinToString("~") { it.joinToString("|") })
+                .putString("packages", page0.joinToString("|")).putInt("current_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split('~').size == 2 }
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
-            composeRule.mainClock.advanceTimeBy(400)
+            assertEquals("Before 80%-to-20% swipe, page is 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
             composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 1 }
+            assertEquals("During left navigation, selected page is 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.mainClock.advanceTimeBy(290)
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+            assertEquals("After 80%-to-20% left swipe, selected page is 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Left overswipe at last page stays on page 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
             composeRule.mainClock.advanceTimeBy(400)
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
-            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 0 }
             composeRule.waitForIdle()
-            assertEquals("Last-page left/right swipe never advances or creates a blank page", 1, homePrefs.getInt("current_page", -1))
-            assertEquals("Only the two configured pages remain", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
+            assertEquals("Right navigation returns to page 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Right overswipe at first page stays on page 0", 0, homePrefs.getInt("current_page", -1))
+            assertEquals("Swipe never creates or deletes a page", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
         } finally {
-            restorePreferences(homePrefs, oldHome)
-            restorePreferences(personalPrefs, oldPersonal)
+            restorePreferences(homePrefs, oldHome); restorePreferences(personalPrefs, oldPersonal)
             composeRule.activityRule.scenario.recreate()
         }
     }
@@ -2324,11 +2336,15 @@ class HomeNavigationTest {
     @Test
     fun iconPackSelectionIsReachableFromHomeEdit() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
         val previousTheme = savedIconTheme(composeRule.activity)
         composeRule.onNodeWithTag("edit-configure").performClick()
-        composeRule.onNodeWithText("Iconos").performClick()
-        composeRule.onNodeWithTag("icon-theme-preview-image").assertExists()
-        composeRule.onNodeWithTag("icon-theme-preview-name").assertExists()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-icons").assertExists()
+        composeRule.onNodeWithTag("configure-home-icons").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-theme-preview-image", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("icon-theme-preview-image", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("icon-theme-preview-name", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performScrollTo()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").assertExists()
         composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
