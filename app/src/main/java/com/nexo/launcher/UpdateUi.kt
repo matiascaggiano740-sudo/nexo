@@ -145,6 +145,15 @@ internal fun NexoSettingsDialog(
                     modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).testTag("settings-content"), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
                     SettingsSection("APARIENCIA") {
+                        SettingsAction("◉", "Estilo de iconos", "Elegí el aspecto de tus apps", "Cambiar", "settings-icons") { close(onIcons) }
+                        HomeIconSizeSettings(
+                            previewApps = previewApps,
+                            homeCellHeightDp = homeCellHeightDp,
+                            iconScale = iconScale,
+                            showLabels = showLabels,
+                            onIconScaleChange = onIconScaleChange
+                        )
+                        Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                         NexoTemasSection(
                             selectedThemeId = NexoTemasStore.selectedThemeId(ctx),
                             previewApps = previewApps,
@@ -156,15 +165,6 @@ internal fun NexoSettingsDialog(
                                 previewTema = tema
                             }
                         )
-                        SettingsAction("◉", "Estilo de iconos", "Elegí el aspecto de tus apps", "Cambiar", "settings-icons") { close(onIcons) }
-                        HomeIconSizeSettings(
-                            previewApps = previewApps,
-                            homeCellHeightDp = homeCellHeightDp,
-                            iconScale = iconScale,
-                            showLabels = showLabels,
-                            onIconScaleChange = onIconScaleChange
-                        )
-                        Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                     }
                     SettingsSection("Personalización NEXO") {
                         Text(localizedUiText("Color acento"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
