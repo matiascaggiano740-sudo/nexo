@@ -95,11 +95,18 @@ object NexoTemasStore {
     const val KEY_PACK = "selectedIconPackId"
 
     fun selectedTheme(context: Context): NexoTema {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null)
-            ?: context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).getString("theme", null)?.let { legacyPack ->
-                NexoTema.orden.firstOrNull { it.iconPack.key == legacyPack }?.id
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_THEME, null)
+        if (raw != null) return NexoTema.porId(raw)
+        // Migración legada: solo si el almacén nuevo aún no tiene estado (ni tema ni pack).
+        if (!prefs.contains(KEY_PACK)) {
+            val legacyPack = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).getString("theme", null)
+            if (legacyPack != null) {
+                val migrated = NexoTema.orden.firstOrNull { it.iconPack.key == legacyPack }?.id
+                return NexoTema.porId(migrated)
             }
-        return NexoTema.porId(raw)
+        }
+        return NexoTema.ORIGINAL
     }
 
     fun selectedThemeId(context: Context): String = selectedTheme(context).id
@@ -116,10 +123,11 @@ object NexoTemasStore {
         clearIconThemeCaches()
     }
 
-    /** Camino B: solo cambia el pack de iconos y conserva el tema aplicado. */
+    /** Camino B: solo cambia el pack de iconos y conserva el tema aplicado explícitamente. */
     fun applyIconPackOnly(context: Context, pack: IconTheme) {
+        val currentThemeId = selectedThemeId(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_PACK, pack.key).commit()
+            .putString(KEY_THEME, currentThemeId).putString(KEY_PACK, pack.key).commit()
         context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit()
             .putString("theme", pack.key).commit()
         clearIconThemeCaches()
