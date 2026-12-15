@@ -1,46 +1,23 @@
-FAIL com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText
+FAIL com.nexo.launcher.BlockFPerformanceTest#deepRepairRunsOffTheMainThreadAndKeepsUiResponsive
 
-java.lang.AssertionError: Weather comes only from deterministic fixture
+java.lang.AssertionError: El hilo principal atendió 2 tareas durante la revisión
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.homeDateAndWeatherAreExposedAsCompleteMultilineText(HomeNavigationTest.kt:2270)
+at com.nexo.launcher.BlockFPerformanceTest.deepRepairRunsOffTheMainThreadAndKeepsUiResponsive(BlockFPerformanceTest.kt:95)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored
+FAIL com.nexo.launcher.BlockFPerformanceTest#drawerWithManyIconsOpensAndScrollsWithoutBlockingTheMainThread
 
-org.junit.ComparisonFailure: Dropping a folder back onto its own cell must be a no-op expected:<-|-|-|-|-|-|-|-|[-|-|-|-|com.android.settings|-|-|-|folder:Audit]|-|-|-|-|-|-|-|-|-|-...> but was:<-|-|-|-|-|-|-|-|[folder:Audit|-|-|-|com.android.settings|-|-|-|-]|-|-|-|-|-|-|-|-|-|-...>
-at org.junit.Assert.assertEquals(Assert.java:117)
-at com.nexo.launcher.HomeNavigationTest.folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored(HomeNavigationTest.kt:932)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#doubleTapEmptyHomeCellDoesNotTriggerLockFeature
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.doubleTapEmptyHomeCellDoesNotTriggerLockFeature(HomeNavigationTest.kt:1311)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:1913)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation
-
-java.lang.AssertionError: A full current page must not block placement on the next page expected:<1> but was:<0>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.HomeNavigationTest.realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation(HomeNavigationTest.kt:1383)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#fullDestinationPageCreatesAnotherPageForFolderWithoutChangingEitherPage
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.fullDestinationPageCreatesAnotherPageForFolderWithoutChangingEitherPage(HomeNavigationTest.kt:1079)
+java.lang.IllegalArgumentException: Can't scroll to index 200, it is out of bounds [0, 83)
+at androidx.compose.foundation.internal.InlineClassHelperKt.throwIllegalArgumentException(InlineClassHelper.kt:34)
+at androidx.compose.foundation.lazy.layout.LazyLayoutSemanticsModifierNode$updateCachedSemanticsValues$3.invoke(LazyLayoutSemantics.kt:273)
+at androidx.compose.foundation.lazy.layout.LazyLayoutSemanticsModifierNode$updateCachedSemanticsValues$3.invoke(LazyLayoutSemantics.kt:205)
+at androidx.compose.ui.test.ActionsKt$scrollToIndex$2.invoke(Actions.kt:171)
+at androidx.compose.ui.test.ActionsKt$scrollToIndex$2.invoke(Actions.kt:170)
+at androidx.compose.ui.test.AndroidSynchronization_androidKt.runOnUiThread$lambda$0(AndroidSynchronization.android.kt:39)
+at androidx.compose.ui.test.AndroidSynchronization_androidKt.$r8$lambda$opyMdTZ52jorqLaIG4SKpPr_Zno(Unknown Source:0)
+at androidx.compose.ui.test.AndroidSynchronization_androidKt$$ExternalSyntheticLambda0.call(D8$$SyntheticClass:0)
+at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+at android.
