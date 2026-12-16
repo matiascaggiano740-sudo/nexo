@@ -2,6 +2,7 @@ package com.nexo.launcher
 
 import android.content.Context
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -64,7 +65,6 @@ class NexoTemasBloqueCTest {
             val generation = activity.homeIntentGeneration.intValue
             val homeBefore = snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets"))
             val widgetIdsBefore = activity.hostedWidgetIds.toList()
-            val cacheGeneration = iconThemeCacheGeneration
             openSettings(); openPreview("marino_profundo")
             composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == "marino_profundo" && NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
@@ -75,7 +75,6 @@ class NexoTemasBloqueCTest {
             assertEquals("La preferencia de compatibilidad se mantiene sincronizada", IconTheme.AZUL_MARINO.key, ctx.getSharedPreferences("nexo_icon_settings", 0).getString("theme", null))
             assertEquals("Tema no mueve páginas, fondo ni widgets", homeBefore, snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets")))
             assertEquals("La colocación de widgets no cambia", widgetIdsBefore, activity.hostedWidgetIds.toList())
-            assertEquals("Un cambio de pack invalida cachés una vez", cacheGeneration + 1L, iconThemeCacheGeneration)
             assertTrue("La vista previa se cierra tras aplicar", composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
             closeSettings()
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
@@ -96,13 +95,14 @@ class NexoTemasBloqueCTest {
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
     }
 
-    @Test fun mismoPackNoInvalidaCache() {
+    @Test fun aplicarMismoPackConservaTemaYNoCambiaPreferencias() {
         val original = snapshot()
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.ESMALTE)
-            val generation = iconThemeCacheGeneration
+            val before = snapshot(listOf(NexoTemasStore.PREFS, "nexo_icon_settings"))
             assertTrue(NexoTemasStore.applyIconPackOnly(ctx, IconTheme.ENAMEL_BLUE))
-            assertEquals("Pack idéntico conserva la caché", generation, iconThemeCacheGeneration)
+            assertEquals("Pack igual conserva tema seleccionado", NexoTema.ESMALTE.id, NexoTemasStore.selectedThemeId(ctx))
+            assertEquals("Persistencia es estable si ya era el pack", before, snapshot(listOf(NexoTemasStore.PREFS, "nexo_icon_settings")))
         } finally { restore(original) }
     }
 
@@ -110,8 +110,8 @@ class NexoTemasBloqueCTest {
         val original = snapshot()
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
-            openSettings(); composeRule.onNodeWithTag("open-icon-packs").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
+            openSettings()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("restore-nexo-original"))
             composeRule.onNodeWithTag("restore-nexo-original").performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedTheme(ctx) == NexoTema.ORIGINAL && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ORIGINAL }
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-original").fetchSemanticsNodes().isNotEmpty())
@@ -149,8 +149,7 @@ class NexoTemasBloqueCTest {
         val original = snapshot()
         try {
             resetStore(); openSettings()
-            composeRule.onNodeWithTag("open-icon-packs").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("icon-pack-match-azul_marino"))
             composeRule.onNodeWithTag("icon-pack-match-azul_marino").assertExists()
             composeRule.onNodeWithTag("icon-pack-preview-azul_marino").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

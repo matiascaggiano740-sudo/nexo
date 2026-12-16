@@ -187,6 +187,7 @@ class NexoTemasBloqueBTest {
             NexoTemasStore.applyTheme(ctx, NexoTema.NOCHE_CALIDA)
             NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
             val before = snapshot(); val themeBefore = NexoTemasStore.selectedThemeId(ctx); val packBefore = NexoTemasStore.selectedIconPack(ctx)
+            val widgetIdsBefore = composeRule.activity.hostedWidgetIds.toList()
             openSettingsTemas(); openPreview("amanecer")
             composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertExists().assertIsEnabled()
             composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertExists().assertIsEnabled()
@@ -194,6 +195,7 @@ class NexoTemasBloqueBTest {
             composeRule.onNodeWithTag("nexo-tema-preview", useUnmergedTree = true).performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, 2f)) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
             assertEquals(themeBefore, NexoTemasStore.selectedThemeId(ctx)); assertEquals(packBefore, NexoTemasStore.selectedIconPack(ctx)); assertEquals(before, snapshot())
+            assertEquals("Cerrar preview no cambia IDs/celdas de widgets", widgetIdsBefore, composeRule.activity.hostedWidgetIds.toList())
         } finally {
             names.forEach { name ->
                 val prefs = ctx.getSharedPreferences(name, 0); prefs.edit().clear().commit()

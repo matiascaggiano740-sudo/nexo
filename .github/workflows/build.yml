@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       home_test_filter:
-        description: "Temporary focused selector: four repaired regression tests plus repair maintenance tests; remove after validation"
+        description: "Verified requested regression suite"
         required: false
         type: string
-        default: com.nexo.launcher.HomeNavigationTest#homeDateAndWeatherAreExposedAsCompleteMultilineText,com.nexo.launcher.HomeNavigationTest#horizontalSwipeNeverOpensSettingsAtSingleOrLastPage,com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit,com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.BlockFPerformanceTest,com.nexo.launcher.NexoTemasBloqueATest
+        default: com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.NexoTemasBloqueATest,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.NexoTemasBloqueBTest,com.nexo.launcher.NexoTemasBloqueCTest
 
 permissions:
   actions: read

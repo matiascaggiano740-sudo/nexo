@@ -105,7 +105,7 @@ internal fun NexoSettingsDialog(
     temaPreviewCity: String = "",
     temaPreviewHeaderMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER
 ) {
-    val accentColor = LocalNexoAccent.current
+    val accentColor = nexoTemaColor(NexoTema.porId(selectedThemeId).tokens.accent)
     val ctx = LocalContext.current
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
@@ -121,10 +121,13 @@ internal fun NexoSettingsDialog(
         scope.launch { delay(180); after() }
     }
     BackHandler(enabled = true) {
-        if (previewTema != null) previewTema = null else if (languagePickerVisible) languagePickerVisible = false else close()
+        if (previewTema != null) { previewTema = null; previewIconPack = null; previewData = null }
+        else if (iconCatalogVisible) iconCatalogVisible = false
+        else if (languagePickerVisible) languagePickerVisible = false
+        else close()
     }
     Dialog(
-        onDismissRequest = { if (previewTema != null) previewTema = null else if (languagePickerVisible) languagePickerVisible = false else close() },
+        onDismissRequest = { if (previewTema != null) { previewTema = null; previewIconPack = null; previewData = null } else if (iconCatalogVisible) iconCatalogVisible = false else if (languagePickerVisible) languagePickerVisible = false else close() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         val contentAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "settings-fade")
@@ -132,7 +135,7 @@ internal fun NexoSettingsDialog(
         CompositionLocalProvider(LocalNexoAccent provides accentColor) {
         Surface(
             Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha; translationY = contentOffset * density },
-            color = Color(0xFF171411), contentColor = Color(0xFFF3EEE4)
+            color = nexoTemaColor(NexoTema.porId(selectedThemeId).tokens.settings), contentColor = Color(0xFFF3EEE4)
         ) {
             if (languagePickerVisible) {
                 NexoLanguagePanel(onDismiss = { languagePickerVisible = false })
