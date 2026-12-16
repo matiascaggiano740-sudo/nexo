@@ -87,7 +87,6 @@ class HomeNavigationTest {
                     ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
             }
             SystemClock.sleep(150)
-            composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
             // Limpieza para el próximo test: borrar incidente y contador.
             val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -275,7 +274,6 @@ class HomeNavigationTest {
         val original = snapshotPreferences(prefs)
         try {
             prefs.edit().putString("swipe_up_action", "none").commit()
-            composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
@@ -514,7 +512,6 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("app-drawer-surface").assertExists()
 
-            composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
             composeRule.openAppDrawerBySwipeUp()
             composeRule.waitUntil(10_000) {
@@ -760,9 +757,19 @@ class HomeNavigationTest {
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
             val instrumentation = InstrumentationRegistry.getInstrumentation()
-            instrumentation.runOnMainSync { composeRule.activity.moveTaskToBack(true) }
+            val homeDownTime = SystemClock.uptimeMillis()
+            val homeDown = android.view.KeyEvent(homeDownTime, homeDownTime, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_HOME, 0)
+                .apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+            val homeUp = android.view.KeyEvent(homeDownTime, SystemClock.uptimeMillis(), android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_HOME, 0)
+                .apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+            check(instrumentation.uiAutomation.injectInputEvent(homeDown, true)) { "HOME input down was not delivered" }
+            check(instrumentation.uiAutomation.injectInputEvent(homeUp, true)) { "HOME input up was not delivered" }
             SystemClock.sleep(60_000)
             logOwnPss("background_60s")
+            instrumentation.targetContext.startActivity(Intent(instrumentation.targetContext, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            composeRule.waitForIdle()
         } finally {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             runCatching { context.startActivity(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
