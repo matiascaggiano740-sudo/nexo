@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -153,16 +150,17 @@ internal fun NexoTemasSection(
             color = Color(0xFFBDB4A7), style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
         )
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth().height(560.dp).testTag("nexo-temas-grid"),
-            contentPadding = PaddingValues(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            userScrollEnabled = false
+        Column(
+            Modifier.fillMaxWidth().testTag("nexo-temas-grid").padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(models, key = { it.tema.id }) { model ->
-                NexoTemaCard(model, previewApps) { onOpenPreview(model.tema) }
+            models.chunked(2).forEach { rowModels ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowModels.forEach { model ->
+                        Box(Modifier.weight(1f)) { NexoTemaCard(model, previewApps) { onOpenPreview(model.tema) } }
+                    }
+                    if (rowModels.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
