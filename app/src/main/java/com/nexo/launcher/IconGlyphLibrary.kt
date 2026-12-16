@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 4
+    const val VERSION = 5
     const val SIZE = 192
     private const val PAD = 22f
     private val cache = object : LruCache<String, Bitmap>(4 * 1024) {
@@ -166,8 +166,17 @@ internal object IconGlyphLibrary {
                     val alpha = IntArray(crop.width * crop.height); crop.getPixels(alpha, 0, crop.width, 0, 0, crop.width, crop.height)
                     for (i in alpha.indices) alpha[i] = Color.argb(Color.alpha(alpha[i]), 255, 255, 255)
                     mask.setPixels(alpha, 0, crop.width, 0, 0, crop.width, crop.height)
-                    canvas.drawBitmap(mask, null, box, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                    if (!mask.isRecycled) mask.recycle(); crop.recycle()
+                    val sourceWidth = crop.width.toFloat()
+                    val sourceHeight = crop.height.toFloat()
+                    val scale = minOf(box.width() / sourceWidth, box.height() / sourceHeight)
+                    val fittedWidth = sourceWidth * scale
+                    val fittedHeight = sourceHeight * scale
+                    val fitted = RectF(
+                        c - fittedWidth / 2f, c - fittedHeight / 2f,
+                        c + fittedWidth / 2f, c + fittedHeight / 2f
+                    )
+                    canvas.drawBitmap(mask, null, fitted, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    mask.recycle(); crop.recycle()
                 }
             }
         }
