@@ -1693,31 +1693,97 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onDismissRequest = { showIconPackChoices = false },
         title = { Text(localizedUiText("Estilo de iconos")) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("icon-pack-settings")) {
-                TextButton(onClick = {
-                    applyPreviewTheme(NexoTema.ORIGINAL)
-                    showIconPackChoices = false
-                }, modifier = Modifier.testTag("restore-nexo-original")) { Text(localizedUiText("Volver a NEXO Original")) }
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp)
+                    .testTag("icon-pack-settings"),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Brown.copy(alpha = 0.72f),
+                    tonalElevation = 1.dp
+                ) {
+                    TextButton(
+                        onClick = {
+                            applyPreviewTheme(NexoTema.ORIGINAL)
+                            showIconPackChoices = false
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("restore-nexo-original"),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(localizedUiText("Volver a NEXO Original"), color = Cream, fontWeight = FontWeight.SemiBold)
+                            Text(localizedUiText("Restaurá el tema y los iconos del sistema"), color = Cream.copy(alpha = 0.68f), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 IconTheme.entries.forEach { pack ->
                     val associated = NexoTema.orden.firstOrNull { it.iconPack == pack } ?: NexoTema.ORIGINAL
                     val label = when (pack) {
                         IconTheme.ORIGINAL -> "Sistema"; IconTheme.GLASS_WHITE -> "Vidrio Blanco"; IconTheme.GLASS_DARK -> "Vidrio Negro"
                         IconTheme.ENAMEL_BLUE -> "Esmalte Azul"; IconTheme.AZUL_MARINO -> "Azul Marino"; IconTheme.CREMA_MARINO -> "Crema Marino"
                     }
-                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(localizedUiText(label + if (pack == iconTheme) " · Aplicado" else ""), color = Cream, modifier = Modifier.testTag("icon-pack-${pack.key}"))
-                        Text(localizedUiText("Combina con el tema ${associated.titulo}"), color = Cream.copy(alpha = 0.7f), modifier = Modifier.testTag("icon-pack-match-${pack.key}"))
+                    val tokens = associated.tokens
+                    val applied = pack == iconTheme
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                            .background(Brown.copy(alpha = 0.76f))
+                            .border(if (applied) 1.5.dp else 1.dp,
+                                if (applied) nexoTemaColor(tokens.accent).copy(alpha = 0.86f) else Cream.copy(alpha = 0.10f),
+                                RoundedCornerShape(18.dp))
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                localizedUiText(label), color = Cream, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f).testTag("icon-pack-${pack.key}")
+                            )
+                            if (applied) Surface(shape = RoundedCornerShape(50), color = nexoTemaColor(tokens.accent).copy(alpha = 0.20f)) {
+                                Text(localizedUiText("Aplicado"), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = nexoTemaColor(tokens.accent), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Text(
+                            localizedUiText("Combina con el tema ${associated.titulo}"),
+                            color = Cream.copy(alpha = 0.70f), style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 3.dp).testTag("icon-pack-match-${pack.key}")
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            listOf(tokens.accent, tokens.headerPill, tokens.dock).forEachIndexed { index, color ->
+                                Box(
+                                    Modifier.size(if (index == 0) 34.dp else 27.dp)
+                                        .clip(RoundedCornerShape(if (index == 1) 50 else 9.dp))
+                                        .background(nexoTemaColor(color))
+                                        .border(1.dp, Cream.copy(alpha = 0.20f), RoundedCornerShape(if (index == 1) 50 else 9.dp))
+                                )
+                            }
+                            Text(localizedUiText("Paleta del tema compatible"), Modifier.padding(start = 4.dp), color = Cream.copy(alpha = 0.56f), style = MaterialTheme.typography.labelSmall)
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                showIconPackChoices = false
-                                largePreviewTema = NexoTema.porId(selectedThemeId)
-                                previewApplyPack = pack
-                                largePreviewData = readNexoTemaPreviewData(ctx, launcherActivity, currentPage, quote.isNotBlank(), launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f)
-                            }, modifier = Modifier.testTag("icon-pack-preview-${pack.key}")) { Text(localizedUiText("Ver cómo queda")) }
-                            TextButton(onClick = { applyPreviewIconPack(pack); showIconPackChoices = false }, modifier = Modifier.testTag("icon-pack-apply-${pack.key}")) { Text(localizedUiText("Aplicar solo iconos")) }
+                            OutlinedButton(
+                                onClick = {
+                                    showIconPackChoices = false
+                                    largePreviewTema = NexoTema.porId(selectedThemeId)
+                                    previewApplyPack = pack
+                                    largePreviewData = readNexoTemaPreviewData(ctx, launcherActivity, currentPage, quote.isNotBlank(), launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f)
+                                },
+                                modifier = Modifier.weight(1f).testTag("icon-pack-preview-${pack.key}"),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) { Text(localizedUiText("Ver cómo queda"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            Button(
+                                onClick = { applyPreviewIconPack(pack); showIconPackChoices = false },
+                                modifier = Modifier.weight(1f).testTag("icon-pack-apply-${pack.key}"),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) { Text(localizedUiText(if (applied) "Aplicado" else "Aplicar iconos"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                 }
+                Text(localizedUiText("Aplicar solo iconos conserva el tema actual."), color = Cream.copy(alpha = 0.56f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
             }
         },
         confirmButton = { TextButton(onClick = { showIconPackChoices = false }) { Text(localizedUiText("Cerrar")) } }
