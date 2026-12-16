@@ -32,13 +32,8 @@ internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
     IconTheme.ENAMEL_BLUE, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK -> intArrayOf()
 }
 
-/** Counts real icon-pack invalidations for bounded diagnostics/tests. */
-@Volatile internal var iconThemeCacheGeneration: Long = 0L
-    private set
-
 /** Reconstruye la caché de iconos (revisión manual profunda); se regenera al dibujar cada icono. */
 internal fun clearIconThemeCaches() {
-    iconThemeCacheGeneration += 1L
     neonBitmapCache.evictAll()
     whiteGlassBitmapCache.evictAll()
     enamelBitmapCache.evictAll()
