@@ -1,1 +1,38 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{889ffc4 u0 com.nexo.launcher/.MainActivity t66}
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:840)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:661)
+
+
+FAIL com.nexo.launcher.DrawerCategoryRelaunchTest#organizerCategorySurvivesClosingAndRelaunchingNexo
+
+java.lang.AssertionError: No node found that matches TestTag = 'organizer-app-com.google.android.calendar' in scrollable container
+Semantics of the node:
+Node #18124 at (l=63.0, t=189.0, r=777.0, b=357.0)px, Tag: 'organize-apps-list'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+Actions = [ScrollBy, ScrollByOffset]
+Has 2 children, 2 siblings
+Selector used: (TestTag = 'organize-apps-list')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:245)
+at com.nexo.launcher.DrawerCategoryRelaunchTest.organizerCategorySurvivesClosingAndRelaunchingNexo(DrawerCategoryRelaunchTest.kt:54)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#aplicarSoloIconosConservaTemaYTokensActuales
+
+java.lang.AssertionError: No cambia tokens/layout/fondo expected:<{nexo_home={current_page=0, pages=-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-}, nexo_personalization={header_mode=clock_weather, folder_glass=oscuro, dock_visible=true, primary_page=0, show_labels=true, wallpaper_dim=0.22, wallpaper_warm=0.1, dock_count=5, accent=dorado, swipe_speed=normal}, nexo={wallpaper_dim=0.22, quote=}, nexo_widgets={ids=, pages=}}> but was:<{nexo_home={current_page=0, pages=-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-}, nexo_personalization={header_mode=clock_weather, folder_glass=oscuro, dock_visible=true, primary_page=0, show_labels=true, wallpaper_dim=0.22, wallpaper_warm=0.1, dock_count=5, accent=dorado, swipe_speed=normal}, nexo={wallpaper_dim=0.22, quote=}}>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.NexoTemasBloqueCTest.aplicarSoloIconosConservaTemaYTokensActuales(NexoTemasBloqueCTest.kt:96)
