@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,7 +48,7 @@ class NexoTemasBloqueBTest {
 
     private fun openPreview(temaId: String) {
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("nexo-tema-card-$temaId"))
-        composeRule.onNodeWithTag("nexo-tema-card-$temaId").performClick()
+        composeRule.onNodeWithTag("nexo-tema-card-$temaId").performScrollTo().performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
