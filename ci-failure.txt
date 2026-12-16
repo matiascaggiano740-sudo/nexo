@@ -12,3 +12,17 @@ at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTest
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1$1.invoke(ComposeUiTest.android.kt:370)
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withComposeIdlingResource(ComposeUiTest.android.kt:439)
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withComposeIdlingResource(ComposeUiTes
+
+FAIL com.nexo.launcher.DrawerCategoryRelaunchTest#organizerCategorySurvivesClosingAndRelaunchingNexo
+
+java.lang.AssertionError: No node found that matches TestTag = 'organizer-app-com.google.android.calendar' in scrollable container
+Semantics of the node:
+Node #18121 at (l=63.0, t=189.0, r=777.0, b=357.0)px, Tag: 'organize-apps-list'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+Actions = [ScrollBy, ScrollByOffset]
+Has 2 children, 2 siblings
+Selector used: (TestTag = 'organize-apps-list')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:245)
+at com.nexo.launcher.DrawerCategoryRelaunchTest.organizerCategorySurvivesClosingAndRelaunchingNexo(DrawerCategoryRelaunchTest.kt:54)
