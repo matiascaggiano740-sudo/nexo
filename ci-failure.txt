@@ -1,1 +1,14 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
+
+java.lang.NullPointerException: Current state was null unexpectedly. Last stage = STARTED
+at androidx.test.internal.util.Checks.checkNotNull(Checks.java:50)
+at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:657)
+at androidx.test.core.app.ActivityScenario.close(ActivityScenario.java:421)
+at androidx.test.ext.junit.rules.ActivityScenarioRule.after(ActivityScenarioRule.java:117)
+at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:59)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:295)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:295)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.withDisposableContent(ComposeUiTest.android.kt:565)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1$1.invoke(ComposeUiTest.android.kt:370)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withComposeIdlingResource(ComposeUiTest.android.kt:439)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withComposeIdlingResource(ComposeUiTes
