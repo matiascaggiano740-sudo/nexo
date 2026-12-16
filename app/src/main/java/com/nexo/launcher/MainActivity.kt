@@ -219,6 +219,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) clearIconThemeCaches()
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        clearIconThemeCaches()
+    }
+
     override fun onStart() {
         super.onStart()
         if (::widgetHost.isInitialized) widgetHost.startListening()

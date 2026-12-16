@@ -13,7 +13,7 @@ internal object IconGlyphLibrary {
     const val VERSION = 3
     const val SIZE = 192
     private const val PAD = 22f
-    private val cache = object : LruCache<String, Bitmap>(12 * 1024) {
+    private val cache = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
 

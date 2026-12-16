@@ -25,13 +25,20 @@ fun loadCardPhoto(ctx: Context): ImageBitmap? {
         val uri = Uri.parse(uriText)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val maxDimension = 1024
         var sample = 1
-        while (bounds.outWidth / sample > 1600) sample *= 2
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
     }.getOrNull() }
-    return fromUri ?: p.getString("photo_backup_b64", null)?.let { encoded -> runCatching {
+    return fromUri ?: p.getString("photo_backup_b64", null)?.takeIf { it.length <= 16_777_216 }?.let { encoded -> runCatching {
         val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val maxDimension = 1024
+        var sample = 1
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
     }.getOrNull() }
 }

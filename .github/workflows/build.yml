@@ -101,6 +101,45 @@ jobs:
         with:
           gradle-version: 8.14.4
 
+      - name: Audit that runtime never closes other apps or clears their launch task
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("app/src/main")
+          manifest = (root / "AndroidManifest.xml").read_text()
+          forbidden_permissions = ["KILL_BACKGROUND_PROCESSES", "PACKAGE_USAGE_STATS", "BIND_ACCESSIBILITY_SERVICE"]
+          for permission in forbidden_permissions:
+              assert permission not in manifest, f"Forbidden process-control permission: {permission}"
+          sources = list((root / "java").rglob("*.kt"))
+          runtime = "\n".join(p.read_text() for p in sources)
+          forbidden_calls = [
+              "killBackgroundProcesses(", "forceStopPackage(", "clearApplicationUserData(",
+              "finishAndRemoveTask(", "removeTask(", "Process.killProcess(", "System.exit(",
+              "exitProcess(", "Runtime.getRuntime().exec(", "ProcessBuilder("
+          ]
+          for token in forbidden_calls:
+              hits = [str(p) for p in sources if token in p.read_text()]
+              # Own-process fatal handler is intentional and explicitly exact-match checked below.
+              if token in ("Process.killProcess(", "exitProcess("):
+                  hits = [h for h in hits if not h.endswith("CrashRecovery.kt")]
+              assert not hits, f"Process/task close API found: {token} in {hits}"
+          app_factory = (root / "java/com/nexo/launcher/Apps.kt").read_text()
+          drawer_launch = (root / "java/com/nexo/launcher/DrawerRecents.kt").read_text()
+          assert "getLaunchIntentForPackage(pkg)" in app_factory
+          assert "FLAG_ACTIVITY_CLEAR_TASK" not in app_factory + drawer_launch
+          assert "FLAG_ACTIVITY_CLEAR_TOP" not in app_factory + drawer_launch
+          assert "context.startActivity(app.intent)" in drawer_launch
+          # The only allowed fatal exit is NEXO's own pid after its uncaught exception.
+          recovery = (root / "java/com/nexo/launcher/CrashRecovery.kt").read_text()
+          assert "Process.killProcess(Process.myPid())" in recovery
+          print("runtime process-safety audit passed")
+          PY
+
+      - name: Audit that runtime never closes other apps or clears their launch task
+        shell: bash
+        run: python3 scripts/audit-process-safety.py
+
       - name: Ejecutar tests unitarios (reintentos por rate limit transitorio)
         shell: bash
         run: |

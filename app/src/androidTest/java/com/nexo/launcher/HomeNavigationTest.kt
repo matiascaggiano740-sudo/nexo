@@ -14,6 +14,8 @@ import org.junit.Assert.assertTrue
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.SystemClock
+import android.app.ActivityManager
+import android.content.Context
 import android.util.Log
 import android.view.MotionEvent
 import kotlin.math.roundToInt
@@ -697,6 +699,80 @@ class HomeNavigationTest {
         pressBackInNexo()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+    }
+
+    @Test
+    fun appLaunchContractNeverClearsAnExistingTargetTask() {
+        val pm = composeRule.activity.packageManager
+        val target = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?: error("Emulator needs an installed launcher app")
+        val launch = pm.getLaunchIntentForPackage(target.activityInfo.packageName)
+            ?: error("Target app has no launch intent")
+        assertTrue("PackageManager launch intent must preserve an existing task", launchIntentPreservesExistingTask(launch))
+        assertTrue("Home and dock launch flag only establishes cross-task context", launch.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue("NEXO launcher code must not request clear-task or clear-top", launch.flags and (Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) == 0)
+    }
+
+    @Test
+    fun launchIntentUsesCurrentPackageManagerTaskWithoutClearFlags() {
+        val pm = composeRule.activity.packageManager
+        val target = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?: error("Emulator needs an installed launcher app")
+        val intent = pm.getLaunchIntentForPackage(target.activityInfo.packageName)
+            ?: error("Target app has no PackageManager launch intent")
+        assertTrue("NEXO must not clear an existing app task", launchIntentPreservesExistingTask(intent))
+        assertEquals("Installed app stays the explicit task target", target.activityInfo.packageName, intent.component?.packageName)
+        android.util.Log.i("NEXO_LAUNCH_AUDIT", "pkg=${target.activityInfo.packageName} flags=0x${intent.flags.toString(16)} action=${intent.action}")
+    }
+
+    private fun logOwnPss(stage: String): Int {
+        val activity = composeRule.activity
+        val manager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val process = manager.runningAppProcesses.orEmpty().firstOrNull { it.processName == activity.packageName }
+        val pid = process?.pid ?: android.os.Process.myPid()
+        val pssKb = manager.getProcessMemoryInfo(intArrayOf(pid)).firstOrNull()?.totalPss ?: android.os.Debug.getPss()
+        android.util.Log.i("NEXO_PSS_AUDIT", "stage=$stage package=${activity.packageName} pid=$pid pss_kb=$pssKb importance=${process?.importance}")
+        return pssKb
+    }
+
+    @Test
+    fun processPssIsRecordedAcrossHomeDrawerPackAndBackground() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_icon_settings", 0)
+        val hadTheme = prefs.contains("theme")
+        val originalTheme = savedIconTheme(composeRule.activity)
+        try {
+            composeRule.waitForIdle()
+            val homeStart = logOwnPss("home_start")
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+            val drawerOpen = logOwnPss("drawer_open")
+            pressBackInNexo()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("edit-configure").performClick()
+            composeRule.onNodeWithTag("configure-home-icons").performClick()
+            composeRule.onNodeWithTag("icon-theme-option-glass_dark").performScrollTo().performClick()
+            composeRule.onNodeWithText("Aplicar").performClick()
+            composeRule.waitForIdle()
+            val afterPack = logOwnPss("after_pack_change")
+            android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.runOnMainSync { composeRule.activity.moveTaskToBack(true) }
+            SystemClock.sleep(60_000)
+            logOwnPss("background_60s")
+        } finally {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            runCatching { context.startActivity(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+            val editor = prefs.edit()
+            if (hadTheme) editor.putString("theme", originalTheme.key) else editor.remove("theme")
+            editor.commit()
+            clearIconThemeCaches()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
     }
 
     @Test

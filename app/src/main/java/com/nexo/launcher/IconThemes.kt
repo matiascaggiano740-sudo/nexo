@@ -122,7 +122,7 @@ internal fun trimTransparentLogo(source: Bitmap, alphaThreshold: Int = 20, margi
 
 
 /** Negro Neón renderer v2: dark glass tile and cached package-specific neon tube silhouette. */
-private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(12 * 1024) {
+private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(4 * 1024) {
     override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
 }
 
@@ -258,7 +258,7 @@ private fun neonContourMask(source:Bitmap,packageHash:Int):Bitmap {
 }
 
 /** Blanco Relieve renderer v2: frosted glass tile, package-specific procedural silhouette, brand-color gel and clipped halo. */
-private val whiteGlassBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(12 * 1024) {
+private val whiteGlassBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(4 * 1024) {
     override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
 }
 
@@ -439,7 +439,7 @@ private const val enamelBlueMid:Int=0xFF2E8BFF.toInt()
 private const val enamelBlueBottom:Int=0xFF0A4DFF.toInt()
 
 /** Esmalte Azul v2: individually shaped enamel logo on porcelain white; no generic blue pill. */
-private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(12*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
+private val enamelBitmapCache=object:androidx.collection.LruCache<String,Bitmap>(4*1024){override fun sizeOf(key:String,value:Bitmap)=(value.byteCount/1024).coerceAtLeast(1)}
 private fun enamelBlueIcon(original:Bitmap,seed:Long,chrome:Boolean):ImageBitmap {
     val packageHash=seed.toInt();val key="enamel-v10-glyph-${IconGlyphLibrary.VERSION}:$packageHash";enamelBitmapCache.get(key)?.takeUnless{it.isRecycled}?.let{return it.asImageBitmap()}
     val size=192;val out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
@@ -572,7 +572,7 @@ private fun drawEnamelGlyph(canvas:Canvas,seed:Long,r:android.graphics.RectF,ori
 private const val AZUL_MARINO_TILE = 0xFF2F4672.toInt()
 private const val CREMA_MARINO_TILE = 0xFFFDFAF3.toInt()
 private val cremaMarinoBands = intArrayOf(0xFF0B2259.toInt(), 0xFF2F4672.toInt(), 0xFF637AA7.toInt())
-private val marinoBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(12 * 1024) {
+private val marinoBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(4 * 1024) {
     override fun sizeOf(key: String, value: Bitmap) = (value.byteCount / 1024).coerceAtLeast(1)
 }
 

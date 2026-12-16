@@ -104,11 +104,17 @@ internal fun writeLockedAppPackages(context: Context, packages: Set<String>): Bo
     .getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
     .edit().putStringSet(LOCKED_APP_PACKAGES_PREFERENCE, packages.toSet()).commit()
 
+/** Contract for launch intents produced by PackageManager. Preserve the target app task; never clear it. */
+internal fun launchIntentPreservesExistingTask(intent: Intent): Boolean =
+    intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK == 0 &&
+        intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP == 0
+
 internal fun launchAppFromNexo(context: Context, app: AppItem, authenticatedUnlock: Boolean = false): Boolean {
     if (!authenticatedUnlock && app.pkg in readLockedAppPackages(context)) {
         android.widget.Toast.makeText(context, localizedUiText("App bloqueada", context), android.widget.Toast.LENGTH_SHORT).show()
         return false
     }
+    if (!launchIntentPreservesExistingTask(app.intent)) return false
     return runCatching {
         context.startActivity(app.intent)
         recordRecentAppLaunch(
