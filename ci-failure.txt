@@ -25,15 +25,6 @@ at org.junit.Assert.assertTrue(Assert.java:42)
 at com.nexo.launcher.IconThemesInstrumentedTest.whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo(IconThemesInstrumentedTest.kt:63)
 
 
-FAIL com.nexo.launcher.IconThemesInstrumentedTest#recognizableBrandDetailsAreTransparentCutoutsNotSameColorMarks
-
-java.lang.AssertionError: YT Music brand ring is a real transparent cutout expected:<0> but was:<123>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.IconThemesInstrumentedTest.recognizableBrandDetailsAreTransparentCutoutsNotSameColorMarks(IconThemesInstrumentedTest.kt:219)
-
-
 FAIL com.nexo.launcher.IconThemesInstrumentedTest#darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile
 
 java.lang.AssertionError: expected:<256> but was:<192>
