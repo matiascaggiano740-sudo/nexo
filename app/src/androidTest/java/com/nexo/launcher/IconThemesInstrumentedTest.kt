@@ -216,7 +216,7 @@ class IconThemesInstrumentedTest {
 
         assertEquals("YouTube play is a real transparent cutout", 0, alpha("com.google.android.youtube", 104, 96))
         assertEquals("YT Music play is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 104, 96))
-        assertEquals("YT Music brand ring is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 96, 45))
+        assertEquals("YT Music brand ring is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 96, 42))
         assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
         assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
         assertEquals("Spotify top wave is cut out of its disc", 0, alpha("com.spotify.music", 96, 57))
