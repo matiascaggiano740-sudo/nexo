@@ -1,15 +1,7 @@
-FAIL com.nexo.launcher.RepairMaintenanceTest#repairButtonInSettingsRunsDeepRepairAndPreservesData
-
-java.lang.AssertionError: Resultado humano esperado, fue: Verificando datos…
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.RepairMaintenanceTest.repairButtonInSettingsRunsDeepRepairAndPreservesData(RepairMaintenanceTest.kt:298)
-
-
 FAIL com.nexo.launcher.NexoTemasBloqueBTest#volverAtrasCierraLaVistaPreviaSinGuardar
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:50)
-at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasCierraLaVistaPreviaSinGuardar(NexoTemasBloqueBTest.kt:163)
+at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:51)
+at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasCierraLaVistaPreviaSinGuardar(NexoTemasBloqueBTest.kt:164)
