@@ -115,12 +115,15 @@ internal fun launchAppFromNexo(context: Context, app: AppItem, authenticatedUnlo
         return false
     }
     if (!launchIntentPreservesExistingTask(app.intent)) return false
+    if (BuildConfig.DEBUG) android.util.Log.i("NEXO_LAUNCH_DIAG", "request pkg=${app.pkg} label=${app.label} action=${app.intent.action} component=${app.intent.component} flags=0x${app.intent.flags.toString(16)}")
     return runCatching {
         context.startActivity(app.intent)
         recordRecentAppLaunch(
             context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE),
             app.pkg
         )
+        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_LAUNCH_DIAG", "accepted pkg=${app.pkg}")
         true
-    }.getOrDefault(false)
+    }.onFailure { error -> if (BuildConfig.DEBUG) android.util.Log.e("NEXO_LAUNCH_DIAG", "rejected pkg=${app.pkg} intent=${app.intent}", error) }
+        .getOrDefault(false)
 }

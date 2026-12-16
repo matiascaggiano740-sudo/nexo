@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -651,11 +652,17 @@ class HomeNavigationTest {
         val packageName = target!!.activityInfo.packageName
         val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
         composeRule.openAppDrawerBySwipeUp()
-        composeRule.onNodeWithTag("drawer-search-field").performClick()
+        val searchField = composeRule.onNodeWithTag("drawer-search-field")
+        searchField.assertExists()
+        tapWithSystemInput("drawer-search-field")
         val decor = composeRule.activity.window.decorView
+        Log.i("NEXO_IME_AUDIT", "step=after_real_search_tap focused=${decor.findFocus()?.javaClass?.name} rootInsets=${decor.rootWindowInsets}")
+        var imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
         composeRule.waitUntil(15_000) {
-            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            android.os.Build.VERSION.SDK_INT < 30 || imeVisible
         }
+        Log.i("NEXO_IME_AUDIT", "step=ime_visible visible=$imeVisible imeInsets=${decor.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())}")
         assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
             decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
 
@@ -731,6 +738,18 @@ class HomeNavigationTest {
         val pid = process?.pid ?: android.os.Process.myPid()
         val pssKb = (manager.getProcessMemoryInfo(intArrayOf(pid)).firstOrNull()?.totalPss ?: android.os.Debug.getPss().toInt()).toInt()
         android.util.Log.i("NEXO_PSS_AUDIT", "stage=$stage package=${activity.packageName} pid=$pid pss_kb=$pssKb importance=${process?.importance}")
+        android.util.Log.i("NEXO_MEMORY_AUDIT", "stage=$stage cache=${iconThemeCacheDiagnostics()} icons=${LauncherBitmapAudit.icons} imageBitmapBytes=${LauncherBitmapAudit.imageBitmapBytes} photo=${LauncherBitmapAudit.photo}")
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val memFd = ui.executeShellCommand("dumpsys meminfo ${activity.packageName}")
+        val memDump = android.os.ParcelFileDescriptor.AutoCloseInputStream(memFd).bufferedReader().use { it.readText() }
+        val relevant = memDump.lineSequence().filter { line ->
+            listOf("Native Heap", "Dalvik Heap", "Stack", "Code", "Graphics", "TOTAL PSS", "TOTAL RSS", "Objects").any { line.contains(it, true) }
+        }.joinToString(" | ")
+        android.util.Log.i("NEXO_MEMINFO_AUDIT", "stage=$stage $relevant")
+        android.util.Log.i("NEXO_IMPORTANCE_AUDIT", "stage=$stage importance=${process?.importance} reasonCode=${process?.importanceReasonCode} reasonComponent=${process?.importanceReasonComponent} processState=${process?.processState}")
+        val servicesFd = ui.executeShellCommand("dumpsys activity services ${activity.packageName}")
+        val services = android.os.ParcelFileDescriptor.AutoCloseInputStream(servicesFd).bufferedReader().use { it.readText() }
+        android.util.Log.i("NEXO_SERVICE_AUDIT", "stage=$stage services=${services.lineSequence().filter { it.contains(activity.packageName) || it.contains("ServiceRecord") }.take(20).joinToString(" | ")}")
         return pssKb
     }
 
@@ -781,27 +800,43 @@ class HomeNavigationTest {
     fun drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome() {
         val target = composeRule.activity.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
-        assertTrue("Need an installed launchable package for the drawer result test", target != null)
+            .firstOrNull { it.activityInfo.packageName == "com.android.camera2" }
+        assertTrue("Android emulator must install Camera2 for launch handoff test", target != null)
         val packageName = target!!.activityInfo.packageName
         val label = target.loadLabel(composeRule.activity.packageManager).toString()
+        val targetLaunchIntent = composeRule.activity.packageManager.getLaunchIntentForPackage(packageName)
+        val installed = runCatching { composeRule.activity.packageManager.getApplicationInfo(packageName, 0).enabled }.getOrDefault(false)
+        Log.i("NEXO_LAUNCH_DIAG", "target pkg=$packageName label=$label activity=${target.activityInfo.name} installed=$installed launchIntent=$targetLaunchIntent")
         val recentPrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val hadRecent = recentPrefs.contains(RECENT_APPS_PREFERENCE)
         val originalRecent = recentPrefs.getString(RECENT_APPS_PREFERENCE, null)
+        val hadLocked = recentPrefs.contains(LOCKED_APP_PACKAGES_PREFERENCE)
+        val originalLocked = recentPrefs.getStringSet(LOCKED_APP_PACKAGES_PREFERENCE, emptySet()).orEmpty().toSet()
+        Log.i("NEXO_LAUNCH_DIAG", "testSetup pkg=$packageName appInstalled=${composeRule.activity.packageManager.getApplicationInfo(packageName, 0).enabled} locked=${packageName in originalLocked} intent=${composeRule.activity.packageManager.getLaunchIntentForPackage(packageName)}")
+        // Isolate launching from persisted app-lock state created by another test/user setting.
+        if (packageName in originalLocked) writeLockedAppPackages(composeRule.activity, originalLocked - packageName)
         try {
             composeRule.openAppDrawerBySwipeUp()
-            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            tapWithSystemInput("drawer-search-field")
             val resultTag = "drawer-app-$packageName"
             val prefix = label.take(1)
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(prefix)
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
             if (label.length > 1) composeRule.onNodeWithTag("drawer-search-field").performTextInput(label.drop(1))
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag(resultTag).performScrollTo().assertExists()
+            Log.i("NEXO_LAUNCH_DIAG", "step=result_visible pkg=$packageName label=$label bounds=${composeRule.onNodeWithTag(resultTag).fetchSemanticsNode().boundsInRoot}")
 
             // A real injected tap lets Android's main Looper finish RippleDrawable's press/release
             // while NEXO transitions away; Compose performClick races its test frame clock with Activity pause.
             tapWithSystemInput(resultTag)
+            Log.i("NEXO_LAUNCH_DIAG", "step=touch_injected pkg=$packageName top=${topResumedActivityRecord()}")
             val selectedActivity = awaitTopResumedPackage(packageName)
+            if (selectedActivity == null) {
+                val dumpFd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys activity activities")
+                val dump = android.os.ParcelFileDescriptor.AutoCloseInputStream(dumpFd).bufferedReader().use { it.readText() }
+                Log.e("NEXO_LAUNCH_DIAG", "step=target_not_resumed pkg=$packageName tasks=${dump.lineSequence().filter { it.contains("Task{") || it.contains("mResumedActivity") || it.contains("topResumedActivity") }.joinToString(" | ")}")
+            }
             assertTrue("Selected app $packageName never became the resumed activity; top=${topResumedActivityRecord()}", selectedActivity != null)
             assertTrue("NEXO must be backgrounded while the selected app is resumed: $selectedActivity",
                 !selectedActivity.orEmpty().contains("com.nexo.launcher/"))
@@ -826,6 +861,8 @@ class HomeNavigationTest {
         } finally {
             if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            if (hadLocked) writeLockedAppPackages(composeRule.activity, originalLocked)
+            else recentPrefs.edit().remove(LOCKED_APP_PACKAGES_PREFERENCE).commit()
             // Leave lifecycle ownership to ActivityScenarioRule: it closes this scenario exactly
             // once after the test. Explicit DESTROYED here makes the rule's close() run twice.
             Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP delegated_to_ActivityScenarioRule")

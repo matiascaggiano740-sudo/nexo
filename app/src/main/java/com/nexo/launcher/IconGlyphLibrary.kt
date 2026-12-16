@@ -28,6 +28,8 @@ internal object IconGlyphLibrary {
 
     fun clearCache() { cache.evictAll() }
 
+    fun cacheDiagnostics(): String = "${cache.size()}kb/${cache.snapshot().size}entries"
+
     fun hasOwnGlyph(packageName: String): Boolean = packageName in knownPackages
     fun hasOwnGlyph(packageHash: Int): Boolean = knownPackages.any { it.hashCode() == packageHash }
 

@@ -41,6 +41,15 @@ internal fun clearIconThemeCaches() {
     IconGlyphLibrary.clearCache()
 }
 
+/** Exact byte and entry counts for theme artwork retained by process-wide LRU caches. */
+internal fun iconThemeCacheDiagnostics(): String = listOf(
+    "neon=${neonBitmapCache.size()}kb/${neonBitmapCache.snapshot().size}entries",
+    "white=${whiteGlassBitmapCache.size()}kb/${whiteGlassBitmapCache.snapshot().size}entries",
+    "enamel=${enamelBitmapCache.size()}kb/${enamelBitmapCache.snapshot().size}entries",
+    "marino=${marinoBitmapCache.size()}kb/${marinoBitmapCache.snapshot().size}entries",
+    "glyph=${IconGlyphLibrary.cacheDiagnostics()}"
+).joinToString(" ")
+
 fun savedIconTheme(context: Context): IconTheme {
     val prefs = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
     val saved = prefs.getString("theme", "original")

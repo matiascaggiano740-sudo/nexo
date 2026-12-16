@@ -26,6 +26,29 @@ adb -s "${ANDROID_SERIAL:-emulator-5554}" shell settings put secure show_ime_wit
 ime_hardware_policy="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell settings get secure show_ime_with_hard_keyboard | tr -d '\r')"
 test "$ime_hardware_policy" = '1'
 printf 'NEXO_TEST_IME_WITH_HARD_KEYBOARD=%s\n' "$ime_hardware_policy" | tee -a "$DIAG/device.txt"
+# Verify the selected IME service is installed and bound before entering the IME-dependent test.
+default_ime="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell settings get secure default_input_method | tr -d '\r')"
+ime_list="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell ime list -s | tr -d '\r')"
+printf 'NEXO_TEST_DEFAULT_IME=%s\n' "$default_ime" | tee -a "$DIAG/device.txt"
+printf 'NEXO_TEST_IME_LIST=%s\n' "$ime_list" | tee -a "$DIAG/device.txt"
+test -n "$default_ime"
+printf '%s\n' "$ime_list" | grep -Fx "$default_ime" >/dev/null
+adb -s "${ANDROID_SERIAL:-emulator-5554}" shell ime enable "$default_ime" | tee -a "$DIAG/device.txt"
+adb -s "${ANDROID_SERIAL:-emulator-5554}" shell ime set "$default_ime" | tee -a "$DIAG/device.txt"
+adb -s "${ANDROID_SERIAL:-emulator-5554}" shell settings put system show_touches 1
+adb -s "${ANDROID_SERIAL:-emulator-5554}" shell dumpsys input_method > "$DIAG/input-method-before-tests.txt"
+ime_ready=0
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  ime_state="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell dumpsys input_method | tr -d '\r')"
+  if printf '%s\n' "$ime_state" | grep -F "mCurMethodId=$default_ime" >/dev/null && printf '%s\n' "$ime_state" | grep -E 'mCurToken=.*Binder|mCurToken:.*Binder' >/dev/null; then
+    ime_ready=1
+    printf 'NEXO_TEST_IME_READY=1 attempt=%s\n' "$attempt" | tee -a "$DIAG/device.txt"
+    break
+  fi
+  sleep 2
+done
+test "$ime_ready" = '1'
+
 app_locales="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell cmd locale get-app-locales com.nexo.launcher | tr -d '\r')"
 printf 'NEXO_TEST_APP_LOCALES=%s\n' "$app_locales" | tee -a "$DIAG/device.txt"
 printf '%s' "$app_locales" | grep -F 'es-AR' >/dev/null

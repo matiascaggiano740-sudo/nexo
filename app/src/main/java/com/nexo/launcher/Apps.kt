@@ -7,9 +7,17 @@ import android.content.pm.ApplicationInfo
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.drawable.toBitmap
 
 data class AppItem(val label: String, val pkg: String, val icon: ImageBitmap, val intent: Intent, val category: Int = ApplicationInfo.CATEGORY_UNDEFINED, val usesThemeAsset: Boolean = false)
+
+/** Volatile diagnostics for instrumentation; does not retain additional bitmap references. */
+internal object LauncherBitmapAudit {
+    @Volatile var icons: String = "not-loaded"
+    @Volatile var photo: String = "not-loaded"
+    @Volatile var imageBitmapBytes: Long = 0L
+}
 
 /** Read the package's declared launcher resource directly, bypassing system monochrome/themed-icon substitution. */
 private fun originalLauncherDrawable(pm: PackageManager, info: android.content.pm.ActivityInfo): android.graphics.drawable.Drawable {
@@ -57,6 +65,10 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
         }.getOrNull() }
         .sortedBy { it.label.lowercase() }
         .toList()
+        .also { loaded ->
+            val bitmapBytes = loaded.sumOf { it.icon.asAndroidBitmap().byteCount.toLong() }
+            android.util.Log.i("NEXO_MEMORY_AUDIT", "app_icons theme=$theme count=${loaded.size} retained_bitmap_bytes=$bitmapBytes")
+        }
 }
 
 /** Teléfono, Mensajes y Cámara: las apps predeterminadas del sistema. */

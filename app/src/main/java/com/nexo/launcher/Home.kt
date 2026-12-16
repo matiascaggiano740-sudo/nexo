@@ -763,6 +763,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
         if (iconTheme == requestedTheme) {
             apps = loaded.first
+            LauncherBitmapAudit.icons = "theme=$requestedTheme count=${loaded.first.size}"
+            LauncherBitmapAudit.imageBitmapBytes = loaded.first.sumOf { it.icon.asAndroidBitmap().byteCount.toLong() }
             dockPackages = loaded.second
             dock = loaded.second.mapNotNull { pkg -> loaded.first.find { it.pkg == pkg } }
         }
@@ -841,7 +843,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         if (personalization.headerMode != NexoHeaderMode.CLOCK_WEATHER || city.isBlank()) return@LaunchedEffect
         weather = withContext(Dispatchers.IO) { loadWeather(city) } ?: weather
     }
-    LaunchedEffect(photoTick) { photo = withContext(Dispatchers.IO) { loadCardPhoto(ctx) } }
+    LaunchedEffect(photoTick) {
+        val loadedPhoto = withContext(Dispatchers.IO) { loadCardPhoto(ctx) }
+        photo = loadedPhoto
+        val bitmap = loadedPhoto?.asAndroidBitmap()
+        LauncherBitmapAudit.photo = bitmap?.let { "${it.width}x${it.height}/${it.byteCount}bytes" } ?: "none"
+    }
 
     // Keep the HOME activity alive at its root; Back closes the drawer only after the IME hides.
     BackHandler((drawer && !WindowInsets.isImeVisible) || (!drawer && openFolder == null && !editingHome)) {
@@ -2333,7 +2340,9 @@ fun AppIcon(
             indication = null,
             onClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                if (launchAppFromNexo(ctx, app)) onLaunch()
+                val launched = launchAppFromNexo(ctx, app)
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_LAUNCH_DIAG", "iconClick pkg=${app.pkg} launched=$launched intent=${app.intent}")
+                if (launched) onLaunch()
             },
             onLongClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
