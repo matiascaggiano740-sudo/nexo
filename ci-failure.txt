@@ -1,2 +1,54 @@
-FAIL com.nexo.launcher.HomeNavigationTest#diagnosticsSettingsEntryShowsLocalIncidentHistory
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt
 
+java.lang.AssertionError
+at org.junit.Assert.fail(Assert.java:87)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at org.junit.Assert.assertTrue(Assert.java:53)
+at com.nexo.launcher.IconThemesInstrumentedTest.sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt(IconThemesInstrumentedTest.kt:283)
+
+
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals
+
+java.lang.AssertionError: expected:<128> but was:<192>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.IconThemesInstrumentedTest.enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals(IconThemesInstrumentedTest.kt:104)
+
+
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo
+
+java.lang.AssertionError: corner is within frosted blue-white range
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.IconThemesInstrumentedTest.whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo(IconThemesInstrumentedTest.kt:63)
+
+
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#recognizableBrandDetailsAreTransparentCutoutsNotSameColorMarks
+
+java.lang.AssertionError: YT Music brand ring is a real transparent cutout expected:<0> but was:<123>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.IconThemesInstrumentedTest.recognizableBrandDetailsAreTransparentCutoutsNotSameColorMarks(IconThemesInstrumentedTest.kt:219)
+
+
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile
+
+java.lang.AssertionError: expected:<256> but was:<192>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.IconThemesInstrumentedTest.darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile(IconThemesInstrumentedTest.kt:92)
+
+
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles
+
+java.lang.AssertionError: expected:<256> but was:<192>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.IconThemesInstrumentedTest.whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles(IconThemesInstrumentedTest.kt:79)
