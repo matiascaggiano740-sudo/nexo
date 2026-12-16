@@ -746,7 +746,7 @@ class HomeNavigationTest {
             listOf("Native Heap", "Dalvik Heap", "Stack", "Code", "Graphics", "TOTAL PSS", "TOTAL RSS", "Objects").any { line.contains(it, true) }
         }.joinToString(" | ")
         android.util.Log.i("NEXO_MEMINFO_AUDIT", "stage=$stage $relevant")
-        android.util.Log.i("NEXO_IMPORTANCE_AUDIT", "stage=$stage importance=${process?.importance} reasonCode=${process?.importanceReasonCode} reasonComponent=${process?.importanceReasonComponent} processState=${process?.processState}")
+        android.util.Log.i("NEXO_IMPORTANCE_AUDIT", "stage=$stage importance=${process?.importance} reasonCode=${process?.importanceReasonCode} reasonComponent=${process?.importanceReasonComponent}")
         val servicesFd = ui.executeShellCommand("dumpsys activity services ${activity.packageName}")
         val services = android.os.ParcelFileDescriptor.AutoCloseInputStream(servicesFd).bufferedReader().use { it.readText() }
         android.util.Log.i("NEXO_SERVICE_AUDIT", "stage=$stage services=${services.lineSequence().filter { it.contains(activity.packageName) || it.contains("ServiceRecord") }.take(20).joinToString(" | ")}")
