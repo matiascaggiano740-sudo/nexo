@@ -46,6 +46,7 @@ class NexoTemasBloqueBTest {
     }
 
     private fun openPreview(temaId: String) {
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("nexo-tema-card-$temaId"))
         composeRule.onNodeWithTag("nexo-tema-card-$temaId").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
