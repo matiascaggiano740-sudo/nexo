@@ -1,28 +1,14 @@
-FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
 
-java.lang.NullPointerException: Current state was null unexpectedly. Last stage = STARTED
-at androidx.test.internal.util.Checks.checkNotNull(Checks.java:50)
-at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:657)
-at androidx.test.core.app.ActivityScenario.close(ActivityScenario.java:421)
-at androidx.test.ext.junit.rules.ActivityScenarioRule.after(ActivityScenarioRule.java:117)
-at org.junit.rules.ExternalResource$1.evaluate(ExternalResource.java:59)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:295)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt:295)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.withDisposableContent(ComposeUiTest.android.kt:565)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1$1$1.invoke(ComposeUiTest.android.kt:370)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.withComposeIdlingResource(ComposeUiTest.android.kt:439)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$withComposeIdlingResource(ComposeUiTes
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{fc4395e u0 com.nexo.launcher/.MainActivity t66}
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:805)
 
-FAIL com.nexo.launcher.DrawerCategoryRelaunchTest#organizerCategorySurvivesClosingAndRelaunchingNexo
 
-java.lang.AssertionError: No node found that matches TestTag = 'organizer-app-com.google.android.calendar' in scrollable container
-Semantics of the node:
-Node #18121 at (l=63.0, t=189.0, r=777.0, b=357.0)px, Tag: 'organize-apps-list'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
-Actions = [ScrollBy, ScrollByOffset]
-Has 2 children, 2 siblings
-Selector used: (TestTag = 'organize-apps-list')
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
 
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:245)
-at com.nexo.launcher.DrawerCategoryRelaunchTest.organizerCategorySurvivesClosingAndRelaunchingNexo(DrawerCategoryRelaunchTest.kt:54)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:656)
