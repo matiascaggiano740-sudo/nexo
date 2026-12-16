@@ -732,7 +732,7 @@ class HomeNavigationTest {
         val manager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val process = manager.runningAppProcesses.orEmpty().firstOrNull { it.processName == activity.packageName }
         val pid = process?.pid ?: android.os.Process.myPid()
-        val pssKb = manager.getProcessMemoryInfo(intArrayOf(pid)).firstOrNull()?.totalPss ?: android.os.Debug.getPss()
+        val pssKb = (manager.getProcessMemoryInfo(intArrayOf(pid)).firstOrNull()?.totalPss ?: android.os.Debug.getPss().toInt()).toInt()
         android.util.Log.i("NEXO_PSS_AUDIT", "stage=$stage package=${activity.packageName} pid=$pid pss_kb=$pssKb importance=${process?.importance}")
         return pssKb
     }
