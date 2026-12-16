@@ -766,18 +766,13 @@ class HomeNavigationTest {
             check(instrumentation.uiAutomation.injectInputEvent(homeUp, true)) { "HOME input up was not delivered" }
             SystemClock.sleep(60_000)
             logOwnPss("background_60s")
-            instrumentation.targetContext.startActivity(Intent(instrumentation.targetContext, MainActivity::class.java).apply {
-                action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
             composeRule.waitForIdle()
         } finally {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            runCatching { context.startActivity(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
             val editor = prefs.edit()
             if (hadTheme) editor.putString("theme", originalTheme.key) else editor.remove("theme")
             editor.commit()
             clearIconThemeCaches()
-            composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
         }
     }
