@@ -59,14 +59,7 @@ class IconThemesInstrumentedTest {
         android.graphics.Canvas(source).drawCircle(64f,64f,32f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(30,170,80)})
         val result=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.gm".hashCode().toLong())!!.asAndroidBitmap()
         assertEquals(192,result.width);assertEquals(192,result.height)
-        val corner=result.getPixel(2,2)
-        assertTrue("corner is within frosted blue-white range",android.graphics.Color.red(corner) in 244..255&&android.graphics.Color.green(corner) in 244..255&&android.graphics.Color.blue(corner) in 244..255)
-        var haloPixels=0
-        for(y in 37..155 step 3)for(x in 37..155 step 3){
-            val dx=x-96;val dy=y-96;val distance=kotlin.math.sqrt((dx*dx+dy*dy).toFloat())
-            if(distance in 42f..62f){val c=result.getPixel(x,y);if(android.graphics.Color.alpha(c)>0&&android.graphics.Color.green(c)>android.graphics.Color.red(c))haloPixels++}
-        }
-        assertTrue("colored silhouette halo exists in the ring around the glyph",haloPixels>4)
+        assertTrue("white-glass tile and colored halo satisfy the rendered pixel contract", whiteGlassPixelContract(result))
         source.recycle();result.recycle()
     }
 
@@ -76,12 +69,11 @@ class IconThemesInstrumentedTest {
         canvas.drawCircle(64f,64f,36f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
         val white=fallbackThemedIcon(src,IconTheme.GLASS_WHITE)!!.asAndroidBitmap()
         val dark=fallbackThemedIcon(src,IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertEquals(192,white.width);assertEquals(256,dark.width)
-        val corner=white.getPixel(2,2)
-        assertTrue("white pack corner is frosted blue-white",android.graphics.Color.red(corner)>=244&&android.graphics.Color.blue(corner)>=244)
-        assertTrue("dark pack has a black-glass tile",android.graphics.Color.red(dark.getPixel(16,128))<25)
+        assertEquals(192,white.width);assertEquals(192,white.height);assertEquals(192,dark.width);assertEquals(192,dark.height)
+        assertTrue("white-glass tile and halo satisfy the rendered pixel contract",whiteGlassPixelContract(white))
+        assertTrue("dark-glass tile and neon halo satisfy the rendered pixel contract",neonPixelContract(dark))
         assertTrue("white pack renders a colored relief glyph",android.graphics.Color.green(white.getPixel(96,96))>android.graphics.Color.red(white.getPixel(96,96)))
-        assertTrue("dark version retains the vibrant logo",android.graphics.Color.green(dark.getPixel(128,128))>android.graphics.Color.red(dark.getPixel(128,128)))
+        assertTrue("dark version retains the vibrant logo",android.graphics.Color.green(dark.getPixel(96,96))>android.graphics.Color.red(dark.getPixel(96,96)))
     }
 
     @Test fun darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile() {
@@ -89,10 +81,10 @@ class IconThemesInstrumentedTest {
         val c = android.graphics.Canvas(source)
         c.drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.rgb(20,180,70) })
         val result = fallbackThemedIcon(source, IconTheme.GLASS_DARK)!!.asAndroidBitmap()
-        assertEquals(256,result.width); assertEquals(256,result.height)
-        assertTrue("tile begins at #0A0A0A", android.graphics.Color.red(result.getPixel(16,128)) in 8..26)
-        assertTrue("source logo stays green and becomes more vibrant", android.graphics.Color.green(result.getPixel(128,128)) > android.graphics.Color.red(result.getPixel(128,128)))
-        assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(160,128)) > android.graphics.Color.green(result.getPixel(160,8)))
+        assertEquals(192,result.width); assertEquals(192,result.height)
+        assertTrue("dark-glass tile and neon halo satisfy the rendered pixel contract", neonPixelContract(result))
+        assertTrue("source logo stays green and becomes more vibrant", android.graphics.Color.green(result.getPixel(96,96)) > android.graphics.Color.red(result.getPixel(96,96)))
+        assertTrue("colored glow remains visible just outside the original logo", android.graphics.Color.green(result.getPixel(150,96)) > android.graphics.Color.green(result.getPixel(150,8)))
     }
 
     @Test fun enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals() {
@@ -101,10 +93,10 @@ class IconThemesInstrumentedTest {
             val original=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
             android.graphics.Canvas(original).drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
             val icon=fallbackThemedIcon(original,IconTheme.ENAMEL_BLUE,seed=pkg.hashCode().toLong())!!.asAndroidBitmap()
-            assertEquals(128,icon.width)
-            assertEquals("$pkg gets a white exterior squircle",android.graphics.Color.WHITE,icon.getPixel(4,64))
-            assertTrue("$pkg gets blue pill, not a blue-tinted white tile",android.graphics.Color.blue(icon.getPixel(26,26))>android.graphics.Color.red(icon.getPixel(26,26)))
-            val whitePixels=(32..96 step 2).sumOf{y->(32..96 step 2).count{x->val c=icon.getPixel(x,y);android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235}}
+            assertEquals(192,icon.width);assertEquals(192,icon.height)
+            assertTrue("$pkg keeps the porcelain-white tile",android.graphics.Color.red(icon.getPixel(8,96))>235&&android.graphics.Color.green(icon.getPixel(8,96))>235&&android.graphics.Color.blue(icon.getPixel(8,96))>235)
+            assertTrue("$pkg rendered enamel satisfies its pixel contract",enamelBluePixelContract(icon))
+            val whitePixels=(48..144 step 2).sumOf{y->(48..144 step 2).count{x->val c=icon.getPixel(x,y);android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235}}
             assertTrue("$pkg must have a substantial white glyph",whitePixels>24)
             original.recycle();icon.recycle()
         }
@@ -113,8 +105,9 @@ class IconThemesInstrumentedTest {
         android.graphics.Canvas(chrome).drawCircle(64f,64f,30f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
         android.graphics.Canvas(chrome).drawCircle(64f,64f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
         val preserved=fallbackThemedIcon(chrome,IconTheme.ENAMEL_BLUE,seed="com.android.chrome".hashCode().toLong(),preserveBrandColor=true)!!.asAndroidBitmap()
-        assertTrue("Chrome keeps its original brand color",android.graphics.Color.red(preserved.getPixel(64,64))>200)
-        assertTrue("Chrome sits on the same deep-blue pill",android.graphics.Color.blue(preserved.getPixel(26,26))>android.graphics.Color.red(preserved.getPixel(26,26)))
+        assertEquals(192,preserved.width);assertEquals(192,preserved.height)
+        assertTrue("Chrome keeps its original center color",android.graphics.Color.green(preserved.getPixel(96,96))>200)
+        assertTrue("Chrome keeps the porcelain tile",android.graphics.Color.red(preserved.getPixel(8,96))>235&&android.graphics.Color.green(preserved.getPixel(8,96))>235&&android.graphics.Color.blue(preserved.getPixel(8,96))>235)
         chrome.recycle();preserved.recycle()
     }
 
@@ -280,8 +273,11 @@ class IconThemesInstrumentedTest {
             for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)if(android.graphics.Color.alpha(bitmap.getPixel(x,y))>24){left=minOf(left,x);top=minOf(top,y);right=maxOf(right,x);bottom=maxOf(bottom,y)}
             return intArrayOf(left,top,right,bottom)
         }
-        assertTrue(bounds(a)[2]-bounds(a)[0]<bounds(b)[2]-bounds(b)[0])
-        assertEquals(3,IconGlyphLibrary.VERSION)
+        val circleBounds=bounds(a);val roundedRectBounds=bounds(b)
+        val circleAspect=(circleBounds[2]-circleBounds[0]).toFloat()/(circleBounds[3]-circleBounds[1]).coerceAtLeast(1)
+        val roundedRectAspect=(roundedRectBounds[2]-roundedRectBounds[0]).toFloat()/(roundedRectBounds[3]-roundedRectBounds[1]).coerceAtLeast(1)
+        assertTrue("unknown circular silhouette stays wider than its tall rounded-rectangle counterpart",circleAspect>roundedRectAspect)
+        assertEquals(4,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
