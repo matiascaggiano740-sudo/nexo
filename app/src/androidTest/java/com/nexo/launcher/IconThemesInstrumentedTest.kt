@@ -163,9 +163,11 @@ class IconThemesInstrumentedTest {
         val center = photos.getPixel(96, 96)
         assertEquals("Photos center remains a separated white hub", 0, android.graphics.Color.alpha(center))
         assertTrue("Photos has four substantial separated petals", listOf(photos.getPixel(96, 34), photos.getPixel(158, 96), photos.getPixel(96, 158), photos.getPixel(34, 96)).count { android.graphics.Color.alpha(it) > 200 } == 4)
-        assertTrue("YT Music outer annulus remains narrow and open", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200 && android.graphics.Color.alpha(music.getPixel(96, 40)) == 0)
-        assertTrue("YT Music has a broad, clearly visible play triangle", whiteCount(music, 78, 55, 145, 138) > 600)
-        assertEquals("YT Music disc retains a hollow gap outside the play mark", 0, android.graphics.Color.alpha(music.getPixel(96, 55)))
+        assertTrue("YT Music outer rim remains substantial", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200)
+        assertEquals("YT Music's inner ring is a true transparent cutout", 0, android.graphics.Color.alpha(music.getPixel(96, 41)))
+        assertTrue("YT Music center disk remains visible around the play", android.graphics.Color.alpha(music.getPixel(96, 60)) > 200)
+        assertEquals("YT Music play is cut through the silhouette", 0, android.graphics.Color.alpha(music.getPixel(104, 96)))
+        assertTrue("YT Music retains substantial authored geometry", whiteCount(music, 78, 55, 145, 138) > 600)
         val outerRing = listOf(music.getPixel(167,96), music.getPixel(166,96), music.getPixel(96,167), music.getPixel(96,166), music.getPixel(25,96), music.getPixel(26,96))
         assertTrue("YT Music outer ring has a continuous sampled band", outerRing.count { android.graphics.Color.alpha(it) > 200 } >= 4)
         val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
@@ -203,6 +205,38 @@ class IconThemesInstrumentedTest {
                 assertEquals("glass_white", prefs.getString("theme", null))
             }
         } finally { prefs.edit().clear().commit() }
+    }
+
+    @Test fun recognizableBrandDetailsAreTransparentCutoutsNotSameColorMarks() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        fun alpha(packageName: String, x: Int, y: Int) =
+            android.graphics.Color.alpha(IconGlyphLibrary.glyph(source, packageName).getPixel(x, y))
+
+        assertEquals("YouTube play is a real transparent cutout", 0, alpha("com.google.android.youtube", 104, 96))
+        assertEquals("YT Music play is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 104, 96))
+        assertEquals("YT Music brand ring is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 96, 45))
+        assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
+        assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
+        assertEquals("Spotify top wave is cut out of its disc", 0, alpha("com.spotify.music", 96, 57))
+        source.recycle()
+    }
+
+    @Test fun marinoRenderersPreserveCutoutDetailsAsTheirOwnTileColor() {
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        listOf(IconTheme.AZUL_MARINO to 0xFF2F4672.toInt(), IconTheme.CREMA_MARINO to 0xFFFDFAF3.toInt()).forEach { (theme, tile) ->
+            listOf(Triple("com.google.android.youtube", 104, 96),
+                Triple("com.google.android.apps.youtube.music", 104, 96),
+                Triple("com.google.android.apps.maps", 96, 68)).forEach { (pkg, x, y) ->
+                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
+                assertEquals("${theme.key}/$pkg detail is cut out to the tile", tile, icon.getPixel(x, y))
+                icon.recycle()
+            }
+        }
+        source.recycle()
     }
 
     @Test fun sharedGlyphLibraryHasDistinctKnownBrandGlyphsAndCachesResults() {

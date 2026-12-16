@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 3
+    const val VERSION = 4
     const val SIZE = 192
     private const val PAD = 22f
     private val cache = object : LruCache<String, Bitmap>(4 * 1024) {
@@ -56,7 +56,18 @@ internal object IconGlyphLibrary {
             canvas.drawPath(path, paint)
             paint.style = Paint.Style.FILL
         }
-        fun clearCircle(x: Float, y: Float, r: Float) { canvas.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }) }
+        val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.TRANSPARENT
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        }
+        fun clearPath(path: Path) { canvas.drawPath(path, clearPaint) }
+        fun clearCircle(x: Float, y: Float, r: Float) { canvas.drawCircle(x, y, r, clearPaint) }
+        fun clearArc(r: RectF, start: Float, sweep: Float, width: Float) {
+            canvas.drawArc(r, start, sweep, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = width
+                strokeCap = Paint.Cap.ROUND; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+            })
+        }
         fun circle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, paint)
         fun round(r: RectF, radius: Float) = canvas.drawRoundRect(r, radius, radius, paint)
         fun arc(r: RectF, start: Float, sweep: Float, width: Float) {
@@ -91,9 +102,11 @@ internal object IconGlyphLibrary {
                 }
             }
             h == "com.google.android.apps.youtube.music".hashCode() -> {
-                // A distinct disc: narrow cut-out ring around a separate, bold play triangle.
-                circle(c, c, 75f); clearCircle(c, c, 61f)
-                p(arrayOf(79f to 52f, 145f to c, 79f to 140f))
+                // YouTube Music disc: preserve the outer rim and center, cut a clear ring between them,
+                // then cut the play mark through both packs' monochrome silhouette.
+                circle(c, c, 75f)
+                clearArc(RectF(c - 55f, c - 55f, c + 55f, c + 55f), 0f, 360f, 9f)
+                clearPath(Path().apply { moveTo(79f, 52f); lineTo(145f, c); lineTo(79f, 140f); close() })
             }
             h == "com.android.chrome".hashCode() || h == "com.google.android.chrome".hashCode() -> {
                 circle(c, c, 75f); clearCircle(c, c, 32f); clearCircle(c, c, 23f)
@@ -102,7 +115,10 @@ internal object IconGlyphLibrary {
             }
             h == "com.google.android.apps.maps".hashCode() -> { val pin = Path().apply { moveTo(c, 168f); cubicTo(102f, 129f, 52f, 91f, 52f, 68f); cubicTo(52f, 19f, 140f, 19f, 140f, 68f); cubicTo(140f, 94f, 97f, 137f, c, 168f); close() }; canvas.drawPath(pin, paint); clearCircle(c, 68f, 21f) }
             h == "com.google.android.apps.messaging".hashCode() -> { val b = Path().apply { addRoundRect(RectF(28f, 40f, 164f, 132f), 30f, 30f, Path.Direction.CW); moveTo(54f, 124f); lineTo(40f, 158f); lineTo(87f, 128f); close() }; canvas.drawPath(b, paint); listOf(64f, 96f, 128f).forEach { clearCircle(it, 86f, 6f) } }
-            h == "com.google.android.youtube".hashCode() -> { round(RectF(26f, 52f, 166f, 140f), 26f); p(arrayOf(83f to 72f, 125f to 96f, 83f to 120f), stroke = 9f) }
+            h == "com.google.android.youtube".hashCode() -> {
+                round(RectF(26f, 52f, 166f, 140f), 26f)
+                clearPath(Path().apply { moveTo(83f, 70f); lineTo(129f, 96f); lineTo(83f, 122f); close() })
+            }
             h == "com.google.android.apps.docs".hashCode() -> {
                 // Drive's three folded ribbon segments retain an open white triangular center.
                 val top = Path().apply { moveTo(75f, 38f); lineTo(97f, 25f); lineTo(158f, 132f); lineTo(137f, 145f); close() }
@@ -111,17 +127,31 @@ internal object IconGlyphLibrary {
                 canvas.drawPath(top, paint); canvas.drawPath(left, paint); canvas.drawPath(base, paint)
             }
             h == "com.google.android.gm".hashCode() -> p(arrayOf(29f to 148f, 29f to 52f, 48f to 39f, 96f to 77f, 144f to 39f, 163f to 52f, 163f to 148f, 137f to 148f, 137f to 75f, 96f to 108f, 55f to 75f, 55f to 148f))
-            h == "com.whatsapp".hashCode() || h == "com.whatsapp.w4b".hashCode() -> { val b = Path().apply { addRoundRect(RectF(35f, 30f, 157f, 149f), 50f, 50f, Path.Direction.CW); moveTo(59f, 135f); lineTo(39f, 164f); lineTo(84f, 147f); close() }; canvas.drawPath(b, paint); arc(RectF(61f, 58f, 130f, 128f), 215f, 240f, 14f); p(arrayOf(81f to 65f, 92f to 78f, 86f to 87f, 105f to 107f, 114f to 101f, 127f to 111f, 119f to 124f, 102f to 124f, 78f to 101f, 73f to 83f)) }
+            h == "com.whatsapp".hashCode() || h == "com.whatsapp.w4b".hashCode() -> {
+                val bubble = Path().apply { addRoundRect(RectF(35f, 30f, 157f, 149f), 50f, 50f, Path.Direction.CW); moveTo(59f, 135f); lineTo(39f, 164f); lineTo(84f, 147f); close() }
+                canvas.drawPath(bubble, paint)
+                clearArc(RectF(61f, 58f, 130f, 128f), 215f, 240f, 14f)
+                clearPath(Path().apply { moveTo(81f, 65f); lineTo(92f, 78f); lineTo(86f, 87f); lineTo(105f, 107f); lineTo(114f, 101f); lineTo(127f, 111f); lineTo(119f, 124f); lineTo(102f, 124f); lineTo(78f, 101f); lineTo(73f, 83f); close() })
+            }
             h == "com.instagram.android".hashCode() -> { paint.style = Paint.Style.STROKE; paint.strokeWidth = 14f; round(RectF(34f, 34f, 158f, 158f), 34f); circle(c, c, 34f); circle(132f, 60f, 7f); paint.style = Paint.Style.FILL }
-            h == "org.telegram.messenger".hashCode() -> { circle(c, c, 74f); p(arrayOf(39f to 91f, 151f to 48f, 128f to 145f, 103f to 125f, 88f to 140f, 85f to 111f)); p(arrayOf(85f to 111f, 126f to 72f, 96f to 103f)) }
-            h == "com.spotify.music".hashCode() -> { circle(c, c, 76f); arc(RectF(50f, 57f, 142f, 108f), 202f, 138f, 10f); arc(RectF(57f, 76f, 137f, 120f), 202f, 136f, 8f); arc(RectF(64f, 94f, 132f, 132f), 202f, 130f, 7f) }
+            h == "org.telegram.messenger".hashCode() -> {
+                circle(c, c, 74f)
+                clearPath(Path().apply { moveTo(39f, 91f); lineTo(151f, 48f); lineTo(128f, 145f); lineTo(103f, 125f); lineTo(88f, 140f); lineTo(85f, 111f); close() })
+                clearPath(Path().apply { moveTo(85f, 111f); lineTo(126f, 72f); lineTo(96f, 103f); close() })
+            }
+            h == "com.spotify.music".hashCode() -> {
+                circle(c, c, 76f)
+                clearArc(RectF(50f, 57f, 142f, 108f), 202f, 138f, 10f)
+                clearArc(RectF(57f, 76f, 137f, 120f), 202f, 136f, 8f)
+                clearArc(RectF(64f, 94f, 132f, 132f), 202f, 130f, 7f)
+            }
             h == "com.google.android.calendar".hashCode() || h == "com.android.calendar".hashCode() -> { round(RectF(36f, 31f, 156f, 160f), 20f); clearCircle(68f, 39f, 7f); clearCircle(124f, 39f, 7f); val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; textSize = 70f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawText("31", c, 129f, text) }
             h == "com.google.android.dialer".hashCode() || h == "com.android.phone".hashCode() -> { val path = Path().apply { moveTo(55f, 32f); lineTo(77f, 53f); lineTo(65f, 72f); cubicTo(79f, 100f, 95f, 116f, 122f, 128f); lineTo(140f, 111f); lineTo(163f, 135f); lineTo(148f, 159f); cubicTo(112f, 165f, 33f, 91f, 39f, 52f); close() }; canvas.drawPath(path, paint) }
-            h == "com.google.android.GoogleCamera".hashCode() || h == "com.android.camera2".hashCode() -> { round(RectF(30f, 51f, 162f, 145f), 21f); round(RectF(58f, 38f, 107f, 57f), 8f); clearCircle(c, 98f, 31f); circle(c, 98f, 31f) }
+            h == "com.google.android.GoogleCamera".hashCode() || h == "com.android.camera2".hashCode() -> { round(RectF(30f, 51f, 162f, 145f), 21f); round(RectF(58f, 38f, 107f, 57f), 8f); clearCircle(c, 98f, 31f); circle(c, 98f, 16f) }
             h == "com.android.vending".hashCode() || h == "com.google.android.finsky".hashCode() -> { p(arrayOf(53f to 29f, 153f to 96f, 53f to 163f)); val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 7f; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawLine(80f, 47f, 109f, 145f, cut); canvas.drawLine(57f, 96f, 135f, 96f, cut) }
             h == "com.twitter.android".hashCode() || h == "com.x.android".hashCode() -> p(arrayOf(39f to 39f, 71f to 39f, 153f to 153f, 121f to 153f), stroke = 22f).also { p(arrayOf(151f to 39f, 119f to 39f, 39f to 153f, 71f to 153f), stroke = 22f) }
             h == "com.zhiliaoapp.musically".hashCode() -> { val note = Path().apply { moveTo(106f, 31f); lineTo(134f, 31f); cubicTo(136f, 51f, 147f, 63f, 166f, 67f); lineTo(166f, 94f); cubicTo(150f, 92f, 137f, 86f, 127f, 77f); lineTo(127f, 125f); cubicTo(127f, 172f, 54f, 177f, 45f, 136f); cubicTo(35f, 92f, 84f, 76f, 105f, 91f); lineTo(105f, 119f); cubicTo(81f, 104f, 66f, 117f, 71f, 135f); cubicTo(77f, 155f, 104f, 147f, 104f, 129f); close() }; canvas.drawPath(note, paint) }
-            h == "com.pinterest".hashCode() -> { circle(c, c, 74f); paint.color = Color.TRANSPARENT; paint.textSize = 128f; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD; paint.textAlign = Paint.Align.CENTER; paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR); canvas.drawText("P", c, 142f, paint); paint.xfermode = null; paint.color = Color.WHITE; paint.textSize = 128f; canvas.drawText("P", c, 142f, paint) }
+            h == "com.pinterest".hashCode() -> { circle(c, c, 74f); val cutout = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; textSize = 128f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawText("P", c, 142f, cutout) }
             h == "com.netflix.mediaclient".hashCode() -> p(arrayOf(42f to 34f, 70f to 34f, 123f to 127f, 123f to 34f, 151f to 34f, 151f to 158f, 123f to 158f, 70f to 66f, 70f to 158f, 42f to 158f))
             else -> {
                 val src = IntArray(original.width * original.height); original.getPixels(src, 0, original.width, 0, 0, original.width, original.height)
