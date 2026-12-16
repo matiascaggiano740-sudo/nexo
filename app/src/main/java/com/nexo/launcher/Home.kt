@@ -349,8 +349,26 @@ fun Home() {
     LaunchedEffect(Unit) {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
     }
-    var showIconThemeDialog by remember { mutableStateOf(false) }
-    var iconTheme by remember { mutableStateOf(savedIconTheme(ctx)) }
+    var showIconPackChoices by remember { mutableStateOf(false) }
+    var iconTheme by remember { mutableStateOf(NexoTemasStore.selectedIconPack(ctx)) }
+    var previewApplyPack by remember { mutableStateOf<IconTheme?>(null) }
+    var largePreviewTema by remember { mutableStateOf<NexoTema?>(null) }
+    var largePreviewData by remember { mutableStateOf<NexoTemaPreviewData?>(null) }
+    var selectedThemeId by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
+    val activeNexoTheme = NexoTema.porId(selectedThemeId)
+    fun applyPreviewTheme(tema: NexoTema) {
+        if (NexoTemasStore.applyTheme(ctx, tema)) {
+            selectedThemeId = tema.id
+            iconTheme = tema.iconPack
+            CrashRecovery.saveLastGoodSnapshot(ctx)
+        }
+    }
+    fun applyPreviewIconPack(pack: IconTheme) {
+        if (NexoTemasStore.applyIconPackOnly(ctx, pack)) {
+            iconTheme = pack
+            CrashRecovery.saveLastGoodSnapshot(ctx)
+        }
+    }
     var homeIconScale by remember {
         mutableFloatStateOf(ctx.getSharedPreferences("nexo_home", 0)
             .getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE).coerceIn(0f, 1f))
@@ -443,6 +461,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val effectiveDim = wallpaperDim
     LaunchedEffect(homeIntentGeneration) {
+        selectedThemeId = NexoTemasStore.selectedThemeId(ctx)
+        val persistedPack = NexoTemasStore.selectedIconPack(ctx)
+        if (iconTheme != persistedPack) iconTheme = persistedPack
         if (homeIntentGeneration > 0) {
             drawer = false
             openFolder = null
@@ -450,7 +471,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             showSettingsDialog = false
             showGestureDialog = false
             showDiagnosticsDialog = false
-            showIconThemeDialog = false
             showUpdateDialog = false
             showBackupDialog = false
             showNewFolder = false
@@ -747,6 +767,18 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }.onFailure { Toast.makeText(ctx, localizedUiText(it.message ?: "El archivo no es un respaldo válido", ctx), Toast.LENGTH_LONG).show() }
         }
     }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, ctx) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                selectedThemeId = NexoTemasStore.selectedThemeId(ctx)
+                val persistedPack = NexoTemasStore.selectedIconPack(ctx)
+                if (iconTheme != persistedPack) iconTheme = persistedPack
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(iconTheme) {
         val requestedTheme = iconTheme
         val loaded = withContext(Dispatchers.IO) {
@@ -1018,11 +1050,17 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
     ) {
-        CompositionLocalProvider(LocalNexoAccent provides personalization.accent.color) {
+        CompositionLocalProvider(
+            LocalNexoAccent provides nexoTemaColor(activeNexoTheme.tokens.accent),
+            LocalNexoThemeTokens provides activeNexoTheme.tokens
+        ) {
         val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
             .background(Color.Black.copy(alpha = if (editingHome) minOf(baseDim, 0.12f) else baseDim)))
         Box(Modifier.fillMaxSize().background(Color(0xFFD6AE70).copy(alpha = personalization.wallpaperWarmTint)))
+        // 1dp transparent state probe confirms applied theme changes in-place, without affecting layout.
+        Box(Modifier.size(1.dp).align(Alignment.TopStart).graphicsLayer { alpha = 0f }
+            .testTag("home-applied-theme-${activeNexoTheme.id}"))
         if (oneHand) Box(Modifier.fillMaxWidth().height(100.dp).align(Alignment.TopCenter).zIndex(40f).clickable {
             oneHand = false
             ctx.getSharedPreferences("nexo_home", 0).edit().putBoolean("one_hand", false).apply()
@@ -1413,9 +1451,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
             Surface(
-                color = Color(0xB83A342C),
+                color = nexoTemaColor(activeNexoTheme.tokens.dock),
                 shape = RoundedCornerShape(28.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD6AE70).copy(alpha = 0.26f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, nexoTemaColor(activeNexoTheme.tokens.accent).copy(alpha = 0.26f)),
                 modifier = Modifier.fillMaxWidth().height(70.dp).dragAndDropTarget(
                     shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                         ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = dockDropTarget
@@ -1459,7 +1497,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF1A1712).copy(alpha = 0.55f))) {
+                Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.55f))) {
                     Drawer(apps) { drawer = false }
                 }
             }
@@ -1543,7 +1581,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 },
                 onFolder = { showNewFolder = true },
-                onIcons = { showIconThemeDialog = true },
+                onIcons = { showIconPackChoices = true },
                 onManage = { showPageManager = true },
                 onSettings = { showSettingsDialog = true },
                 onQuote = { editCard = true },
@@ -1618,61 +1656,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onDismiss = { launcherActivity?.cancelWidgetPicker() },
         onSelect = { provider -> launcherActivity?.selectWidgetProvider(provider) }
     )
-    var previewTheme by remember(showIconThemeDialog) { mutableStateOf(iconTheme) }
-    if (showIconThemeDialog) AlertDialog(
-        onDismissRequest = { showIconThemeDialog = false },
-        title = { Text(localizedUiText("Estilo de iconos")) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            val previewPackage = when (previewTheme) {
-                IconTheme.ORIGINAL -> "com.android.settings"
-                IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
-                IconTheme.GLASS_DARK -> "com.google.android.dialer"
-                IconTheme.ENAMEL_BLUE -> "com.android.chrome"
-                IconTheme.AZUL_MARINO -> "com.google.android.youtube"
-                IconTheme.CREMA_MARINO -> "com.google.android.apps.maps"
-            }
-            val previewBitmap = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(previewPackage), previewTheme) }.getOrNull()
-                ?.let { original -> if (previewTheme == IconTheme.ORIGINAL) original.asImageBitmap() else fallbackThemedIcon(original, previewTheme, previewPackage.hashCode().toLong(), preserveBrandColor = previewTheme == IconTheme.ENAMEL_BLUE && previewPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(previewTheme) }
-            if (previewBitmap != null) Image(previewBitmap, null, Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).testTag("icon-theme-preview-image"))
-            else Box(Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF3A342C)).testTag("icon-theme-preview-image"))
-            Text(localizedUiText(previewTheme.title), color = Cream, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.testTag("icon-theme-preview-name"))
-            Spacer(Modifier.height(12.dp))
-            IconTheme.entries.chunked(2).forEach { rowOptions ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowOptions.forEach { option ->
-                        val itemPackage = when (option) {
-                            IconTheme.ORIGINAL -> "com.android.settings"
-                            IconTheme.GLASS_WHITE -> "com.google.android.apps.messaging"
-                            IconTheme.GLASS_DARK -> "com.google.android.dialer"
-                            IconTheme.ENAMEL_BLUE -> "com.android.chrome"
-                            IconTheme.AZUL_MARINO -> "com.google.android.youtube"
-                            IconTheme.CREMA_MARINO -> "com.google.android.apps.maps"
-                        }
-                        val itemBitmap = apps.firstOrNull { it.pkg == itemPackage }?.let {
-                            val raw = runCatching { iconArtworkBitmap(ctx.packageManager.getApplicationIcon(itemPackage), option) }.getOrNull()
-                            raw?.let { source -> if (option == IconTheme.ORIGINAL) source.asImageBitmap() else fallbackThemedIcon(source, option, itemPackage.hashCode().toLong(), preserveBrandColor = option == IconTheme.ENAMEL_BLUE && itemPackage in setOf("com.android.chrome", "com.google.android.chrome")) ?: glassFallbackEmergency(option) }
-                        }
-                        Column(Modifier.weight(1f).testTag("icon-theme-option-${option.key}").clickable { previewTheme = option }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (itemBitmap != null) Image(itemBitmap, null, Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)))
-                            else Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF3A342C)))
-                            Text(localizedUiText(option.title), color = Cream, modifier = Modifier.padding(top = 4.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                        }
-                    }
-                    if (rowOptions.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        } },
-        confirmButton = { TextButton(onClick = {
-            iconTheme = previewTheme
-            ctx.getSharedPreferences("nexo_icon_settings", 0).edit().putString("theme", previewTheme.key).apply()
-            CrashRecovery.saveLastGoodSnapshot(ctx)
-            showIconThemeDialog = false
-        }) { Text(localizedUiText("Aplicar")) } }
-    )
     if (showSettingsDialog) NexoSettingsDialog(
         onDismiss = { showSettingsDialog = false },
         onDefaultHome = { launcherActivity?.requestDefaultHomeRole() },
-        onIcons = { showSettingsDialog = false; showIconThemeDialog = true },
+        onIcons = { showSettingsDialog = false; previewApplyPack = null; showIconPackChoices = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
         onDiagnostics = { showSettingsDialog = false; showDiagnosticsDialog = true },
@@ -1700,10 +1687,56 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         personalization = personalization,
         onPersonalizationChange = ::updatePersonalization,
         temaPreviewActivity = launcherActivity,
+        onApplyPreviewTheme = ::applyPreviewTheme,
+        onApplyPreviewIconPack = ::applyPreviewIconPack,
+        selectedThemeId = selectedThemeId,
+        selectedIconPack = iconTheme,
         temaPreviewCurrentPage = currentPage,
         temaPreviewQuoteVisible = quote.isNotBlank(),
         temaPreviewNow = now, temaPreviewDate = date, temaPreviewWeather = w,
         temaPreviewCity = city, temaPreviewHeaderMode = personalization.headerMode
+    )
+    if (showIconPackChoices) AlertDialog(
+        onDismissRequest = { showIconPackChoices = false },
+        title = { Text(localizedUiText("Estilo de iconos")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).testTag("icon-pack-settings")) {
+                TextButton(onClick = {
+                    applyPreviewTheme(NexoTema.ORIGINAL)
+                    showIconPackChoices = false
+                }, modifier = Modifier.testTag("restore-nexo-original")) { Text(localizedUiText("Volver a NEXO Original")) }
+                IconTheme.entries.forEach { pack ->
+                    val associated = NexoTema.orden.firstOrNull { it.iconPack == pack } ?: NexoTema.ORIGINAL
+                    val label = when (pack) {
+                        IconTheme.ORIGINAL -> "Sistema"; IconTheme.GLASS_WHITE -> "Vidrio Blanco"; IconTheme.GLASS_DARK -> "Vidrio Negro"
+                        IconTheme.ENAMEL_BLUE -> "Esmalte Azul"; IconTheme.AZUL_MARINO -> "Azul Marino"; IconTheme.CREMA_MARINO -> "Crema Marino"
+                    }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(localizedUiText(label + if (pack == iconTheme) " · Aplicado" else ""), color = Cream, modifier = Modifier.testTag("icon-pack-${pack.key}"))
+                        Text(localizedUiText("Combina con el tema ${associated.titulo}"), color = Cream.copy(alpha = 0.7f), modifier = Modifier.testTag("icon-pack-match-${pack.key}"))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                showIconPackChoices = false
+                                largePreviewTema = NexoTema.porId(selectedThemeId)
+                                previewApplyPack = pack
+                                largePreviewData = readNexoTemaPreviewData(ctx, launcherActivity, currentPage, quote.isNotBlank(), launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f)
+                            }, modifier = Modifier.testTag("icon-pack-preview-${pack.key}")) { Text(localizedUiText("Ver cómo queda")) }
+                            TextButton(onClick = { applyPreviewIconPack(pack); showIconPackChoices = false }, modifier = Modifier.testTag("icon-pack-apply-${pack.key}")) { Text(localizedUiText("Aplicar solo iconos")) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showIconPackChoices = false }) { Text(localizedUiText("Cerrar")) } }
+    )
+    if (largePreviewTema != null && largePreviewData != null) NexoTemaLargePreviewDialog(
+        tema = largePreviewTema!!, iconPack = previewApplyPack, data = largePreviewData!!, activity = launcherActivity,
+        homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,
+        showLabels = personalization.showLabels, now = now, date = date, weather = w, city = city,
+        headerMode = personalization.headerMode,
+        onDismiss = { largePreviewTema = null; largePreviewData = null; previewApplyPack = null },
+        onApplyTheme = { if (previewApplyPack == null) applyPreviewTheme(largePreviewTema!!); largePreviewTema = null; largePreviewData = null; previewApplyPack = null },
+        onApplyIcons = { applyPreviewIconPack(previewApplyPack ?: largePreviewTema!!.iconPack); largePreviewTema = null; largePreviewData = null; previewApplyPack = null }
     )
     if (showRepairDialog) RepairDialog(
         busy = repairBusy,
@@ -2124,7 +2157,7 @@ internal fun HomeHeader(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 localizedUiText(now.format(DateTimeFormatter.ofPattern("HH:mm"))),
-                color = Color.White,
+                color = nexoTemaColor(LocalNexoThemeTokens.current.headerText),
                 fontSize = clockFontSize,
                 maxLines = 1,
                 fontFamily = FontFamily.Serif,
@@ -2137,16 +2170,16 @@ internal fun HomeHeader(
         if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip, modifier = Modifier.fillMaxWidth().testTag(testTagPrefix?.let { "$it-date-full" } ?: "home-date-full"))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Spacer(Modifier.height(4.dp))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Surface(
-            color = Glass,
+            color = nexoTemaColor(LocalNexoThemeTokens.current.headerPill),
             shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onWeatherClick)
         ) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(localizedUiText(weather?.let { "${it.temp}°" } ?: "--°"), color = Color.White, fontSize = 24.sp, fontFamily = FontFamily.Serif)
+                Text(localizedUiText(weather?.let { "${it.temp}°" } ?: "--°"), color = nexoTemaColor(LocalNexoThemeTokens.current.headerText), fontSize = 24.sp, fontFamily = FontFamily.Serif)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     localizedUiText(weather?.let { "${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else "Cargando clima..."),
-                    color = Color.White,
+                    color = nexoTemaColor(LocalNexoThemeTokens.current.headerText),
                     fontSize = 12.sp,
                     maxLines = 3,
                     softWrap = true,
@@ -3421,7 +3454,7 @@ private fun WidgetPickerScreen(
     ) {
         Surface(
             Modifier.fillMaxSize().testTag("widget-picker-screen"),
-            color = Color(0xFF171411),
+            color = nexoTemaColor(LocalNexoThemeTokens.current.settings),
             contentColor = Cream
         ) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -3706,7 +3739,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
     val visibleRecentApps = if (imeVisible) emptyList() else recentApps.take(recentLimit)
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF171411))
+        Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer))
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .testTag("app-drawer-surface")
             .pointerInput(imeVisible) {

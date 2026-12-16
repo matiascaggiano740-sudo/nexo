@@ -115,22 +115,31 @@ object NexoTemasStore {
         IconTheme.fromKey(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PACK, null)
             ?: context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).getString("theme", null))
 
-    fun applyTheme(context: Context, tema: NexoTema) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+    /** Aplica el tema completo y el pack asociado en una sola escritura por almacén. */
+    fun applyTheme(context: Context, tema: NexoTema): Boolean {
+        val oldPack = selectedIconPack(context)
+        val themeSaved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_THEME, tema.id).putString(KEY_PACK, tema.iconPack.key).commit()
-        context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit()
+        if (!themeSaved) return false
+        val packSaved = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit()
             .putString("theme", tema.iconPack.key).commit()
-        clearIconThemeCaches()
+        if (!packSaved) return false
+        if (oldPack != tema.iconPack) clearIconThemeCaches()
+        return true
     }
 
-    /** Camino B: solo cambia el pack de iconos y conserva el tema aplicado explícitamente. */
-    fun applyIconPackOnly(context: Context, pack: IconTheme) {
+    /** Aplica únicamente el pack; el tema explícito y sus tokens permanecen intactos. */
+    fun applyIconPackOnly(context: Context, pack: IconTheme): Boolean {
+        val oldPack = selectedIconPack(context)
         val currentThemeId = selectedThemeId(context)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val themeSaved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_THEME, currentThemeId).putString(KEY_PACK, pack.key).commit()
-        context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit()
+        if (!themeSaved) return false
+        val packSaved = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit()
             .putString("theme", pack.key).commit()
-        clearIconThemeCaches()
+        if (!packSaved) return false
+        if (oldPack != pack) clearIconThemeCaches()
+        return true
     }
 
     /** ID inválido o dañado cae a NEXO Original sin tocar layout, páginas, widgets ni configuración. */
@@ -138,8 +147,13 @@ object NexoTemasStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_THEME, null)
         val tema = NexoTema.porId(raw)
-        if (raw != null && raw != tema.id) {
-            prefs.edit().putString(KEY_THEME, tema.id).putString(KEY_PACK, tema.iconPack.key).commit()
+        if (raw != null && raw != tema.id) prefs.edit().putString(KEY_THEME, tema.id).commit()
+        val storedPack = prefs.getString(KEY_PACK, null)
+        if (storedPack == null || IconTheme.entries.none { it.key == storedPack }) {
+            val legacyPack = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).getString("theme", null)
+            val safePack = legacyPack?.takeIf { key -> IconTheme.entries.any { it.key == key } } ?: tema.iconPack.key
+            prefs.edit().putString(KEY_PACK, safePack).commit()
+            context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit().putString("theme", safePack).commit()
         }
         return tema
     }

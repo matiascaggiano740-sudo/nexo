@@ -93,6 +93,10 @@ internal fun NexoSettingsDialog(
     personalization: NexoPersonalization,
     onPersonalizationChange: (NexoPersonalization) -> Unit,
     temaPreviewActivity: MainActivity? = null,
+    onApplyPreviewTheme: (NexoTema) -> Unit = {},
+    onApplyPreviewIconPack: (IconTheme) -> Unit = {},
+    selectedThemeId: String,
+    selectedIconPack: IconTheme,
     temaPreviewCurrentPage: Int = 0,
     temaPreviewQuoteVisible: Boolean = false,
     temaPreviewNow: java.time.LocalDateTime = java.time.LocalDateTime.now(),
@@ -101,13 +105,15 @@ internal fun NexoSettingsDialog(
     temaPreviewCity: String = "",
     temaPreviewHeaderMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER
 ) {
-    val accentColor = personalization.accent.color
+    val accentColor = LocalNexoAccent.current
     val ctx = LocalContext.current
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
     var showComments by remember { mutableStateOf(false) }
     var previewTema by remember { mutableStateOf<NexoTema?>(null) }
     var previewData by remember { mutableStateOf<NexoTemaPreviewData?>(null) }
+    var previewIconPack by remember { mutableStateOf<IconTheme?>(null) }
+    var iconCatalogVisible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
     fun close(after: () -> Unit = onDismiss) {
@@ -145,7 +151,8 @@ internal fun NexoSettingsDialog(
                     modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).testTag("settings-content"), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
                     SettingsSection("APARIENCIA") {
-                        SettingsAction("◉", "Estilo de iconos", "Elegí el aspecto de tus apps", "Cambiar", "settings-icons") { close(onIcons) }
+                        Text(localizedUiText("Estilo de iconos"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                        TextButton(onClick = { iconCatalogVisible = true }, modifier = Modifier.testTag("open-icon-packs")) { Text(localizedUiText("Elegir pack de iconos")) }
                         HomeIconSizeSettings(
                             previewApps = previewApps,
                             homeCellHeightDp = homeCellHeightDp,
@@ -155,9 +162,10 @@ internal fun NexoSettingsDialog(
                         )
                         Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
                         NexoTemasSection(
-                            selectedThemeId = NexoTemasStore.selectedThemeId(ctx),
+                            selectedThemeId = selectedThemeId,
                             previewApps = previewApps,
                             onOpenPreview = { tema ->
+                                previewIconPack = null
                                 previewData = readNexoTemaPreviewData(
                                     ctx, temaPreviewActivity, temaPreviewCurrentPage,
                                     temaPreviewQuoteVisible, homeCellHeightDp
@@ -227,19 +235,64 @@ internal fun NexoSettingsDialog(
         if (showComments) NexoCommentsDialog(onDismiss = { showComments = false })
         }
     }
+    if (iconCatalogVisible) IconPackSettings(
+        selectedPack = selectedIconPack,
+        onPreview = { pack ->
+            previewIconPack = pack
+            previewTema = NexoTema.porId(selectedThemeId)
+            previewData = readNexoTemaPreviewData(ctx, temaPreviewActivity, temaPreviewCurrentPage, temaPreviewQuoteVisible, homeCellHeightDp)
+            iconCatalogVisible = false
+        },
+        onApply = { pack -> onApplyPreviewIconPack(pack); iconCatalogVisible = false },
+        onRestoreOriginal = { onApplyPreviewTheme(NexoTema.ORIGINAL); iconCatalogVisible = false },
+        onDismiss = { iconCatalogVisible = false },
+        modifier = Modifier.testTag("icon-pack-settings")
+    )
     val temaToPreview = previewTema
     val dataToPreview = previewData
     if (temaToPreview != null && dataToPreview != null) {
         NexoTemaLargePreviewDialog(
             tema = temaToPreview,
+            iconPack = previewIconPack,
             data = dataToPreview,
             activity = temaPreviewActivity,
             homeCellHeightDp = homeCellHeightDp,
             showLabels = showLabels,
             now = temaPreviewNow, date = temaPreviewDate, weather = temaPreviewWeather,
             city = temaPreviewCity, headerMode = temaPreviewHeaderMode,
-            onDismiss = { previewTema = null; previewData = null }
+            onDismiss = { previewTema = null; previewIconPack = null; previewData = null },
+            onApplyTheme = { if (previewIconPack == null) onApplyPreviewTheme(temaToPreview); previewTema = null; previewIconPack = null; previewData = null },
+            onApplyIcons = { onApplyPreviewIconPack(previewIconPack ?: temaToPreview.iconPack); previewTema = null; previewIconPack = null; previewData = null }
         )
+    }
+}
+
+@Composable
+private fun IconPackSettings(
+    selectedPack: IconTheme,
+    onPreview: (IconTheme) -> Unit,
+    onApply: (IconTheme) -> Unit,
+    onRestoreOriginal: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Column(modifier.fillMaxSize().background(Color(0xFF171411)).verticalScroll(rememberScrollState()).testTag("icon-pack-settings"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = onRestoreOriginal, modifier = Modifier.testTag("restore-nexo-original")) { Text(localizedUiText("Volver a NEXO Original")) }
+        IconTheme.entries.forEach { pack ->
+            val associated = NexoTema.orden.firstOrNull { it.iconPack == pack } ?: NexoTema.ORIGINAL
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Text(localizedUiText(pack.title + if (pack == selectedPack) " · Aplicado" else ""), color = Color(0xFFF3EEE4), modifier = Modifier.testTag("icon-pack-${pack.key}"))
+                Text(localizedUiText("Combina con el tema ${associated.titulo}"), color = Color(0xFFBDB4A7), modifier = Modifier.testTag("icon-pack-match-${pack.key}"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onPreview(pack) }, modifier = Modifier.testTag("icon-pack-preview-${pack.key}")) { Text(localizedUiText("Ver cómo queda")) }
+                    TextButton(onClick = { onApply(pack) }, modifier = Modifier.testTag("icon-pack-apply-${pack.key}")) { Text(localizedUiText("Aplicar solo iconos")) }
+                }
+            }
+        }
+        Text(localizedUiText("Aplicar solo iconos conserva el tema actual."), color = Color(0xFFBDB4A7), modifier = Modifier.padding(horizontal = 12.dp))
+        TextButton(onClick = onDismiss, modifier = Modifier.testTag("close-icon-pack-settings")) { Text(localizedUiText("Cerrar")) }
+    }
     }
 }
 

@@ -2,7 +2,7 @@ package com.nexo.launcher
 
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -188,8 +188,8 @@ class NexoTemasBloqueBTest {
             NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
             val before = snapshot(); val themeBefore = NexoTemasStore.selectedThemeId(ctx); val packBefore = NexoTemasStore.selectedIconPack(ctx)
             openSettingsTemas(); openPreview("amanecer")
-            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertExists().assertIsNotEnabled()
-            composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertExists().assertIsNotEnabled()
+            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertExists().assertIsEnabled()
+            composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertExists().assertIsEnabled()
             assertEquals(before, snapshot())
             composeRule.onNodeWithTag("nexo-tema-preview", useUnmergedTree = true).performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, 2f)) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }

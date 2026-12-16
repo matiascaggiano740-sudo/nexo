@@ -382,7 +382,15 @@ internal object RepairEngine {
                 ?.optString("selectedThemeId", null)
                 ?.takeIf { id -> NexoTema.orden.any { it.id == id } }
             val safeThemeId = snapshotThemeId ?: NexoTema.ORIGINAL.id
-            runCatching { themePrefs.edit().putString(NexoTemasStore.KEY_THEME, safeThemeId).commit() }
+            val savedTheme = runCatching { themePrefs.edit().putString(NexoTemasStore.KEY_THEME, safeThemeId).commit() }.getOrDefault(false)
+            if (savedTheme) {
+                val selectedPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
+                if (selectedPack == null || IconTheme.entries.none { it.key == selectedPack }) {
+                    val fallbackPack = NexoTema.porId(safeThemeId).iconPack.key
+                    themePrefs.edit().putString(NexoTemasStore.KEY_PACK, fallbackPack).commit()
+                    app.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit().putString("theme", fallbackPack).commit()
+                }
+            }
         }
         // Normalize only if necessary; valid theme/pack choices remain untouched.
         NexoTemasStore.normalize(app)

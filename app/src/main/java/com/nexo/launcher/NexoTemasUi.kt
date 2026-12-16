@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,10 +53,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Bloque B: apartado Temas dentro de Ajustes. Solo muestra la grilla y la vista
- * previa grande de solo lectura. Aplicar tema / Aplicar solo iconos llega en
- * el Bloque C; acá esos botones no guardan nada.
+ * Temas: selector de vista previa grande y acciones de aplicación.
  */
+internal val LocalNexoThemeTokens = staticCompositionLocalOf { NexoTema.ORIGINAL.tokens }
+
 internal data class NexoTemaCardModel(
     val tema: NexoTema,
     val nombre: String,
@@ -278,6 +279,7 @@ private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
 @Composable
 internal fun NexoTemaLargePreviewDialog(
     tema: NexoTema,
+    iconPack: IconTheme? = null,
     data: NexoTemaPreviewData,
     activity: MainActivity?,
     homeCellHeightDp: Float,
@@ -288,14 +290,17 @@ internal fun NexoTemaLargePreviewDialog(
     weather: WeatherInfo? = null,
     city: String = "",
     headerMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onApplyTheme: () -> Unit = {},
+    onApplyIcons: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var showDrawer by remember(tema.id) { mutableStateOf(initialDrawer) }
-    var themedApps by remember(tema) { mutableStateOf<List<AppItem>>(emptyList()) }
-    var themedDockByPackage by remember(tema) { mutableStateOf<Map<String, AppItem>>(emptyMap()) }
-    LaunchedEffect(tema) {
-        val loaded = withContext(Dispatchers.IO) { runCatching { loadApps(context, tema.iconPack) }.getOrDefault(emptyList()) }
+    val previewPack = iconPack ?: tema.iconPack
+    var showDrawer by remember(tema.id, previewPack) { mutableStateOf(initialDrawer) }
+    var themedApps by remember(tema, previewPack) { mutableStateOf<List<AppItem>>(emptyList()) }
+    var themedDockByPackage by remember(tema, previewPack) { mutableStateOf<Map<String, AppItem>>(emptyMap()) }
+    LaunchedEffect(tema, previewPack) {
+        val loaded = withContext(Dispatchers.IO) { runCatching { loadApps(context, previewPack) }.getOrDefault(emptyList()) }
         themedApps = loaded
         themedDockByPackage = loaded.associateBy { it.pkg }
     }
@@ -332,7 +337,7 @@ internal fun NexoTemaLargePreviewDialog(
                     Text(localizedUiText("Volver"), color = Color(0xFFF3EEE4))
                 }
                 Text(
-                    localizedUiText(tema.titulo),
+                    localizedUiText(if (iconPack == null) tema.titulo else "${previewPack.title} · ${tema.titulo}"),
                     color = Color(0xFFF3EEE4), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f).testTag("nexo-tema-preview-title"),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -381,15 +386,13 @@ internal fun NexoTemaLargePreviewDialog(
                     .testTag("nexo-tema-preview-actions"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
-                // Bloque C: acciones visibles pero deshabilitadas, sin guardar ni cerrar.
-                TextButton(onClick = {}, enabled = false, modifier = Modifier.testTag("nexo-tema-apply-theme")) { Text(localizedUiText("Aplicar tema")) }
-                TextButton(onClick = {}, enabled = false, modifier = Modifier.testTag("nexo-tema-apply-icons")) { Text(localizedUiText("Aplicar solo iconos")) }
+                TextButton(onClick = onApplyTheme, enabled = iconPack == null, modifier = Modifier.testTag("nexo-tema-apply-theme")) { Text(localizedUiText(if (iconPack == null && tema == NexoTema.ORIGINAL) "Volver a NEXO Original" else "Aplicar tema")) }
+                TextButton(onClick = onApplyIcons, modifier = Modifier.testTag("nexo-tema-apply-icons")) { Text(localizedUiText("Aplicar solo iconos")) }
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("nexo-tema-preview-cancel")
                 ) { Text(localizedUiText("Cancelar"), color = Color(0xFFF3EEE4)) }
             }
-            Text(localizedUiText("Aplicar se habilita en el Bloque C."), color = Color(0xFFBDB4A7), fontSize = 10.sp)
             }
         }
     }
