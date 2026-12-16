@@ -238,13 +238,11 @@ private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
     val allApps = themedApps.ifEmpty { previewApps }
     val preferredPackages = listOf("com.android.chrome", "com.google.android.apps.maps", "com.google.android.gm", "com.google.android.apps.messaging", "com.whatsapp")
     val byPackage = allApps.associateBy { it.pkg }
-    val sampleApps = (preferredPackages.mapNotNull(byPackage::get) + allApps)
-        .distinctBy { it.pkg }.take(3)
+    val sampleApps = (preferredPackages.mapNotNull(byPackage::get) + allApps).distinctBy { it.pkg }.take(3)
     val tokens = tema.tokens
     Column(
         Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp))
-            .background(nexoTemaColor(tokens.drawer))
-            .testTag("nexo-tema-mini-${tema.id}"),
+            .background(nexoTemaColor(tokens.drawer)).testTag("nexo-tema-mini-${tema.id}"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -252,49 +250,32 @@ private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
                 .clip(RoundedCornerShape(13.dp)).background(nexoTemaColor(tokens.headerPill))
                 .padding(horizontal = 9.dp, vertical = 6.dp)
         ) {
-            Text(
-                localizedUiText(tema.titulo), color = nexoTemaColor(tokens.headerText),
-                fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            Text(localizedUiText(tema.titulo), color = nexoTemaColor(tokens.headerText), fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.Top
-        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             sampleApps.forEach { app ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(46.dp)) {
                     Box(
-                        Modifier.size(39.dp).clip(RoundedCornerShape(11.dp))
-                            .background(nexoTemaColor(tokens.card))
+                        Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)).background(nexoTemaColor(tokens.card))
                             .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
                         contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            app.icon, localizedUiText(app.label), Modifier.size(31.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
-                    Text(
-                        localizedUiText(app.label), color = nexoTemaColor(tokens.headerText).copy(alpha = 0.85f),
+                    ) { Image(app.icon, localizedUiText(app.label), Modifier.size(31.dp), contentScale = ContentScale.Fit) }
+                    Text(localizedUiText(app.label), color = nexoTemaColor(tokens.headerText).copy(alpha = 0.85f),
                         fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
-                    )
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
                 }
             }
             repeat((3 - sampleApps.size).coerceAtLeast(0)) {
-                Box(
-                    Modifier.width(46.dp).height(48.dp).clip(RoundedCornerShape(11.dp))
-                        .background(nexoTemaColor(tokens.card).copy(alpha = 0.72f))
-                        .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.24f), RoundedCornerShape(11.dp))
-                )
+                Box(Modifier.width(46.dp).height(48.dp).clip(RoundedCornerShape(11.dp))
+                    .background(nexoTemaColor(tokens.card).copy(alpha = 0.72f))
+                    .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.24f), RoundedCornerShape(11.dp)))
             }
         }
         Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.padding(horizontal = 9.dp, vertical = 7.dp).fillMaxWidth().height(17.dp)
-                .clip(RoundedCornerShape(10.dp)).background(nexoTemaColor(tokens.dock))
-        )
+        Box(Modifier.padding(horizontal = 9.dp, vertical = 7.dp).fillMaxWidth().height(17.dp)
+            .clip(RoundedCornerShape(10.dp)).background(nexoTemaColor(tokens.dock)))
     }
 }
 

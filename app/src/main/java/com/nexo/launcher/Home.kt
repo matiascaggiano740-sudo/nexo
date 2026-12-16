@@ -1757,9 +1757,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             listOf(tokens.accent, tokens.headerPill, tokens.dock).forEachIndexed { index, color ->
                                 Box(
                                     Modifier.size(if (index == 0) 34.dp else 27.dp)
-                                        .clip(RoundedCornerShape(if (index == 1) 50 else 9.dp))
+                                        .clip(if (index == 1) RoundedCornerShape(50) else RoundedCornerShape(9.dp))
                                         .background(nexoTemaColor(color))
-                                        .border(1.dp, Cream.copy(alpha = 0.20f), RoundedCornerShape(if (index == 1) 50 else 9.dp))
+                                        .border(1.dp, Cream.copy(alpha = 0.20f), if (index == 1) RoundedCornerShape(50) else RoundedCornerShape(9.dp))
                                 )
                             }
                             Text(localizedUiText("Paleta del tema compatible"), Modifier.padding(start = 4.dp), color = Cream.copy(alpha = 0.56f), style = MaterialTheme.typography.labelSmall)
@@ -3428,10 +3428,22 @@ internal fun buildDrawerCategories(
 
 @Composable
 private fun DrawerCategoryTitle(title: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
-        Text(localizedUiText(title), color = Cream, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+    Row(
+        modifier.fillMaxWidth().padding(top = 12.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.White.copy(alpha = 0.075f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+        ) {
+            Text(
+                localizedUiText(title), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.015f)))))
     }
 }
 @Composable
@@ -3798,7 +3810,14 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
     val visibleRecentApps = if (imeVisible) emptyList() else recentApps.take(recentLimit)
 
     Column(
-        Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer))
+        Modifier.fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.90f),
+                    0.48f to nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.96f),
+                    1f to Color(0xEE080D18)
+                )
+            )
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .testTag("app-drawer-surface")
             .pointerInput(imeVisible) {
@@ -3915,8 +3934,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
                 modifier = Modifier.weight(1f).height(46.dp).testTag("drawer-search-pill"),
-                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                color = Color(0xFFEEF4FF).copy(alpha = 0.095f), shape = RoundedCornerShape(23.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
             ) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(localizedUiText("⌕"), color = LocalNexoAccent.current, fontSize = 21.sp, lineHeight = 22.sp)
@@ -3949,8 +3968,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             }
             Surface(
                 modifier = Modifier.size(46.dp).testTag("drawer-organize-apps").clickable { showOrganizer = true },
-                color = Color(0xFF302D2A), shape = RoundedCornerShape(23.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                color = Color(0xFFEEF4FF).copy(alpha = 0.095f), shape = RoundedCornerShape(23.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(localizedUiText("☷"), color = LocalNexoAccent.current, fontSize = 20.sp,
