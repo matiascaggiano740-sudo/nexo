@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,8 +49,9 @@ class NexoTemasBloqueCTest {
     }
     private fun openPreview(id: String) {
         composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("nexo-tema-card-$id"))
-        composeRule.onNodeWithTag("nexo-tema-card-$id").performClick()
+        composeRule.onNodeWithTag("nexo-tema-card-$id").performScrollTo().performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("nexo-tema-preview", useUnmergedTree = true).assertExists()
     }
     private fun closeSettings() {
         composeRule.onNodeWithTag("close-nexo-settings").performClick()
@@ -81,8 +83,11 @@ class NexoTemasBloqueCTest {
     @Test fun aplicarSoloIconosConservaTemaYTokensActuales() {
         val original = snapshot()
         try {
-            resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.ESMALTE)
-            composeRule.activityRule.scenario.recreate()
+            resetStore()
+            openSettings(); openPreview("esmalte")
+            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertIsEnabled().performClick()
+            composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == "esmalte" }
+            closeSettings()
             val beforeHome = snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets"))
             openSettings(); openPreview("marino_profundo")
             composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertIsEnabled().performClick()
