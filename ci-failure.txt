@@ -1,32 +1,15 @@
-FAIL com.nexo.launcher.HomeNavigationTest#iconSizeSettingsPreviewAndPersistTheSelectedScale
+FAIL com.nexo.launcher.RepairMaintenanceTest#repairButtonInSettingsRunsDeepRepairAndPreservesData
 
-java.lang.AssertionError: Preview icon should grow as the slider moves right: small=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0) large=Rect.fromLTRB(0.0, 0.0, 0.0, 0.0)
+java.lang.AssertionError: Resultado humano esperado, fue: Verificando datos…
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.iconSizeSettingsPreviewAndPersistTheSelectedScale(HomeNavigationTest.kt:325)
+at com.nexo.launcher.RepairMaintenanceTest.repairButtonInSettingsRunsDeepRepairAndPreservesData(RepairMaintenanceTest.kt:298)
 
 
-FAIL com.nexo.launcher.NexoTemasBloqueBTest#ordenYCorrespondenciaTemaPackDeLasSeisTarjetas
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#volverAtrasCierraLaVistaPreviaSinGuardar
 
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-name-original')
-However, the unmerged tree contains '1' node that matches. Are you missing `useUnmergedNode = true` in your finder?
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.NexoTemasBloqueBTest.ordenYCorrespondenciaTemaPackDeLasSeisTarjetas(NexoTemasBloqueBTest.kt:87)
-
-
-FAIL com.nexo.launcher.NexoTemasBloqueBTest#marcaAplicadoSigueASelectedThemeIdAunqueElPackSeaOtro
-
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-applied-noche_calida')
-However, the unmerged tree contains '1' node that matches. Are you missing `useUnmergedNode = true` in your finder?
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.NexoTemasBloqueBTest.marcaAplicadoSigueASelectedThemeIdAunqueElPackSeaOtro(NexoTemasBloqueBTest.kt:109)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:50)
+at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasCierraLaVistaPreviaSinGuardar(NexoTemasBloqueBTest.kt:163)
