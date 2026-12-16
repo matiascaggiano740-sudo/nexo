@@ -159,7 +159,7 @@ internal fun NexoTemasSection(
             contentPadding = PaddingValues(8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            userScrollEnabled = false
+            userScrollEnabled = true
         ) {
             items(models, key = { it.tema.id }) { model ->
                 NexoTemaCard(model, previewApps) { onOpenPreview(model.tema) }
