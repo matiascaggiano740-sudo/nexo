@@ -1,54 +1,7 @@
-FAIL com.nexo.launcher.NexoTemasBloqueBTest#tocarFueraCierraSinCambiarTemaPackLayoutWidgetsNiConfiguracion
-
-java.lang.AssertionError: Failed: performScrollToNode(TestTag = 'nexo-tema-card-amanecer')
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-grid')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
-at androidx.compose.ui.test.ActionsKt.scrollToMatchingDescendantOrReturnScrollable(Actions.kt:281)
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:240)
-at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:49)
-at com.nexo.launcher.NexoTemasBloqueBTest.tocarFueraCierraSinCambiarTemaPackLayoutWidgetsNiConfiguracion(NexoTemasBloqueBTest.kt:189)
-
-
-FAIL com.nexo.launcher.NexoTemasBloqueBTest#alternarHomeCajonEnVistaPrevia
-
-java.lang.AssertionError: Failed: performScrollToNode(TestTag = 'nexo-tema-card-amanecer')
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-grid')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
-at androidx.compose.ui.test.ActionsKt.scrollToMatchingDescendantOrReturnScrollable(Actions.kt:281)
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:240)
-at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:49)
-at com.nexo.launcher.NexoTemasBloqueBTest.alternarHomeCajonEnVistaPrevia(NexoTemasBloqueBTest.kt:215)
-
-
-FAIL com.nexo.launcher.NexoTemasBloqueBTest#abrirVistaPreviaYCancelarNoModificaTemaPackNiLayout
-
-java.lang.AssertionError: Failed: performScrollToNode(TestTag = 'nexo-tema-card-esmalte')
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-grid')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
-at androidx.compose.ui.test.ActionsKt.scrollToMatchingDescendantOrReturnScrollable(Actions.kt:281)
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:240)
-at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:49)
-at com.nexo.launcher.NexoTemasBloqueBTest.abrirVistaPreviaYCancelarNoModificaTemaPackNiLayout(NexoTemasBloqueBTest.kt:136)
-
-
 FAIL com.nexo.launcher.NexoTemasBloqueBTest#volverAtrasCierraLaVistaPreviaSinGuardar
 
-java.lang.AssertionError: Failed: performScrollToNode(TestTag = 'nexo-tema-card-marino_profundo')
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-grid')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
-at androidx.compose.ui.test.ActionsKt.scrollToMatchingDescendantOrReturnScrollable(Actions.kt:281)
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:240)
-at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:49)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:51)
 at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasCierraLaVistaPreviaSinGuardar(NexoTemasBloqueBTest.kt:164)
