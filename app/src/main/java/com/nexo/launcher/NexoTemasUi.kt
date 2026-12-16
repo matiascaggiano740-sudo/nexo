@@ -262,7 +262,7 @@ private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
                             .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
                         contentAlignment = Alignment.Center
                     ) { Image(app.icon, localizedUiText(app.label), Modifier.size(31.dp), contentScale = ContentScale.Fit) }
-                    Text(localizedUiText(app.label), color = nexoTemaColor(tokens.headerText).copy(alpha = 0.85f),
+                    Text(localizedUiText(app.label), color = nexoTemaColor(tokens.drawerText).copy(alpha = 0.90f),
                         fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
                 }
