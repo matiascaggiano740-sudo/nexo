@@ -1,45 +1,15 @@
-FAIL com.nexo.launcher.IconThemesInstrumentedTest#sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt
+FAIL com.nexo.launcher.NexoStyleTest#initializationError
 
-java.lang.AssertionError
-at org.junit.Assert.fail(Assert.java:87)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at org.junit.Assert.assertTrue(Assert.java:53)
-at com.nexo.launcher.IconThemesInstrumentedTest.sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt(IconThemesInstrumentedTest.kt:283)
-
-
-FAIL com.nexo.launcher.IconThemesInstrumentedTest#enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals
-
-java.lang.AssertionError: expected:<128> but was:<192>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.IconThemesInstrumentedTest.enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals(IconThemesInstrumentedTest.kt:104)
-
-
-FAIL com.nexo.launcher.IconThemesInstrumentedTest#whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo
-
-java.lang.AssertionError: corner is within frosted blue-white range
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.IconThemesInstrumentedTest.whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo(IconThemesInstrumentedTest.kt:63)
-
-
-FAIL com.nexo.launcher.IconThemesInstrumentedTest#darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile
-
-java.lang.AssertionError: expected:<256> but was:<192>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.IconThemesInstrumentedTest.darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile(IconThemesInstrumentedTest.kt:92)
-
-
-FAIL com.nexo.launcher.IconThemesInstrumentedTest#whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles
-
-java.lang.AssertionError: expected:<256> but was:<192>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.IconThemesInstrumentedTest.whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles(IconThemesInstrumentedTest.kt:79)
+java.lang.RuntimeException: Failed loading specified test class 'com.nexo.launcher.NexoStyleTest'
+at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:663)
+at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:437)
+at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2594)
+Caused by: java.lang.ClassNotFoundException: com.nexo.launcher.NexoStyleTest
+at java.lang.Class.classForName(Native Method)
+at java.lang.Class.forName(Class.java:607)
+at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "com.nexo.launcher.NexoStyleTest" on path: DexPathList[[zip file "/system/framework/android.test.runner.jar", zip file "/system/framework/android.test.mock.jar", zip file "/system/framework/android.test.base.jar", zip file "/data/app/~~tsjy_lCJ4MzWL-sB22cDYw==/com.
