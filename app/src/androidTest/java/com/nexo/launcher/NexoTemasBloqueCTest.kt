@@ -93,7 +93,7 @@ class NexoTemasBloqueCTest {
             composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
             assertEquals("No cambia tema aplicado", "esmalte", NexoTemasStore.selectedThemeId(ctx))
-            assertEquals("No cambia tokens/layout/fondo", beforeHome, snapshot(listOf("nexo_home", "nexo_personalization", "nexo")))
+            assertEquals("No cambia tokens/layout/fondo", beforeHome, snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets")))
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-esmalte").fetchSemanticsNodes().isNotEmpty())
             closeSettings()
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }

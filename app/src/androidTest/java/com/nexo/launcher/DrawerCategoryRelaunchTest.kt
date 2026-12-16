@@ -50,6 +50,9 @@ class DrawerCategoryRelaunchTest {
             composeRule.waitForIdle()
             composeRule.openAppDrawerBySwipeUp()
             composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("organizer-app-${target.pkg}").fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag("organize-apps-list")
                 .performScrollToNode(hasTestTag("organizer-app-${target.pkg}"))
             composeRule.onNodeWithTag("organizer-category-${target.pkg}").performClick()
