@@ -2226,7 +2226,7 @@ internal fun HomeHeader(
             // Engranaje fuera del header: en uso normal no se muestra nada acá, queda limpio.
             // El engranaje vive solo en la barrita de edición (poco-edit-toolbar, Ajustes).
         }
-        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = Color.White, fontSize = 14.sp, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip, modifier = Modifier.fillMaxWidth().testTag(testTagPrefix?.let { "$it-date-full" } ?: "home-date-full"))
+        if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = nexoTemaColor(LocalNexoThemeTokens.current.headerText), fontSize = 14.sp, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip, modifier = Modifier.fillMaxWidth().testTag(testTagPrefix?.let { "$it-date-full" } ?: "home-date-full"))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Spacer(Modifier.height(4.dp))
         if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Surface(
             color = nexoTemaColor(LocalNexoThemeTokens.current.headerPill),
@@ -2913,7 +2913,7 @@ private fun HomeEditActionCard(
                 Text(localizedUiText(glyph), color = LocalNexoAccent.current, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(localizedUiText(title), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(localizedUiText(title), color = nexoTemaColor(LocalNexoThemeTokens.current.drawerText), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 Text(localizedUiText(subtitle), color = Cream.copy(alpha = 0.70f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, softWrap = true)
             }
         }
@@ -3432,18 +3432,19 @@ private fun DrawerCategoryTitle(title: String, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().padding(top = 12.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val tokens = LocalNexoThemeTokens.current
         Surface(
             shape = RoundedCornerShape(50),
-            color = Color.White.copy(alpha = 0.075f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+            color = nexoTemaColor(tokens.card),
+            border = androidx.compose.foundation.BorderStroke(1.dp, nexoTemaColor(tokens.divider))
         ) {
             Text(
-                localizedUiText(title), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                localizedUiText(title), color = nexoTemaColor(tokens.drawerText), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
             )
         }
         Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.015f)))))
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(nexoTemaColor(tokens.drawerText).copy(alpha = 0.28f), nexoTemaColor(tokens.drawerText).copy(alpha = 0.04f)))))
     }
 }
 @Composable
@@ -3789,6 +3790,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         )
     }
     val imeVisible = WindowInsets.isImeVisible
+    val themeTokens = LocalNexoThemeTokens.current
+    val drawerText = nexoTemaColor(themeTokens.drawerText)
     LaunchedEffect(q) { drawerListState.scrollToItem(0) }
 
     val visibleApps = remember(apps, hiddenPackages) { apps.filterNot { it.pkg in hiddenPackages } }
@@ -3813,9 +3816,9 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         Modifier.fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.90f),
-                    0.48f to nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.96f),
-                    1f to Color(0xEE080D18)
+                    0f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.96f),
+                    0.48f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.985f),
+                    1f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.99f)
                 )
             )
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
@@ -3849,11 +3852,11 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(localizedUiText("Aplicaciones"), color = Cream, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Aplicaciones"), color = drawerText, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     localizedUiText(if (q.isBlank()) "Tus aplicaciones, ordenadas para encontrarlas rápido"
                     else "${orderedApps.size} resultado${if (orderedApps.size == 1) "" else "s"}"),
-                    color = Cream.copy(alpha = 0.62f), fontSize = 12.sp, maxLines = 1,
+                    color = drawerText.copy(alpha = 0.72f), fontSize = 12.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -3874,14 +3877,14 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         Text(
                             localizedUiText(if (recentApps.isEmpty()) "Las apps que abras desde NEXO aparecerán aquí."
                             else "Escribí para buscar entre todas las aplicaciones."),
-                            color = Cream.copy(alpha = 0.58f), fontSize = 12.sp,
+                            color = drawerText.copy(alpha = 0.72f), fontSize = 12.sp,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("recent-apps-empty"),
                             textAlign = TextAlign.Center
                         )
                     }
                 } else {
                     items(visibleRecentApps.chunked(4), key = { row -> "recent-${row.joinToString { it.pkg }}" }) { row ->
-                        DrawerAppRow(row, "drawer-recent-app", onLaunch = {
+                        DrawerAppRow(row, "drawer-recent-app", textColor = drawerText, onLaunch = {
                             recentPackages = decodeRecentAppPackages(
                                 ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                             )
@@ -3894,7 +3897,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         DrawerCategoryTitle(category, Modifier.testTag("drawer-category-$category"))
                     }
                     items(members.chunked(4), key = { row -> "$category-${row.joinToString { it.pkg }}" }) { row ->
-                        DrawerAppRow(row, "drawer-app", onLaunch = {
+                        DrawerAppRow(row, "drawer-app", textColor = drawerText, onLaunch = {
                             recentPackages = decodeRecentAppPackages(
                                 ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                             )
@@ -3909,9 +3912,9 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(localizedUiText("⌕"), color = LocalNexoAccent.current, fontSize = 30.sp)
-                        Text(localizedUiText("No se encontraron aplicaciones"), color = Cream, fontSize = 15.sp,
+                        Text(localizedUiText("No se encontraron aplicaciones"), color = drawerText, fontSize = 15.sp,
                             modifier = Modifier.padding(top = 6.dp))
-                        Text(localizedUiText("Probá con otro nombre o parte del nombre."), color = Cream.copy(alpha = 0.60f), fontSize = 12.sp,
+                        Text(localizedUiText("Probá con otro nombre o parte del nombre."), color = drawerText.copy(alpha = 0.72f), fontSize = 12.sp,
                             modifier = Modifier.padding(top = 3.dp))
                     }
                 }
@@ -3920,7 +3923,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                     DrawerCategoryTitle("Resultados", Modifier.testTag("drawer-search-results-heading"))
                 }
                 items(orderedApps.chunked(4), key = { row -> "all-${row.joinToString { it.pkg }}" }) { row ->
-                    DrawerAppRow(row, "drawer-app", onLaunch = {
+                    DrawerAppRow(row, "drawer-app", textColor = drawerText, onLaunch = {
                         recentPackages = decodeRecentAppPackages(
                             ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                         )
@@ -3934,11 +3937,11 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
                 modifier = Modifier.weight(1f).height(46.dp).testTag("drawer-search-pill"),
-                color = Color(0xFFEEF4FF).copy(alpha = 0.095f), shape = RoundedCornerShape(23.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
+                color = nexoTemaColor(themeTokens.card).copy(alpha = 0.92f), shape = RoundedCornerShape(23.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, nexoTemaColor(themeTokens.divider))
             ) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(localizedUiText("⌕"), color = LocalNexoAccent.current, fontSize = 21.sp, lineHeight = 22.sp)
+                    Text(localizedUiText("⌕"), color = drawerText, fontSize = 21.sp, lineHeight = 22.sp)
                     Spacer(Modifier.width(8.dp))
                     BasicTextField(
                         value = q,
@@ -3946,12 +3949,12 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Cream),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = drawerText),
                         cursorBrush = SolidColor(LocalNexoAccent.current),
                         modifier = Modifier.weight(1f).testTag("drawer-search-field"),
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
-                                if (q.isEmpty()) Text(localizedUiText("Buscar aplicaciones"), color = Cream.copy(alpha = 0.58f), fontSize = 14.sp)
+                                if (q.isEmpty()) Text(localizedUiText("Buscar aplicaciones"), color = drawerText.copy(alpha = 0.62f), fontSize = 14.sp)
                                 innerTextField()
                             }
                         }
@@ -3962,17 +3965,17 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                                 .testTag("drawer-search-clear")
                                 .clickable { q = "" },
                             contentAlignment = Alignment.Center
-                        ) { Text(localizedUiText("×"), color = Cream.copy(alpha = 0.78f), fontSize = 19.sp, lineHeight = 20.sp) }
+                        ) { Text(localizedUiText("×"), color = drawerText.copy(alpha = 0.82f), fontSize = 19.sp, lineHeight = 20.sp) }
                     }
                 }
             }
             Surface(
                 modifier = Modifier.size(46.dp).testTag("drawer-organize-apps").clickable { showOrganizer = true },
-                color = Color(0xFFEEF4FF).copy(alpha = 0.095f), shape = RoundedCornerShape(23.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
+                color = nexoTemaColor(themeTokens.card).copy(alpha = 0.92f), shape = RoundedCornerShape(23.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, nexoTemaColor(themeTokens.divider))
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(localizedUiText("☷"), color = LocalNexoAccent.current, fontSize = 20.sp,
+                    Text(localizedUiText("☷"), color = drawerText, fontSize = 20.sp,
                         modifier = Modifier.semantics { contentDescription = localizeUiText("Organizar aplicaciones", ctx) })
                 }
             }
@@ -4032,6 +4035,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
 private fun DrawerAppRow(
     apps: List<AppItem>,
     tagPrefix: String,
+    textColor: Color,
     onLaunch: () -> Unit,
     categoryName: String? = null
 ) {
@@ -4044,7 +4048,7 @@ private fun DrawerAppRow(
             Box(Modifier.weight(1f).then(categoryTag), contentAlignment = Alignment.CenterStart) {
                 app?.let {
                     AppIcon(
-                        it, 56.dp, Color.White, onLaunch = onLaunch,
+                        it, 56.dp, textColor, onLaunch = onLaunch,
                         onLongPress = onLaunch,
                         dragPayload = it.pkg,
                         testTag = "$tagPrefix-${it.pkg}"
