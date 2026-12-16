@@ -421,7 +421,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> isForeground = true
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
+                    isForeground = true
+                    selectedThemeId = NexoTemasStore.selectedThemeId(ctx)
+                    val persistedPack = NexoTemasStore.selectedIconPack(ctx)
+                    if (iconTheme != persistedPack) iconTheme = persistedPack
+                }
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isForeground = false
                 else -> Unit
             }
@@ -766,18 +771,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 pendingImportText = text
             }.onFailure { Toast.makeText(ctx, localizedUiText(it.message ?: "El archivo no es un respaldo válido", ctx), Toast.LENGTH_LONG).show() }
         }
-    }
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, ctx) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                selectedThemeId = NexoTemasStore.selectedThemeId(ctx)
-                val persistedPack = NexoTemasStore.selectedIconPack(ctx)
-                if (iconTheme != persistedPack) iconTheme = persistedPack
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(iconTheme) {
         val requestedTheme = iconTheme
@@ -2242,7 +2235,7 @@ fun FolderIcon(
     val labelWidthModifier = if (expandLabelToCell) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp)
     Column(modifier.then(labelWidthModifier).then(interactionModifier).testTag(testTag ?: "home-folder-$name"), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(Glass).padding(4.dp)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(nexoTemaColor(LocalNexoThemeTokens.current.folder)).padding(4.dp)) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(previewGap, Alignment.CenterVertically)) {
                     (0 until 3).forEach { rowIndex ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(previewGap, Alignment.CenterHorizontally),
