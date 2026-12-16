@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
@@ -770,8 +771,8 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.onNodeWithTag("edit-configure").performClick()
             composeRule.onNodeWithTag("configure-home-icons").performClick()
-            composeRule.onNodeWithTag("icon-theme-option-glass_dark").performScrollTo().performClick()
-            composeRule.onNodeWithText("Aplicar").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("icon-pack-apply-glass_dark").performClick()
             composeRule.waitForIdle()
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
@@ -2455,23 +2456,18 @@ class HomeNavigationTest {
     fun iconPackSelectionIsReachableFromHomeEdit() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
-        val previousTheme = savedIconTheme(composeRule.activity)
+        val previousPack = NexoTemasStore.selectedIconPack(composeRule.activity)
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-settings").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("configure-home-icons").assertExists()
-        composeRule.onNodeWithTag("configure-home-icons").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-theme-preview-image", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("icon-theme-preview-image", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("icon-theme-preview-name", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("icon-theme-option-glass_white").performScrollTo()
-        composeRule.onNodeWithTag("icon-theme-option-glass_white").assertExists()
-        composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
-        composeRule.onAllNodesWithText("Blanco Relieve").assertCountEquals(2)
-        composeRule.onNodeWithText("Aplicar").performClick()
+        composeRule.onNodeWithTag("configure-home-icons").assertExists().performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("icon-pack-preview-glass_white").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
         composeRule.activityRule.scenario.onActivity { activity ->
-            assertEquals(IconTheme.GLASS_WHITE, savedIconTheme(activity))
-            activity.getSharedPreferences("nexo_icon_settings", 0).edit()
-                .putString("theme", previousTheme.key).apply()
+            assertEquals(IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(activity))
+            NexoTemasStore.applyIconPackOnly(activity, previousPack)
         }
     }
 
