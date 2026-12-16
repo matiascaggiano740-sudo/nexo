@@ -1,1 +1,2602 @@
-PLACEHOLDER
+package com.nexo.launcher
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.ComposeView
+import android.view.ViewGroup
+import org.junit.Assert.assertTrue
+import android.content.pm.PackageManager
+import android.content.Intent
+import android.os.SystemClock
+import android.app.ActivityManager
+import android.content.Context
+import android.util.Log
+import android.view.MotionEvent
+import kotlin.math.roundToInt
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.doubleClick
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class HomeNavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    /** BACK handled by NEXO itself on the Activity thread. */
+    private fun pressBackInNexo() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+    }
+
+    /** System BACK via UiAutomation, for the IME or another resumed app. */
+    private fun pressSystemBack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        val down = android.view.KeyEvent(
+            downTime, downTime, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK, 0
+        ).apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+        check(instrumentation.uiAutomation.injectInputEvent(down, true)) { "System input did not deliver BACK DOWN" }
+        SystemClock.sleep(120)
+        val up = android.view.KeyEvent(
+            downTime, SystemClock.uptimeMillis(), android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK, 0
+        ).apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+        check(instrumentation.uiAutomation.injectInputEvent(up, true)) { "System input did not deliver BACK UP" }
+    }
+
+    @org.junit.After
+    fun resetTransientActivityStateBetweenTests() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        runCatching {
+            instrumentation.runOnMainSync {
+                val activity = composeRule.activity
+                activity.currentFocus?.clearFocus()
+                (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            SystemClock.sleep(150)
+            composeRule.waitForIdle()
+            // Limpieza para el próximo test: borrar incidente y contador.
+            val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+            ctx.getSharedPreferences("nexo_recovery", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
+            if (incident.exists()) incident.delete()
+        }.onFailure { Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
+    }
+
+    private fun snapshotPreferences(prefs: android.content.SharedPreferences): Map<String, Any?> = prefs.all.toMap()
+
+    private fun restorePreferences(prefs: android.content.SharedPreferences, snapshot: Map<String, Any?>) {
+        val editor = prefs.edit().clear()
+        snapshot.forEach { (key, value) ->
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            }
+        }
+        editor.commit()
+    }
+
+    /** Injects a real device-level tap so the platform Looper, not Compose's test frame clock, owns RippleDrawable. */
+    private fun tapWithSystemInput(testTag: String) {
+        composeRule.waitForIdle()
+        val bounds = composeRule.onNodeWithTag(testTag).fetchSemanticsNode().boundsInRoot
+        val decor = composeRule.activity.window.decorView
+        val screenOffset = IntArray(2)
+        decor.getLocationOnScreen(screenOffset)
+        val x = screenOffset[0] + bounds.center.x
+        val y = screenOffset[1] + bounds.center.y
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(
+            downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0
+        ).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        try {
+            check(instrumentation.uiAutomation.injectInputEvent(down, true)) {
+                "System input did not deliver ACTION_DOWN to $testTag at (${x.roundToInt()}, ${y.roundToInt()})"
+            }
+            SystemClock.sleep(80)
+            val upTime = SystemClock.uptimeMillis()
+            val up = MotionEvent.obtain(
+                downTime, upTime, MotionEvent.ACTION_UP, x, y, 0
+            ).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+            try {
+                check(instrumentation.uiAutomation.injectInputEvent(up, true)) {
+                    "System input did not deliver ACTION_UP to $testTag at (${x.roundToInt()}, ${y.roundToInt()})"
+                }
+            } finally {
+                up.recycle()
+            }
+        } finally {
+            down.recycle()
+        }
+    }
+
+    private fun topResumedActivityRecord(): String {
+        val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("dumpsys activity activities")
+        val dump = android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+        return dump.lineSequence().firstOrNull {
+            it.contains("mResumedActivity") || it.contains("topResumedActivity")
+        }.orEmpty()
+    }
+
+    private fun awaitTopResumedPackage(packageName: String, timeoutMillis: Long = 10_000): String? {
+        val deadline = SystemClock.uptimeMillis() + timeoutMillis
+        var latest = topResumedActivityRecord()
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (latest.contains(packageName)) return latest
+            SystemClock.sleep(120)
+            latest = topResumedActivityRecord()
+        }
+        return latest.takeIf { it.contains(packageName) }
+    }
+
+    @Test
+    fun backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale() {
+        val home = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val visual = composeRule.activity.getSharedPreferences("nexo", 0)
+        val iconSettings = composeRule.activity.getSharedPreferences("nexo_icon_settings", 0)
+        val categories = composeRule.activity.getSharedPreferences("nexo_drawer_assignments", 0)
+        val originalHome = snapshotPreferences(home)
+        val originalVisual = snapshotPreferences(visual)
+        val originalIcons = snapshotPreferences(iconSettings)
+        val originalCategories = snapshotPreferences(categories)
+        try {
+            home.edit().putFloat("home_icon_scale", 0.37f)
+                .putString("pages", "${List(8) { "-" }.joinToString("|")}|folder:BackedUp")
+                .putString("packages", "${List(8) { "-" }.joinToString("|")}|folder:BackedUp")
+                .putString("user_folders", "[{\"name\":\"BackedUp\",\"packages\":[\"com.example.saved\"]}]")
+                .putString("dock_packages", "one|two|three|four")
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, setOf("com.example.secret"))
+                .putFloat("home_grid_gap_dp", 12f)
+                .putString("swipe_up_action", "none")
+                .putString("swipe_down_action", "settings").commit()
+            val backup = LauncherBackup.export(composeRule.activity, composeRule.activity)
+            val backupRoot = LauncherBackup.parse(backup)
+            assertEquals("Backup stays at its existing format version", 1, backupRoot.getInt("version"))
+            assertEquals("Exported backup contains the selected home icon scale", 0.37, backupRoot.getJSONObject("settings").getDouble("homeIconScale"), 0.0001)
+            val backupSettings = backupRoot.getJSONObject("settings")
+            assertEquals(setOf("com.example.secret"), (0 until backupSettings.getJSONArray("hiddenApps").length()).map { backupSettings.getJSONArray("hiddenApps").getString(it) }.toSet())
+            assertEquals(12.0, backupSettings.getDouble("homeGridGapDp"), 0.0001)
+            assertEquals("none", backupSettings.getString("swipeUpAction"))
+            assertEquals("settings", backupSettings.getString("swipeDownAction"))
+
+            home.edit().putFloat("home_icon_scale", 0.91f)
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, setOf("com.example.other"))
+                .putFloat("home_grid_gap_dp", 5f).commit()
+            val restored = LauncherBackup.restore(composeRule.activity, backupRoot)
+            assertEquals("Restore result exposes the scale for immediate Compose refresh", 0.37f, restored.homeIconScale, 0.0001f)
+            assertEquals("Scale is persisted with restored Home settings", 0.37f, home.getFloat("home_icon_scale", -1f), 0.0001f)
+            assertEquals(setOf("com.example.secret"), home.getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet()))
+            assertEquals(12f, home.getFloat("home_grid_gap_dp", -1f), 0.0001f)
+            assertEquals("none", home.getString("swipe_up_action", null))
+            assertEquals("settings", home.getString("swipe_down_action", null))
+            assertTrue("Folder shortcut position is restored", home.getString("pages", "").orEmpty().contains("folder:BackedUp"))
+            assertTrue("Folder member metadata is restored", home.getString("user_folders", "").orEmpty().contains("com.example.saved"))
+
+            val legacy = LauncherBackup.parse(backup).apply {
+                getJSONObject("settings").remove("homeIconScale")
+                getJSONObject("settings").remove("hiddenApps")
+                getJSONObject("settings").remove("homeGridGapDp")
+                getJSONObject("settings").remove("swipeUpAction")
+                getJSONObject("settings").remove("swipeDownAction")
+            }
+            home.edit().putFloat("home_icon_scale", 0.62f).putFloat("home_grid_gap_dp", 6f)
+                .putString("swipe_up_action", "drawer").putString("swipe_down_action", "none")
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, setOf("com.example.keep-hidden")).commit()
+            val legacyRestored = LauncherBackup.restore(composeRule.activity, legacy)
+            assertEquals(6f, home.getFloat("home_grid_gap_dp", -1f), 0.0001f)
+            assertEquals("none", home.getString("swipe_down_action", null))
+            assertEquals(setOf("com.example.keep-hidden"), home.getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet()))
+            assertEquals("Older version-1 backups without icon scale preserve the current scale", 0.62f,
+                legacyRestored.homeIconScale, 0.0001f)
+            assertEquals(0.62f, home.getFloat("home_icon_scale", -1f), 0.0001f)
+        } finally {
+            restorePreferences(home, originalHome)
+            restorePreferences(visual, originalVisual)
+            restorePreferences(iconSettings, originalIcons)
+            restorePreferences(categories, originalCategories)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun drawerOrganizerCanHideAndRestoreAnAppWithoutUninstallingIt() {
+        val context = composeRule.activity
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val hiddenBefore = readHiddenAppPackages(context)
+        val candidate = requireNotNull(loadApps(context).firstOrNull { it.pkg !in hiddenBefore })
+        try {
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("organizer-app-${candidate.pkg}").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${candidate.pkg}"))
+            composeRule.onNodeWithTag("organizer-visibility-${candidate.pkg}").performClick()
+            assertTrue(candidate.pkg in readHiddenAppPackages(context))
+            composeRule.onNodeWithTag("organizer-finish").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(candidate.label)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-empty-search").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("drawer-app-${candidate.pkg}").assertCountEquals(0)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("organizer-app-${candidate.pkg}").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${candidate.pkg}"))
+            composeRule.onNodeWithTag("organizer-visibility-${candidate.pkg}").performClick()
+            assertTrue(candidate.pkg !in readHiddenAppPackages(context))
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun swipeGesturePreferencesChooseSupportedHomeActions() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        try {
+            prefs.edit().putString("swipe_up_action", "none").commit()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-gestures"))
+            composeRule.onNodeWithTag("settings-gestures").performClick()
+            composeRule.onNodeWithTag("gesture-up-drawer").performClick()
+            assertEquals("drawer", prefs.getString("swipe_up_action", null))
+            composeRule.onNodeWithTag("gesture-settings-confirm").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun iconSizeSettingsPreviewAndPersistTheSelectedScale() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = prefs.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE)
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitForIdle()
+        val originalGap = prefs.getFloat("home_grid_gap_dp", 8f)
+        composeRule.onNodeWithTag("home-grid-gap-slider").assertExists()
+        composeRule.onNodeWithTag("home-grid-gap-slider").performSemanticsAction(SemanticsActions.SetProgress) { it(14f) }
+        assertEquals(14f, prefs.getFloat("home_grid_gap_dp", -1f), 0.0001f)
+        prefs.edit().putFloat("home_grid_gap_dp", originalGap).commit()
+        composeRule.onNodeWithTag("home-icon-size-slider").assertExists()
+        composeRule.onNodeWithTag("home-icon-size-preview").assertExists()
+        // MainActivity loads installed app icons asynchronously; wait for the preview content
+        // rather than racing settings' first composition against PackageManager.
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithTag("home-icon-preview-app-0-image").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("home-icon-size-slider")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        composeRule.waitForIdle()
+        val smaller = composeRule.onNodeWithTag("home-icon-preview-app-0-image").fetchSemanticsNode().boundsInRoot
+
+        composeRule.onNodeWithTag("home-icon-size-slider")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        composeRule.waitForIdle()
+        val larger = composeRule.onNodeWithTag("home-icon-preview-app-0-image").fetchSemanticsNode().boundsInRoot
+        assertTrue("Preview icon should grow as the slider moves right: small=$smaller large=$larger", larger.width > smaller.width)
+        assertTrue("Selected icon scale must be saved", prefs.getFloat("home_icon_scale", -1f) > 0.99f)
+
+        composeRule.onNodeWithTag("home-icon-size-slider")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(original) }
+        composeRule.onNodeWithTag("close-nexo-settings").performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun longHomeLabelsEllipsizeInsideTheirMeasuredCellWithoutOverflow() {
+        val app = loadApps(composeRule.activity).firstOrNull()
+        assertTrue("The emulator must expose at least one launchable app for the label test", app != null)
+        val longNamedApp = requireNotNull(app).copy(label = "A Very Long Application Name That Must Be Ellipsized")
+        val density = composeRule.activity.resources.displayMetrics.density
+        val view = ComposeView(composeRule.activity).apply {
+            setContent {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.width(80.dp).testTag("label-test-cell")
+                ) {
+                    AppIcon(
+                        longNamedApp, 60.dp, androidx.compose.ui.graphics.Color.White,
+                        labelFontSize = 14.sp,
+                        testTag = "label-test-app",
+                        longPressEnabled = false,
+                        expandLabelToConstraints = true
+                    )
+                }
+            }
+        }
+        composeRule.runOnUiThread {
+            composeRule.activity.addContentView(
+                view,
+                ViewGroup.LayoutParams((100f * density).toInt(), (120f * density).toInt())
+            )
+        }
+        try {
+            composeRule.waitForIdle()
+            val cell = composeRule.onNodeWithTag("label-test-cell").fetchSemanticsNode().boundsInRoot
+            val label = composeRule.onNodeWithTag("label-test-app-label").fetchSemanticsNode().boundsInRoot
+            assertTrue("Long labels must stay within the measured cell: label=$label cell=$cell",
+                label.left >= cell.left - 1f && label.right <= cell.right + 1f)
+            assertTrue("The cell should constrain the ellipsized label rather than expand the grid", label.width <= cell.width + 1f)
+        } finally {
+            composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun savedHomeIconScaleIsPreservedInsteadOfMigratedOver() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadOriginal = prefs.contains("home_icon_scale")
+        val original = prefs.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE)
+        try {
+            prefs.edit().putFloat("home_icon_scale", 0.78f).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.waitForIdle()
+            val cellHeight = composeRule.activity.homeCellHeightDp.floatValue
+            val expected = homeIconSizing(cellHeight, 0.78f)
+            composeRule.onNodeWithText("Vista previa en Inicio: ${expected.iconSizeDp.toInt()} dp · texto ${expected.labelFontSizeSp.toInt()} sp").assertExists()
+            assertEquals("The saved scale must survive opening settings", 0.78f,
+                prefs.getFloat("home_icon_scale", -1f), 0.0001f)
+        } finally {
+            if (hadOriginal) prefs.edit().putFloat("home_icon_scale", original).commit()
+            else prefs.edit().remove("home_icon_scale").commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun recentLaunchHistoryPersistsAndAppearsAboveCategorizedApps() {
+        val context = composeRule.activity
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val hadOriginal = prefs.contains(RECENT_APPS_PREFERENCE)
+        val original = prefs.getString(RECENT_APPS_PREFERENCE, null)
+        try {
+            val launchable = loadApps(context).map { it.pkg }.distinct()
+            assertTrue("The emulator must expose enough launchable apps for recents", launchable.size >= 3)
+            val seed = launchable.take(3)
+            prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(seed)).commit()
+            val movedToFront = recordRecentAppLaunch(prefs, seed[1])
+            assertEquals(listOf(seed[1], seed[0], seed[2]), movedToFront)
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.waitUntil(15_000) {
+                composeRule.onAllNodesWithTag("drawer-recent-app-${seed[1]}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("drawer-recent-app-${seed[1]}").assertExists()
+            val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+            val recentBounds = composeRule.onNodeWithTag("recent-apps-heading").fetchSemanticsNode().boundsInRoot
+            assertTrue("The search must sit below the recent section", searchBounds.top >= recentBounds.bottom)
+            assertEquals("History must remain stored", movedToFront,
+                decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)))
+            composeRule.activityRule.scenario.recreate()
+            assertEquals("History must survive Activity recreation", movedToFront,
+                decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)))
+            val capped = (0 until 20).map { "qa.package.$it" }
+            prefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(capped)).commit()
+            assertEquals(MAX_RECENT_APP_PACKAGES,
+                decodeRecentAppPackages(prefs.getString(RECENT_APPS_PREFERENCE, null)).size)
+        } finally {
+            if (hadOriginal) prefs.edit().putString(RECENT_APPS_PREFERENCE, original).commit()
+            else prefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun organizerManualCategoryWinsAutomaticFallbackAndDrawerKeepsEveryAppOnce() {
+        val context = composeRule.activity
+        val homePrefs = context.getSharedPreferences("nexo_home", 0)
+        val categoryPrefs = context.getSharedPreferences("nexo_drawer_assignments", 0)
+        val originalCategories = snapshotPreferences(categoryPrefs)
+        val originalHome = snapshotPreferences(homePrefs)
+        val apps = loadApps(context).distinctBy { it.pkg }
+        val playCategories = context.getSharedPreferences("nexo_play_categories", 0).all
+            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+        val startingManual = categoryPrefs.all
+            .mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+        val candidates = apps.filter {
+            it.pkg !in startingManual && automaticDrawerCategory(it) !in setOf("Otras", "Redes Sociales")
+        }
+        val candidatePair = candidates.indices.asSequence().flatMap { first ->
+            ((first + 1) until candidates.size).asSequence().map { second -> candidates[first] to candidates[second] }
+        }.firstOrNull { (first, second) -> automaticDrawerCategory(first) != automaticDrawerCategory(second) }
+        assertTrue("The emulator needs apps in at least two distinct automatic categories beyond Redes Sociales and Otras", candidatePair != null)
+        val (manualTarget, automaticTarget) = requireNotNull(candidatePair)
+        val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
+        try {
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("drawer-organize-apps").performClick()
+            composeRule.onNodeWithTag("organize-apps-list").performScrollToNode(hasTestTag("organizer-app-${manualTarget.pkg}"))
+            composeRule.onNodeWithTag("organizer-category-${manualTarget.pkg}").performClick()
+            composeRule.onNodeWithTag("organizer-category-option-Redes Sociales").performClick()
+            composeRule.onNodeWithTag("organizer-finish").performClick()
+            composeRule.waitForIdle()
+
+            assertEquals("Manual assignment must be saved by the organizer", "redes_sociales", categoryPrefs.getString(manualTarget.pkg, null))
+            assertTrue("The selected app's automatic category must differ so manual priority is actually exercised",
+                automaticDrawerCategory(manualTarget) != "Redes Sociales")
+            val list = composeRule.onNodeWithTag("app-drawer-list")
+            list.performScrollToNode(hasTestTag("drawer-category-Redes Sociales"))
+            composeRule.onNodeWithTag("drawer-category-Redes Sociales").assertExists()
+            list.performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
+            composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").assertCountEquals(1)
+
+            val automaticCategory = automaticDrawerCategory(automaticTarget)
+            assertTrue("Fallback test app must not have a manual category", !categoryPrefs.contains(automaticTarget.pkg))
+            val automaticGroups = buildDrawerCategories(apps, playCategories, emptyMap())
+            assertEquals("No-manual category should resolve automatically", automaticCategory,
+                automaticGroups.firstOrNull { (_, members) -> members.any { it.pkg == automaticTarget.pkg } }?.first)
+            list.performScrollToNode(hasTestTag("drawer-category-$automaticCategory"))
+            composeRule.onNodeWithTag("drawer-category-$automaticCategory").assertExists()
+            list.performScrollToNode(hasTestTag("drawer-category-app-$automaticCategory-${automaticTarget.pkg}"))
+            composeRule.onAllNodesWithTag("drawer-category-app-$automaticCategory-${automaticTarget.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").assertCountEquals(1)
+
+            val groups = buildDrawerCategories(apps, playCategories, mapOf(manualTarget.pkg to "Redes Sociales"))
+            val groupedPackages = groups.flatMap { it.second }.map { it.pkg }
+            assertEquals("Every installed launcher package is assigned once; no duplicates or omissions",
+                apps.map { it.pkg }.toSet(), groupedPackages.toSet())
+            assertEquals("No package may occur in two categories", groupedPackages.size, groupedPackages.toSet().size)
+
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(manualTarget.label)
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("drawer-search-results-heading").assertExists()
+            composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(automaticTarget.label)
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onAllNodesWithTag("drawer-app-${automaticTarget.pkg}").assertCountEquals(1)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            pressSystemBack()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+
+            composeRule.waitForIdle()
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("app-drawer-list").performScrollToNode(hasTestTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}"))
+            composeRule.onNodeWithTag("drawer-category-app-Redes Sociales-${manualTarget.pkg}").assertExists()
+            assertEquals("Manual category must survive Activity recreation", "redes_sociales", categoryPrefs.getString(manualTarget.pkg, null))
+        } finally {
+            restorePreferences(categoryPrefs, originalCategories)
+            val edit = homePrefs.edit()
+            if (originalRecent == null) edit.remove(RECENT_APPS_PREFERENCE)
+            else edit.putString(RECENT_APPS_PREFERENCE, originalRecent)
+            edit.commit()
+            composeRule.activityRule.scenario.recreate()
+            restorePreferences(homePrefs, originalHome)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val target = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+        assertTrue("The emulator must expose at least one launchable app", target != null)
+        val appPackage = target!!.activityInfo.packageName
+        val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.waitForIdle()
+        val drawer = composeRule.onNodeWithTag("app-drawer-surface").fetchSemanticsNode().boundsInRoot
+        val search = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+        val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
+        assertTrue("The app search should be anchored below the results list", search.top >= listBounds.bottom - 2f)
+        assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
+        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
+        composeRule.waitForIdle()
+        val result = composeRule.onNodeWithTag("drawer-app-$appPackage").fetchSemanticsNode().boundsInRoot
+        val list = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
+        assertTrue("Filtered app should start at the first (left) grid column: app=$result list=$list", kotlin.math.abs(result.left - list.left) < 3f)
+        composeRule.onAllNodesWithTag("drawer-app-$appPackage").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("drawer-app-menu-$appPackage").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+        composeRule.onNodeWithTag("drawer-search-clear").performClick()
+        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+    }
+
+    @Test
+    fun downwardSwipeInScrolledDrawerScrollsToTopWithoutClosing() {
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalRecents = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
+        val availablePackages = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(12)
+        assertTrue("The drawer scroll test needs enough installed launchable apps to create multiple recent rows", availablePackages.size >= 9)
+        homePrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(availablePackages)).commit()
+        try {
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+            val list = composeRule.onNodeWithTag("app-drawer-list")
+            // Wait until async app loading has rendered the seeded recent rows; only then
+            // scroll to an item index guaranteed by the fixture and exercise the real gesture.
+            composeRule.waitUntil(15_000) {
+                composeRule.onAllNodesWithTag("drawer-recent-app-${availablePackages[5]}").fetchSemanticsNodes().isNotEmpty()
+            }
+            list.performScrollToIndex(2)
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+
+            list.performTouchInput { swipeDown(startY = height * 0.20f, endY = height * 0.95f, durationMillis = 350) }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        } finally {
+            if (originalRecents == null) homePrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            else homePrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecents).commit()
+            if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) {
+                composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+
+    @Test
+    fun downwardSwipeAtTopClosesDrawerFromHeaderArea() {
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.waitForIdle()
+        val drawer = composeRule.onNodeWithTag("app-drawer-surface")
+        drawer.performTouchInput {
+            swipeDown(
+                startY = height * 0.12f,
+                endY = height * 0.30f,
+                durationMillis = 350
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("home-surface").assertExists()
+    }
+
+    @Test
+    fun backFromHomeKeepsLauncherOpen() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithTag("home-surface").assertExists()
+
+        pressBackInNexo()
+        composeRule.waitForIdle()
+
+        assertTrue("Back on the launcher root must not finish the HOME activity", !activity.isFinishing)
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+    }
+
+    @Test
+    fun backFromDrawerClosesDrawerAndReturnsToHome() {
+        val activity = composeRule.activity
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+
+        pressBackInNexo()
+        composeRule.waitForIdle()
+
+        assertTrue("Closing the app drawer must keep the launcher activity alive", !activity.isFinishing)
+        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-surface").assertExists()
+    }
+
+    @Test
+    fun drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer() {
+        val target = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+        assertTrue("The emulator must provide a launchable app for the IME search test", target != null)
+        val packageName = target!!.activityInfo.packageName
+        val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("drawer-search-field").performClick()
+        val decor = composeRule.activity.window.decorView
+        composeRule.waitUntil(15_000) {
+            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+        }
+        assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
+            decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
+
+        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-app-$packageName").fetchSemanticsNodes().isNotEmpty() }
+        val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+        val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
+        val resultBounds = composeRule.onNodeWithTag("drawer-app-$packageName").fetchSemanticsNode().boundsInRoot
+        val imeBottom = decor.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
+        val imeTopInWindow = decor.height - imeBottom
+        assertTrue("Search must remain above the IME: search=$searchBounds imeTop=$imeTopInWindow", searchBounds.bottom <= imeTopInWindow + 2)
+        assertTrue("Results must remain visible above the IME: result=$resultBounds imeTop=$imeTopInWindow", resultBounds.bottom <= imeTopInWindow + 2)
+        assertTrue("The list must retain usable height with the IME open: $listBounds", listBounds.height > 0f)
+
+        pressSystemBack()
+        composeRule.waitUntil(10_000) {
+            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
+        }
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+        composeRule.onNodeWithTag("drawer-app-$packageName").assertExists()
+
+        composeRule.onNodeWithTag("drawer-search-field").performClick()
+        composeRule.waitUntil(10_000) {
+            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+        }
+        composeRule.onNodeWithTag("drawer-search-field").performTextClearance()
+        composeRule.onNodeWithTag("app-drawer-list").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        val scrolledSearchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+        assertTrue("Scrolling results must not move the anchored search capsule", kotlin.math.abs(scrolledSearchBounds.top - searchBounds.top) < 2f)
+        composeRule.onNodeWithTag("drawer-search-field").performTextInput("nexo-qa-query-with-no-match")
+        composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
+        composeRule.onNodeWithTag("drawer-search-field").performImeAction()
+        composeRule.waitUntil(10_000) {
+            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
+        }
+        composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
+        pressBackInNexo()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+    }
+
+    @Test
+    fun appLaunchContractNeverClearsAnExistingTargetTask() {
+        val pm = composeRule.activity.packageManager
+        val target = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?: error("Emulator needs an installed launcher app")
+        val launch = pm.getLaunchIntentForPackage(target.activityInfo.packageName)
+            ?: error("Target app has no launch intent")
+        assertTrue("PackageManager launch intent must preserve an existing task", launchIntentPreservesExistingTask(launch))
+        assertTrue("Home and dock launch flag only establishes cross-task context", launch.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue("NEXO launcher code must not request clear-task or clear-top", launch.flags and (Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) == 0)
+    }
+
+    @Test
+    fun launchIntentUsesCurrentPackageManagerTaskWithoutClearFlags() {
+        val pm = composeRule.activity.packageManager
+        val target = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?: error("Emulator needs an installed launcher app")
+        val intent = pm.getLaunchIntentForPackage(target.activityInfo.packageName)
+            ?: error("Target app has no PackageManager launch intent")
+        assertTrue("NEXO must not clear an existing app task", launchIntentPreservesExistingTask(intent))
+        assertEquals("Installed app stays the explicit task target", target.activityInfo.packageName, intent.component?.packageName)
+        android.util.Log.i("NEXO_LAUNCH_AUDIT", "pkg=${target.activityInfo.packageName} flags=0x${intent.flags.toString(16)} action=${intent.action}")
+    }
+
+    private fun logOwnPss(stage: String): Int {
+        val activity = composeRule.activity
+        val manager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val process = manager.runningAppProcesses.orEmpty().firstOrNull { it.processName == activity.packageName }
+        val pid = process?.pid ?: android.os.Process.myPid()
+        val pssKb = (manager.getProcessMemoryInfo(intArrayOf(pid)).firstOrNull()?.totalPss ?: android.os.Debug.getPss().toInt()).toInt()
+        android.util.Log.i("NEXO_PSS_AUDIT", "stage=$stage package=${activity.packageName} pid=$pid pss_kb=$pssKb importance=${process?.importance}")
+        return pssKb
+    }
+
+    @Test
+    fun processPssIsRecordedAcrossHomeDrawerPackAndBackground() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_icon_settings", 0)
+        val hadTheme = prefs.contains("theme")
+        val originalTheme = savedIconTheme(composeRule.activity)
+        try {
+            composeRule.waitForIdle()
+            val homeStart = logOwnPss("home_start")
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+            val drawerOpen = logOwnPss("drawer_open")
+            pressBackInNexo()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("edit-configure").performClick()
+            composeRule.onNodeWithTag("configure-home-icons").performClick()
+            composeRule.onNodeWithTag("icon-theme-option-glass_dark").performScrollTo().performClick()
+            composeRule.onNodeWithText("Aplicar").performClick()
+            composeRule.waitForIdle()
+            val afterPack = logOwnPss("after_pack_change")
+            android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val homeDownTime = SystemClock.uptimeMillis()
+            val homeDown = android.view.KeyEvent(homeDownTime, homeDownTime, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_HOME, 0)
+                .apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+            val homeUp = android.view.KeyEvent(homeDownTime, SystemClock.uptimeMillis(), android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_HOME, 0)
+                .apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+            check(instrumentation.uiAutomation.injectInputEvent(homeDown, true)) { "HOME input down was not delivered" }
+            check(instrumentation.uiAutomation.injectInputEvent(homeUp, true)) { "HOME input up was not delivered" }
+            SystemClock.sleep(60_000)
+            logOwnPss("background_60s")
+            instrumentation.targetContext.startActivity(Intent(instrumentation.targetContext, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            composeRule.waitForIdle()
+        } finally {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            runCatching { context.startActivity(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_MAIN; addCategory(Intent.CATEGORY_HOME); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+            val editor = prefs.edit()
+            if (hadTheme) editor.putString("theme", originalTheme.key) else editor.remove("theme")
+            editor.commit()
+            clearIconThemeCaches()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome() {
+        val target = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+        assertTrue("Need an installed launchable package for the drawer result test", target != null)
+        val packageName = target!!.activityInfo.packageName
+        val label = target.loadLabel(composeRule.activity.packageManager).toString()
+        val recentPrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadRecent = recentPrefs.contains(RECENT_APPS_PREFERENCE)
+        val originalRecent = recentPrefs.getString(RECENT_APPS_PREFERENCE, null)
+        try {
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            val resultTag = "drawer-app-$packageName"
+            val prefix = label.take(1)
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(prefix)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
+            if (label.length > 1) composeRule.onNodeWithTag("drawer-search-field").performTextInput(label.drop(1))
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(resultTag).fetchSemanticsNodes().isNotEmpty() }
+
+            // A real injected tap lets Android's main Looper finish RippleDrawable's press/release
+            // while NEXO transitions away; Compose performClick races its test frame clock with Activity pause.
+            tapWithSystemInput(resultTag)
+            val selectedActivity = awaitTopResumedPackage(packageName)
+            assertTrue("Selected app $packageName never became the resumed activity; top=${topResumedActivityRecord()}", selectedActivity != null)
+            assertTrue("NEXO must be backgrounded while the selected app is resumed: $selectedActivity",
+                !selectedActivity.orEmpty().contains("com.nexo.launcher/"))
+            Log.i("NexoTestEvidence", "DRAWER_LAUNCH target=$packageName label=$label top=$selectedActivity")
+
+            val recentDeadline = SystemClock.uptimeMillis() + 5_000
+            while (SystemClock.uptimeMillis() < recentDeadline &&
+                decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull() != packageName) {
+                SystemClock.sleep(100)
+            }
+            assertEquals("The app opened from the drawer must be first in local Recent history",
+                packageName, decodeRecentAppPackages(recentPrefs.getString(RECENT_APPS_PREFERENCE, null)).firstOrNull())
+
+            // Return through Android's real Back navigation from the launched target app. An
+            // external am-start of MainActivity changes its launch Intent and breaks the
+            // ActivityScenario lifecycle monitor that owns the test Activity.
+            pressSystemBack()
+            val nexoActivity = awaitTopResumedPackage("com.nexo.launcher")
+            assertTrue("Back from the selected app must return NEXO to the foreground. top=${topResumedActivityRecord()}",
+                nexoActivity != null)
+            Log.i("NexoTestEvidence", "DRAWER_RETURN top=$nexoActivity via=system_back")
+        } finally {
+            if (hadRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
+            else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            // Leave lifecycle ownership to ActivityScenarioRule: it closes this scenario exactly
+            // once after the test. Explicit DESTROYED here makes the rule's close() run twice.
+            Log.i("NexoTestEvidence", "DRAWER_TEST_CLEANUP delegated_to_ActivityScenarioRule")
+        }
+    }
+
+    @Test
+    fun drawerSearchStillWorksAfterCreatingAndSelectingAnotherHomePage() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalCurrentPage = prefs.getInt("current_page", 0)
+        val target = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+        assertTrue("Need a real launcher app after changing Home pages", target != null)
+        val selectedTarget = target ?: error("No launcher app available")
+        try {
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("add-home-page").performClick()
+            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(selectedTarget.loadLabel(composeRule.activity.packageManager).toString())
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("drawer-app-${selectedTarget.activityInfo.packageName}").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("drawer-app-${selectedTarget.activityInfo.packageName}").assertExists()
+            pressSystemBack()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("drawer-search-field").assertExists()
+            // Leave the app drawer open: sending Back again would test the system's
+            // default-home assignment, which this isolated test intentionally does not change.
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            edit.putInt("current_page", originalCurrentPage).commit()
+        }
+    }
+
+    @Test
+    fun homeHasNoSearchPillAndSwipeUpOpensDrawer() {
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        composeRule.onAllNodesWithText("Buscar").assertCountEquals(0)
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+    }
+
+    @Test
+    fun folderPreviewUsesNineAlignedIconsAndFolderEditingHasNoStaticLabel() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packages = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(9)
+        assertEquals("The emulator should expose nine launchable apps for a 3x3 folder preview", 9, packages.size)
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalFolders = prefs.getString("user_folders", null)
+        val originalCurrentPage = prefs.getInt("current_page", 0)
+        val page = MutableList(28) { "-" }.apply { this[8] = "folder:Social" }
+        val quotedPackages = packages.joinToString(",") { "\"$it\"" }
+        prefs.edit().putString("user_folders", "[{\"name\":\"Social\",\"packages\":[$quotedPackages]}]")
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-Social").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-preview-Social-0", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("folder-preview-Social-0", useUnmergedTree = true).assertCountEquals(1)
+            composeRule.onAllNodesWithTag("folder-preview-Social-8", useUnmergedTree = true).assertCountEquals(1)
+            val first = composeRule.onNodeWithTag("folder-preview-Social-0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val second = composeRule.onNodeWithTag("folder-preview-Social-1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val third = composeRule.onNodeWithTag("folder-preview-Social-2", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val density = composeRule.activity.resources.displayMetrics.density
+            val expectedPreviewSizeDp = homeFolderPreviewIconSize(
+                homeIconSizing(composeRule.activity.homeCellHeightDp.floatValue, DEFAULT_HOME_ICON_SCALE).iconSizeDp
+            )
+            assertTrue("Folder preview icons should match the enlarged inner sizing: expected ${expectedPreviewSizeDp}dp, actual ${first.width / density}dp",
+                first.width / density >= expectedPreviewSizeDp - 0.5f)
+            assertTrue("Folder preview icons should be evenly spaced", kotlin.math.abs((second.center.x - first.center.x) - (third.center.x - second.center.x)) < 2f)
+            composeRule.onNodeWithTag("home-folder-Social").performTouchInput { click() }
+            composeRule.waitForIdle()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("folder-panel-title-Social").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onAllNodesWithText("Editar").assertCountEquals(0)
+            composeRule.onNodeWithTag("folder-panel-title-Social").performTouchInput { longClick() }
+            composeRule.onNodeWithText("Editar carpeta").assertExists()
+            composeRule.onNodeWithText("Cancelar").performClick()
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
+            edit.putInt("current_page", originalCurrentPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalFolders = prefs.getString("user_folders", null)
+        val originalDock = prefs.getString("dock_packages", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val hadDockVisible = personalizationPrefs.contains("dock_visible")
+        val originalDockVisible = personalizationPrefs.getBoolean("dock_visible", true)
+        val candidates = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .mapNotNull { info ->
+                val packageName = info.activityInfo.packageName
+                if (packageName == composeRule.activity.packageName) null
+                else packageName to info.loadLabel(composeRule.activity.packageManager).toString()
+            }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+        assertTrue("Need three folder apps and one separate app to populate the dock fixture", candidates.size >= 4)
+        val (firstPackage, firstLabel) = candidates[0]
+        val (secondPackage, secondLabel) = candidates[1]
+        val (swapPackage, _) = candidates[2]
+        val dockPackage = candidates[3].first
+        val firstPage = MutableList(28) { "-" }.apply { this[12] = swapPackage }
+        val secondPage = MutableList(28) { "-" }
+        prefs.edit()
+            .putString("user_folders", "[]")
+            .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", firstPage.joinToString("|"))
+            .putString("dock_packages", "$dockPackage|-|-|-" )
+            .putInt("current_page", 0).commit()
+        personalizationPrefs.edit().putBoolean("dock_visible", true).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-clock").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("edit-configure").performClick()
+            composeRule.onNodeWithTag("configure-home-folder").performClick()
+            composeRule.onNodeWithTag("folder-name-field").performTextInput("Audit")
+            composeRule.onNodeWithTag("folder-app-select-$firstPackage").performClick()
+            composeRule.onNodeWithTag("folder-app-select-$secondPackage").performClick()
+            composeRule.onNodeWithText("Guardar").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-folder-Audit").performTouchInput { longClick() }
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("home-edit-overlay").assertCountEquals(0)
+            assertTrue("A long press without movement must not relocate the folder", prefs.getString("pages", "").orEmpty().contains("folder:Audit"))
+
+            fun dragFolderTo(targetTag: String) {
+                val sourceNode = composeRule.onNodeWithTag("home-folder-Audit")
+                val source = sourceNode.fetchSemanticsNode().boundsInRoot
+                val targetNode = composeRule.onNodeWithTag(targetTag, useUnmergedTree = true)
+                val target = targetNode.fetchSemanticsNode().boundsInRoot.center
+                sourceNode.performTouchInput {
+                    val origin = source.center - source.topLeft
+                    val destination = target - source.topLeft
+                    down(origin)
+                    advanceEventTime(700)
+                    for (step in 1..12) {
+                        val fraction = step / 12f
+                        moveTo(origin + (destination - origin) * fraction, 35)
+                    }
+                    advanceEventTime(80)
+                    up()
+                }
+                composeRule.waitForIdle()
+            }
+
+            val originalSlotPages = prefs.getString("pages", "")
+            dragFolderTo("dock-cell-0")
+            assertEquals("Dropping a folder on the app-only dock must cancel without changing its placement", originalSlotPages, prefs.getString("pages", ""))
+            dragFolderTo("home-cell-8")
+            assertEquals("Dropping a folder back onto its own cell must be a no-op", originalSlotPages, prefs.getString("pages", ""))
+
+            dragFolderTo("home-cell-11")
+            composeRule.waitUntil(5_000) {
+                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(11) == "folder:Audit"
+            }
+            var savedPages = prefs.getString("pages", "").orEmpty().split("~").map { it.split("|") }
+            assertEquals("Folder should leave its source cell", "-", savedPages[0][8])
+            assertEquals("Folder should not be duplicated", 1, savedPages.sumOf { page -> page.count { it == "folder:Audit" } })
+
+            dragFolderTo("home-cell-19")
+            composeRule.waitUntil(5_000) {
+                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(19) == "folder:Audit"
+            }
+            dragFolderTo("home-cell-12")
+            composeRule.waitUntil(5_000) {
+                val page = prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|").orEmpty()
+                page.getOrNull(12) == "folder:Audit" && page.getOrNull(19) == swapPackage
+            }
+            savedPages = prefs.getString("pages", "").orEmpty().split("~").map { it.split("|") }
+            assertEquals("Dropping a folder on an app must swap grid positions", "folder:Audit", savedPages[0][12])
+            assertEquals("The app must move into the folder's former cell, not into its contents", swapPackage, savedPages[0][19])
+            val serializedFolder = prefs.getString("user_folders", "").orEmpty()
+            assertTrue("Folder members must remain unchanged by a positional swap", serializedFolder.contains(firstPackage) && serializedFolder.contains(secondPackage) && !serializedFolder.contains(swapPackage))
+
+            dragFolderTo("home-page-indicator-1")
+            composeRule.waitUntil(5_000) {
+                val pages = prefs.getString("pages", "").orEmpty().split("~")
+                pages.getOrNull(1)?.split("|")?.getOrNull(8) == "folder:Audit" && prefs.getInt("current_page", -1) == 1
+            }
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("home-folder-Audit").performTouchInput { click() }
+            composeRule.waitForIdle()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("folder-panel-title-Audit").assertExists()
+            val restoredMembers = prefs.getString("user_folders", "").orEmpty()
+            assertTrue("Folder members must remain persisted after Activity recreation", restoredMembers.contains(firstPackage) && restoredMembers.contains(secondPackage))
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+
+            dragFolderTo("home-page-indicator-0")
+            composeRule.waitUntil(5_000) {
+                val pages = prefs.getString("pages", "").orEmpty().split("~")
+                pages.size == 1 && pages[0].contains("folder:Audit")
+            }
+            assertEquals("Moving the last item back removes the emptied second page", 1,
+                prefs.getString("pages", "").orEmpty().split("~").sumOf { it.split("|").count { token -> token == "folder:Audit" } })
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-folder-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("home-folder-Audit").performTouchInput { click() }
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("folder-panel-title-Audit").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("folder-panel-title-Audit").assertExists()
+            val restoredMembersAfterSecondMove = prefs.getString("user_folders", "").orEmpty()
+            assertTrue("Folder members must remain persisted after moving back and recreating Activity",
+                restoredMembersAfterSecondMove.contains(firstPackage) && restoredMembersAfterSecondMove.contains(secondPackage))
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
+            if (originalDock == null) edit.remove("dock_packages") else edit.putString("dock_packages", originalDock)
+            edit.putInt("current_page", originalPage).commit()
+            if (hadDockVisible) personalizationPrefs.edit().putBoolean("dock_visible", originalDockVisible).commit()
+            else personalizationPrefs.edit().remove("dock_visible").commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalFolders = prefs.getString("user_folders", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        val packages = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(2)
+        assertEquals("Need two installed app members in the real folder", 2, packages.size)
+        val page = MutableList(28) { "-" }.apply { this[8] = "folder:TrashAudit" }
+        prefs.edit().putString("user_folders", "[{\"name\":\"TrashAudit\",\"packages\":[\"${packages[0]}\",\"${packages[1]}\"]}]")
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-TrashAudit").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+            val folder = composeRule.onNodeWithTag("home-folder-TrashAudit")
+            val bounds = folder.fetchSemanticsNode().boundsInRoot
+            val trash = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
+            folder.performTouchInput {
+                val origin = bounds.center - bounds.topLeft
+                down(origin)
+                advanceEventTime(700)
+                val destination = trash - bounds.topLeft
+                for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                val savedPages = prefs.getString("pages", "").orEmpty()
+                val savedFolders = prefs.getString("user_folders", "").orEmpty()
+                !savedPages.contains("folder:TrashAudit") && !savedFolders.contains("TrashAudit")
+            }
+            assertTrue("Folder member apps must remain installed after removing the Home folder", packages.all { packageName ->
+                runCatching { composeRule.activity.packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+            })
+            assertEquals("Only the folder's Home shortcut is removed", "-", prefs.getString("pages", "").orEmpty().split("|")[8])
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
+            edit.putInt("current_page", originalPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun fullDestinationPageCreatesAnotherPageForFolderWithoutChangingEitherPage() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalFolders = prefs.getString("user_folders", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        val firstPage = MutableList(28) { "-" }.apply { this[8] = "folder:FullPageAudit" }
+        val fullSecondPage = MutableList(28) { "-" }.apply {
+            for (slot in 8 until 28) this[slot] = "occupied.$slot"
+        }
+        val originalSecondPage = fullSecondPage.toList()
+        prefs.edit()
+            .putString("user_folders", "[{\"name\":\"FullPageAudit\",\"packages\":[\"installed.member\"]}]")
+            .putString("pages", listOf(firstPage, fullSecondPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", firstPage.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-FullPageAudit").fetchSemanticsNodes().isNotEmpty() }
+            val folder = composeRule.onNodeWithTag("home-folder-FullPageAudit")
+            val bounds = folder.fetchSemanticsNode().boundsInRoot
+            val pageTarget = composeRule.onNodeWithTag("home-page-indicator-1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            folder.performTouchInput {
+                val origin = bounds.center - bounds.topLeft
+                val target = pageTarget - bounds.topLeft
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + (target - origin) * (step / 12f), 35)
+                up()
+            }
+            composeRule.waitForIdle()
+            val after = prefs.getString("pages", "").orEmpty().split("~").map { it.split("|") }
+            assertEquals("A full target page creates one additional destination page", 3, after.size)
+            assertEquals("The source page remains but its moved folder cell clears", "-", after[0][8])
+            assertEquals("The existing full page must remain unchanged", originalSecondPage, after[1])
+            assertEquals("The folder must move to a newly created page", "folder:FullPageAudit", after[2][8])
+            assertEquals("Folder token must not be duplicated", 1,
+                after.sumOf { page -> page.count { it == "folder:FullPageAudit" } })
+            assertEquals("Folder members remain unchanged when moved to another page", "[{\"name\":\"FullPageAudit\",\"packages\":[\"installed.member\"]}]",
+                prefs.getString("user_folders", ""))
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
+            edit.putInt("current_page", originalPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalFolders = prefs.getString("user_folders", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        val packages = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(2)
+        assertEquals("Need two real installed launcher activities", 2, packages.size)
+        val page = MutableList(28) { "-" }.apply { this[8] = packages[0]; this[9] = packages[1] }
+        prefs.edit().putString("user_folders", "[]")
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().size >= 2 }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitForIdle()
+            val sourceNode = composeRule.onAllNodesWithTag("home-page-app").get(0)
+            val source = sourceNode.fetchSemanticsNode().boundsInRoot
+            val targetNode = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true)
+            val target = targetNode.fetchSemanticsNode().boundsInRoot.center
+            sourceNode.performTouchInput {
+                val origin = source.center - source.topLeft
+                val destination = target - source.topLeft
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(9)?.startsWith("folder:") == true
+            }
+            val folderToken = prefs.getString("pages", "").orEmpty().split("|")[9]
+            val folderName = folderToken.removePrefix("folder:")
+            assertEquals("Dragged shortcut must leave its old cell", "-", prefs.getString("pages", "").orEmpty().split("|")[8])
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-folder-$folderName").fetchSemanticsNodes().isNotEmpty() }
+
+            val folderNode = composeRule.onNodeWithTag("home-folder-$folderName")
+            val folderBounds = folderNode.fetchSemanticsNode().boundsInRoot
+            val nextCell = composeRule.onNodeWithTag("home-cell-10", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            folderNode.performTouchInput {
+                val origin = folderBounds.center - folderBounds.topLeft
+                val destination = nextCell - folderBounds.topLeft
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(10) == folderToken
+            }
+            assertEquals("App-drag folder must be stored exactly once", 1,
+                prefs.getString("pages", "").orEmpty().split("|").count { it == folderToken })
+            assertTrue("Both applications must remain inside the persisted folder", prefs.getString("user_folders", "").orEmpty().contains(packages[0]) && prefs.getString("user_folders", "").orEmpty().contains(packages[1]))
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-$folderName").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("Folder slot must survive Activity recreation", folderToken,
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(10))
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
+            edit.putInt("current_page", originalPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun draggingFolderOntoFolderMergesMembersWithoutCrashingOrDuplicatingTokens() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = prefs.getString("pages", null)
+        val originalPackages = prefs.getString("packages", null)
+        val originalFolders = prefs.getString("user_folders", null)
+        val originalPage = prefs.getInt("current_page", 0)
+        val apps = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(2)
+        assertEquals("Need two real app widgets for the folder merge", 2, apps.size)
+        val page = MutableList(28) { "-" }.apply { this[8] = "folder:Alpha"; this[9] = "folder:Beta" }
+        prefs.edit()
+            .putString("user_folders", "[{\"name\":\"Alpha\",\"packages\":[\"${apps[0]}\"]},{\"name\":\"Beta\",\"packages\":[\"${apps[1]}\"]}]")
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-Alpha").fetchSemanticsNodes().isNotEmpty() }
+            val sourceNode = composeRule.onNodeWithTag("home-folder-Alpha")
+            val source = sourceNode.fetchSemanticsNode().boundsInRoot
+            val destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            sourceNode.performTouchInput {
+                val origin = source.center - source.topLeft
+                val target = destination - source.topLeft
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + (target - origin) * (step / 12f), 35)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                val prefsJson = prefs.getString("user_folders", "").orEmpty()
+                prefsJson.contains("Beta") && !prefsJson.contains("Alpha")
+            }
+            assertEquals("Merged folder must occupy target cell and source slot must be cleared", "folder:Beta",
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(9))
+            assertEquals("Source folder token should be removed", "-",
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(8))
+            assertEquals("Only one folder token remains", 1,
+                prefs.getString("pages", "").orEmpty().split("|").count { it.startsWith("folder:") })
+            val merged = prefs.getString("user_folders", "").orEmpty()
+            assertTrue("Merged folder keeps both real app packages", merged.contains(apps[0]) && merged.contains(apps[1]))
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-Beta").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-folder-Beta").performClick()
+            composeRule.waitForIdle()
+            assertTrue("Both app members remain in merged folder", prefs.getString("user_folders", "").orEmpty().contains(apps[0]) && prefs.getString("user_folders", "").orEmpty().contains(apps[1]))
+        } finally {
+            val edit = prefs.edit()
+            if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
+            if (originalPackages == null) edit.remove("packages") else edit.putString("packages", originalPackages)
+            if (originalFolders == null) edit.remove("user_folders") else edit.putString("user_folders", originalFolders)
+            edit.putInt("current_page", originalPage).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun homeEditUsesLivePocoStyleOverlayAndNoDoubleTapLock() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        composeRule.onNodeWithTag("home-edit-overlay").assertExists()
+        composeRule.onNodeWithTag("home-trash-target").assertExists()
+        composeRule.onNodeWithTag("poco-edit-toolbar").assertExists()
+        composeRule.onNodeWithTag("edit-wallpaper").assertExists()
+        composeRule.onNodeWithTag("edit-effects").assertExists()
+        composeRule.onNodeWithTag("edit-widgets").assertExists()
+        composeRule.onNodeWithTag("edit-configure").assertExists()
+        composeRule.onNodeWithTag("add-home-page").assertExists()
+        composeRule.onNodeWithTag("edit-effects").performClick()
+        composeRule.onNodeWithTag("wallpaper-effect-oscuro").performClick()
+        assertEquals(0.22f, composeRule.activity.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", -1f), 0.001f)
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.onAllNodesWithText("Cerrar").assertCountEquals(0)
+        composeRule.onNodeWithTag("configure-home-pages").assertExists()
+        composeRule.onNodeWithTag("configure-home-folder").assertExists()
+        composeRule.onNodeWithTag("configure-home-icons").assertExists()
+        composeRule.onNodeWithTag("configure-home-settings").assertExists()
+        val pagesBounds = composeRule.onNodeWithTag("configure-home-pages").fetchSemanticsNode().boundsInRoot
+        val folderBounds = composeRule.onNodeWithTag("configure-home-folder").fetchSemanticsNode().boundsInRoot
+        val iconsBounds = composeRule.onNodeWithTag("configure-home-icons").fetchSemanticsNode().boundsInRoot
+        val settingsBounds = composeRule.onNodeWithTag("configure-home-settings").fetchSemanticsNode().boundsInRoot
+        assertTrue("Panel buttons should use equal grid widths", kotlin.math.abs(pagesBounds.width - folderBounds.width) < 1f)
+        assertTrue("Second row should align with the first row", kotlin.math.abs(pagesBounds.left - iconsBounds.left) < 1f)
+        assertTrue("Second-row settings button should align with the right grid column", kotlin.math.abs(folderBounds.left - settingsBounds.left) < 1f)
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onAllNodesWithTag("settings-lock").assertCountEquals(0)
+        composeRule.onNodeWithTag("settings-default-home").assertExists()
+        composeRule.onNodeWithTag("settings-updates").assertExists()
+        composeRule.onNodeWithTag("settings-backup").assertExists()
+    }
+
+    @Test
+    fun activityAlwaysRequestsTheLiveAndroidWallpaper() {
+        val flags = composeRule.activity.window.attributes.flags
+        assertTrue("NEXO must show the current Android wallpaper even when launched as an app", 
+            flags and android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER != 0)
+    }
+
+    @Test
+    fun savedHomeQuoteCanBeRemovedWithoutReturningAsDefault() {
+        val visual = composeRule.activity.getSharedPreferences("nexo", 0)
+        visual.edit().putString("quote", "Mi frase personal").commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-quote-card").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("remove-home-quote").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("remove-home-quote").performClick()
+        composeRule.waitForIdle()
+        assertEquals("", visual.getString("quote", null))
+        composeRule.onAllNodesWithTag("home-quote-card").assertCountEquals(0)
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
+    }
+
+    @Test
+    fun doubleTapEmptyHomeCellDoesNotTriggerLockFeature() {
+        val blankPage = List(28) { "-" }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", blankPage.joinToString("|"))
+            .putString("packages", blankPage.joinToString("|"))
+            .putInt("current_page", 0)
+            .apply()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-cell-8", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true).performTouchInput { doubleClick() }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Doble toque para bloquear").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Abrir Accesibilidad").assertCountEquals(0)
+        val packageInfo = composeRule.activity.packageManager.getPackageInfo(
+            composeRule.activity.packageName,
+            PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS
+        )
+        assertTrue(packageInfo.services.orEmpty().none { it.name.endsWith("NexoLockAccessibilityService") })
+        assertTrue(packageInfo.receivers.orEmpty().none { it.name.endsWith("NexoDeviceAdminReceiver") })
+    }
+
+    @Test
+    fun realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation() {
+        var activity = composeRule.activity
+        val prefs = activity.getSharedPreferences("nexo_widgets", 0)
+        val originalIds = prefs.getString("ids", null)
+        val originalWidgetPages = prefs.getString("pages", null)
+        val homePrefs = activity.getSharedPreferences("nexo_home", 0)
+        val originalPages = homePrefs.getString("pages", null)
+        val originalPackages = homePrefs.getString("packages", null)
+        val originalCurrentPage = homePrefs.getInt("current_page", 0)
+        // Page fullness is token-based: savedAppCellsForPage() counts any non-"-" token
+        // as an occupied cell. Use synthetic tokens, as in the full-destination folder test,
+        // so the fixture does not depend on how many apps the emulator ships.
+        val fullFirstPage = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply {
+            for (cell in HomeGrid.HEADER_CELLS until HomeGrid.CELL_COUNT) this[cell] = "occupied.$cell"
+        }
+        val emptyNextPage = List(HomeGrid.CELL_COUNT) { "-" }
+        homePrefs.edit().putString("pages", listOf(fullFirstPage, emptyNextPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", fullFirstPage.joinToString("|" )).putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        activity = composeRule.activity
+        val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+        val metrics = activity.resources.displayMetrics
+        val gridWidthDp = metrics.widthPixels / metrics.density - 48f
+        val cellWidthDp = ((gridWidthDp - HOME_GRID_GAP_DP * 3f) / HomeGrid.COLUMN_COUNT).coerceAtLeast(40f)
+        val cellHeightDp = activity.homeCellHeightDp.floatValue.coerceAtLeast(60f)
+        val provider = manager.installedProviders
+            .filter { it.configure == null && it.provider.packageName != activity.packageName }
+            .filter { info ->
+                val columns = widgetColumnsForProvider(info, cellWidthDp)
+                val targetRows = runCatching { info.targetCellHeight }.getOrDefault(0)
+                val minimumRows = widgetRowsForHeight(providerWidgetHeightDp(info, cellHeightDp), cellHeightDp)
+                columns in 1..HomeGrid.COLUMN_COUNT && maxOf(targetRows, minimumRows) in 1..HomeGrid.ROW_COUNT
+            }
+            .sortedBy { it.provider.flattenToString() }
+            .firstOrNull()
+        assertTrue("The emulator must expose a real unconfigured provider whose declared minimum fits the 4×7 grid", provider != null)
+        val selectedProvider = provider ?: error("No compatible real installed widget provider available")
+        val widgetId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var shellPermissionAdopted = false
+        try {
+            instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+            shellPermissionAdopted = true
+            composeRule.runOnUiThread { activity.launchWidgetPicker(0, 0) }
+            composeRule.waitUntil(5_000) { activity.availableWidgetProviders.isNotEmpty() }
+            val providerTag = "widget-provider-${selectedProvider.provider.flattenToString()}"
+            composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(providerTag))
+            composeRule.onNodeWithTag(providerTag).performClick()
+            composeRule.waitUntil(10_000) {
+                activity.hostedWidgetIds.any { manager.getAppWidgetInfo(it)?.provider == selectedProvider.provider }
+            }
+            val boundId = activity.hostedWidgetIds.first { manager.getAppWidgetInfo(it)?.provider == selectedProvider.provider }
+            widgetId.set(boundId)
+            assertEquals("Android must report the selected installed provider for the allocated ID", selectedProvider.provider,
+                manager.getAppWidgetInfo(boundId)?.provider)
+            assertTrue("NEXO must host the real provider in an AppWidgetHostView", activity.createWidgetHostView(boundId) != null)
+            assertEquals("A full current page must not block placement on the next page", 1, activity.hostedWidgetPages[boundId])
+            assertEquals("Successful placement selects its page", 1, homePrefs.getInt("current_page", -1))
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("home-page-indicator-selected-1", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals("Finding widget space must not move or remove app shortcuts", fullFirstPage.joinToString("|"),
+                homePrefs.getString("pages", "").orEmpty().substringBefore("~"))
+            assertTrue("Bound ID must be persisted in NEXO's widget store", prefs.getString("ids", "").orEmpty().split(",").contains(boundId.toString()))
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+            shellPermissionAdopted = false
+
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { widgetId.get() in composeRule.activity.hostedWidgetIds }
+            assertEquals("Android provider binding survives Activity recreation", selectedProvider.provider,
+                android.appwidget.AppWidgetManager.getInstance(composeRule.activity).getAppWidgetInfo(widgetId.get())?.provider)
+            assertTrue("The restored widget still renders through AppWidgetHostView",
+                composeRule.activity.createWidgetHostView(widgetId.get()) != null)
+            composeRule.activityRule.scenario.onActivity { restored -> restored.removeWidget(widgetId.get()) }
+            composeRule.waitUntil(5_000) { widgetId.get() !in composeRule.activity.hostedWidgetIds }
+            composeRule.activityRule.scenario.onActivity { restored ->
+                val info = android.appwidget.AppWidgetManager.getInstance(restored).getAppWidgetInfo(widgetId.get())
+                assertEquals("Removing the real widget must release the Android widget ID", null, info)
+            }
+        } finally {
+            if (shellPermissionAdopted) runCatching { instrumentation.uiAutomation.dropShellPermissionIdentity() }
+            if (widgetId.get() >= 0) runCatching {
+                composeRule.activityRule.scenario.onActivity { restored ->
+                    if (widgetId.get() in restored.hostedWidgetIds) restored.removeWidget(widgetId.get())
+                    else if (android.appwidget.AppWidgetManager.getInstance(restored).getAppWidgetInfo(widgetId.get()) != null) {
+                        android.appwidget.AppWidgetHost(restored, 0x4E45584F).deleteAppWidgetId(widgetId.get())
+                    }
+                }
+            }
+            val edit = prefs.edit()
+            if (originalIds == null) edit.remove("ids") else edit.putString("ids", originalIds)
+            if (originalWidgetPages == null) edit.remove("pages") else edit.putString("pages", originalWidgetPages)
+            edit.commit()
+            val homeRestore = composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            if (originalPages == null) homeRestore.remove("pages") else homeRestore.putString("pages", originalPages)
+            if (originalPackages == null) homeRestore.remove("packages") else homeRestore.putString("packages", originalPackages)
+            homeRestore.putInt("current_page", originalCurrentPage).commit()
+            runCatching { composeRule.activityRule.scenario.recreate() }
+        }
+    }
+
+    @Test
+    fun widgetPickerUsesNexoFullScreenLayoutWithSearchAndProviderPreview() {
+        composeRule.runOnUiThread { composeRule.activity.launchWidgetPicker(0, 0) }
+        composeRule.waitUntil(5_000) { composeRule.activity.availableWidgetProviders.isNotEmpty() }
+        val provider = composeRule.activity.availableWidgetProviders.firstOrNull()
+        assertTrue("The emulator must expose at least one widget provider to the real picker", provider != null)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("widget-picker-screen").assertExists()
+        composeRule.onNodeWithText("Widgets").assertExists()
+        composeRule.onNodeWithTag("widget-picker-search").assertExists()
+        composeRule.onNodeWithTag("widget-app-filter-all").assertExists()
+        val providerTag = "widget-provider-${provider!!.provider.flattenToString()}"
+        composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(providerTag))
+        composeRule.onNodeWithTag(providerTag).assertExists()
+        composeRule.onNodeWithTag("widget-picker-search").performTextInput("nexo-widget-search-no-match")
+        composeRule.onNodeWithText("No encontramos ese widget").assertExists()
+        composeRule.onNodeWithTag("widget-picker-close").performClick()
+        composeRule.waitForIdle()
+        assertTrue("Closing the widget picker should clear its list", composeRule.activity.availableWidgetProviders.isEmpty())
+    }
+
+    @Test
+    fun appsCanBeRemovedFromCreatedPageWithoutChangingHome() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageNames = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(2)
+        assertTrue("The emulator must provide two launchable apps for the remove test", packageNames.size == 2)
+        val homeApp = packageNames[0]
+        val pageApp = packageNames[1]
+        val homePage = MutableList(28) { "-" }.apply { this[8] = homeApp }
+        val createdPage = MutableList(28) { "-" }.apply { this[8] = pageApp }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", listOf(homePage, createdPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", homePage.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").size == 1
+        }
+        val pages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").map { it.split("|") }
+        assertEquals("The emptied created page is removed", 1, pages.size)
+        assertEquals("Home is unchanged", homeApp, pages[0][8])
+    }
+
+    @Test
+    fun appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.first { it != composeRule.activity.packageName }
+        val page = MutableList(28) { "-" }.apply { this[8] = packageName }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+        val node = composeRule.onNodeWithTag("home-page-app")
+        val source = node.fetchSemanticsNode().boundsInRoot
+        val target = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
+        node.performTouchInput {
+            val origin = source.center - source.topLeft
+            val destination = target - source.topLeft
+            down(origin)
+            advanceEventTime(700)
+            for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
+            up()
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|").getOrNull(8) == "-"
+        }
+        assertTrue("Dragging the shortcut to the trash must leave its app installed", runCatching {
+            composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
+        }.isSuccess)
+    }
+
+    @Test
+    fun appCanBeRemovedFromHomeWithoutUninstallingIt() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.first { it != composeRule.activity.packageName }
+        val home = MutableList(28) { "-" }.apply { this[8] = packageName }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", home.joinToString("|"))
+            .putString("packages", home.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$packageName", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-remove-app-8-$packageName", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|").getOrNull(8) == "-"
+        }
+        assertEquals("The shortcut is removed without uninstalling the app", "-",
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|")[8])
+        assertTrue("The application remains installed", runCatching {
+            composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
+        }.isSuccess)
+    }
+
+    @Test
+    fun appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.first { it != composeRule.activity.packageName }
+        val page = MutableList(28) { "-" }.apply { this[8] = packageName }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        val appNode = composeRule.onNodeWithTag("home-page-app")
+        val bounds = appNode.fetchSemanticsNode().boundsInRoot
+        appNode.performTouchInput { longClick(durationMillis = 1_100L) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("app-context-menu-select").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+        val target = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
+        appNode.performTouchInput {
+            val origin = bounds.center - bounds.topLeft
+            val destination = target - bounds.topLeft
+            down(origin)
+            advanceEventTime(700)
+            for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
+            up()
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|").getOrNull(8) == "-"
+        }
+        assertTrue("Dragging the shortcut to the trash must not uninstall the app", runCatching {
+            composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
+        }.isSuccess)
+    }
+
+
+
+    @Test
+    fun longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val appPackage = composeRule.activity.packageManager
+            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?.activityInfo?.packageName
+        assertTrue("The emulator must provide a launchable app for this gesture test", appPackage != null)
+
+        val page = MutableList(28) { "-" }
+        page[8] = appPackage!!
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .apply()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("finish-home-edit").assertDoesNotExist()
+        assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("app-context-menu-select").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("finish-home-edit").assertExists()
+        composeRule.onNodeWithTag("home-trash-target").assertExists()
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
+    }
+
+    @Test
+    fun swipeUpOnHomeOpensTheAppDrawer() {
+        composeRule.onNodeWithTag("home-surface").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("close-app-drawer").assertCountEquals(0)
+    }
+
+    @Test
+    fun swipeDownAtTopOfDrawerClosesIt() {
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
+    }
+
+    @Test
+    fun emptyPageCanBeDeletedFromLiveEditMode() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("add-home-page").performClick()
+        composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
+        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.waitUntil(5_000) {
+            !composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().contains("~")
+        }
+        composeRule.onAllNodesWithTag("confirm-delete-home-page").assertCountEquals(0)
+        val savedPages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty()
+        assertTrue("Deleting the empty page must persist only the remaining page; saved pages were: $savedPages", !savedPages.contains("~"))
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
+    }
+
+    @Test
+    fun longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val appPackage = composeRule.activity.packageManager
+            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?.activityInfo?.packageName
+        assertTrue("The emulator must provide a launchable app for drag test", appPackage != null)
+        val page = MutableList(28) { "-" }.apply { this[8] = appPackage!! }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0)
+            .apply()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
+        val targetNode = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true)
+        val target = targetNode.fetchSemanticsNode().boundsInRoot.center
+        targetNode.assertExists()
+        composeRule.onNodeWithTag("home-page-app").performTouchInput {
+            down(source.center - source.topLeft)
+            advanceEventTime(700)
+            val origin = source.center - source.topLeft
+            val destination = target - source.topLeft
+            for (step in 1..12) {
+                val fraction = step / 12f
+                moveTo(origin + (destination - origin) * fraction, 35)
+            }
+            advanceEventTime(100)
+            up()
+        }
+        composeRule.waitForIdle()
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "")
+                ?.split("|")?.getOrNull(9) == appPackage
+        }
+        val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|")
+        assertEquals("The destination cell must contain the moved app", appPackage, saved[9])
+        assertEquals("The source cell must become empty", "-", saved[8])
+    }
+
+    @Test
+    fun longPressDragMovesAnAppAcrossPagesAndPersistsSelection() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val appPackage = composeRule.activity.packageManager
+            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
+            ?.activityInfo?.packageName
+        assertTrue("The emulator must provide a launchable app for page drag test", appPackage != null)
+        val firstPage = MutableList(28) { "-" }.apply { this[8] = appPackage!! }
+        val secondPage = MutableList(28) { "-" }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", firstPage.joinToString("|"))
+            .putInt("current_page", 0)
+            .apply()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
+        val targetNode = composeRule.onNodeWithTag("home-page-indicator-1", useUnmergedTree = true)
+        val target = targetNode.fetchSemanticsNode().boundsInRoot.center
+        targetNode.assertExists()
+        composeRule.onNodeWithTag("home-page-app").performTouchInput {
+            val origin = source.center - source.topLeft
+            val destination = target - source.topLeft
+            down(origin)
+            advanceEventTime(700)
+            for (step in 1..12) {
+                val fraction = step / 12f
+                moveTo(origin + (destination - origin) * fraction, 35)
+            }
+            up()
+        }
+        composeRule.waitUntil(5_000) {
+            val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
+            saved.getOrNull(1)?.contains(appPackage!!) == true && composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1
+        }
+        val pages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
+        val movedPackage = appPackage!!
+        assertTrue("Moved app must no longer be on page 1", movedPackage !in pages[0])
+        assertTrue("Moved app must be on page 2", movedPackage in pages[1])
+
+        val pageTwoApp = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
+        val firstIndicator = composeRule.onNodeWithTag("home-page-indicator-0", useUnmergedTree = true)
+        val firstTarget = firstIndicator.fetchSemanticsNode().boundsInRoot.center
+        composeRule.onNodeWithTag("home-page-app").performTouchInput {
+            val origin = pageTwoApp.center - pageTwoApp.topLeft
+            val destination = firstTarget - pageTwoApp.topLeft
+            down(origin)
+            advanceEventTime(700)
+            for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+            up()
+        }
+        composeRule.waitUntil(5_000) {
+            val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
+            saved.size == 1 && saved[0].contains(movedPackage) &&
+                composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 0
+        }
+        val returnedPages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
+        assertEquals("Moving the last app back removes only the now-empty second page", 1, returnedPages.size)
+        assertTrue("The app remains on the first page after transfer", movedPackage in returnedPages[0])
+    }
+
+    @Test
+    fun longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val launchablePackages = composeRule.activity.packageManager
+            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+        assertTrue("The emulator must provide two launchable apps for dock drag test", launchablePackages.size >= 2)
+        val appPackage = launchablePackages[0]
+        val occupiedDockPackage = launchablePackages[1]
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshotPreferences(homePrefs)
+        val personalizationPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val originalPersonalization = snapshotPreferences(personalizationPrefs)
+        val hadDockVisible = personalizationPrefs.contains("dock_visible")
+        val page = MutableList(28) { "-" }.apply { this[8] = appPackage }
+        homePrefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putString("dock_packages", "$occupiedDockPackage|-|-|-")
+            .putInt("current_page", 0).commit()
+        personalizationPrefs.edit().putBoolean("dock_visible", true).commit()
+        try {
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("finish-home-edit").assertExists()
+        composeRule.onAllNodesWithTag("dock-container").assertCountEquals(1)
+        val sourceNode = composeRule.onNodeWithTag("home-page-app")
+        val sourceBounds = sourceNode.fetchSemanticsNode().boundsInRoot
+        val dockBounds = composeRule.onNodeWithTag("dock-container", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val targetBounds = composeRule.onNodeWithTag("dock-cell-0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Source icon has real bounds", sourceBounds.width > 0f && sourceBounds.height > 0f)
+        assertTrue("Dock drop target is laid out", targetBounds.width > 0f && targetBounds.height > 0f)
+        assertTrue("Dock target is inside its container", dockBounds.contains(targetBounds.center))
+        assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
+        composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
+        val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
+        val destination = targetBounds.center - sourceBounds.topLeft
+        assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
+        sourceNode.performTouchInput {
+            down(origin)
+            advanceEventTime(700) // longer than Android's 500 ms long-press threshold
+            for (step in 1..12) {
+                val fraction = step / 12f
+                moveTo(origin + (destination - origin) * fraction, 60)
+            }
+            up()
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
+                ?.split("|")?.getOrNull(0) == appPackage
+        }
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        assertEquals("Dragged app must occupy dock slot 1", appPackage, prefs.getString("dock_packages", "")?.split("|")?.getOrNull(0))
+        assertEquals("Moving an app to the dock must clear its home cell", "-", prefs.getString("pages", "")?.split("|")?.getOrNull(8))
+        } finally {
+            restorePreferences(homePrefs, originalHome)
+            restorePreferences(personalizationPrefs, originalPersonalization)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun populatedPageDeletionRequiresConfirmation() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val launchablePackages = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+        assertTrue("The emulator must provide two launchable apps for page preservation test", launchablePackages.size >= 2)
+        val firstPage = MutableList(28) { "-" }.apply { this[8] = launchablePackages[0] }
+        val secondPage = MutableList(28) { "-" }.apply { this[8] = launchablePackages[1] }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", firstPage.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
+        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
+        composeRule.waitForIdle()
+        val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty()
+        assertTrue("Deleting the current populated page must leave the other page", !saved.contains("~"))
+        assertTrue("The app on the other page must survive", saved.contains(launchablePackages[1]))
+    }
+
+    @Test
+    fun differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded() {
+        val scenario = composeRule.activityRule.scenario
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity = composeRule.activity
+        val homePrefs = activity.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshotPreferences(homePrefs)
+        val widgetPrefs = activity.getSharedPreferences("nexo_widgets", 0)
+        val originalWidgetPrefs = snapshotPreferences(widgetPrefs)
+        val configPrefs = activity.getSharedPreferences("nexo", 0)
+        val originalConfig = snapshotPreferences(configPrefs)
+        val bibleId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val searchId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val bibleView = java.util.concurrent.atomic.AtomicReference<android.appwidget.AppWidgetHostView>()
+        val searchView = java.util.concurrent.atomic.AtomicReference<android.appwidget.AppWidgetHostView>()
+        val bibleLabel = "BIBLE_INSTANCE_${SystemClock.uptimeMillis()}"
+        val searchLabel = "SEARCH_INSTANCE_${SystemClock.uptimeMillis()}"
+        try {
+            configPrefs.edit().putString("quote", "").commit()
+            val launchablePackages = activity.packageManager
+                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.packageName }.filter { it != activity.packageName }.distinct()
+            assertTrue("The two-widget regression test needs two installed launcher apps", launchablePackages.size >= 2)
+            val seededPage = MutableList(28) { "-" }.apply { this[22] = launchablePackages[0] }
+            homePrefs.edit().putString("pages", seededPage.joinToString("|"))
+                .putString("packages", seededPage.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-grid").fetchSemanticsNodes().isNotEmpty() }
+
+            try {
+                instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+                scenario.onActivity { a ->
+                    val manager = android.appwidget.AppWidgetManager.getInstance(a)
+                    val providers = manager.installedProviders
+                    val bibleProvider = providers.firstOrNull { it.provider.className == TestWidgetProvider::class.java.name }
+                    val searchProvider = providers.firstOrNull { it.provider.className == TestSearchWidgetProvider::class.java.name }
+                    assertTrue("The Bible fixture provider must be installed", bibleProvider != null)
+                    assertTrue("The search fixture must be a different Android provider", searchProvider != null)
+                    val host = android.appwidget.AppWidgetHost(a, 0x4E45584F)
+                    val newBibleId = host.allocateAppWidgetId()
+                    val newSearchId = host.allocateAppWidgetId()
+                    bibleId.set(newBibleId); searchId.set(newSearchId)
+                    assertTrue("Android must bind the Bible widget ID to its provider", manager.bindAppWidgetIdIfAllowed(newBibleId, bibleProvider!!.provider))
+                    assertTrue("Android must bind the search widget ID to its provider", manager.bindAppWidgetIdIfAllowed(newSearchId, searchProvider!!.provider))
+                    val testContext = instrumentation.context
+                    val bibleLayout = testContext.resources.getIdentifier("nexo_test_widget", "layout", testContext.packageName)
+                    val searchLayout = testContext.resources.getIdentifier("nexo_search_widget", "layout", testContext.packageName)
+                    val labelViewId = testContext.resources.getIdentifier("test_widget_label", "id", testContext.packageName)
+                    assertTrue("The two RemoteViews fixtures must resolve", bibleLayout != 0 && searchLayout != 0 && labelViewId != 0)
+                    manager.updateAppWidget(newBibleId, android.widget.RemoteViews(testContext.packageName, bibleLayout).apply { setTextViewText(labelViewId, bibleLabel) })
+                    manager.updateAppWidget(newSearchId, android.widget.RemoteViews(testContext.packageName, searchLayout).apply { setTextViewText(labelViewId, searchLabel) })
+                    a.hostedWidgetIds.add(newBibleId)
+                    a.hostedWidgetPages[newBibleId] = 0
+                    a.hostedWidgetSpans[newBibleId] = 2
+                    a.hostedWidgetCells[newBibleId] = 8
+                    bibleView.set(a.createWidgetHostView(newBibleId))
+                    assertTrue("The first widget must have its own native HostView", bibleView.get() != null)
+                }
+            } finally {
+                instrumentation.uiAutomation.dropShellPermissionIdentity()
+            }
+
+            val labelId = instrumentation.context.resources.getIdentifier("test_widget_label", "id", instrumentation.context.packageName)
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(10_000) {
+                var ready = false
+                scenario.onActivity { ready = bibleView.get()?.findViewById<android.widget.TextView>(labelId)?.text == bibleLabel }
+                ready
+            }
+            // Add the search widget only after the Bible RemoteViews are visible, matching the reported flow.
+            scenario.onActivity { a ->
+                a.hostedWidgetIds.add(searchId.get())
+                a.hostedWidgetPages[searchId.get()] = 0
+                a.hostedWidgetSpans[searchId.get()] = 2
+                a.hostedWidgetCells[searchId.get()] = 10
+                searchView.set(a.createWidgetHostView(searchId.get()))
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home-widget-${searchId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(10_000) {
+                var ready = false
+                scenario.onActivity {
+                    ready = bibleView.get()?.findViewById<android.widget.TextView>(labelId)?.text == bibleLabel &&
+                        searchView.get()?.findViewById<android.widget.TextView>(labelId)?.text == searchLabel
+                }
+                ready
+            }
+            scenario.onActivity {
+                val bibleParent = bibleView.get().parent
+                val searchParent = searchView.get().parent
+                assertTrue("Native widget views must mount in different AndroidView containers", bibleParent != null && searchParent != null && bibleParent !== searchParent)
+                val bibleText = bibleView.get().findViewById<android.widget.TextView>(labelId)
+                val searchText = searchView.get().findViewById<android.widget.TextView>(labelId)
+                assertEquals(bibleLabel, bibleText.text)
+                assertEquals(searchLabel, searchText.text)
+                assertEquals("NEXO must preserve the Bible provider's own visual background", 0xFFF3EEE4.toInt(), (bibleText.background as android.graphics.drawable.ColorDrawable).color)
+                assertEquals("NEXO must preserve the search provider's distinct visual background", 0xFFDDF3E7.toInt(), (searchText.background as android.graphics.drawable.ColorDrawable).color)
+            }
+
+            // Move the Bible instance to the last legal grid row using a real long-press drag.
+            val rowCount = java.util.concurrent.atomic.AtomicInteger(-1)
+            val cellHeightDp = java.util.concurrent.atomic.AtomicReference(0f)
+            scenario.onActivity { a ->
+                rowCount.set(widgetRowsForHeight(a.widgetHeightDp(bibleId.get()), a.homeCellHeightDp.floatValue))
+                cellHeightDp.set(a.homeCellHeightDp.floatValue)
+            }
+            val bottomRow = HomeGrid.ROW_COUNT - rowCount.get()
+            assertTrue("The widget must fit below the fixed header", bottomRow >= HomeGrid.HEADER_ROWS)
+            val density = activity.resources.displayMetrics.density
+            val verticalDelta = (bottomRow - HomeGrid.HEADER_ROWS) * (cellHeightDp.get() + HOME_GRID_GAP_DP) * density
+            val widgetNode = composeRule.onNodeWithTag("home-widget-${bibleId.get()}", useUnmergedTree = true)
+            val widgetBounds = widgetNode.fetchSemanticsNode().boundsInRoot
+            val origin = widgetBounds.center - widgetBounds.topLeft
+            widgetNode.performTouchInput {
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + androidx.compose.ui.geometry.Offset(0f, verticalDelta * (step / 12f)), 35)
+                up()
+            }
+            val expectedBottomCell = bottomRow * HomeGrid.COLUMN_COUNT
+            composeRule.waitUntil(5_000) {
+                var positioned = false
+                scenario.onActivity { positioned = it.hostedWidgetCells[bibleId.get()] == expectedBottomCell }
+                positioned
+            }
+            val savedShortcuts = homePrefs.getString("pages", "").orEmpty().split("|")
+            assertEquals("The widget drag must preserve the neighbouring shortcut at its exact cell", launchablePackages[0], savedShortcuts.getOrNull(22))
+            scenario.onActivity {
+                assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
+                assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
+            }
+
+            // Adding/reordering a widget must not recycle a positional Compose AndroidView slot.
+            scenario.onActivity { a -> a.hostedWidgetIds.reverse() }
+            composeRule.waitForIdle()
+            scenario.onActivity { a ->
+                assertTrue("The Bible HostView must remain tied to its widget ID", bibleView.get() === a.createWidgetHostView(bibleId.get()))
+                assertTrue("The search HostView must remain tied to its widget ID", searchView.get() === a.createWidgetHostView(searchId.get()))
+                assertEquals(bibleLabel, bibleView.get().findViewById<android.widget.TextView>(labelId).text)
+                assertEquals(searchLabel, searchView.get().findViewById<android.widget.TextView>(labelId).text)
+            }
+        } finally {
+            val ids = listOf(bibleId.get(), searchId.get()).filter { it >= 0 }
+            if (ids.isNotEmpty()) runCatching {
+                scenario.onActivity { a -> ids.forEach { id ->
+                    if (id in a.hostedWidgetIds) a.removeWidget(id)
+                    else android.appwidget.AppWidgetHost(a, 0x4E45584F).deleteAppWidgetId(id)
+                } }
+            }
+            restorePreferences(homePrefs, originalHome)
+            restorePreferences(widgetPrefs, originalWidgetPrefs)
+            restorePreferences(configPrefs, originalConfig)
+            scenario.recreate()
+        }
+    }
+
+    @Test
+    fun widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp() {
+        val allocatedId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val providerPackage = java.util.concurrent.atomic.AtomicReference<String>()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val scenario = composeRule.activityRule.scenario
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalHomePreferences = snapshotPreferences(homePrefs)
+        val configPrefs = composeRule.activity.getSharedPreferences("nexo", 0)
+        val originalConfigPreferences = snapshotPreferences(configPrefs)
+        try {
+            configPrefs.edit().putString("quote", "").commit()
+            val launchablePackages = composeRule.activity.packageManager
+                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.packageName }
+                .filter { it != composeRule.activity.packageName }
+                .distinct()
+            assertTrue("Widget movement test requires three real launchable apps", launchablePackages.size >= 3)
+            val firstPage = MutableList(28) { "-" }.apply {
+                this[8] = launchablePackages[0]
+                this[10] = launchablePackages[1]
+                this[24] = launchablePackages[2]
+            }
+            val secondPage = MutableList(28) { "-" }
+            // Own the full page-state precondition; the two-page setup makes the visible selection
+            // observable and the complete original preference snapshot is restored in finally.
+            homePrefs.edit()
+                .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
+                .putString("packages", firstPage.joinToString("|"))
+                .putInt("current_page", 0)
+                .commit()
+            scenario.recreate()
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() &&
+                    composeRule.onAllNodesWithTag("home-page-indicator-selected-0").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals("Widget test must persist its explicit first-page selection", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onAllNodesWithTag("home-page-indicator-1").assertCountEquals(1)
+
+            try {
+                instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+                scenario.onActivity { activity ->
+                    val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+                    val provider = manager.installedProviders.firstOrNull { it.provider.className == TestWidgetProvider::class.java.name }
+                    assertTrue("The instrumentation APK must expose its real widget provider", provider != null)
+                    val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
+                    val id = host.allocateAppWidgetId()
+                    allocatedId.set(id)
+                    providerPackage.set(provider!!.provider.packageName)
+                    assertTrue("Android must bind the test widget instance", manager.bindAppWidgetIdIfAllowed(id, provider.provider))
+                    activity.hostedWidgetIds.add(id)
+                    activity.hostedWidgetPages[id] = 0
+                    activity.hostedWidgetCells[id] = 12
+                    activity.hostedWidgetSpans[id] = 2
+                    assertEquals("The app-adjacent widget fixture must use a two-column span", 2, activity.widgetColumnSpan(id))
+                    activity.createWidgetHostView(id)
+                }
+            } finally {
+                instrumentation.uiAutomation.dropShellPermissionIdentity()
+            }
+
+            val widgetTag = "home-widget-${allocatedId.get()}"
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
+            val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val neighboringCell = composeRule.onNodeWithTag("home-cell-14", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("A 2-column widget must leave the adjacent grid cell available to place an app", !widgetBounds.overlaps(neighboringCell))
+            val bottomCell = java.util.concurrent.atomic.AtomicInteger(-1)
+            scenario.onActivity { activity ->
+                bottomCell.set(14)
+                assertTrue("A widget must move into a free rectangle without overlapping saved apps", activity.moveWidgetToCell(allocatedId.get(), bottomCell.get()))
+                assertEquals("The stored widget cell must match the chosen free rectangle", bottomCell.get(), activity.hostedWidgetCells[allocatedId.get()])
+            }
+            composeRule.waitUntil(5_000) {
+                val saved = homePrefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|").orEmpty()
+                saved.getOrNull(8) == launchablePackages[0] && saved.getOrNull(10) == launchablePackages[1] &&
+                    saved.getOrNull(24) == launchablePackages[2]
+            }
+            composeRule.waitForIdle()
+            assertEquals("Apps keep their saved cells instead of reflowing around widgets", launchablePackages[0],
+                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[8])
+            assertEquals("The second app keeps its exact saved cell", launchablePackages[1],
+                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[10])
+            assertEquals("The third app keeps its exact saved cell", launchablePackages[2],
+                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[24])
+            Log.i("NexoTestEvidence", "WIDGET_BOTTOM id=${allocatedId.get()} cell=${bottomCell.get()} app_positions_preserved=true")
+
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onAllNodesWithTag("remove-widget-${allocatedId.get()}").assertCountEquals(0)
+            val trashBounds = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot
+            val currentWidget = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true)
+            val currentBounds = currentWidget.fetchSemanticsNode().boundsInRoot
+            currentWidget.performTouchInput {
+                val origin = currentBounds.center - currentBounds.topLeft
+                val destination = trashBounds.center - currentBounds.topLeft
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                allocatedId.get() !in composeRule.activity.hostedWidgetIds &&
+                    composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+            }
+            scenario.onActivity { activity ->
+                val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+                assertEquals("Removing a widget must release its Android widget ID", null,
+                    manager.getAppWidgetInfo(allocatedId.get()))
+                assertTrue("Removing a widget must not uninstall its provider app", activity.packageManager.getPackageInfo(
+                    providerPackage.get(), 0
+                ) != null)
+            }
+            Log.i("NexoTestEvidence", "WIDGET_REMOVED id=${allocatedId.get()} provider_still_installed=${providerPackage.get()}")
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+        } finally {
+            val id = allocatedId.get()
+            if (id >= 0) {
+                runCatching {
+                    scenario.onActivity { activity ->
+                        val manager = android.appwidget.AppWidgetManager.getInstance(activity)
+                        if (id in activity.hostedWidgetIds) activity.removeWidget(id)
+                        else if (manager.getAppWidgetInfo(id) != null) {
+                            android.appwidget.AppWidgetHost(activity, 0x4E45584F).deleteAppWidgetId(id)
+                        }
+                    }
+                }.onFailure { Log.e("NexoTestEvidence", "Widget test cleanup failed for id=$id", it) }
+            }
+            restorePreferences(homePrefs, originalHomePreferences)
+            restorePreferences(configPrefs, originalConfigPreferences)
+            scenario.recreate()
+        }
+    }
+
+    @Test
+    fun deletingPageWithWidgetConfirmsAndRemovesItsPlacement() {
+        val first = MutableList(28) { "-" }
+        val second = MutableList(28) { "-" }
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", listOf(first, second).joinToString("~") { it.joinToString("|") })
+            .putString("packages", first.joinToString("|"))
+            .apply()
+        composeRule.activityRule.scenario.recreate()
+        val allocatedWidgetId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val preservedWidgetId = java.util.concurrent.atomic.AtomicInteger(-1)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        try {
+            instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+            try {
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val widgetManager = android.appwidget.AppWidgetManager.getInstance(activity)
+                val provider = widgetManager.installedProviders.firstOrNull {
+                    it.provider.className == TestWidgetProvider::class.java.name
+                }
+                assertTrue("The instrumentation APK must install the test widget provider", provider != null)
+                val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
+                val survivorId = host.allocateAppWidgetId()
+                val id = host.allocateAppWidgetId()
+                preservedWidgetId.set(survivorId)
+                allocatedWidgetId.set(id)
+                assertTrue("Android must bind the first test ID to a real widget provider", widgetManager.bindAppWidgetIdIfAllowed(survivorId, provider!!.provider))
+                assertTrue("Android must bind the page-2 test ID to a real widget provider", widgetManager.bindAppWidgetIdIfAllowed(id, provider.provider))
+                assertEquals("Android must report the bound provider", provider.provider, widgetManager.getAppWidgetInfo(id)?.provider)
+                activity.hostedWidgetIds.add(survivorId)
+                activity.hostedWidgetPages[survivorId] = 0
+                activity.hostedWidgetIds.add(id)
+                activity.hostedWidgetPages[id] = 1
+                activity.hostedWidgetSpans[survivorId] = activity.widgetColumnSpan(survivorId)
+                activity.hostedWidgetSpans[id] = activity.widgetColumnSpan(id)
+                assertEquals("Test widget must be assigned to page 2", 1, activity.hostedWidgetPages[id])
+                assertTrue("The test provider declares horizontal resizing", activity.canResizeWidgetWidth(id))
+                val oldSpan = activity.widgetColumnSpan(id)
+                activity.resizeWidgetWidth(id, -1, 8)
+                val narrowerSpan = activity.widgetColumnSpan(id)
+                assertTrue("Width resize stays within Android provider bounds and no wider than before", narrowerSpan in 1..oldSpan)
+                assertTrue("Width resize must persist its grid span", activity.getSharedPreferences("nexo_widgets", 0).getInt("span_$id", -1) == narrowerSpan)
+                assertTrue("NEXO must create an AppWidgetHostView for each bound widget", activity.createWidgetHostView(id) != null && activity.createWidgetHostView(survivorId) != null)
+            }
+        } finally {
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
+        composeRule.waitForIdle()
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit().putInt("current_page", 1).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
+        composeRule.waitForIdle()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            assertTrue("Removed page widget must no longer be hosted", allocatedWidgetId.get() !in activity.hostedWidgetIds)
+            assertTrue("Removed page widget must no longer have a page mapping", allocatedWidgetId.get() !in activity.hostedWidgetPages)
+            assertTrue("Android must release the deleted widget ID", android.appwidget.AppWidgetManager.getInstance(activity).getAppWidgetInfo(allocatedWidgetId.get()) == null)
+            assertTrue("A widget on another page must survive deletion", preservedWidgetId.get() in activity.hostedWidgetIds)
+            assertEquals("Widgets on later pages must be reindexed after deletion", 0, activity.hostedWidgetPages[preservedWidgetId.get()])
+        }
+        } finally {
+            val ids = listOf(allocatedWidgetId.get(), preservedWidgetId.get()).filter { it >= 0 }
+            if (ids.isNotEmpty()) composeRule.activityRule.scenario.onActivity { activity ->
+                val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
+                ids.forEach(host::deleteAppWidgetId)
+            }
+        }
+    }
+
+    @Test
+    fun appDrawerHasNoRedundantCloseButton() {
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onAllNodesWithTag("close-app-drawer").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Cerrar").assertCountEquals(0)
+        composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
+    }
+
+    @Test
+    fun newPageStaysEmptyAndPagesCanBeSelectedIndependently() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("add-home-page").performClick()
+        composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
+        composeRule.onNodeWithTag("edit-select-page-0").performClick()
+        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
+
+        composeRule.onAllNodesWithTag("home-page-indicator-selected-1").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("home-page-indicator-selected-0").assertCountEquals(1)
+        composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("home-page-indicator-selected-1").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
+        composeRule.waitUntil(5_000) {
+            composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1
+        }
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-page-indicator-selected-1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
+    }
+
+    @Test
+    fun homeDateAndWeatherAreExposedAsCompleteMultilineText() {
+        val host = androidx.compose.ui.platform.ComposeView(composeRule.activity).apply {
+            setContent {
+                androidx.compose.material3.MaterialTheme {
+                    HomeHeader(
+                        now = java.time.LocalDateTime.of(2026, 12, 15, 10, 30),
+                        date = "Lunes, 15 de diciembre de 2026",
+                        weather = WeatherInfo("Prueba", 21, "Despejado"), city = "Prueba",
+                        headerMode = NexoHeaderMode.CLOCK_WEATHER,
+                        modifier = androidx.compose.ui.Modifier.width(230.dp).height(176.dp), testTagPrefix = "header-test",
+                        onLongPress = {}, onWeatherClick = {}, onSettings = {}
+                    )
+                }
+            }
+        }
+        val density = composeRule.activity.resources.displayMetrics.density
+        composeRule.runOnUiThread { composeRule.activity.addContentView(host, android.view.ViewGroup.LayoutParams((250f*density).toInt(), (196f*density).toInt())) }
+        composeRule.waitForIdle()
+        val dateNode = composeRule.onNodeWithTag("header-test-date-full", useUnmergedTree = true).fetchSemanticsNode()
+        val dateText = dateNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        assertTrue("Fixed fixture date is present", dateText.contains("15 de diciembre"))
+        assertTrue("Date has visible bounds", dateNode.boundsInRoot.height > 0f)
+        assertTrue("Date is not ellipsized", !dateText.contains("…") && !dateText.contains("..."))
+        val pill = composeRule.onNodeWithTag("header-test-weather-full", useUnmergedTree = true).fetchSemanticsNode()
+        val pillText = pill.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        assertTrue("Weather label comes only from deterministic fixture", pillText.contains("Despejado · Prueba"))
+        assertTrue("Weather temperature comes only from deterministic fixture",
+            composeRule.onAllNodesWithText("21°", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("Weather pill has visible bounds", pill.boundsInRoot.height > 0f)
+        composeRule.runOnUiThread { (host.parent as? android.view.ViewGroup)?.removeView(host) }
+    }
+
+    @Test
+    fun horizontalSwipeNeverOpensSettingsAtSingleOrLastPage() {
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val personalPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)
+        val oldHome = snapshotPreferences(homePrefs); val oldPersonal = snapshotPreferences(personalPrefs)
+        try {
+            val launchable = composeRule.activity.packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+            ).map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+            assertTrue("Swipe regression needs two installed launchable apps", launchable.size >= 2)
+            val page0 = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[0] }
+            val page1 = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = launchable[1] }
+            homePrefs.edit().putString("pages", page0.joinToString("|")).putString("packages", page0.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            personalPrefs.edit().putInt("primary_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("Before single-page swipes, page is 0", 0, homePrefs.getInt("current_page", -1))
+            var left = Offset.Zero; var right = Offset.Zero
+            composeRule.onNodeWithTag("home-surface").performTouchInput {
+                left = Offset(visibleSize.width * .8f, visibleSize.height * .5f); right = Offset(visibleSize.width * .2f, visibleSize.height * .5f)
+            }
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Single-page left swipe remains on page 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Single-page right swipe remains on page 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
+
+            homePrefs.edit().putString("pages", listOf(page0, page1).joinToString("~") { it.joinToString("|") })
+                .putString("packages", page0.joinToString("|")).putInt("current_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split('~').size == 2 }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("Before 80%-to-20% swipe, page is 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 1 }
+            assertEquals("During left navigation, selected page is 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.mainClock.advanceTimeBy(290)
+            composeRule.waitForIdle()
+            assertEquals("After 80%-to-20% left swipe, selected page is 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Left overswipe at last page stays on page 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 0 }
+            composeRule.waitForIdle()
+            assertEquals("Right navigation returns to page 0", 0, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Right overswipe at first page stays on page 0", 0, homePrefs.getInt("current_page", -1))
+            assertEquals("Swipe never creates or deletes a page", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
+            composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
+        } finally {
+            restorePreferences(homePrefs, oldHome); restorePreferences(personalPrefs, oldPersonal)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun iconPackSelectionIsReachableFromHomeEdit() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+        val previousTheme = savedIconTheme(composeRule.activity)
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-icons").assertExists()
+        composeRule.onNodeWithTag("configure-home-icons").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-theme-preview-image", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("icon-theme-preview-image", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("icon-theme-preview-name", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("icon-theme-option-glass_white").performScrollTo()
+        composeRule.onNodeWithTag("icon-theme-option-glass_white").assertExists()
+        composeRule.onNodeWithTag("icon-theme-option-glass_white").performClick()
+        composeRule.onAllNodesWithText("Blanco Relieve").assertCountEquals(2)
+        composeRule.onNodeWithText("Aplicar").performClick()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            assertEquals(IconTheme.GLASS_WHITE, savedIconTheme(activity))
+            activity.getSharedPreferences("nexo_icon_settings", 0).edit()
+                .putString("theme", previousTheme.key).apply()
+        }
+    }
+
+    @Test
+    fun homeIntentClosesDrawerAndReturnsToLauncherScreen() {
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.handleHomeIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("home-surface").assertExists()
+    }
+
+    @Test
+    fun systemBackClosesTheAppDrawer() {
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onAllNodesWithTag("close-app-drawer").assertCountEquals(0)
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
+    }
+
+    @Test
+    fun languageSettingsBackReturnsToLauncherSettingsThenHome() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-language"))
+        composeRule.onNodeWithTag("settings-language").performClick()
+        composeRule.onNodeWithTag("language-settings-screen").assertExists()
+        composeRule.onNodeWithTag("language-option-system").assertExists()
+        composeRule.onNodeWithTag("language-option-en").assertExists()
+        composeRule.onNodeWithTag("language-option-es").assertExists()
+        composeRule.onNodeWithTag("language-option-fr").assertExists()
+        composeRule.onNodeWithTag("language-option-it").assertExists()
+        composeRule.onNodeWithTag("language-option-ko").assertExists()
+        composeRule.onNodeWithTag("language-option-ja").assertExists()
+
+        composeRule.onNodeWithTag("language-settings-back").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("language-settings-screen").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("settings-default-home").assertExists()
+
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("settings-default-home").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").assertExists()
+    }
+
+    @Test
+    fun homeIntentFromLanguageSettingsReturnsToLauncherHome() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-language"))
+        composeRule.onNodeWithTag("settings-language").performClick()
+        composeRule.onNodeWithTag("language-settings-screen").assertExists()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.handleHomeIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("language-settings-screen").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithTag("settings-default-home").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
+    }
+
+    @Test
+    fun updateCheckerIsReachableFromNexoSettings() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-updates"))
+        composeRule.onNodeWithTag("settings-updates").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Actualizaciones de NEXO").fetchSemanticsNodes().size == 1
+        }
+    }
+
+    @Test
+    fun recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData() {
+        val context = composeRule.activity
+        val homePrefs = context.getSharedPreferences("nexo_home", 0)
+        val originalPages = homePrefs.getString("pages", null)
+        val originalPage = homePrefs.getInt("current_page", 0)
+        val originalGap = homePrefs.getFloat("home_grid_gap_dp", 8f)
+        CrashRecovery.writeIncident(context, CrashIncident("test-time", "java.lang.IllegalStateException", "Simulated test incident", "test stack", "Test", "Prueba"))
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.onNodeWithTag("crash-recovery-screen").assertExists()
+        composeRule.onNodeWithText("Simulated test incident").assertExists()
+        composeRule.onNodeWithText("Reparar NEXO").performClick()
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithText("Reparación completa").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("REPARACIÓN COMPLETADA", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("NEXO no cambia el launcher predeterminado. Si una verificación falla, conserva los datos originales y lo indica; no declara corregido el código Kotlin.", substring = true).assertExists()
+        composeRule.onRoot(useUnmergedTree = true).printToLog("NexoRecoveryCheck")
+        composeRule.onNodeWithText("Abrir NEXO").performClick()
+        val resumedLauncher = java.util.concurrent.atomic.AtomicBoolean(false)
+        composeRule.waitUntil(10_000) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                resumedLauncher.set(
+                    androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                        .any { it is MainActivity && it !== context }
+                )
+            }
+            resumedLauncher.get()
+        }
+        assertEquals(originalPages, homePrefs.getString("pages", null))
+        assertEquals(originalPage.coerceAtLeast(0), homePrefs.getInt("current_page", 0))
+        assertEquals(originalGap, homePrefs.getFloat("home_grid_gap_dp", 8f), 0.001f)
+        assertEquals(null, CrashRecovery.readIncident(context))
+        context.getSharedPreferences("nexo_recovery", 0).edit().putBoolean("process_active", false).putBoolean("startup_in_progress", false).putInt("startup_failures", 0).commit()
+    }
+
+    @Test
+    fun diagnosticsSettingsEntryShowsLocalIncidentHistory() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_recovery", 0)
+        val originalReport = prefs.getString("last_report", null)
+        prefs.edit().putString("last_report", "REPARACIÓN DE PRUEBA · datos locales").commit()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-diagnostics"))
+        composeRule.onNodeWithTag("settings-diagnostics").performClick()
+        composeRule.onNodeWithText("REPARACIÓN DE PRUEBA · datos locales").assertExists()
+        composeRule.onNodeWithText("Cerrar").performClick()
+        if (originalReport == null) prefs.edit().remove("last_report").commit() else prefs.edit().putString("last_report", originalReport).commit()
+    }
+
+    @Test
+    fun recoveryStartupCounterDoesNotEnterSafeModeAfterCleanLaunch() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_recovery", 0)
+        val before = prefs.getInt("startup_failures", 0)
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("home-cell-grid").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, prefs.getInt("startup_failures", 0))
+        assertTrue(before >= 0)
+    }
+
+    @Test
+    fun androidCanResolveNexoAsAHomeActivityWithoutChangingTheDefault() {
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val handlers = composeRule.activity.packageManager.queryIntentActivities(
+            homeIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
+        assertTrue(handlers.any { it.activityInfo.packageName == composeRule.activity.packageName })
+    }
+}
