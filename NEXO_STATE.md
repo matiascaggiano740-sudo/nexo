@@ -59,6 +59,15 @@
 - Este arreglo y la actualización de estado se registran en el mismo commit. La CI de ese commit queda pendiente de validación; no avanzar al selector de Iconos hasta que Build NEXO tenga unit tests y suite instrumentada ADW verdes.
 - Alcance de esta corrección: solo el import faltante, el filtro del trigger y esta documentación; sin cambios de producción, temas, packs ni compileSdk.
 
+## Resultado Build NEXO — commit `3cac7df` (2026-12-17)
+
+- Run [#50060277025](https://github.com/matiascaggiano740-sudo/nexo/actions/runs/50060277025), commit `3cac7dfbe14ee536e7fa18875f888144bb2cd04d`: **failure**. El job Bash 3.2 pasó. `testDebugUnitTest` y `testReleaseUnitTest` pasaron. Android 35 compiló e instaló la instrumentación; de los 66 casos esperados, el reporte registró 39 ejecutados, 1 failure y 0 errors/skipped, antes de que el runner terminara con `Expected 66 tests, received 38`.
+- Único failure JUnit: `com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme`. El archivo JUnit de `outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 15-_app-.xml` contiene `<failure></failure>` vacío; el logcat específico confirma inicio, pero no expone aserción ni stacktrace. No inferir causa ni alterar el test/criterios hasta recuperar evidencia con detalle.
+- Las pruebas nuevas del selector que sí aparecen en este reporte incluyen `appearanceShortcutsOpenThreeSheetsAndXDiscardsSelection`, `appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal` e `iconPackSelectionIsReachableFromAppearanceSheet`, y terminaron sin fallo registrado. No es suite ADW completa aprobada: la suite Android 35 esperada de 66 no terminó completa. No avanzar al selector de Iconos.
+- Diff de `3cac7df`: `HomeNavigationTest.kt` (+1 import), `.github/workflows/build.yml` (+2 líneas para `paths-ignore: NEXO_STATE.md`) y `NEXO_STATE.md` (+8); sin cambios en temas, packs ni `compileSdk`.
+- E2E separada #50060276935, mismo SHA, falló en el guard preventivo `Fail closed on branch or source mismatch` antes de compilar/instalar: el workflow espera `VERSION_CODE=1016`, `VERSION_NAME=1.0.15`, mientras el árbol contiene `1024`/`1.0.23`. Baseline obsoleto del propio workflow, ajeno al import y a la causa del fallo instrumentado; fuera de alcance de esta etapa, no tocar E2E.
+- El Build NEXO publicó su resumen `ci-failure.txt` mediante un commit automático posterior a `3cac7df`; HEAD de rama observado al registrar el resultado: `fde4ebd530b579d77c6bcb3e5e836899bb44b9e4`. Para cerrar Apariencia se necesita primero recuperar la causa concreta del failure JUnit y una corrida completa en verde, incluyendo instrumentación/ADW. No hacer fix especulativo ni avanzar de fase.
+
 ## Especificación futura — Fondos de pantalla de NEXO (PENDIENTE, no implementar)
 
 **Bloqueo de alcance:** No crear código ni UI de fondos hasta cerrar la etapa del selector de Iconos y validar Kotlin 2.3.0 junto con IconPackManager 8.0. Esta sección registra requisitos solamente.
