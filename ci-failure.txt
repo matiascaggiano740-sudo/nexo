@@ -1,15 +1,10 @@
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromHomeEdit
 
-java.lang.AssertionError: Failed to scroll to index 5, the node is missing [ScrollToIndex]
-Semantics of the node:
-Node #184 at (l=63.0, t=189.0, r=777.0, b=1659.0)px, Tag: 'icon-pack-settings'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=1622.0, reverseScrolling=false)'
-Actions = [ScrollBy, ScrollByOffset]
-Has 33 children, 2 siblings
-Selector used: (TestTag = 'icon-pack-settings')
+java.lang.AssertionError: Action performScrollTo() failed.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'icon-pack-preview-tile-crema_marino')
 
-at androidx.compose.ui.test.ActionsKt.requireSemantics(Actions.kt:795)
-at androidx.compose.ui.test.ActionsKt.scrollToIndex(Actions.kt:168)
-at androidx.compose.ui.test.ActionsKt.performScrollToIndex(Actions.kt:162)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:82)
 at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromHomeEdit(HomeNavigationTest.kt:2464)
