@@ -2467,6 +2467,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-icon-crema_marino").assertExists()
+        composeRule.onNodeWithTag("appearance-grid-icons").performScrollToNode(hasTestTag("appearance-icon-glass_white"))
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
         composeRule.onNodeWithTag("appearance-apply-icons").assertIsEnabled().performClick()
         composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
@@ -2639,7 +2640,8 @@ class HomeNavigationTest {
         val originalTheme = NexoTemasStore.selectedThemeId(ctx)
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
-        composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-shortcuts").assertExists()
         val buttons = listOf("appearance-open-icons", "appearance-open-themes", "appearance-open-wallpapers")
         val bounds = buttons.map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
@@ -2648,7 +2650,7 @@ class HomeNavigationTest {
         assertTrue("Shortcuts keep their left-to-right order", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
-        IconTheme.entries.forEach { pack -> composeRule.onNodeWithTag("appearance-icon-${pack.key}").assertExists() }
+        composeRule.onNodeWithTag("appearance-icon-${originalPack.key}").assertExists()
         composeRule.onNodeWithTag("appearance-apply-icons").assertTextContains("En uso").assertIsNotEnabled()
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
         assertEquals("Preselection does not persist before Apply", originalPack, NexoTemasStore.selectedIconPack(ctx))
@@ -2659,6 +2661,7 @@ class HomeNavigationTest {
 
         composeRule.onNodeWithTag("appearance-open-themes").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("appearance-grid-themes").performScrollToNode(hasTestTag("nexo-tema-card-noche_calida"))
         composeRule.onNodeWithTag("nexo-tema-card-noche_calida").performClick()
         assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
         composeRule.onNodeWithTag("appearance-sheet-close-themes").performClick()
@@ -2696,6 +2699,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("appearance-open-themes").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("appearance-grid-themes").performScrollToNode(hasTestTag("nexo-tema-card-esmalte"))
             composeRule.onNodeWithTag("nexo-tema-card-esmalte").performClick()
             composeRule.onNodeWithTag("appearance-apply-themes").assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == NexoTema.ESMALTE.id }

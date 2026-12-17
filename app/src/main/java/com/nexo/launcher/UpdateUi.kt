@@ -142,17 +142,27 @@ internal fun NexoSettingsDialog(
     var themePreselection by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
     var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
     fun dismissAppearanceSheet() { appearanceSheet = null }
-    val iconPreviews = remember(previewApps) {
-        IconTheme.entries.associateWith { previewApps.take(4) }
+    var iconPreviews by remember(previewApps, selectedIconPack) {
+        mutableStateOf(IconTheme.entries.associateWith { previewApps.take(4) }.toMutableMap().apply { put(selectedIconPack, previewApps.take(4)) })
+    }
+    LaunchedEffect(selectedIconPack) {
+        val current = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { loadApps(ctx, selectedIconPack).take(4) }.getOrDefault(emptyList()) }
+        iconPreviews = iconPreviews + (selectedIconPack to current)
+    }
+    LaunchedEffect(appearanceSheet) {
+        if (appearanceSheet == AppearanceSheetKind.ICONS) {
+            val remaining = IconTheme.entries.filter { it != selectedIconPack }
+            val loaded = coroutineScope {
+                remaining.map { pack -> async(kotlinx.coroutines.Dispatchers.IO) { pack to runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList()) } }.awaitAll().toMap()
+            }
+            iconPreviews = iconPreviews + loaded
+        }
     }
     val scope = rememberCoroutineScope()
     val wallpaperPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             wallpaperPreselection = "photo"
-            if (ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") != "photo") {
-                WallpaperManager.getInstance(ctx).drawable?.let { drawable -> runCatching { WallpaperManager.getInstance(ctx).setBitmap(drawable.toBitmap()) } }
-                ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", "photo").apply()
-            }
+            ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", "photo").apply()
         }
     }
     LaunchedEffect(Unit) { visible = true }
