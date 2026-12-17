@@ -1,10 +1,17 @@
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceKeepsPersonalizationNexoControlsPresent
+FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt
 
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains 'Oscurecer fondo' (ignoreCase: false))
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomeNavigationTest.appearanceKeepsPersonalizationNexoControlsPresent(HomeNavigationTest.kt:2731)
+java.lang.IllegalStateException: Must run runDetachLifecycle() once after runAttachLifecycle() and before markAsDetached()
+at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalStateException(InlineClassHelper.kt:28)
+at androidx.compose.ui.Modifier$Node.runDetachLifecycle$ui_release(Modifier.kt:449)
+at androidx.compose.ui.node.NodeChain.runDetachLifecycle$ui_release(NodeChain.kt:370)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:591)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
+at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
+at androidx.compose.ui.node.LayoutNode.onChildRemoved(LayoutNode.kt:364)
+at androidx.compose.ui.node.LayoutNode.removeAll$ui_release(LayoutNode.kt:350)
+at androidx.compose.ui.node.UiApplier.onClear(UiApplier.android.kt:41)
+at androidx.compose.runtime.AbstractApplier.clea
