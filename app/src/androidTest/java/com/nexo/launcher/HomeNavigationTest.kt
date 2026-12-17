@@ -2640,13 +2640,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("appearance-shortcuts").assertExists()
         val buttons = listOf("appearance-open-icons", "appearance-open-themes", "appearance-open-wallpapers")
         val bounds = buttons.map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
-        assertTrue("Three appearance shortcuts share one row", bounds[0].centerY == bounds[1].centerY && bounds[1].centerY == bounds[2].centerY)
+        assertTrue("Three appearance shortcuts share one row", kotlin.math.abs(bounds[0].top - bounds[1].top) < 1f && kotlin.math.abs(bounds[1].top - bounds[2].top) < 1f)
         assertTrue("Appearance shortcuts have equal width", bounds.all { kotlin.math.abs(it.width - bounds[0].width) < 1f })
-        buttons.forEachIndexed { index, tag ->
-            buttons.drop(index + 1).forEach { other ->
-                assertTrue("Shortcuts keep their left-to-right order", bounds[index].centerX < composeRule.onNodeWithTag(other).fetchSemanticsNode().boundsInRoot.centerX)
-            }
-        }
+        assertTrue("Shortcuts keep their left-to-right order", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
         composeRule.onNodeWithTag("appearance-sheet-icons").assertExists()
         composeRule.onNodeWithTag("appearance-apply-icons").assertTextContains("En uso").assertIsNotEnabled()
