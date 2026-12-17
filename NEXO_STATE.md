@@ -24,7 +24,7 @@
 - Commit base de implementación/fixture: `0c4bdecd7a5e080e62a1b59b05df037f9e736959`.
 - IconPackManager 8.6 bloqueó `:app:checkDebugAarMetadata` al forzar `compileSdkPreview=CinnamonBun`, incompatible con compileSdk 35.
 - Selección provisional 8.0: AAR sin forceCompileSdkPreview, pero CI #? (commit `a5a71490e08ba658093c2b250ffcfe3fa62ac16a`) falla al compilar `IconPackRepository.kt`: la dependencia tiene metadatos Kotlin 2.3.0 y el compilador del proyecto es Kotlin 2.0.0. Unit tests no terminan y tests instrumentados fueron omitidos.
-- No se ha probado detección del fixture, lectura de drawables ni fallback en emulador. La compatibilidad de 8.0 queda como limitación técnica pendiente de decisión; no buscar otra librería/versión ni tocar compileSdk/Kotlin hasta informar y recibir indicación.
+- La detección del fixture ADW sí se ejecutó en CI el 2026-12-17; la prueba verificó el pack instalado. La lectura del mapeo de WhatsApp falló al retornar un drawable con dimensiones intrínsecas vacías. No se han validado con éxito los tres drawables. La prueba de fallback original no reportó fallo en esa corrida.
 - CI anterior también encontró que un archivo Gradle se había guardado como base64 literal; fue restaurado como texto en el commit `a5a71490e08ba658093c2b250ffcfe3fa62ac16a`. La corrida actual ya llega a compilación Kotlin y revela el bloqueo de metadatos descrito arriba.
 
 
@@ -32,9 +32,11 @@
 
 - Aprobación de Matías: probar KGP 2.3.0, manteniendo compileSdk 35 y sin abordar la UI de Temas.
 - Cambio limitado a `build.gradle.kts`: alinear `org.jetbrains.kotlin.android` y `org.jetbrains.kotlin.plugin.compose` de 2.0.21 a 2.3.0. AGP permanece 8.7.3; workflow usa Gradle 8.14.4.
-- Hipótesis: KGP 2.3.0 leerá el AAR IconPackManager 8.0 compilado con metadatos Kotlin 2.3.0. La CI debe compilar, pasar unit tests y luego ejecutar tests instrumentados de ADW.
-- CI #49964855701 (commit `8fb24990a657c7258e197f81cac1a09bb21bf3cb`) falló en configuración del proyecto: Kotlin 2.3.0 rechaza `kotlinOptions.jvmTarget` como error y exige el DSL `compilerOptions`; no llegaron a ejecutarse unit tests ni instrumentación.
-- Siguiente prueba autorizada: migrar únicamente la configuración equivalente de JVM target 17 en `app/build.gradle.kts` a `compilerOptions`, mantener bytecode JVM 17, AGP 8.7.3 y compileSdk 35, y volver a correr la CI completa. No generar APK ni ampliar alcance.
+- KGP 2.3.0 debía leer el AAR IconPackManager 8.0 compilado con metadatos Kotlin 2.3.0. En `8fb24990a657c7258e197f81cac1a09bb21bf3cb`, CI rechazó el antiguo `kotlinOptions.jvmTarget`; el ajuste mínimo migró el target equivalente a JVM 17 usando el DSL `compilerOptions`, sin cambiar bytecode, AGP 8.7.3 ni compileSdk 35.
+- CI principal #49966784629 (`e09e6459576e68ba010573fd1a35693dda8a0529`) pasó compilación, unit tests y suite habitual instrumentada de Home en Android 35. Esa suite no ejecutó `IconPackRepositoryTest`.
+- CI específica #49968733381, mismo commit y filtro `com.nexo.launcher.IconPackRepositoryTest`, completó compilación y unit tests, pero falló instrumentación. Se detectó el fixture ADW instalado; `loadIcon` para mapeo `com.whatsapp` devolvió drawable con dimensiones intrínsecas no positivas. JUnit: 2 tests, 1 fallo, 0 errores, 0 omitidos. Falló `discoversInstalledAdwFixtureAndLoadsThreeMappedRealPackages`; `missingMappingReturnsExactOriginalDrawable` no reportó fallo.
+- Conclusión: KGP 2.3.0 + ADW 8.0 supera compilación y unit tests en CI con compileSdk 35. No están validados los mapeos ADW ni la carga de iconos. No hubo prueba manual en dispositivo ni APK generada/publicada.
+- Pendiente: diagnosticar por qué el fixture devuelve drawable sin dimensiones para WhatsApp y comprobar los otros dos mapeos; después repetir las pruebas ADW completas. No ampliar UI ni implementar la sección futura de fondos.
 
 ## Especificación futura — Fondos de pantalla de NEXO (PENDIENTE, no implementar)
 
