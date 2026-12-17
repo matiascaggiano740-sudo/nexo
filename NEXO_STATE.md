@@ -51,6 +51,14 @@
 - Próximo paso si la CI/JUnit pasa: cerrar esta etapa del selector de Iconos y pasar a lo siguiente del plan aprobado. Si falla: registrar y reportar la causa exacta, actualizar solo el fix necesario y repetir CI; no ampliar alcance ni entregar APK.
 - La especificación futura de fondos se mantiene pendiente; no implementarla hasta cerrar las etapas previas.
 
+## Corrección de compilación instrumentada — pendiente de CI
+
+- Causa raíz confirmada en Build NEXO #50056557911 (commit `a42833f4fc2754d0dea7e6f07ea186e9efb00bf0`, hijo documental de `eff243ae`): `:app:compileDebugAndroidTestKotlin` falló en `HomeNavigationTest.kt:2726:75` por `Unresolved reference 'hasText'`. Los unit tests pasaron; AndroidTest no compiló y por eso no se ejecutaron las pruebas instrumentadas/ADW.
+- Fix aplicado: agregado solamente `import androidx.compose.ui.test.hasText` a `HomeNavigationTest.kt`; no se modificó la prueba ni sus criterios.
+- Workflow: añadido `paths-ignore: [NEXO_STATE.md]` al trigger `push` de `zapia/launcher-refresh`. Un commit solo documental no debe disparar ni cancelar `Build NEXO`; el resto de pushes a la rama conserva el trigger.
+- Este arreglo y la actualización de estado se registran en el mismo commit. La CI de ese commit queda pendiente de validación; no avanzar al selector de Iconos hasta que Build NEXO tenga unit tests y suite instrumentada ADW verdes.
+- Alcance de esta corrección: solo el import faltante, el filtro del trigger y esta documentación; sin cambios de producción, temas, packs ni compileSdk.
+
 ## Especificación futura — Fondos de pantalla de NEXO (PENDIENTE, no implementar)
 
 **Bloqueo de alcance:** No crear código ni UI de fondos hasta cerrar la etapa del selector de Iconos y validar Kotlin 2.3.0 junto con IconPackManager 8.0. Esta sección registra requisitos solamente.
