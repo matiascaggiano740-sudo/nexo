@@ -74,7 +74,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk release-delivery/NEXO-1.0.22-1023-reference.apk
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          "$aapt" dump badging release-delivery/NEXO-1.0.22-1023-reference.apk | grep -F "package: name='com.nexo.launcher' versionCode='1024' versionName='1.0.23'"
+          "$aapt" dump badging release-delivery/NEXO-1.0.22-1023-reference.apk | grep -F "package: name='com.nexo.launcher' versionCode='1023' versionName='1.0.22'"
           signer="$("$apksigner" verify --print-certs release-delivery/NEXO-1.0.22-1023-reference.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$signer" = '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
           echo "REFERENCE_CERTIFICATE=$signer"
