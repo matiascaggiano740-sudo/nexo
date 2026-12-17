@@ -1,17 +1,1 @@
-FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt
-
-java.lang.IllegalStateException: Must run runDetachLifecycle() once after runAttachLifecycle() and before markAsDetached()
-at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalStateException(InlineClassHelper.kt:28)
-at androidx.compose.ui.Modifier$Node.runDetachLifecycle$ui_release(Modifier.kt:449)
-at androidx.compose.ui.node.NodeChain.runDetachLifecycle$ui_release(NodeChain.kt:370)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:591)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
-at androidx.compose.ui.node.LayoutNode.detach$ui_release(LayoutNode.kt:592)
-at androidx.compose.ui.node.LayoutNode.onChildRemoved(LayoutNode.kt:364)
-at androidx.compose.ui.node.LayoutNode.removeAll$ui_release(LayoutNode.kt:350)
-at androidx.compose.ui.node.UiApplier.onClear(UiApplier.android.kt:41)
-at androidx.compose.runtime.AbstractApplier.clea
+sin xml de fallos
