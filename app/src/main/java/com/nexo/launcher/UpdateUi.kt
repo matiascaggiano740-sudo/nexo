@@ -91,6 +91,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -140,9 +143,13 @@ internal fun NexoSettingsDialog(
     var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
     fun dismissAppearanceSheet() { appearanceSheet = null }
     var iconPreviews by remember { mutableStateOf<Map<IconTheme, List<AppItem>>>(emptyMap()) }
-    LaunchedEffect(selectedIconPack) {
-        iconPreviews = withContext(kotlinx.coroutines.Dispatchers.IO) {
-            IconTheme.entries.associateWith { pack -> runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList()) }
+    LaunchedEffect(appearanceSheet) {
+        if (appearanceSheet == AppearanceSheetKind.ICONS) {
+            val missing = IconTheme.entries.filterNot { iconPreviews.containsKey(it) }
+            val loaded = coroutineScope {
+                missing.map { pack -> async(kotlinx.coroutines.Dispatchers.IO) { pack to runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList()) } }.awaitAll()
+            }.toMap()
+            iconPreviews = iconPreviews + loaded
         }
     }
     val scope = rememberCoroutineScope()
@@ -195,10 +202,13 @@ internal fun NexoSettingsDialog(
                     SettingsSection("APARIENCIA") {
                         val currentTheme = NexoTema.porId(selectedThemeId)
                         val currentWallpaperId = ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system"
-                        Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.weight(1f).testTag("appearance-open-icons")) { iconPreselection = selectedIconPack; appearanceSheet = AppearanceSheetKind.ICONS }
-                            AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.weight(1f).testTag("appearance-open-themes"), temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
-                            AppearanceShortcut("Fondos", appearanceWallpaperTitle(currentWallpaperId), emptyList(), Modifier.weight(1f).testTag("appearance-open-wallpapers"), wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val shortcutWidth = ((maxWidth - 16.dp) / 3).coerceAtLeast(1.dp)
+                            Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.width(shortcutWidth), "appearance-open-icons") { iconPreselection = selectedIconPack; appearanceSheet = AppearanceSheetKind.ICONS }
+                                AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.width(shortcutWidth), "appearance-open-themes", temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
+                                AppearanceShortcut("Fondos", appearanceWallpaperTitle(currentWallpaperId), emptyList(), Modifier.width(shortcutWidth), "appearance-open-wallpapers", wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
+                            }
                         }
                         HomeIconSizeSettings(
                             previewApps = previewApps,
@@ -329,10 +339,10 @@ private fun appearanceWallpaperResource(id: String): Int? = when (id) {
 }
 
 @Composable
-private fun AppearanceShortcut(label: String, current: String, apps: List<AppItem>, modifier: Modifier = Modifier, surfaceColor: Color = Color(0xFF25211C), wallpaperId: String? = null, temaPreview: NexoTema? = null, onClick: () -> Unit) {
+private fun AppearanceShortcut(label: String, current: String, apps: List<AppItem>, modifier: Modifier = Modifier, testTag: String, surfaceColor: Color = Color(0xFF25211C), wallpaperId: String? = null, temaPreview: NexoTema? = null, onClick: () -> Unit) {
     val context = LocalContext.current
     val wallpaperPreview = remember(wallpaperId) { null as androidx.compose.ui.graphics.ImageBitmap? }
-    Column(modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF25211C)).clickable(onClick = onClick).semantics { contentDescription = "$label, $current" }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.fillMaxWidth().height(118.dp).testTag(testTag).clip(RoundedCornerShape(16.dp)).background(Color(0xFF25211C)).clickable(onClick = onClick).semantics { contentDescription = "$label, $current" }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(surfaceColor), contentAlignment = Alignment.Center) {
             when {
                 temaPreview != null -> NexoTemaMiniPreview(temaPreview, apps)

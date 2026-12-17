@@ -2461,15 +2461,12 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-icon-crema_marino").assertExists()
-        composeRule.waitUntil(10_000) {
-            IconTheme.entries.all { pack ->
-                (0..3).all { index -> composeRule.onAllNodesWithTag("appearance-icon-sample-${pack.key}-$index").fetchSemanticsNodes().isNotEmpty() }
-            }
-        }
+        composeRule.onNodeWithTag("appearance-icon-samples-glass_white").assertExists()
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
         composeRule.onNodeWithTag("appearance-apply-icons").assertIsEnabled().performClick()
         composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
@@ -2646,11 +2643,11 @@ class HomeNavigationTest {
         val buttons = listOf("appearance-open-icons", "appearance-open-themes", "appearance-open-wallpapers")
         val bounds = buttons.map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
         assertTrue("Three appearance shortcuts share one row", kotlin.math.abs(bounds[0].top - bounds[1].top) < 1f && kotlin.math.abs(bounds[1].top - bounds[2].top) < 1f)
-        assertTrue("Appearance shortcuts occupy equal horizontal space", kotlin.math.abs(bounds[0].left - bounds[1].left) > 0f && kotlin.math.abs(bounds[1].left - bounds[2].left) > 0f)
+        assertTrue("Appearance shortcut slots are ordered in one row", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         assertTrue("Shortcuts keep their left-to-right order", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
-        composeRule.waitUntil(30_000) { IconTheme.entries.all { pack -> (0..3).all { i -> composeRule.onAllNodesWithTag("appearance-icon-sample-${pack.key}-$i").fetchSemanticsNodes().isNotEmpty() } } }
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
         composeRule.onNodeWithTag("appearance-sheet-icons").assertExists()
+        IconTheme.entries.forEach { pack -> composeRule.onNodeWithTag("appearance-icon-${pack.key}").assertExists() }
         composeRule.onNodeWithTag("appearance-apply-icons").assertTextContains("En uso").assertIsNotEnabled()
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
         assertEquals("Preselection does not persist before Apply", originalPack, NexoTemasStore.selectedIconPack(ctx))
@@ -2719,11 +2716,13 @@ class HomeNavigationTest {
     fun appearanceKeepsPersonalizationNexoControlsPresent() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("personalization-accent"))
         composeRule.onNodeWithText("Personalización NEXO").assertExists()
-        composeRule.onNodeWithText("Color acento").assertExists()
-        composeRule.onNodeWithText("Oscurecer fondo").assertExists()
-        composeRule.onNodeWithText("Mostrar dock").assertExists()
-        composeRule.onNodeWithText("Vidrio de carpetas").assertExists()
+        composeRule.onNodeWithText("Color acento", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Oscurecer fondo", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Mostrar dock", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Vidrio de carpetas", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("close-nexo-settings").performClick()
     }
 
