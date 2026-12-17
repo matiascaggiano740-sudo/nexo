@@ -34,6 +34,8 @@
 
 ## Reglas operativas vigentes
 
+- Verificación solicitada 2026-12-17 17:11 -03: `HomeNavigationTest.kt` se comparó byte a byte con la base `13ca52d`; contenido idéntico, 385 llamadas `assert…`, cero `@Ignore`. No se agregaron ignores ni se borraron asserts. `NEXO_STATE.md` compactado: 5,650 bytes (<15 KB). No se inició instalación local de SDK/Gradle ni compilación local.
+
 - No avanzar al Bloque 2 hasta que Build NEXO del Bloque 1 cierre en verde.
 - No hacer pushes que cancelen CI activa; comprobar ejecuciones activas antes de pushear.
 - No tocar temas, fondos, `compileSdk` ni workflows E2E sin pedido explícito.
