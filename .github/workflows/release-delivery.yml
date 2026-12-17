@@ -93,7 +93,7 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           test -x "$aapt" && test -x "$apksigner"
-          "$aapt" dump badging "$apk" | tee release-delivery/badging.txt | grep -F "package: name='com.nexo.launcher' versionCode='1023' versionName='1.0.22'"
+          "$aapt" dump badging "$apk" | tee release-delivery/badging.txt | grep -F "package: name='com.nexo.launcher' versionCode='1024' versionName='1.0.23'"
           "$apksigner" verify --verbose "$apk"
           signer="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$signer" = '058532948C51385E15884CB14DC6A916DEB3BC8D42D170A1C70336467D99A463'
