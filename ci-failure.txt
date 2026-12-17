@@ -1,1 +1,6 @@
-sin xml de fallos
+FAIL com.nexo.launcher.IconPackRepositoryTest#discoversInstalledAdwFixtureAndLoadsThreeMappedRealPackages
+
+java.lang.AssertionError: Mapped drawable must have real dimensions: com.whatsapp
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.IconPackRepositoryTest.discoversInstalledAdwFixtureAndLoadsThreeMappedRealPackages(IconPackRepositoryTest.kt:36)
