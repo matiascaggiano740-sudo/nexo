@@ -2728,7 +2728,7 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Personalización NEXO").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Personalización NEXO").assertExists()
         composeRule.onNodeWithText("Color acento", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Oscurecer fondo", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Oscurecer fondo", useUnmergedTree = true, substring = true).assertExists()
         composeRule.onNodeWithText("Mostrar dock", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Vidrio de carpetas", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("close-nexo-settings").performClick()

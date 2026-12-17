@@ -128,3 +128,11 @@
 - Conclusión: la corrección de compilación de `3cac7df` funciona (compila androidTest, unit tests verdes y se ejecutan 39 tests instrumentados), pero la etapa de Apariencia/selector de Iconos NO queda validada ni cerrada porque el JUnit no está verde. No generar ni entregar APK. No avanzar al cierre de la etapa ni a lo siguiente del plan aprobado.
 - E2E separada: la falla del workflow E2E corresponde a baseline desactualizado (1016/1.0.15 frente a 1024/1.0.23); se registra como ajena a `3cac7df` y fuera de esta etapa. No se tocó nada de E2E.
 - Próximo paso: revisar por qué falló `appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme` y por qué el runner se detuvo en 39/66; aplicar solo el fix mínimo necesario y repetir "Build NEXO". No volver a lanzar CI por cambios solo documentales: este commit modifica únicamente `NEXO_STATE.md` y el trigger de `Build NEXO` ignora ese archivo.
+
+
+## Fix assertion text match — CI pendiente
+
+- Causa exacta en Build NEXO #50069076960, commit `81117bbe0eb7df4edffcb16451051935e8a7f05f`: el único fallo fue `appearanceKeepsPersonalizationNexoControlsPresent`, `HomeNavigationTest.kt:2731`. `onNodeWithText("Oscurecer fondo", useUnmergedTree = true)` buscaba coincidencia exacta, pero la UI presenta `Oscurecer fondo · X%`. JUnit confirmó `assertExists` sin hallar el texto exacto.
+- Resultado previo: unit tests verdes; instrumentación Android 35 ejecutó los 66/66 tests, con 1 fallo de aserción y 0 errores/omitidos. `DrawerCategoryRelaunchTest` sí se ejecutó. El artefacto `NEXO-build-and-test-diagnostics` incluyó `app/build/diagnostics/home-suite/`; logcat crash vacío y Dropbox sin entradas para app crash, native crash ni ANR.
+- Fix mínimo: en `appearanceKeepsPersonalizationNexoControlsPresent`, la consulta del control usa `substring = true`; mantiene el criterio de presencia y no cambia texto de UI ni código de producción.
+- CI de este fix queda pendiente. No avanzar al selector de Iconos hasta que Build NEXO (unit tests + instrumentación Android 35/ADW requerida) termine verde.
