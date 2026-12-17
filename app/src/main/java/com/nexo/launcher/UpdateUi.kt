@@ -195,13 +195,10 @@ internal fun NexoSettingsDialog(
                     SettingsSection("APARIENCIA") {
                         val currentTheme = NexoTema.porId(selectedThemeId)
                         val currentWallpaperId = ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system"
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val shortcutWidth = ((maxWidth - 16.dp) / 3).coerceAtLeast(1.dp)
-                            Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.width(shortcutWidth).testTag("appearance-open-icons")) { iconPreselection = selectedIconPack; appearanceSheet = AppearanceSheetKind.ICONS }
-                                AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.width(shortcutWidth).testTag("appearance-open-themes"), temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
-                                AppearanceShortcut("Fondos", appearanceWallpaperTitle(currentWallpaperId), emptyList(), Modifier.width(shortcutWidth).testTag("appearance-open-wallpapers"), wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
-                            }
+                        Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.weight(1f).testTag("appearance-open-icons")) { iconPreselection = selectedIconPack; appearanceSheet = AppearanceSheetKind.ICONS }
+                            AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.weight(1f).testTag("appearance-open-themes"), temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
+                            AppearanceShortcut("Fondos", appearanceWallpaperTitle(currentWallpaperId), emptyList(), Modifier.weight(1f).testTag("appearance-open-wallpapers"), wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
                         }
                         HomeIconSizeSettings(
                             previewApps = previewApps,
