@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item component="ComponentInfo{com.whatsapp/com.whatsapp.Main}" drawable="fixture_whatsapp" />
+    <item component="ComponentInfo{com.instagram.android/com.instagram.android.activity.MainTabActivity}" drawable="fixture_instagram" />
+    <item component="ComponentInfo{com.spotify.music/com.spotify.music.MainActivity}" drawable="fixture_spotify" />
+</resources>
