@@ -1,42 +1,38 @@
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndXDiscardsSelection
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 30000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndXDiscardsSelection(HomeNavigationTest.kt:2651)
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'drawer-app-com.android.camera2')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned(HomeNavigationTest.kt:560)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2468)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
-
-java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{dfb66b5 u0 com.nexo.launcher/.MainActivity t72}
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:845)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceKeepsPersonalizationNexoControlsPresent
-
 java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains 'Oscurecer fondo' (ignoreCase: false))
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'appearance-icon-samples-glass_white')
+However, the unmerged tree contains '1' node that matches. Are you missing `useUnmergedNode = true` in your finder?
 
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
 at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
 at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomeNavigationTest.appearanceKeepsPersonalizationNexoControlsPresent(HomeNavigationTest.kt:2724)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2469)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceKeepsPersonalizationNexoControlsPresent
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:665)
+java.lang.AssertionError: No node found that matches TestTag = 'personalization-accent' in scrollable container
+Semantics of the node:
+Node #15096 at (l=58.0, t=267.0, r=1022.0, b=2177.0)px, Tag: 'settings-content'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=4083.0, reverseScrolling=false)'
+Actions = [ScrollBy, ScrollByOffset]
+Has 15 children, 4 siblings
+Selector used: (TestTag = 'settings-content')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:245)
+at com.nexo.launcher.HomeNavigationTest.appearanceKeepsPersonalizationNexoControlsPresent(HomeNavigationTest.kt:2720)
