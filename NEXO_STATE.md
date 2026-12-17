@@ -40,6 +40,17 @@
 - Conclusión: KGP 2.3.0 + IconPackManager 8.0 supera compilación, unit tests y suite normal con compileSdk 35. No hay validación satisfactoria del lector ADW porque las tres miniaturas producidas reportan -1x-1. No se hizo prueba manual en teléfono ni se generó/publicó APK.
 - Siguiente paso bloqueado por las reglas de cambio: antes de editar, presentar los archivos exactos, hipótesis y prueba de fallo/reparación; investigar si el lector puede cargar iconos vectoriales con dimensión válida sin modificar assets ni aplicar sustituciones genéricas. Repetir la suite específica ADW tras cualquier reparación. No ampliar UI ni implementar la sección futura de fondos.
 
+
+## Ajuste Apariencia — validación pendiente en `zapia/launcher-refresh`
+
+- Commit de implementación/cambio de UI: `4c9844be5ef0d6c2503399604270c70181590dac`; correcciones posteriores de pruebas/layout en `d2c8eb448307bf68870e3b8c837dee5030135ae4`, `8fc522ef027d7b6b9e6855ba877f08bab75e0f2b`, `9bd17ed8555c62e4cfab1fb5bf2baf02243c98bb`, `b282bb7a7417fb7e28d0fc214c2e25a876abd937`, `bd4f6ab302ee7b5aaa2a81d360ae365263fd0a6a` y `eff243ae8c0083a5ed5517a8743447be35a4f157`.
+- Auditoría solicitada: se confirmó que el commit `eff243ae8c0083a5ed5517a8743447be35a4f157` modifica solo `app/src/main/java/com/nexo/launcher/UpdateUi.kt`, con el cambio mínimo de tipo `MutableMap`→`Map` para `iconPreviews`; no contiene cambios de alcance ni edita este archivo de estado.
+- En `eff243ae`, la CI de build quedó lanzada y sin resultado final confirmado en la revisión de estado. Workflow esperado: “Build NEXO” — unit tests y pruebas instrumentadas en emulador Android 35, incluyendo suite ADW cuando se despache específicamente. No declarar verde/terminado ni generar/entregar APK hasta validar JUnit.
+- La CI #50002301967, commit `0640a0c4d41f92c235311ca0707757d9462e05f4`, no es evidencia para `eff243ae`; reportó tests de interfaz fallidos/ajustes de aserción. OTA de ese commit quedó como validación separada y terminó con fallo por actividad de launcher del emulador; no se usa como validación de Apariencia.
+- Estado actual de Apariencia sigue pendiente: tres hojas y separación preselección/aplicar implementadas en la rama, pero la validación instrumentada reportó fallos y requiere revisión JUnit del commit correcto. Mantener el alcance en Apariencia y sus pruebas; Personalización NEXO y la barra de edición deben seguir intactas.
+- Próximo paso si la CI/JUnit pasa: cerrar esta etapa del selector de Iconos y pasar a lo siguiente del plan aprobado. Si falla: registrar y reportar la causa exacta, actualizar solo el fix necesario y repetir CI; no ampliar alcance ni entregar APK.
+- La especificación futura de fondos se mantiene pendiente; no implementarla hasta cerrar las etapas previas.
+
 ## Especificación futura — Fondos de pantalla de NEXO (PENDIENTE, no implementar)
 
 **Bloqueo de alcance:** No crear código ni UI de fondos hasta cerrar la etapa del selector de Iconos y validar Kotlin 2.3.0 junto con IconPackManager 8.0. Esta sección registra requisitos solamente.
