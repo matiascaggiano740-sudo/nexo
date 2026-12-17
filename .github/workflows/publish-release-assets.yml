@@ -53,7 +53,6 @@ jobs:
           assert m['sha256'].upper()==open('SHA256.txt').read().strip().upper()
           assert m['signingCertificateSha256'].lower()=='058532948c51385e15884cb14dc6a916deb3bc8d42d170a1c70336467d99a463'
           assert m['apkUrl']=='https://github.com/matiascaggiano740-sudo/nexo/releases/download/v1.0.23/NEXO-1.0.23-1024-release.apk'
-          m['changelog']='Correcciones verificadas de iconos: glifos de marca, fallback desconocido sin deformación y contratos de píxeles de los packs. Se conserva la navegación y los datos.'
           with open(p,'w') as f: json.dump(m,f,separators=(',',':')); f.write('\n')
           PY
       - name: Publish the verified 1.0.23/1024 OTA files
@@ -63,7 +62,7 @@ jobs:
           name: NEXO 1.0.23
           target_commitish: ${{ inputs.source_commit }}
           body: |
-            NEXO 1.0.23/1024. Correcciones de iconos verificadas en CI y actualización firmada comprobada en emulador desde 1.0.22/1023, con UID y datos preservados.
+            NEXO 1.0.23/1024. Incluye el selector visual en grilla de packs, probado en Android 35, y actualización firmada desde 1.0.22/1023 conservando UID y datos. La verificación visual en POCO X7 Pro queda pendiente del usuario.
 
             Prueba física en POCO X7 Pro pendiente.
           files: |
