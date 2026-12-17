@@ -2461,9 +2461,9 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-icons").assertExists().performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("icon-pack-settings").performScrollToIndex(5)
+        composeRule.onNodeWithTag("icon-pack-preview-tile-crema_marino").performScrollTo()
         composeRule.onNodeWithTag("icon-pack-preview-tile-crema_marino").assertExists()
-        composeRule.onNodeWithTag("icon-pack-settings").performScrollToIndex(0)
+        composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").performScrollTo()
         composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").assertExists()
         val tile = composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").fetchSemanticsNode().boundsInRoot
         assertTrue("Pack card preview is square: ${tile.width} x ${tile.height}", kotlin.math.abs(tile.width - tile.height) < 2f)
