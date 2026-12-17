@@ -9,7 +9,17 @@
 - Los selectores de Iconos y Temas deben compartir una fuente de packs, aunque sus flujos de aplicación sean distintos.
 - Problema conocido de Temas: contraste de textos, pendiente para etapa posterior. El trabajo previo en packs de iconos y temas fue deficiente; esto queda como contexto, no como alcance de esta etapa.
 
-## Etapa actual — selector de Iconos (sin implementar aún)
+## Etapa actual — selector de Iconos
+
+### Paso 1 — repositorio ADW y fixture de prueba
+
+- Commit: `0c4bdecd7a5e080e62a1b59b05df037f9e736959`.
+- Añadidos dependencia IconPackManager 8.6 y `IconPackRepository.kt`, que descubre packs con `appfilter.xml`, carga el drawable resuelto y proporciona fallback exacto al original.
+- Añadidos fixture ADW de instrumentación con tres mapeos de paquetes reales y dos pruebas: detección + carga de drawables y fallback.
+- Diff verificado contra el padre: nueve archivos, sin cambios en `NexoTemasUi.kt`, `Apps.kt`, `Home.kt` o `IconThemes.kt`.
+- CI para este commit en curso al registrar este estado; por eso el paso sigue pendiente de validación y no se inicia el paso de UI.
+
+### Próximo paso pendiente
 
 - Alcance aprobado: miniaturas vacías y controles truncados del selector de Iconos; soporte ADW y fuente compartida de packs para que Temas pueda integrarse en una etapa futura.
 - No modificar `NexoTemasUi.kt` ahora. No generar los seis packs finales ni alterar el diseño visual de Temas en esta etapa.
