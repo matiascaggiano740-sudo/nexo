@@ -26,3 +26,11 @@
 - Selección provisional 8.0: AAR sin forceCompileSdkPreview, pero CI #? (commit `a5a71490e08ba658093c2b250ffcfe3fa62ac16a`) falla al compilar `IconPackRepository.kt`: la dependencia tiene metadatos Kotlin 2.3.0 y el compilador del proyecto es Kotlin 2.0.0. Unit tests no terminan y tests instrumentados fueron omitidos.
 - No se ha probado detección del fixture, lectura de drawables ni fallback en emulador. La compatibilidad de 8.0 queda como limitación técnica pendiente de decisión; no buscar otra librería/versión ni tocar compileSdk/Kotlin hasta informar y recibir indicación.
 - CI anterior también encontró que un archivo Gradle se había guardado como base64 literal; fue restaurado como texto en el commit `a5a71490e08ba658093c2b250ffcfe3fa62ac16a`. La corrida actual ya llega a compilación Kotlin y revela el bloqueo de metadatos descrito arriba.
+
+
+## Experimento Kotlin 2.3.0 — en validación
+
+- Aprobación de Matías: probar KGP 2.3.0, manteniendo compileSdk 35 y sin abordar la UI de Temas.
+- Cambio limitado a `build.gradle.kts`: alinear `org.jetbrains.kotlin.android` y `org.jetbrains.kotlin.plugin.compose` de 2.0.21 a 2.3.0. AGP permanece 8.7.3; workflow usa Gradle 8.14.4.
+- Hipótesis: KGP 2.3.0 leerá el AAR IconPackManager 8.0 compilado con metadatos Kotlin 2.3.0. La CI debe compilar, pasar unit tests y luego ejecutar tests instrumentados de ADW.
+- No ampliar el alcance ni generar APK; resultado automático/manual se anotará después de la corrida.
