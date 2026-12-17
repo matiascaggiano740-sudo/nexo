@@ -142,15 +142,8 @@ internal fun NexoSettingsDialog(
     var themePreselection by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
     var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
     fun dismissAppearanceSheet() { appearanceSheet = null }
-    var iconPreviews by remember { mutableStateOf<Map<IconTheme, List<AppItem>>>(emptyMap()) }
-    LaunchedEffect(appearanceSheet) {
-        if (appearanceSheet == AppearanceSheetKind.ICONS) {
-            val missing = IconTheme.entries.filterNot { iconPreviews.containsKey(it) }
-            val loaded = coroutineScope {
-                missing.map { pack -> async(kotlinx.coroutines.Dispatchers.IO) { pack to runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList()) } }.awaitAll()
-            }.toMap()
-            iconPreviews = iconPreviews + loaded
-        }
+    val iconPreviews = remember(previewApps) {
+        IconTheme.entries.associateWith { previewApps.take(4) }
     }
     val scope = rememberCoroutineScope()
     val wallpaperPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->

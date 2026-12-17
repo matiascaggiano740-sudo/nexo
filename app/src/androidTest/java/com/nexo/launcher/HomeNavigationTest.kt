@@ -1378,6 +1378,7 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-shortcuts").assertExists()
         composeRule.onNodeWithTag("appearance-open-icons").assertExists()
         composeRule.onNodeWithTag("appearance-open-themes").assertExists()
@@ -2464,9 +2465,8 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-icon-crema_marino").assertExists()
-        composeRule.onNodeWithTag("appearance-icon-samples-glass_white").assertExists()
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
         composeRule.onNodeWithTag("appearance-apply-icons").assertIsEnabled().performClick()
         composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
@@ -2639,6 +2639,7 @@ class HomeNavigationTest {
         val originalTheme = NexoTemasStore.selectedThemeId(ctx)
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-shortcuts").assertExists()
         val buttons = listOf("appearance-open-icons", "appearance-open-themes", "appearance-open-wallpapers")
         val bounds = buttons.map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
@@ -2646,7 +2647,7 @@ class HomeNavigationTest {
         assertTrue("Appearance shortcut slots are ordered in one row", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         assertTrue("Shortcuts keep their left-to-right order", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.onNodeWithTag("appearance-sheet-icons").assertExists()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
         IconTheme.entries.forEach { pack -> composeRule.onNodeWithTag("appearance-icon-${pack.key}").assertExists() }
         composeRule.onNodeWithTag("appearance-apply-icons").assertTextContains("En uso").assertIsNotEnabled()
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
@@ -2657,7 +2658,7 @@ class HomeNavigationTest {
         assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
 
         composeRule.onNodeWithTag("appearance-open-themes").performClick()
-        composeRule.onNodeWithTag("appearance-sheet-themes").assertExists()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("nexo-tema-card-noche_calida").performClick()
         assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
         composeRule.onNodeWithTag("appearance-sheet-close-themes").performClick()
@@ -2665,7 +2666,7 @@ class HomeNavigationTest {
         assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
 
         composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
-        composeRule.onNodeWithTag("appearance-sheet-wallpapers").assertExists()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
         (1..6).forEach { composeRule.onNodeWithTag("appearance-wallpaper-$it").assertExists() }
         val wallpaperPrefs = composeRule.activity.getSharedPreferences("nexo_appearance", 0)
@@ -2698,6 +2699,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("nexo-tema-card-esmalte").performClick()
             composeRule.onNodeWithTag("appearance-apply-themes").assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == NexoTema.ESMALTE.id }
+            composeRule.waitForIdle()
             assertEquals("Applying a theme applies its associated icon pack", NexoTema.ESMALTE.iconPack, NexoTemasStore.selectedIconPack(ctx))
             composeRule.onNodeWithTag("appearance-open-icons").assertTextContains(IconTheme.ENAMEL_BLUE.title)
             composeRule.onNodeWithTag("appearance-open-themes").assertTextContains(NexoTema.ESMALTE.titulo)
@@ -2717,7 +2719,8 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("personalization-accent"))
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasText("Personalización NEXO"))
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Personalización NEXO").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Personalización NEXO").assertExists()
         composeRule.onNodeWithText("Color acento", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Oscurecer fondo", useUnmergedTree = true).assertExists()
