@@ -142,6 +142,37 @@ gradle_status=${PIPESTATUS[0]}
 set -e
 printf '%s\n' "$gradle_status" > "$DIAG/gradle-exit-code.txt"
 
+# Capture emulator/process evidence after instrumentation returns and before the runner shuts it down.
+# Every diagnostic is best-effort and must not overwrite the Gradle test exit status.
+serial="${ANDROID_SERIAL:-emulator-5554}"
+capture_dump() {
+  local name="$1"; shift
+  local output="$DIAG/$name"
+  if "$@" >"$output" 2>&1; then
+    printf 'capture=ok\n' >> "$output"
+  else
+    local dump_status=$?
+    printf '\ncapture=failed status=%s\n' "$dump_status" >> "$output"
+  fi
+}
+capture_dump logcat-all.txt adb -s "$serial" logcat -b all -d
+capture_dump logcat-crash.txt adb -s "$serial" logcat -b crash -d
+capture_dump dropbox-data-app-crash.txt adb -s "$serial" shell dumpsys dropbox --print data_app_crash
+capture_dump dropbox-data-app-native-crash.txt adb -s "$serial" shell dumpsys dropbox --print data_app_native_crash
+capture_dump dropbox-system-app-anr.txt adb -s "$serial" shell dumpsys dropbox --print system_app_anr
+if adb -s "$serial" shell dumpsys activity processes 2>&1 | grep -i nexo > "$DIAG/activity-processes-nexo.txt"; then
+  printf 'capture=ok\n' >> "$DIAG/activity-processes-nexo.txt"
+else
+  dump_status=$?
+  printf 'capture=failed-or-no-match status=%s\n' "$dump_status" >> "$DIAG/activity-processes-nexo.txt"
+fi
+if adb -s "$serial" shell dumpsys meminfo 2>&1 | head -80 > "$DIAG/meminfo-head-80.txt"; then
+  printf 'capture=ok (first 80 lines)\n' >> "$DIAG/meminfo-head-80.txt"
+else
+  dump_status=$?
+  printf 'capture=failed status=%s\n' "$dump_status" >> "$DIAG/meminfo-head-80.txt"
+fi
+
 if [[ -d "$RESULTS" ]]; then
   python3 - "$RESULTS" "$DIAG/junit-summary.txt" <<'PY'
 from pathlib import Path

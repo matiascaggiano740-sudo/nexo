@@ -91,9 +91,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -142,20 +139,21 @@ internal fun NexoSettingsDialog(
     var themePreselection by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
     var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
     fun dismissAppearanceSheet() { appearanceSheet = null }
-    var iconPreviews: Map<IconTheme, List<AppItem>> by remember(previewApps, selectedIconPack) {
+    var iconPreviews: Map<IconTheme, List<AppItem>> by remember(previewApps) {
         mutableStateOf(IconTheme.entries.associateWith { previewApps.take(4) })
     }
-    LaunchedEffect(selectedIconPack) {
-        val current = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { loadApps(ctx, selectedIconPack).take(4) }.getOrDefault(emptyList()) }
-        iconPreviews = iconPreviews + (selectedIconPack to current)
-    }
+    var iconPreviewPacksAttempted by remember { mutableStateOf(emptySet<IconTheme>()) }
     LaunchedEffect(appearanceSheet) {
         if (appearanceSheet == AppearanceSheetKind.ICONS) {
-            val remaining = IconTheme.entries.filter { it != selectedIconPack }
-            val loaded = coroutineScope {
-                remaining.map { pack -> async(kotlinx.coroutines.Dispatchers.IO) { pack to runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList()) } }.awaitAll().toMap()
+            for (pack in IconTheme.entries) {
+                if (pack !in iconPreviewPacksAttempted) {
+                    val current = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList())
+                    }
+                    iconPreviews = iconPreviews + (pack to current)
+                    iconPreviewPacksAttempted = iconPreviewPacksAttempted + pack
+                }
             }
-            iconPreviews = iconPreviews + loaded
         }
     }
     val scope = rememberCoroutineScope()
