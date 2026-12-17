@@ -1,1 +1,148 @@
-aW1wb3J0IGphdmEudXRpbC5Qcm9wZXJ0aWVzCgpwbHVnaW5zIHsKICAgIGlkKCJjb20uYW5kcm9pZC5hcHBsaWNhdGlvbiIpCiAgICBpZCgib3JnLmpldGJyYWlucy5rb3RsaW4uYW5kcm9pZCIpCiAgICBpZCgib3JnLmpldGJyYWlucy5rb3RsaW4ucGx1Z2luLmNvbXBvc2UiKQp9Cgp2YWwgcmVsZWFzZVZlcnNpb24gPSBQcm9wZXJ0aWVzKCkuYXBwbHkgewogICAgcm9vdFByb2plY3QuZmlsZSgidmVyc2lvbi5wcm9wZXJ0aWVzIikuaW5wdXRTdHJlYW0oKS51c2UgeyBsb2FkKGl0KSB9Cn0KdmFsIHVwZGF0ZXJBcGlVcmwgPSBwcm92aWRlcnMuZ3JhZGxlUHJvcGVydHkoIm5leG8udGVzdC51cGRhdGVBcGlVcmwiKQogICAgLm9yRWxzZSgiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9tYXRpYXNjYWdnaWFubzc0MC1zdWRvL25leG8vcmVsZWFzZXMvbGF0ZXN0IikKICAgIC5nZXQoKQp2YWwgYWxsb3dUZXN0Q2xlYXJ0ZXh0ID0gcHJvdmlkZXJzLmdyYWRsZVByb3BlcnR5KCJuZXhvLnRlc3QuYWxsb3dDbGVhcnRleHQiKS5vckVsc2UoImZhbHNlIikuZ2V0KCkKdmFsIGFsbG93VGVzdExvb3BiYWNrSHR0cCA9IHByb3ZpZGVycy5ncmFkbGVQcm9wZXJ0eSgibmV4by50ZXN0LmFsbG93TG9vcGJhY2tIdHRwIikub3JFbHNlKCJmYWxzZSIpLmdldCgpLnRvQm9vbGVhbigpCnZhbCB0ZXN0VmVyc2lvbkNvZGUgPSBwcm92aWRlcnMuZ3JhZGxlUHJvcGVydHkoIm5leG8udGVzdC52ZXJzaW9uQ29kZSIpLm9yTnVsbAp2YWwgdGVzdFZlcnNpb25OYW1lID0gcHJvdmlkZXJzLmdyYWRsZVByb3BlcnR5KCJuZXhvLnRlc3QudmVyc2lvbk5hbWUiKS5vck51bGwKcmVxdWlyZSgodGVzdFZlcnNpb25Db2RlID09IG51bGwpID09ICh0ZXN0VmVyc2lvbk5hbWUgPT0gbnVsbCkpIHsKICAgICJuZXhvLnRlc3QudmVyc2lvbkNvZGUgYW5kIG5leG8udGVzdC52ZXJzaW9uTmFtZSBtdXN0IGJlIHN1cHBsaWVkIHRvZ2V0aGVyIgp9CnZhbCBjb25maWd1cmVkVmVyc2lvbkNvZGUgPSAodGVzdFZlcnNpb25Db2RlID86IHJlbGVhc2VWZXJzaW9uLmdldFByb3BlcnR5KCJWRVJTSU9OX0NPREUiKSkudG9JbnQoKQp2YWwgY29uZmlndXJlZFZlcnNpb25OYW1lID0gdGVzdFZlcnNpb25OYW1lID86IHJlbGVhc2VWZXJzaW9uLmdldFByb3BlcnR5KCJWRVJTSU9OX05BTUUiKQp2YWwgc2lnbkRlYnVnV2l0aFJlbGVhc2VGb3JPdGFUZXN0ID0gcHJvdmlkZXJzLmdyYWRsZVByb3BlcnR5KCJuZXhvLnRlc3Quc2lnbkRlYnVnV2l0aFJlbGVhc2UiKQogICAgLm9yRWxzZSgiZmFsc2UiKS5nZXQoKS50b0Jvb2xlYW4oKQp2YWwgZm9yYmlkZGVuVGVzdE92ZXJyaWRlcyA9IGxpc3RPZigKICAgICJuZXhvLnRlc3QudmVyc2lvbkNvZGUiLCAibmV4by50ZXN0LnZlcnNpb25OYW1lIiwgIm5leG8udGVzdC5zaWduRGVidWdXaXRoUmVsZWFzZSIsCiAgICAibmV4by50ZXN0LnVwZGF0ZUFwaVVybCIsICJuZXhvLnRlc3QuYWxsb3dDbGVhcnRleHQiLCAibmV4by50ZXN0LmFsbG93TG9vcGJhY2tIdHRwIgopLmZpbHRlciB7IHByb3ZpZGVycy5ncmFkbGVQcm9wZXJ0eShpdCkuaXNQcmVzZW50IH0KCmdyYWRsZS50YXNrR3JhcGguYWRkVGFza0V4ZWN1dGlvbkdyYXBoTGlzdGVuZXIgeyBncmFwaCAtPgogICAgdmFsIHJlbGVhc2VPckJ1bmRsZVRhc2tzID0gZ3JhcGguYWxsVGFza3MuZmlsdGVyIHsgdGFzayAtPgogICAgICAgIHRhc2submFtZS5jb250YWlucygicmVsZWFzZSIsIGlnbm9yZUNhc2UgPSB0cnVlKQogICAgfQogICAgaWYgKGZvcmJpZGRlblRlc3RPdmVycmlkZXMuaXNOb3RFbXB0eSgpICYmIHJlbGVhc2VPckJ1bmRsZVRhc2tzLmlzTm90RW1wdHkoKSkgewogICAgICAgIHRocm93IEdyYWRsZUV4Y2VwdGlvbigKICAgICAgICAgICAgIlRlc3Qtb25seSBHcmFkbGUgcHJvcGVydGllcyAke2ZvcmJpZGRlblRlc3RPdmVycmlkZXMuam9pblRvU3RyaW5nKCl9IGNhbm5vdCBiZSB1c2VkIGluIGEgUmVsZWFzZS9idW5kbGUgdGFzayBncmFwaDogIiArCiAgICAgICAgICAgICAgICByZWxlYXNlT3JCdW5kbGVUYXNrcy5qb2luVG9TdHJpbmcgeyB0YXNrIC0+IHRhc2sucGF0aCB9CiAgICAgICAgKQogICAgfQp9CgphbmRyb2lkIHsKICAgIG5hbWVzcGFjZSA9ICJjb20ubmV4by5sYXVuY2hlciIKICAgIGNvbXBpbGVTZGsgPSAzNQoKICAgIGRlZmF1bHRDb25maWcgewogICAgICAgIGFwcGxpY2F0aW9uSWQgPSAiY29tLm5leG8ubGF1bmNoZXIiCiAgICAgICAgbWluU2RrID0gMjYKICAgICAgICB0YXJnZXRTZGsgPSAzNQogICAgICAgIHZlcnNpb25Db2RlID0gY29uZmlndXJlZFZlcnNpb25Db2RlCiAgICAgICAgdmVyc2lvbk5hbWUgPSBjb25maWd1cmVkVmVyc2lvbk5hbWUKICAgICAgICBtYW5pZmVzdFBsYWNlaG9sZGVyc1sibmV4b0FsbG93VGVzdENsZWFydGV4dCJdID0gYWxsb3dUZXN0Q2xlYXJ0ZXh0CiAgICAgICAgYnVpbGRDb25maWdGaWVsZCgiU3RyaW5nIiwgIk5FWE9fUkVMRUFTRVNfQVBJX1VSTCIsICJcIiR1cGRhdGVyQXBpVXJsXCIiKQogICAgICAgIGJ1aWxkQ29uZmlnRmllbGQoImJvb2xlYW4iLCAiTkVYT19BTExPV19URVNUX0xPT1BCQUNLX0hUVFAiLCBhbGxvd1Rlc3RMb29wYmFja0h0dHAudG9TdHJpbmcoKSkKICAgICAgICB0ZXN0SW5zdHJ1bWVudGF0aW9uUnVubmVyID0gImFuZHJvaWR4LnRlc3QucnVubmVyLkFuZHJvaWRKVW5pdFJ1bm5lciIKICAgIH0KCiAgICBzaWduaW5nQ29uZmlncyB7CiAgICAgICAgY3JlYXRlKCJyZWxlYXNlIikgewogICAgICAgICAgICBzdG9yZUZpbGUgPSByb290UHJvamVjdC5maWxlKCJuZXhvLXJlbGVhc2UtZmluYWwucDEyIikKc3RvcmVUeXBlID0gIlBLQ1MxMiIKICAgICAgICAgICAgc3RvcmVQYXNzd29yZCA9IFN5c3RlbS5nZXRlbnYoIk5FWE9fU1RPUkVfUEFTU1dPUkQiKQogICAgICAgICAgICAgICAgPzogZXJyb3IoIkZhbHRhIE5FWE9fU1RPUkVfUEFTU1dPUkQiKQogICAgICAgICAgICBrZXlBbGlhcyA9ICJuZXhvIgogICAgICAgICAgICBrZXlQYXNzd29yZCA9IFN5c3RlbS5nZXRlbnYoIk5FWE9fS0VZX1BBU1NXT1JEIikKICAgICAgICAgICAgICAgID86IGVycm9yKCJGYWx0YSBORVhPX0tFWV9QQVNTV09SRCIpCiAgICAgICAgfQogICAgfQoKICAgIGJ1aWxkVHlwZXMgewogICAgICAgIGdldEJ5TmFtZSgicmVsZWFzZSIpIHsKICAgICAgICAgICAgc2lnbmluZ0NvbmZpZyA9IHNpZ25pbmdDb25maWdzLmdldEJ5TmFtZSgicmVsZWFzZSIpCiAgICAgICAgICAgIC8vIFJlbGVhc2UgdmFyaWFudHMgbXVzdCBuZXZlciBpbmhlcml0IGxvb3BiYWNrIEhUVFAgdGVzdCBjb25maWd1cmF0aW9uLgogICAgICAgICAgICBtYW5pZmVzdFBsYWNlaG9sZGVyc1sibmV4b0FsbG93VGVzdENsZWFydGV4dCJdID0gImZhbHNlIgogICAgICAgICAgICBidWlsZENvbmZpZ0ZpZWxkKCJib29sZWFuIiwgIk5FWE9fQUxMT1dfVEVTVF9MT09QQkFDS19IVFRQIiwgImZhbHNlIikKICAgICAgICB9CiAgICAgICAgZ2V0QnlOYW1lKCJkZWJ1ZyIpIHsKICAgICAgICAgICAgaWYgKHNpZ25EZWJ1Z1dpdGhSZWxlYXNlRm9yT3RhVGVzdCkgc2lnbmluZ0NvbmZpZyA9IHNpZ25pbmdDb25maWdzLmdldEJ5TmFtZSgicmVsZWFzZSIpCiAgICAgICAgfQogICAgfQoKICAgIGNvbXBpbGVPcHRpb25zIHsKICAgICAgICBzb3VyY2VDb21wYXRpYmlsaXR5ID0gSmF2YVZlcnNpb24uVkVSU0lPTl8xNwogICAgICAgIHRhcmdldENvbXBhdGliaWxpdHkgPSBKYXZhVmVyc2lvbi5WRVJTSU9OXzE3CiAgICB9CgogICAga290bGluT3B0aW9ucyB7CiAgICAgICAganZtVGFyZ2V0ID0gIjE3IgogICAgfQoKICAgIGJ1aWxkRmVhdHVyZXMgewogICAgICAgIGNvbXBvc2UgPSB0cnVlCiAgICAgICAgYnVpbGRDb25maWcgPSB0cnVlCiAgICB9Cn0KCmRlcGVuZGVuY2llcyB7CiAgICBpbXBsZW1lbnRhdGlvbihwbGF0Zm9ybSgiYW5kcm9pZHguY29tcG9zZTpjb21wb3NlLWJvbToyMDI1LjA0LjAxIikpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguY29tcG9zZS51aTp1aSIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguY29tcG9zZS5tYXRlcmlhbDM6bWF0ZXJpYWwzIikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5hY3Rpdml0eTphY3Rpdml0eS1jb21wb3NlOjEuOS4zIikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5jb3JlOmNvcmUta3R4OjEuMTUuMCIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHgubGlmZWN5Y2xlOmxpZmVjeWNsZS1ydW50aW1lLWNvbXBvc2U6Mi44LjciKQogICAgaW1wbGVtZW50YXRpb24oImNuLmxhbGFraTpJY29uUGFja01hbmFnZXI6OC4wIikKICAgIHRlc3RJbXBsZW1lbnRhdGlvbigianVuaXQ6anVuaXQ6NC4xMy4yIikKICAgIGFuZHJvaWRUZXN0SW1wbGVtZW50YXRpb24ocGxhdGZvcm0oImFuZHJvaWR4LmNvbXBvc2U6Y29tcG9zZS1ib206MjAyNS4wNC4wMSIpKQogICAgYW5kcm9pZFRlc3RJbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguY29tcG9zZS51aTp1aS10ZXN0LWp1bml0NCIpCiAgICBhbmRyb2lkVGVzdEltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC50ZXN0LmV4dDpqdW5pdDoxLjIuMSIpCiAgICBhbmRyb2lkVGVzdEltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC50ZXN0OnJ1bm5lcjoxLjYuMiIpCiAgICBkZWJ1Z0ltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5jb21wb3NlLnVpOnVpLXRlc3QtbWFuaWZlc3QiKQp9CgovLyBGYWlsIGNsb3NlZCBpZiBhbnkgUmVsZWFzZSBvdXRwdXQgaXMgY29uZmlndXJlZCB0byBhbGxvdyBjbGVhcnRleHQvbG9vcGJhY2sgSFRUUC4KdmFsIHZlcmlmeVJlbGVhc2VIdHRwU2FmZXR5IGJ5IHRhc2tzLnJlZ2lzdGVyaW5nIHsKICAgIGRlcGVuZHNPbigicHJvY2Vzc1JlbGVhc2VNYWluTWFuaWZlc3QiLCAiZ2VuZXJhdGVSZWxlYXNlQnVpbGRDb25maWciKQogICAgZG9MYXN0IHsKICAgICAgICB2YWwgYnVpbGRDb25maWdSb290ID0gbGF5b3V0LmJ1aWxkRGlyZWN0b3J5LmRpcigiZ2VuZXJhdGVkL3NvdXJjZS9idWlsZENvbmZpZy9yZWxlYXNlIikuZ2V0KCkuYXNGaWxlCiAgICAgICAgdmFsIGJ1aWxkQ29uZmlnID0gYnVpbGRDb25maWdSb290LndhbGtUb3BEb3duKCkuZmlyc3RPck51bGwgeyBpdC5pc0ZpbGUgJiYgaXQubmFtZSA9PSAiQnVpbGRDb25maWcuamF2YSIgfQogICAgICAgICAgICA/OiBlcnJvcigiUmVsZWFzZSBCdWlsZENvbmZpZy5qYXZhIHdhcyBub3QgZ2VuZXJhdGVkIikKICAgICAgICB2YWwgYnVpbGRDb25maWdUZXh0ID0gYnVpbGRDb25maWcucmVhZFRleHQoKQogICAgICAgIGNoZWNrKFJlZ2V4KCJORVhPX0FMTE9XX1RFU1RfTE9PUEJBQ0tfSFRUUFxccyo9XFxzKmZhbHNlIikuY29udGFpbnNNYXRjaEluKGJ1aWxkQ29uZmlnVGV4dCkpIHsKICAgICAgICAgICAgIlJlbGVhc2UgQnVpbGRDb25maWcgZW5hYmxlcyBORVhPX0FMTE9XX1RFU1RfTE9PUEJBQ0tfSFRUUCIKICAgICAgICB9CiAgICAgICAgY2hlY2soYnVpbGRDb25maWdUZXh0LmNvbnRhaW5zKCJORVhPX1JFTEVBU0VTX0FQSV9VUkwgPSBcImh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvbWF0aWFzY2FnZ2lhbm83NDAtc3Vkby9uZXhvL3JlbGVhc2VzL2xhdGVzdFwiIikpIHsKICAgICAgICAgICAgIlJlbGVhc2UgdXBkYXRlciBlbmRwb2ludCBpcyBub3QgdGhlIHByb2R1Y3Rpb24gSFRUUFMgZW5kcG9pbnQiCiAgICAgICAgfQoKICAgICAgICB2YWwgbWFuaWZlc3RSb290ID0gbGF5b3V0LmJ1aWxkRGlyZWN0b3J5LmRpcigiaW50ZXJtZWRpYXRlcy9tZXJnZWRfbWFuaWZlc3QvcmVsZWFzZSIpLmdldCgpLmFzRmlsZQogICAgICAgIHZhbCBtYW5pZmVzdHMgPSBtYW5pZmVzdFJvb3Qud2Fsa1RvcERvd24oKS5maWx0ZXIgeyBpdC5pc0ZpbGUgJiYgaXQubmFtZSA9PSAiQW5kcm9pZE1hbmlmZXN0LnhtbCIgfS50b0xpc3QoKQogICAgICAgIGNoZWNrKG1hbmlmZXN0cy5pc05vdEVtcHR5KCkpIHsgIk1lcmdlZCBSZWxlYXNlIG1hbmlmZXN0IHdhcyBub3QgZ2VuZXJhdGVkIiB9CiAgICAgICAgbWFuaWZlc3RzLmZvckVhY2ggeyBtYW5pZmVzdCAtPgogICAgICAgICAgICB2YWwgbWFuaWZlc3RUZXh0ID0gbWFuaWZlc3QucmVhZFRleHQoKQogICAgICAgICAgICBjaGVjayhSZWdleCgiYW5kcm9pZDp1c2VzQ2xlYXJ0ZXh0VHJhZmZpY1xccyo9XFxzKlwiZmFsc2VcIiIpLmNvbnRhaW5zTWF0Y2hJbihtYW5pZmVzdFRleHQpKSB7CiAgICAgICAgICAgICAgICAiUmVsZWFzZSBtYW5pZmVzdCBhbGxvd3MgY2xlYXJ0ZXh0IHRyYWZmaWM6ICR7bWFuaWZlc3QucGF0aH0iCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9Cn0KCi8vIEEgcmVsZWFzZSBBUEsgaXMgYnVpbHQgb25seSBhZnRlciB0aGUgcmVhbCBLb3RsaW4gaG9tZS1ncmlkIHRlc3RzIHBhc3MuCnRhc2tzLmNvbmZpZ3VyZUVhY2ggewogICAgaWYgKG5hbWUgPT0gImFzc2VtYmxlUmVsZWFzZSIpIHsKICAgICAgICBkZXBlbmRzT24oInRlc3RSZWxlYXNlVW5pdFRlc3QiKQogICAgICAgIGRlcGVuZHNPbigiY29tcGlsZURlYnVnQW5kcm9pZFRlc3RLb3RsaW4iKQogICAgICAgIGRlcGVuZHNPbih2ZXJpZnlSZWxlYXNlSHR0cFNhZmV0eSkKICAgIH0KfQo=
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val releaseVersion = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
+}
+val updaterApiUrl = providers.gradleProperty("nexo.test.updateApiUrl")
+    .orElse("https://api.github.com/repos/matiascaggiano740-sudo/nexo/releases/latest")
+    .get()
+val allowTestCleartext = providers.gradleProperty("nexo.test.allowCleartext").orElse("false").get()
+val allowTestLoopbackHttp = providers.gradleProperty("nexo.test.allowLoopbackHttp").orElse("false").get().toBoolean()
+val testVersionCode = providers.gradleProperty("nexo.test.versionCode").orNull
+val testVersionName = providers.gradleProperty("nexo.test.versionName").orNull
+require((testVersionCode == null) == (testVersionName == null)) {
+    "nexo.test.versionCode and nexo.test.versionName must be supplied together"
+}
+val configuredVersionCode = (testVersionCode ?: releaseVersion.getProperty("VERSION_CODE")).toInt()
+val configuredVersionName = testVersionName ?: releaseVersion.getProperty("VERSION_NAME")
+val signDebugWithReleaseForOtaTest = providers.gradleProperty("nexo.test.signDebugWithRelease")
+    .orElse("false").get().toBoolean()
+val forbiddenTestOverrides = listOf(
+    "nexo.test.versionCode", "nexo.test.versionName", "nexo.test.signDebugWithRelease",
+    "nexo.test.updateApiUrl", "nexo.test.allowCleartext", "nexo.test.allowLoopbackHttp"
+).filter { providers.gradleProperty(it).isPresent }
+
+gradle.taskGraph.addTaskExecutionGraphListener { graph ->
+    val releaseOrBundleTasks = graph.allTasks.filter { task ->
+        task.name.contains("release", ignoreCase = true)
+    }
+    if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
+        throw GradleException(
+            "Test-only Gradle properties ${forbiddenTestOverrides.joinToString()} cannot be used in a Release/bundle task graph: " +
+                releaseOrBundleTasks.joinToString { task -> task.path }
+        )
+    }
+}
+
+android {
+    namespace = "com.nexo.launcher"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.nexo.launcher"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = configuredVersionCode
+        versionName = configuredVersionName
+        manifestPlaceholders["nexoAllowTestCleartext"] = allowTestCleartext
+        buildConfigField("String", "NEXO_RELEASES_API_URL", "\"$updaterApiUrl\"")
+        buildConfigField("boolean", "NEXO_ALLOW_TEST_LOOPBACK_HTTP", allowTestLoopbackHttp.toString())
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("nexo-release-final.p12")
+storeType = "PKCS12"
+            storePassword = System.getenv("NEXO_STORE_PASSWORD")
+                ?: error("Falta NEXO_STORE_PASSWORD")
+            keyAlias = "nexo"
+            keyPassword = System.getenv("NEXO_KEY_PASSWORD")
+                ?: error("Falta NEXO_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            // Release variants must never inherit loopback HTTP test configuration.
+            manifestPlaceholders["nexoAllowTestCleartext"] = "false"
+            buildConfigField("boolean", "NEXO_ALLOW_TEST_LOOPBACK_HTTP", "false")
+        }
+        getByName("debug") {
+            if (signDebugWithReleaseForOtaTest) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.04.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("cn.lalaki:IconPackManager:8.0")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.04.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// Fail closed if any Release output is configured to allow cleartext/loopback HTTP.
+val verifyReleaseHttpSafety by tasks.registering {
+    dependsOn("processReleaseMainManifest", "generateReleaseBuildConfig")
+    doLast {
+        val buildConfigRoot = layout.buildDirectory.dir("generated/source/buildConfig/release").get().asFile
+        val buildConfig = buildConfigRoot.walkTopDown().firstOrNull { it.isFile && it.name == "BuildConfig.java" }
+            ?: error("Release BuildConfig.java was not generated")
+        val buildConfigText = buildConfig.readText()
+        check(Regex("NEXO_ALLOW_TEST_LOOPBACK_HTTP\\s*=\\s*false").containsMatchIn(buildConfigText)) {
+            "Release BuildConfig enables NEXO_ALLOW_TEST_LOOPBACK_HTTP"
+        }
+        check(buildConfigText.contains("NEXO_RELEASES_API_URL = \"https://api.github.com/repos/matiascaggiano740-sudo/nexo/releases/latest\"")) {
+            "Release updater endpoint is not the production HTTPS endpoint"
+        }
+
+        val manifestRoot = layout.buildDirectory.dir("intermediates/merged_manifest/release").get().asFile
+        val manifests = manifestRoot.walkTopDown().filter { it.isFile && it.name == "AndroidManifest.xml" }.toList()
+        check(manifests.isNotEmpty()) { "Merged Release manifest was not generated" }
+        manifests.forEach { manifest ->
+            val manifestText = manifest.readText()
+            check(Regex("android:usesCleartextTraffic\\s*=\\s*\"false\"").containsMatchIn(manifestText)) {
+                "Release manifest allows cleartext traffic: ${manifest.path}"
+            }
+        }
+    }
+}
+
+// A release APK is built only after the real Kotlin home-grid tests pass.
+tasks.configureEach {
+    if (name == "assembleRelease") {
+        dependsOn("testReleaseUnitTest")
+        dependsOn("compileDebugAndroidTestKotlin")
+        dependsOn(verifyReleaseHttpSafety)
+    }
+}
