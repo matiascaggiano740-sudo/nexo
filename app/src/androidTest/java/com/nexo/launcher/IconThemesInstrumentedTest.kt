@@ -2,6 +2,7 @@ package com.nexo.launcher
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -304,5 +305,44 @@ class IconThemesInstrumentedTest {
     private fun savedIconThemeForTest(prefs: android.content.SharedPreferences): IconTheme {
         if (IconThemeMigration.migrateRetiredPack(prefs)) return IconTheme.GLASS_WHITE
         return IconTheme.fromKey(prefs.getString("theme", null))
+    }
+}
+
+
+@RunWith(AndroidJUnit4::class)
+class EmbeddedIconPacksInstrumentedTest {
+    @Test fun sixEmbeddedStylesRenderForSystemAppsAndColorPreservingStylesUseOriginalForThirdParties() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val original = context.getDrawable(R.drawable.nexo_ms_settings)!!
+        val originalSample = original.toBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
+        EmbeddedIconPackCatalog.packs.forEach { pack ->
+            val rendered = renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración")
+            assertEquals("${pack.style} produces a drawable", 192, rendered.asAndroidBitmap().width)
+            assertEquals(192, rendered.asAndroidBitmap().height)
+        }
+        listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
+            val rendered = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
+            assertEquals("$style uses the original icon dimensions", originalSample.width, rendered.width)
+            assertEquals(originalSample.getPixel(48, 48), rendered.getPixel(48, 48))
+        }
+    }
+
+    @Test fun ApacheLicenseNoticeIsBundledInTheAppAssets() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val text = context.assets.open("licenses/Material-Design-Icons-Apache-2.0.txt").bufferedReader().use { it.readText() }
+        assertTrue(text.contains("Apache License"))
+        assertTrue(text.contains("Version 2.0"))
+    }
+
+    @Test fun monochromeStylesUseNeutralThirdPartyInitialsAndBundleMaterialVectorDrawables() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertNotNull(context.getDrawable(R.drawable.nexo_ms_phone))
+        assertNotNull(context.getDrawable(R.drawable.nexo_ms_settings))
+        listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
+            val icon = renderEmbeddedPackIcon(context, context.getDrawable(R.drawable.nexo_ms_settings)!!, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
+            assertEquals(192, icon.width)
+            assertTrue("$style monogram has visible pixels", (0 until icon.height).sumOf { y -> (0 until icon.width).count { x -> android.graphics.Color.alpha(icon.getPixel(x, y)) > 0 } } > 400)
+        }
     }
 }

@@ -352,6 +352,7 @@ fun Home() {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
     }
     var showIconPackChoices by remember { mutableStateOf(false) }
+    var showMaterialLicense by remember { mutableStateOf(false) }
     var iconTheme by remember { mutableStateOf(NexoTemasStore.selectedIconPack(ctx)) }
     var previewApplyPack by remember { mutableStateOf<IconTheme?>(null) }
     var largePreviewTema by remember { mutableStateOf<NexoTema?>(null) }
@@ -1696,6 +1697,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         title = { Text(localizedUiText("Estilo de iconos")) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+                Text(
+                    localizedUiText("Las marcas y logos pertenecen a sus respectivos dueños. NEXO no está afiliado ni patrocinado por ellos."),
+                    color = Cream.copy(alpha = 0.82f), style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp).testTag("icon-pack-trademark-disclaimer")
+                )
+                TextButton(onClick = { showMaterialLicense = true }, modifier = Modifier.testTag("icon-pack-open-licenses")) {
+                    Text(localizedUiText("Licencias de iconos · Material Design Icons · Apache 2.0"))
+                }
                 TextButton(
                     onClick = {
                         applyPreviewTheme(NexoTema.ORIGINAL)
@@ -1718,10 +1727,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 ) {
                     items(IconTheme.entries, key = { it.key }) { pack ->
                         val associated = NexoTema.orden.firstOrNull { it.iconPack == pack } ?: NexoTema.ORIGINAL
-                        val label = when (pack) {
-                            IconTheme.ORIGINAL -> "Sistema"; IconTheme.GLASS_WHITE -> "Blanco Relieve"; IconTheme.GLASS_DARK -> "Negro Neón"
-                            IconTheme.ENAMEL_BLUE -> "Esmalte Azul"; IconTheme.AZUL_MARINO -> "Azul Marino"; IconTheme.CREMA_MARINO -> "Crema Marino"
-                        }
+                        val label = embeddedStyleForLegacyPack(pack)?.title ?: "Sistema"
                         val tokens = associated.tokens
                         val applied = pack == iconTheme
                         var previewApps by remember(pack) { mutableStateOf<List<AppItem>>(emptyList()) }
@@ -1780,6 +1786,23 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         },
         confirmButton = { TextButton(onClick = { showIconPackChoices = false }) { Text(localizedUiText("Cerrar")) } }
     )
+    if (showMaterialLicense) {
+        val licenseText = remember(ctx) {
+            runCatching { ctx.assets.open("licenses/Material-Design-Icons-Apache-2.0.txt").bufferedReader().use { it.readText() } }
+                .getOrDefault("Material Design Icons se distribuye bajo Apache License 2.0. La copia íntegra del aviso debe estar incluida en la aplicación.")
+        }
+        AlertDialog(
+            onDismissRequest = { showMaterialLicense = false },
+            title = { Text(localizedUiText("Licencias de iconos")) },
+            text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                Text(localizedUiText("Google Material Design Icons · Apache License 2.0"), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(licenseText, style = MaterialTheme.typography.bodySmall)
+            } },
+            confirmButton = { TextButton(onClick = { showMaterialLicense = false }) { Text(localizedUiText("Cerrar")) } },
+            modifier = Modifier.testTag("material-symbols-license-dialog")
+        )
+    }
     if (largePreviewTema != null && largePreviewData != null) NexoTemaLargePreviewDialog(
         tema = largePreviewTema!!, iconPack = previewApplyPack, data = largePreviewData!!, activity = launcherActivity,
         homeCellHeightDp = launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f,

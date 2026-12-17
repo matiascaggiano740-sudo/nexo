@@ -46,6 +46,21 @@ class IconThemesTest {
         assertEquals(0, bundledIconAssets(IconTheme.ORIGINAL).size)
     }
 
+    @Test fun sixEmbeddedPacksAreIndependentOfLegacyThemeKeys() {
+        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
+        assertEquals(listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric"), EmbeddedIconPackCatalog.packs.map { it.style.id })
+        assertEquals(6, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
+        assertEquals(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconPackCatalog.find("white_flat")?.style)
+        assertNull(EmbeddedIconPackCatalog.find("not-a-pack"))
+        assertEquals(ThirdPartyIconPolicy.MONOGRAM, EmbeddedIconPackCatalog.byStyle(EmbeddedIconStyle.WHITE_FLAT)?.style?.thirdPartyPolicy)
+        assertEquals(ThirdPartyIconPolicy.ORIGINAL_UNCHANGED, EmbeddedIconPackCatalog.byStyle(EmbeddedIconStyle.SOFT_SQUIRCLE)?.style?.thirdPartyPolicy)
+        assertEquals(ThirdPartyIconPolicy.ORIGINAL_UNCHANGED, EmbeddedIconPackCatalog.byStyle(EmbeddedIconStyle.WHITE_GLASS)?.style?.thirdPartyPolicy)
+        assertNull("third-party social logos are not substituted with Material brand mappings", SystemMaterialSymbolCatalog.drawableFor("com.whatsapp"))
+        assertNull(SystemMaterialSymbolCatalog.drawableFor("com.spotify.music"))
+        assertTrue(SystemMaterialSymbolCatalog.mappedPackages().all { it.startsWith("com.android.") })
+        assertEquals(IconTheme.GLASS_WHITE, IconTheme.fromKey("glass_white"))
+    }
+
     @Test fun marinoThemesHaveStableKeysAndNoBundledAssets() {
         assertEquals("azul_marino", IconTheme.AZUL_MARINO.key)
         assertEquals("crema_marino", IconTheme.CREMA_MARINO.key)
