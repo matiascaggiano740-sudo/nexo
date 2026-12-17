@@ -2456,16 +2456,24 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
         val previousPack = NexoTemasStore.selectedIconPack(composeRule.activity)
+        val previousThemeId = NexoTemasStore.selectedThemeId(composeRule.activity)
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-icons").assertExists().performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("icon-pack-settings").performScrollToIndex(5)
+        composeRule.onNodeWithTag("icon-pack-preview-tile-crema_marino").assertExists()
+        composeRule.onNodeWithTag("icon-pack-settings").performScrollToIndex(0)
+        composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").assertExists()
+        val tile = composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").fetchSemanticsNode().boundsInRoot
+        assertTrue("Pack card preview is square: ${tile.width} x ${tile.height}", kotlin.math.abs(tile.width - tile.height) < 2f)
         composeRule.onNodeWithTag("icon-pack-preview-glass_white").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).performClick()
         composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
         composeRule.activityRule.scenario.onActivity { activity ->
             assertEquals(IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(activity))
+            assertEquals("Applying icons must preserve the active theme", previousThemeId, NexoTemasStore.selectedThemeId(activity))
             NexoTemasStore.applyIconPackOnly(activity, previousPack)
         }
     }
