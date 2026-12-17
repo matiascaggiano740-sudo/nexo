@@ -1,1 +1,2 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme
+
