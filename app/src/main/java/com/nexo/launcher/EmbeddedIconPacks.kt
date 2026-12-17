@@ -108,7 +108,7 @@ private fun renderPackTile(context: Context, style: EmbeddedIconStyle, symbolId:
         EmbeddedIconStyle.WHITE_FLAT -> bitmap.eraseColor(Color.TRANSPARENT)
         EmbeddedIconStyle.SOFT_SQUIRCLE -> {
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FAFC.toInt() })
-            canvas.drawRoundRect(RectF(8f, 8f, 184f, 184f), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x12000000; style = Paint.Style.STROKE; strokeWidth = 3f })
+            canvas.drawRoundRect(RectF(8f, 8f, 184f, 184f), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x12000000; this.style = Paint.Style.STROKE; strokeWidth = 3f })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -118,11 +118,11 @@ private fun renderPackTile(context: Context, style: EmbeddedIconStyle, symbolId:
         }
         EmbeddedIconStyle.DARK_GLASS -> {
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6161A22.toInt() })
-            canvas.drawRoundRect(RectF(2f, 2f, 190f, 190f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF; style = Paint.Style.STROKE; strokeWidth = 2f })
+            canvas.drawRoundRect(RectF(2f, 2f, 190f, 190f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 2f })
         }
         EmbeddedIconStyle.WHITE_GLASS -> {
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-            canvas.drawRoundRect(RectF(2f, 2f, 190f, 190f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D7E2.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f })
+            canvas.drawRoundRect(RectF(2f, 2f, 190f, 190f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D7E2.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2f })
         }
         EmbeddedIconStyle.GEOMETRIC -> {
             bitmap.eraseColor(Color.TRANSPARENT)
