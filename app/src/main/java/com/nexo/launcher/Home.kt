@@ -352,15 +352,30 @@ fun Home() {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
     }
     var showIconPackChoices by remember { mutableStateOf(false) }
+    var selectorEntries by remember { mutableStateOf<List<IconSelectorEntry>>(emptyList()) }
+    var selectorLoading by remember { mutableStateOf(false) }
+    var lastSelectorRoute by remember { mutableStateOf("home") }
+    var selectedSelectorId by remember { mutableStateOf(selectedIconSelectorId(ctx, NexoTemasStore.selectedIconPack(ctx))) }
+    var iconReloadKey by remember { mutableIntStateOf(0) }
     var showMaterialLicense by remember { mutableStateOf(false) }
     var iconTheme by remember { mutableStateOf(NexoTemasStore.selectedIconPack(ctx)) }
     var previewApplyPack by remember { mutableStateOf<IconTheme?>(null) }
+    LaunchedEffect(showIconPackChoices) {
+        if (showIconPackChoices) {
+            selectorLoading = true
+            selectorEntries = withContext(Dispatchers.IO) { runCatching { loadIconSelectorEntries(ctx) }.getOrDefault(emptyList()) }
+            selectorLoading = false
+            selectedSelectorId = selectedIconSelectorId(ctx, NexoTemasStore.selectedIconPack(ctx))
+        }
+    }
     var largePreviewTema by remember { mutableStateOf<NexoTema?>(null) }
     var largePreviewData by remember { mutableStateOf<NexoTemaPreviewData?>(null) }
     var selectedThemeId by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
     val activeNexoTheme = NexoTema.porId(selectedThemeId)
     fun applyPreviewTheme(tema: NexoTema) {
         if (NexoTemasStore.applyTheme(ctx, tema)) {
+            IconSelectorStore.selectLegacy(ctx, tema.iconPack)
+            selectedSelectorId = selectedIconSelectorId(ctx, tema.iconPack)
             selectedThemeId = tema.id
             iconTheme = tema.iconPack
             CrashRecovery.saveLastGoodSnapshot(ctx)
@@ -775,7 +790,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }.onFailure { Toast.makeText(ctx, localizedUiText(it.message ?: "El archivo no es un respaldo válido", ctx), Toast.LENGTH_LONG).show() }
         }
     }
-    LaunchedEffect(iconTheme) {
+    LaunchedEffect(iconTheme, iconReloadKey) {
         val requestedTheme = iconTheme
         val loaded = withContext(Dispatchers.IO) {
             val list = loadApps(ctx, requestedTheme)
@@ -1577,7 +1592,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 },
                 onFolder = { showNewFolder = true },
-                onIcons = { showIconPackChoices = true },
+                onIcons = { lastSelectorRoute = "home"; showIconPackChoices = true },
                 onManage = { showPageManager = true },
                 onSettings = { showSettingsDialog = true },
                 onQuote = { editCard = true },
@@ -1655,7 +1670,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (showSettingsDialog) NexoSettingsDialog(
         onDismiss = { showSettingsDialog = false },
         onDefaultHome = { launcherActivity?.requestDefaultHomeRole() },
-        onIcons = { showSettingsDialog = false; previewApplyPack = null; showIconPackChoices = true },
+        onIcons = { showSettingsDialog = false; previewApplyPack = null; lastSelectorRoute = "settings"; showIconPackChoices = true },
         onBackup = { showSettingsDialog = false; showBackupDialog = true },
         onUpdates = { showSettingsDialog = false; showUpdateDialog = true },
         onDiagnostics = { showSettingsDialog = false; showDiagnosticsDialog = true },
@@ -1684,7 +1699,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onPersonalizationChange = ::updatePersonalization,
         temaPreviewActivity = launcherActivity,
         onApplyPreviewTheme = ::applyPreviewTheme,
-        onApplyPreviewIconPack = ::applyPreviewIconPack,
+        onApplyPreviewIconPack = { pack ->
+            applyPreviewIconPack(pack)
+            selectedSelectorId = selectedIconSelectorId(ctx, pack)
+            iconReloadKey++
+        },
+        onRefreshSelectedAdwPack = {
+            selectedSelectorId = selectedIconSelectorId(ctx, iconTheme)
+            iconReloadKey++
+        },
         selectedThemeId = selectedThemeId,
         selectedIconPack = iconTheme,
         temaPreviewCurrentPage = currentPage,
@@ -1692,99 +1715,55 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         temaPreviewNow = now, temaPreviewDate = date, temaPreviewWeather = w,
         temaPreviewCity = city, temaPreviewHeaderMode = personalization.headerMode
     )
-    if (showIconPackChoices) AlertDialog(
-        onDismissRequest = { showIconPackChoices = false },
-        title = { Text(localizedUiText("Estilo de iconos")) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-                Text(
-                    localizedUiText("Las marcas y logos pertenecen a sus respectivos dueños. NEXO no está afiliado ni patrocinado por ellos."),
-                    color = Cream.copy(alpha = 0.82f), style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp).testTag("icon-pack-trademark-disclaimer")
-                )
-                TextButton(onClick = { showMaterialLicense = true }, modifier = Modifier.testTag("icon-pack-open-licenses")) {
-                    Text(localizedUiText("Licencias de iconos · Material Design Icons · Apache 2.0"))
-                }
-                TextButton(
-                    onClick = {
-                        applyPreviewTheme(NexoTema.ORIGINAL)
-                        showIconPackChoices = false
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("restore-nexo-original"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(localizedUiText("Volver a NEXO Original"), color = Cream, fontWeight = FontWeight.SemiBold)
-                        Text(localizedUiText("Restaurá el tema y los iconos del sistema"), color = Cream.copy(alpha = 0.68f), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 492.dp).testTag("icon-pack-settings"),
-                    contentPadding = PaddingValues(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(IconTheme.entries, key = { it.key }) { pack ->
-                        val associated = NexoTema.orden.firstOrNull { it.iconPack == pack } ?: NexoTema.ORIGINAL
-                        val label = embeddedStyleForLegacyPack(pack)?.title ?: "Sistema"
-                        val tokens = associated.tokens
-                        val applied = pack == iconTheme
-                        var previewApps by remember(pack) { mutableStateOf<List<AppItem>>(emptyList()) }
-                        LaunchedEffect(pack) {
-                            previewApps = withContext(Dispatchers.IO) { runCatching { loadApps(ctx, pack) }.getOrDefault(emptyList()) }
-                        }
-                        Column(
-                            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
-                                .background(Brown.copy(alpha = 0.76f))
-                                .border(if (applied) 1.5.dp else 1.dp,
-                                    if (applied) nexoTemaColor(tokens.accent).copy(alpha = 0.86f) else Cream.copy(alpha = 0.10f),
-                                    RoundedCornerShape(18.dp))
-                                .testTag("icon-pack-preview-tile-${pack.key}")
-                                .padding(9.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(localizedUiText(label), color = Cream, fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("icon-pack-${pack.key}"))
-                                    if (applied) Text(localizedUiText("Aplicado"), color = nexoTemaColor(tokens.accent), style = MaterialTheme.typography.labelSmall)
-                                }
-                                Text(localizedUiText("Vista previa del pack"), color = Cream.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                previewApps.take(3).forEach { app ->
-                                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(nexoTemaColor(tokens.card)), contentAlignment = Alignment.Center) {
-                                        Image(app.icon, localizedUiText(app.label), Modifier.size(31.dp), contentScale = ContentScale.Fit)
-                                    }
-                                }
-                                repeat((3 - previewApps.take(3).size).coerceAtLeast(0)) {
-                                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(nexoTemaColor(tokens.card).copy(alpha = 0.72f)))
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        showIconPackChoices = false
-                                        largePreviewTema = NexoTema.porId(selectedThemeId)
-                                        previewApplyPack = pack
-                                        largePreviewData = readNexoTemaPreviewData(ctx, launcherActivity, currentPage, quote.isNotBlank(), launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f)
-                                    },
-                                    modifier = Modifier.weight(1f).testTag("icon-pack-preview-${pack.key}"),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp)
-                                ) { Text(localizedUiText("Ver"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                Button(
-                                    onClick = { applyPreviewIconPack(pack); showIconPackChoices = false },
-                                    modifier = Modifier.weight(1f).testTag("icon-pack-apply-${pack.key}"),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp)
-                                ) { Text(localizedUiText(if (applied) "Aplicado" else "Aplicar"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            }
-                        }
-                    }
-                }
+    if (showIconPackChoices) IconSelectorDialog(
+        entries = selectorEntries,
+        selectedId = selectedSelectorId,
+        loading = selectorLoading,
+        routeTag = lastSelectorRoute,
+        onLicensesClick = { showMaterialLicense = true },
+        restoreTag = "restore-nexo-original",
+        onRestoreLegacyOriginal = {
+            applyPreviewTheme(NexoTema.ORIGINAL)
+            IconSelectorStore.selectLegacy(ctx, IconTheme.ORIGINAL)
+            selectedSelectorId = selectedIconSelectorId(ctx, IconTheme.ORIGINAL)
+            iconReloadKey++
+            showIconPackChoices = false
+        },
+        onRestoreSystem = {
+            if (NexoTemasStore.applyTheme(ctx, NexoTema.ORIGINAL)) {
+                IconSelectorStore.selectLegacy(ctx, IconTheme.ORIGINAL)
+                selectedThemeId = NexoTema.ORIGINAL.id
+                iconTheme = IconTheme.ORIGINAL
+                selectedSelectorId = selectedIconSelectorId(ctx, IconTheme.ORIGINAL)
+                iconReloadKey++
+                showIconPackChoices = false
             }
         },
-        confirmButton = { TextButton(onClick = { showIconPackChoices = false }) { Text(localizedUiText("Cerrar")) } }
+        onPreview = { entry ->
+            entry.legacyTheme?.let { pack ->
+                showIconPackChoices = false
+                largePreviewTema = NexoTema.porId(selectedThemeId)
+                previewApplyPack = pack
+                largePreviewData = readNexoTemaPreviewData(ctx, launcherActivity, currentPage, quote.isNotBlank(), launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f)
+            }
+        },
+        onDismiss = { showIconPackChoices = false },
+        onSelect = { entry ->
+            val applied = if (entry.adwPack != null) {
+                IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)
+            } else {
+                val style = entry.embeddedStyle ?: return@IconSelectorDialog
+                val legacy = entry.legacyTheme ?: legacyThemeForEmbeddedStyle(style)
+                IconSelectorStore.selectEmbedded(ctx, style, legacy)
+            }
+            if (applied) {
+                selectedSelectorId = entry.id
+                iconTheme = NexoTemasStore.selectedIconPack(ctx)
+                iconReloadKey++
+                CrashRecovery.saveLastGoodSnapshot(ctx)
+                showIconPackChoices = false
+            }
+        }
     )
     if (showMaterialLicense) {
         val licenseText = remember(ctx) {

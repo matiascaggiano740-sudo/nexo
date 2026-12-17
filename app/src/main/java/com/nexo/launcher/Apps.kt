@@ -57,8 +57,9 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
             val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
             val originalDrawable = originalLauncherDrawable(pm, ri.activityInfo)
             val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
-            val embeddedStyle = embeddedStyleForLegacyPack(theme)
-            val themedIcon = embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, pkg, ri.loadLabel(pm).toString()) }
+            val external = resolveSelectedAdwIcon(ctx, launch, originalDrawable)
+            val embeddedStyle = selectedEmbeddedStyle(ctx, theme)
+            val themedIcon = if (external.second) external.first else embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, pkg, ri.loadLabel(pm).toString()) }
             val icon = themedIcon ?: originalBitmap.asImageBitmap()
             AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, theme != IconTheme.ORIGINAL)
         }.getOrNull() }
@@ -85,9 +86,160 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<A
         val originalDrawable = originalLauncherDrawable(pm, info)
         val label = info.loadLabel(pm).toString()
         val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
-        val embeddedStyle = embeddedStyleForLegacyPack(theme)
-        val themedIcon = embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, info.packageName, label) }
+        val external = resolveSelectedAdwIcon(ctx, intent, originalDrawable)
+        val embeddedStyle = selectedEmbeddedStyle(ctx, theme)
+        val themedIcon = if (external.second) external.first else embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, info.packageName, label) }
         val icon = themedIcon ?: originalBitmap.asImageBitmap()
         AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = theme != IconTheme.ORIGINAL)
     }.getOrNull() }
+}
+
+/** A single row in the shared embedded + installed-ADW icon selector. */
+data class IconSelectorEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val embeddedStyle: EmbeddedIconStyle? = null,
+    val legacyTheme: IconTheme? = null,
+    val adwPack: InstalledAdwIconPack? = null,
+    val thumbnails: List<ImageBitmap>,
+)
+
+/** Persists selector identity separately so old theme and pack IDs/associations are never rewritten. */
+object IconSelectorStore {
+    private const val PREFS = "nexo_icon_selector"
+    private const val KEY_EMBEDDED = "selected_embedded_style"
+    private const val KEY_ADW = "selected_adw_package"
+    fun selectedId(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { p ->
+        p.getString(KEY_ADW, null)?.let { "adw:$it" } ?: p.getString(KEY_EMBEDDED, null)
+    }
+    fun selectedId(context: Context, legacy: IconTheme): String = selectedId(context)
+        ?: embeddedStyleForLegacyPack(legacy)?.id ?: "system"
+    fun selectedAdwPackage(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ADW, null)
+    fun activeAdwIcon(context: Context, intent: Intent, original: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable? {
+        val packageName = selectedAdwPackage(context) ?: return null
+        val repo = IconPackRepository(context.packageManager)
+        val pack = repo.installedPacks().firstOrNull { it.packageName == packageName } ?: return original
+        return repo.resolveIcon(pack, intent, original)
+    }
+    fun selectEmbedded(context: Context, style: EmbeddedIconStyle, legacyTheme: IconTheme): Boolean {
+        if (!NexoTemasStore.applyIconPackOnly(context, legacyTheme)) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_EMBEDDED, style.id).remove(KEY_ADW).commit()
+    }
+    fun selectAdw(context: Context, packageName: String): Boolean {
+        val repo = IconPackRepository(context.packageManager)
+        if (repo.installedPacks(forceReload = true).none { it.packageName == packageName }) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_EMBEDDED).putString(KEY_ADW, packageName).commit()
+    }
+    fun selectLegacy(context: Context, theme: IconTheme): Boolean {
+        if (!NexoTemasStore.applyIconPackOnly(context, theme)) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_EMBEDDED).remove(KEY_ADW).commit()
+    }
+}
+
+/** Load real examples for every embedded and installed ADW entry; no empty tile placeholders. */
+fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
+    val pm = context.packageManager
+    val adwRepository = IconPackRepository(pm)
+    val installedAdw = adwRepository.installedPacks(forceReload = true)
+    val activities = runCatching {
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .asSequence().filter { it.activityInfo.packageName != context.packageName }
+            .distinctBy { it.activityInfo.packageName }.toList()
+    }.getOrDefault(emptyList())
+    val samples = activities.mapNotNull { info -> runCatching {
+        val intent = pm.getLaunchIntentForPackage(info.activityInfo.packageName) ?: return@runCatching null
+        val original = originalLauncherDrawable(pm, info.activityInfo)
+        SelectorSample(info.activityInfo.packageName, info.loadLabel(pm).toString(), intent, original)
+    }.getOrNull() }
+    val guaranteedSamples = (samples + listOfNotNull(
+        knownSelectorSample(pm, "com.android.settings", "Configuración"),
+        knownSelectorSample(pm, "com.android.dialer", "Teléfono"),
+        knownSelectorSample(pm, "com.android.camera2", "Cámara"),
+    )).distinctBy { it.packageName }.take(12)
+    val fallbackOriginal = runCatching { context.getDrawable(R.drawable.nexo_ms_apps) }.getOrNull()
+        ?: android.graphics.drawable.ColorDrawable(android.graphics.Color.DKGRAY)
+    val baseSamples = guaranteedSamples.ifEmpty {
+        val systemIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        listOf(SelectorSample("android", "Android", systemIntent, fallbackOriginal))
+    }
+    val embedded = EmbeddedIconPackCatalog.packs.map { pack ->
+        val images = baseSamples.take(3).map { app ->
+            resolveSelectorThumbnail(context, IconSelectorEntry(pack.style.id, pack.style.title, pack.description, embeddedStyle = pack.style, thumbnails = emptyList()), app.packageName, app.label, app.intent, app.original)
+        }
+        IconSelectorEntry(pack.style.id, pack.style.title, pack.description, embeddedStyle = pack.style,
+            legacyTheme = legacyThemeForEmbeddedStyle(pack.style), thumbnails = images.ifEmpty { listOf(fallbackOriginal.toBitmap(96,96,Bitmap.Config.ARGB_8888).asImageBitmap()) })
+    }
+    val external = installedAdw.mapNotNull { pack ->
+        val images = baseSamples.take(3).map { app ->
+            val resolved = adwRepository.resolveIcon(pack, app.intent, app.original)
+            runCatching { resolved.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
+                .getOrElse { app.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
+        }
+        IconSelectorEntry(pack.id, pack.name, "Pack ADW instalado · ${pack.packageName}", adwPack = pack,
+            thumbnails = images.ifEmpty { listOf(fallbackOriginal.toBitmap(96,96,Bitmap.Config.ARGB_8888).asImageBitmap()) })
+    }
+    return embedded + external
+}
+
+private data class SelectorSample(val packageName: String, val label: String, val intent: Intent, val original: android.graphics.drawable.Drawable)
+
+private fun knownSelectorSample(pm: PackageManager, packageName: String, fallbackLabel: String): SelectorSample? = runCatching {
+    val appInfo = pm.getApplicationInfo(packageName, 0)
+    val launch = pm.getLaunchIntentForPackage(packageName) ?: return@runCatching null
+    val drawable = pm.getApplicationIcon(appInfo)
+    val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault(fallbackLabel)
+    SelectorSample(packageName, label, launch, drawable)
+}.getOrNull()
+
+fun selectedIconSelectorId(context: Context, legacy: IconTheme): String {
+    val external = IconSelectorStore.selectedAdwPackage(context)
+    if (external != null && IconPackRepository(context.packageManager).installedPacks().any { it.packageName == external }) return "adw:$external"
+    return IconSelectorStore.selectedId(context)
+        ?: embeddedStyleForLegacyPack(legacy)?.id
+        ?: "system"
+}
+
+fun resolveSelectorThumbnail(
+    context: Context,
+    entry: IconSelectorEntry,
+    packageName: String,
+    label: String,
+    intent: Intent,
+    original: android.graphics.drawable.Drawable,
+): ImageBitmap {
+    entry.embeddedStyle?.let { return renderEmbeddedPackIcon(context, original, it, packageName, label) }
+    val pack = entry.adwPack ?: return original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap()
+    val resolved = runCatching { pack.loadIcon(intent) }.getOrNull() ?: original
+    return runCatching { resolved.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
+        .getOrElse { original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
+}
+
+fun legacyThemeForEmbeddedStyle(style: EmbeddedIconStyle): IconTheme = when (style) {
+    EmbeddedIconStyle.WHITE_FLAT -> IconTheme.AZUL_MARINO
+    EmbeddedIconStyle.SOFT_SQUIRCLE -> IconTheme.GLASS_WHITE
+    EmbeddedIconStyle.ENAMEL_BLUE -> IconTheme.ENAMEL_BLUE
+    EmbeddedIconStyle.DARK_GLASS -> IconTheme.GLASS_DARK
+    EmbeddedIconStyle.WHITE_GLASS -> IconTheme.CREMA_MARINO
+    EmbeddedIconStyle.GEOMETRIC -> IconTheme.ORIGINAL
+}
+
+
+private fun selectedEmbeddedStyle(context: Context, legacy: IconTheme): EmbeddedIconStyle? {
+    val external = IconSelectorStore.selectedAdwPackage(context)
+    if (external != null) {
+        val available = IconPackRepository(context.packageManager).installedPacks().any { it.packageName == external }
+        if (available) return null
+    }
+    val selected = IconSelectorStore.selectedId(context)
+    return if (selected != null) EmbeddedIconStyle.entries.firstOrNull { it.id == selected } else embeddedStyleForLegacyPack(legacy)
+}
+
+private fun resolveSelectedAdwIcon(context: Context, intent: Intent, original: android.graphics.drawable.Drawable): Pair<ImageBitmap?, Boolean> {
+    if (IconSelectorStore.selectedAdwPackage(context) == null) return null to false
+    val resolved = IconSelectorStore.activeAdwIcon(context, intent, original) ?: original
+    val bitmap = runCatching { resolved.toBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() }
+        .getOrElse { original.toBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() }
+    return bitmap to true
 }

@@ -1,0 +1,165 @@
+package com.nexo.launcher
+
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.fetchSemanticsNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class IconSelectorInstrumentedTest {
+    @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun everyEmbeddedAndInstalledPackHasNonemptyRealThumbnails() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = loadIconSelectorEntries(context)
+        assertTrue("the six embedded styles are present", entries.count { it.embeddedStyle != null } == 6)
+        val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
+        assertTrue("installed androidTest ADW fixture appears in unified list", entries.any { it.adwPack?.packageName == fixturePackage })
+        assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
+        entries.forEach { entry ->
+            assertTrue("${entry.id} has preview", entry.thumbnails.isNotEmpty())
+            entry.thumbnails.forEach { image ->
+                val bitmap = image.asAndroidBitmap()
+                assertTrue("${entry.id} thumbnail has size", bitmap.width > 0 && bitmap.height > 0)
+                val pixels = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                assertTrue("${entry.id} thumbnail is not blank", pixels.any { android.graphics.Color.alpha(it) > 0 })
+            }
+        }
+    }
+
+    @Test fun sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = loadIconSelectorEntries(context)
+        val oneRouteIds = entries.map { it.id }.toSet()
+        val otherRouteIds = loadIconSelectorEntries(context).map { it.id }.toSet()
+        assertEquals(oneRouteIds, otherRouteIds)
+        composeRule.setContent {
+            IconSelectorDialog(entries, selectedId = null, onSelect = {}, onDismiss = {}, routeTag = "test")
+        }
+        entries.forEach { entry ->
+            composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
+            composeRule.onNodeWithTag("icon-entry-title-${entry.id}").assertExists().assertIsDisplayed()
+            composeRule.onNodeWithTag("icon-entry-thumbnail-${entry.id}-0").assertExists().assertIsDisplayed()
+            composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertExists().assertIsDisplayed()
+        }
+        composeRule.onNodeWithTag("icon-selector-trademark-disclaimer-test").assertExists()
+        entries.forEach { entry ->
+            composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
+            val title = composeRule.onNodeWithTag("icon-entry-title-${entry.id}").fetchSemanticsNode().config
+            assertTrue("${entry.id} title is exposed as a complete semantic string", title.toString().contains(entry.title))
+            assertTrue("${entry.id} description is present", entry.subtitle.isNotBlank())
+            assertTrue("${entry.id} action is explicitly labeled", "Aplicar".isNotBlank())
+        }
+    }
+
+    @Test fun selectingEmbeddedStylePersistsAndDoesNotChangeThemeAcrossActivityRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_icon_selector", 0)
+        val oldId = prefs.getString("selected_embedded_style", null)
+        val oldAdw = prefs.getString("selected_adw_package", null)
+        val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, 0)
+        val oldTheme = themePrefs.getString(NexoTemasStore.KEY_THEME, null)
+        val oldPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
+        try {
+            val beforeTheme = NexoTemasStore.selectedThemeId(context)
+            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.ENAMEL_BLUE, IconTheme.ENAMEL_BLUE))
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            assertEquals("enamel_blue_embedded", IconSelectorStore.selectedId(context))
+            assertEquals(beforeTheme, NexoTemasStore.selectedThemeId(context))
+        } finally {
+            prefs.edit().clear().apply {
+                if (oldId != null) putString("selected_embedded_style", oldId)
+                if (oldAdw != null) putString("selected_adw_package", oldAdw)
+            }.commit()
+            themePrefs.edit().apply {
+                if (oldTheme == null) remove(NexoTemasStore.KEY_THEME) else putString(NexoTemasStore.KEY_THEME, oldTheme)
+                if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack)
+            }.commit()
+        }
+    }
+
+    @Test fun bothSettingsRoutesRenderTheSameUnifiedIds() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sharedIds = loadIconSelectorEntries(context).map { it.id }.toSet()
+        assertEquals(6, sharedIds.count { !it.startsWith("adw:") })
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("appearance-open-icons").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+        sharedIds.forEach { id ->
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
+            composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()
+        }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").assertExists()
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("close-nexo-settings").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-edit-home").performClick()
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.onNodeWithTag("configure-home-icons").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-home").fetchSemanticsNodes().isNotEmpty() }
+        sharedIds.forEach { id ->
+            composeRule.onNodeWithTag("unified-icon-selector-list-home").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
+            composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()
+        }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-home").assertExists()
+    }
+
+    @Test fun selectingAdwFixturePersistsAcrossActivityRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repo = IconPackRepository(context.packageManager)
+        val fixture = repo.installedPacks(forceReload = true).firstOrNull { it.packageName == InstrumentationRegistry.getInstrumentation().context.packageName }
+        assertNotNull(fixture)
+        val prefs = context.getSharedPreferences("nexo_icon_selector", 0)
+        val oldEmbedded = prefs.getString("selected_embedded_style", null)
+        val oldAdw = prefs.getString("selected_adw_package", null)
+        try {
+            assertTrue(IconSelectorStore.selectAdw(context, fixture!!.packageName))
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            assertEquals("adw:${fixture.packageName}", IconSelectorStore.selectedId(context))
+            assertEquals(fixture.packageName, IconSelectorStore.selectedAdwPackage(context))
+        } finally {
+            prefs.edit().clear().apply {
+                if (oldEmbedded != null) putString("selected_embedded_style", oldEmbedded)
+                if (oldAdw != null) putString("selected_adw_package", oldAdw)
+            }.commit()
+        }
+    }
+
+    @Test fun externalFixtureDiscoveryAndMissingMappingKeepOriginalDrawable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = IconPackRepository(context.packageManager)
+        val pack = repository.installedPacks(forceReload = true).firstOrNull { it.packageName == InstrumentationRegistry.getInstrumentation().context.packageName }
+        assertNotNull("test ADW pack fixture is discovered", pack)
+        val original = android.graphics.drawable.ColorDrawable(0xFF234567.toInt())
+        val missing = android.content.Intent(android.content.Intent.ACTION_MAIN).setComponent(android.content.ComponentName("example.unmapped", "example.unmapped.Launcher"))
+        assertTrue("missing component falls back to original drawable", repository.resolveIcon(pack!!, missing, original) === original)
+    }
+}

@@ -42,8 +42,17 @@
 - Actualizar este estado compacto en el mismo commit que cada cambio funcional.
 - El entregable final es un único APK firmado, con SHA-256/certificado reportados; sin publicación en Play. La validación física en POCO X7 Pro queda aparte.
 
+## Bloque 2 — selector unificado (implementado localmente; push/CI pendientes)
+
+- Un selector compartido presenta seis estilos internos (`EmbeddedIconPackCatalog`) y packs ADW externos encontrados por `IconPackRepository`/IconPackManager 8.0. Ambas rutas abren `IconSelectorDialog`; la de Configuración y Editar inicio → Configurar → Iconos usan la misma función de catálogo y visualización.
+- Cada tarjeta carga vistas previas reales: se prueban apps instaladas y, si no están, handlers de sistema disponibles; estilos embebidos usan su renderizador y ADW usa mappings reales con icono original exacto como fallback. Cada fila muestra título, descripción, miniaturas y acciones envueltas, sin `maxLines`/ellipsis en el selector.
+- `IconSelectorStore` guarda estilo embebido o paquete ADW en preferencias separadas. Al elegir embebido, conserva tema actual mediante `applyIconPackOnly`; al elegir ADW guarda package id sin reescribir IDs de tema ni la preferencia legacy del pack. `Apps.kt` aplica el ADW activo a Home/dock y usa original para mappings ausentes. Un paquete ADW desinstalado cae al estilo legacy/original de forma segura.
+- Se añadió `IconSelectorInstrumentedTest`: miniaturas reales y no vacías, textos y acciones por cada fila, mismo catálogo por ambas rutas, selección embebida y ADW con recreación, fixture ADW visible/detectable y fallback original. Tests existentes de `HomeNavigationTest` se adaptaron a la UI compartida manteniendo los asserts funcionales de tema y selección; no se agregó `@Ignore` ni se borró una prueba. Build NEXO debe confirmar compilación, instrumentación y suite completa.
+- Scope del cambio: `Apps.kt`, `IconSelectorUi.kt`, `UpdateUi.kt`, `Home.kt`, tests instrumentados y este registro. No tocar Temas (salvo persistencia icon-only existente), Fondos, compileSdk, workflows ni E2E. No producir APK. `NEXO_STATE.md` se mantiene compacto, <15 KB.
+
 ## Pendiente resumido
 
-- Confirmar Build NEXO verde de este fix (compilación, unit tests debug/release e instrumentación Android 35).
-- Bloque 2: selector unificado (seis estilos embebidos + packs ADW externos, miniaturas reales, textos completos, ambas rutas y sus pruebas).
-- Bloques 3–5: contraste, fondos Drive/preview real, Release/OTA dinámicos y suite completa.
+- Validar Bloque 2 en Build NEXO verde para el SHA del commit; no avanzar al Bloque 3 antes del verde.
+- Bloque 3: contraste/legibilidad de controles y seis temas con pruebas.
+- Bloque 4: Fondos NEXO en Configuración, preview real del Home, descubrimiento dinámico Drive, fallback sistema y navegación estable.
+- Bloque 5: Release/OTA dinámicos, baseline y entrega de exactamente un APK Release firmado solo tras validar todos los bloques.

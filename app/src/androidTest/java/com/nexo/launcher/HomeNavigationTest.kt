@@ -775,9 +775,9 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("appearance-icon-glass_dark").performClick()
-            composeRule.onNodeWithTag("appearance-apply-icons").performClick()
+            composeRule.onNodeWithTag("appearance-apply-icons-enabled").performClick()
             composeRule.waitForIdle()
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
@@ -2466,11 +2466,12 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-crema_marino"))
         composeRule.onNodeWithTag("appearance-icon-crema_marino").assertExists()
-        composeRule.onNodeWithTag("appearance-grid-icons").performScrollToNode(hasTestTag("appearance-icon-glass_white"))
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-glass_white"))
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
-        composeRule.onNodeWithTag("appearance-apply-icons").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("appearance-apply-icons-enabled").assertExists()
         composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
         composeRule.onNodeWithTag("appearance-open-icons").assertTextContains(IconTheme.GLASS_WHITE.title)
         assertEquals("Manual icon selection keeps current theme", previousThemeId, NexoTemasStore.selectedThemeId(composeRule.activity))
@@ -2650,13 +2651,14 @@ class HomeNavigationTest {
         assertTrue("Appearance shortcut slots are ordered in one row", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         assertTrue("Shortcuts keep their left-to-right order", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-icon-${originalPack.key}").assertExists()
-        composeRule.onNodeWithTag("appearance-apply-icons").assertTextContains("En uso").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertTextContains("En uso")
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
-        assertEquals("Preselection does not persist before Apply", originalPack, NexoTemasStore.selectedIconPack(ctx))
-        composeRule.onNodeWithTag("appearance-sheet-close-icons").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.GLASS_WHITE }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isEmpty() }
         assertEquals(originalPack, NexoTemasStore.selectedIconPack(ctx))
         assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
 
@@ -2709,12 +2711,12 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("appearance-open-icons").assertTextContains(IconTheme.ENAMEL_BLUE.title)
             composeRule.onNodeWithTag("appearance-open-themes").assertTextContains(NexoTema.ESMALTE.titulo)
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("appearance-applied-appearance-icon-enamel_blue", useUnmergedTree = true).assertExists()
             composeRule.onNodeWithTag("appearance-icon-azul_marino").performClick()
-            assertEquals("Before Apply, icon selection is not persisted", IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(ctx))
-            composeRule.onNodeWithTag("appearance-apply-icons").performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-azul_marino"))
+            composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertExists()
             assertEquals("Manual icon selection preserves active theme", NexoTema.ESMALTE.id, NexoTemasStore.selectedThemeId(ctx))
         } finally { restore() }
     }

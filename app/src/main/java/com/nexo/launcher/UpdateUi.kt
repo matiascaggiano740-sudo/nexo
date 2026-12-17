@@ -119,6 +119,7 @@ internal fun NexoSettingsDialog(
     temaPreviewActivity: MainActivity? = null,
     onApplyPreviewTheme: (NexoTema) -> Unit = {},
     onApplyPreviewIconPack: (IconTheme) -> Unit = {},
+    onRefreshSelectedAdwPack: () -> Unit = {},
     selectedThemeId: String,
     selectedIconPack: IconTheme,
     temaPreviewCurrentPage: Int = 0,
@@ -136,6 +137,10 @@ internal fun NexoSettingsDialog(
     var showComments by remember { mutableStateOf(false) }
     var appearanceSheet by remember { mutableStateOf<AppearanceSheetKind?>(null) }
     var iconPreselection by remember { mutableStateOf(selectedIconPack) }
+    var selectorEntries by remember { mutableStateOf<List<IconSelectorEntry>>(emptyList()) }
+    var selectorLoading by remember { mutableStateOf(false) }
+    var selectedSelectorId by remember { mutableStateOf(selectedIconSelectorId(ctx, selectedIconPack)) }
+    var showUnifiedIconSelector by remember { mutableStateOf(false) }
     var themePreselection by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
     var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
     fun dismissAppearanceSheet() { appearanceSheet = null }
@@ -143,17 +148,16 @@ internal fun NexoSettingsDialog(
         mutableStateOf(IconTheme.entries.associateWith { previewApps.take(4) })
     }
     var iconPreviewPacksAttempted by remember { mutableStateOf(emptySet<IconTheme>()) }
-    LaunchedEffect(appearanceSheet) {
+    LaunchedEffect(appearanceSheet, showUnifiedIconSelector) {
+        if (showUnifiedIconSelector) {
+            selectorLoading = true
+            selectorEntries = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { loadIconSelectorEntries(ctx) }.getOrDefault(emptyList()) }
+            selectedSelectorId = selectedIconSelectorId(ctx, selectedIconPack)
+            selectorLoading = false
+        }
         if (appearanceSheet == AppearanceSheetKind.ICONS) {
-            for (pack in IconTheme.entries) {
-                if (pack !in iconPreviewPacksAttempted) {
-                    val current = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { loadApps(ctx, pack).take(4) }.getOrDefault(emptyList())
-                    }
-                    iconPreviews = iconPreviews + (pack to current)
-                    iconPreviewPacksAttempted = iconPreviewPacksAttempted + pack
-                }
-            }
+            appearanceSheet = null
+            showUnifiedIconSelector = true
         }
     }
     val scope = rememberCoroutineScope()
@@ -169,12 +173,13 @@ internal fun NexoSettingsDialog(
         scope.launch { delay(180); after() }
     }
     BackHandler(enabled = true) {
-        if (appearanceSheet != null) dismissAppearanceSheet()
+        if (showUnifiedIconSelector) showUnifiedIconSelector = false
+        else if (appearanceSheet != null) dismissAppearanceSheet()
         else if (languagePickerVisible) languagePickerVisible = false
         else close()
     }
     Dialog(
-        onDismissRequest = { if (appearanceSheet != null) dismissAppearanceSheet() else if (languagePickerVisible) languagePickerVisible = false else close() },
+        onDismissRequest = { if (showUnifiedIconSelector) showUnifiedIconSelector = false else if (appearanceSheet != null) dismissAppearanceSheet() else if (languagePickerVisible) languagePickerVisible = false else close() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         val contentAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "settings-fade")
@@ -206,7 +211,7 @@ internal fun NexoSettingsDialog(
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val shortcutWidth = ((maxWidth - 16.dp) / 3).coerceAtLeast(1.dp)
                             Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.width(shortcutWidth), "appearance-open-icons") { iconPreselection = selectedIconPack; appearanceSheet = AppearanceSheetKind.ICONS }
+                                AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.width(shortcutWidth), "appearance-open-icons") { iconPreselection = selectedIconPack; selectedSelectorId = selectedIconSelectorId(ctx, selectedIconPack); showUnifiedIconSelector = true }
                                 AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.width(shortcutWidth), "appearance-open-themes", temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
                                 AppearanceShortcut("Fondos", appearanceWallpaperTitle(currentWallpaperId), emptyList(), Modifier.width(shortcutWidth), "appearance-open-wallpapers", wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
                             }
@@ -281,6 +286,49 @@ internal fun NexoSettingsDialog(
         if (showComments) NexoCommentsDialog(onDismiss = { showComments = false })
         }
     }
+    if (showUnifiedIconSelector) IconSelectorDialog(
+        entries = selectorEntries,
+        selectedId = selectedSelectorId,
+        loading = selectorLoading,
+        routeTag = "settings",
+        restoreTag = "restore-nexo-original-settings",
+        listTag = "appearance-grid-icons",
+        showRestore = true,
+        onRestoreLegacyOriginal = {
+            onApplyPreviewTheme(NexoTema.ORIGINAL)
+            IconSelectorStore.selectLegacy(ctx, IconTheme.ORIGINAL)
+            selectedSelectorId = "system"
+            iconPreselection = IconTheme.ORIGINAL
+            showUnifiedIconSelector = false
+        },
+        onRestoreSystem = {
+            onApplyPreviewTheme(NexoTema.ORIGINAL)
+            IconSelectorStore.selectLegacy(ctx, IconTheme.ORIGINAL)
+            selectedSelectorId = "system"
+            iconPreselection = IconTheme.ORIGINAL
+            showUnifiedIconSelector = false
+        },
+        onDismiss = { showUnifiedIconSelector = false },
+        onPreview = { entry -> if (entry.legacyTheme != null) {
+            showUnifiedIconSelector = false
+            appearanceSheet = null
+            iconPreselection = entry.legacyTheme
+            scope.launch { delay(250); onApplyPreviewIconPack(entry.legacyTheme) }
+        } },
+        onSelect = { entry ->
+            val applied = if (entry.adwPack != null) IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)
+            else {
+                val style = entry.embeddedStyle ?: return@IconSelectorDialog
+                IconSelectorStore.selectEmbedded(ctx, style, entry.legacyTheme ?: legacyThemeForEmbeddedStyle(style))
+            }
+            if (applied) {
+                selectedSelectorId = entry.id
+                iconPreselection = entry.legacyTheme ?: selectedIconPack
+                showUnifiedIconSelector = false
+                onRefreshSelectedAdwPack()
+            }
+        }
+    )
     appearanceSheet?.let { kind ->
         val currentThemeId = NexoTemasStore.selectedThemeId(ctx)
         val currentPack = NexoTemasStore.selectedIconPack(ctx)
@@ -304,7 +352,7 @@ internal fun NexoSettingsDialog(
             onApply = {
                 var applied = true
                 when (kind) {
-                    AppearanceSheetKind.ICONS -> onApplyPreviewIconPack(iconPreselection)
+                    AppearanceSheetKind.ICONS -> Unit
                     AppearanceSheetKind.THEMES -> onApplyPreviewTheme(NexoTema.porId(themePreselection))
                     AppearanceSheetKind.WALLPAPERS -> {
                         if (wallpaperPreselection == "photo" || wallpaperPreselection == "system") {
@@ -385,13 +433,7 @@ private fun AppearanceSelectionSheet(
                 }
                 LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f).fillMaxWidth().testTag("appearance-grid-${kind.name.lowercase()}"), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
                     when (kind) {
-                        AppearanceSheetKind.ICONS -> items(IconTheme.entries, key = { "icon-${it.key}" }) { pack ->
-                            AppearanceChoiceCard(pack.title, selectedId == pack.key, appliedId == pack.key, "appearance-icon-${pack.key}", onClick = { onSelectIcon(pack) }) {
-                                Row(Modifier.testTag("appearance-icon-samples-${pack.key}"), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    iconPreviews[pack].orEmpty().take(4).forEachIndexed { index, app -> Image(app.icon, app.label, Modifier.size(35.dp).testTag("appearance-icon-sample-${pack.key}-$index")) }
-                                }
-                            }
-                        }
+                        AppearanceSheetKind.ICONS -> Unit
                         AppearanceSheetKind.THEMES -> items(NexoTema.orden, key = { "theme-${it.id}" }) { tema ->
                             val model = nexoTemaCardModels(appliedId).first { it.tema == tema }
                             NexoTemaCard(model, themePreviewApps, selected = selectedId == tema.id, previewHeight = 125.dp) { onSelectTheme(tema.id) }
