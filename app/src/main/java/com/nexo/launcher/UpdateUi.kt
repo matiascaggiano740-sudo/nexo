@@ -142,8 +142,8 @@ internal fun NexoSettingsDialog(
     var themePreselection by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
     var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
     fun dismissAppearanceSheet() { appearanceSheet = null }
-    var iconPreviews by remember(previewApps, selectedIconPack) {
-        mutableStateOf(IconTheme.entries.associateWith { previewApps.take(4) }.toMutableMap().apply { put(selectedIconPack, previewApps.take(4)) })
+    var iconPreviews: Map<IconTheme, List<AppItem>> by remember(previewApps, selectedIconPack) {
+        mutableStateOf(IconTheme.entries.associateWith { previewApps.take(4) })
     }
     LaunchedEffect(selectedIconPack) {
         val current = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { loadApps(ctx, selectedIconPack).take(4) }.getOrDefault(emptyList()) }
