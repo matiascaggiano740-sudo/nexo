@@ -1,6 +1,7 @@
 FAIL com.nexo.launcher.IconPackRepositoryTest#discoversInstalledAdwFixtureAndLoadsThreeMappedRealPackages
 
-java.lang.AssertionError: Mapped drawable must have real dimensions: com.whatsapp
+java.lang.AssertionError: All mapped fixture drawables must resolve with real dimensions: package=com.whatsapp component=com.whatsapp.Main resourceName=fixture_whatsapp resourceId=2130968578 raw=android.graphics.drawable.VectorDrawable:126x126 loaded=android.graphics.drawable.BitmapDrawable:-1x-1 | package=com.instagram.android component=com.instagram.android.activity.MainTabActivity resourceName=fixture_instagram resourceId=2130968576 raw=android.graphics.drawable.VectorDrawable:126x126 loaded=android.graphics.drawable.BitmapDrawable:-1x-1 | package=com.spotify.music component=com.spotify.music.MainActivity resourceName=fixture_spotify resourceId=2130968577 raw=android.graphics.drawable.VectorDrawable:126x126 loaded=android.graphics.drawable.BitmapDrawable:-1x-1 expected:<0> but was:<3>
 at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.IconPackRepositoryTest.discoversInstalledAdwFixtureAndLoadsThreeMappedRealPackages(IconPackRepositoryTest.kt:36)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.IconPackRepositoryTest.discoversInstalledAdwFixtureAndLoadsThreeMappedRealPackages(IconPackRepositoryTest.kt:46)
