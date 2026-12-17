@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -170,14 +171,16 @@ internal fun NexoTemasSection(
 }
 
 @Composable
-private fun NexoTemaCard(
+internal fun NexoTemaCard(
     model: NexoTemaCardModel,
     previewApps: List<AppItem>,
+    selected: Boolean = model.aplicado,
+    previewHeight: Dp = 132.dp,
     onClick: () -> Unit
 ) {
     val tokens = model.tema.tokens
     val accent = nexoTemaColor(tokens.accent)
-    val borderColor = if (model.aplicado) accent else Color.White.copy(alpha = 0.14f)
+    val borderColor = if (selected || model.aplicado) accent else Color.White.copy(alpha = 0.14f)
     val description = if (model.aplicado) {
         "${model.nombre}, ${model.packTitulo}, aplicado"
     } else {
@@ -188,14 +191,14 @@ private fun NexoTemaCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(nexoTemaColor(tokens.card))
-            .border(if (model.aplicado) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
+            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .semantics { contentDescription = description; role = Role.Button }
             .testTag("nexo-tema-card-${model.tema.id}"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().padding(8.dp)) {
-            NexoTemaMiniPreview(model.tema, previewApps)
+            NexoTemaMiniPreview(model.tema, previewApps, previewHeight)
             if (model.aplicado) {
                 Box(
                     Modifier.align(Alignment.TopEnd).size(26.dp)
@@ -229,7 +232,7 @@ private fun NexoTemaCard(
 
 /** Mini vista previa construida con tokens reales e iconos del tema temporal. */
 @Composable
-private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
+internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, previewHeight: Dp = 132.dp) {
     val context = LocalContext.current
     var themedApps by remember(tema) { mutableStateOf<List<AppItem>>(emptyList()) }
     LaunchedEffect(tema) {
@@ -241,7 +244,7 @@ private fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>) {
     val sampleApps = (preferredPackages.mapNotNull(byPackage::get) + allApps).distinctBy { it.pkg }.take(3)
     val tokens = tema.tokens
     Column(
-        Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(14.dp))
             .background(nexoTemaColor(tokens.drawer)).testTag("nexo-tema-mini-${tema.id}"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

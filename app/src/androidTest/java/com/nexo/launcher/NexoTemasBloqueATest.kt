@@ -44,16 +44,16 @@ class NexoTemasBloqueATest {
         assertEquals(IconTheme.ORIGINAL, NexoTemasStore.selectedIconPack(ctx))
     }
 
-    @Test fun temaYpackSonIndependientes() {
+    @Test fun temaAplicaPackAsociadoYPackManualConservaTema() {
         reset()
         NexoTemasStore.applyIconPackOnly(ctx, IconTheme.GLASS_DARK)
         assertEquals(NexoTema.ORIGINAL, NexoTemasStore.selectedTheme(ctx))
         assertEquals(IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(ctx))
         NexoTemasStore.applyTheme(ctx, NexoTema.ESMALTE)
         assertEquals(NexoTema.ESMALTE, NexoTemasStore.selectedTheme(ctx))
-        assertEquals(IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(ctx))
+        assertEquals("Applying a theme applies its associated icon pack", IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(ctx))
         NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
-        assertEquals(NexoTema.ESMALTE, NexoTemasStore.selectedTheme(ctx))
+        assertEquals("Manual icon selection preserves the active theme", NexoTema.ESMALTE, NexoTemasStore.selectedTheme(ctx))
         assertEquals(IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
         reset()
     }

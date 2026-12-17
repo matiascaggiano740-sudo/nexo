@@ -1,10 +1,14 @@
 package com.nexo.launcher
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -768,10 +772,11 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("edit-configure").performClick()
-            composeRule.onNodeWithTag("configure-home-icons").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("icon-pack-apply-glass_dark").performClick()
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("appearance-open-icons").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("appearance-icon-glass_dark").performClick()
+            composeRule.onNodeWithTag("appearance-apply-icons").performClick()
             composeRule.waitForIdle()
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
@@ -1369,23 +1374,17 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("edit-effects").performClick()
         composeRule.onNodeWithTag("wallpaper-effect-oscuro").performClick()
         assertEquals(0.22f, composeRule.activity.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", -1f), 0.001f)
-        composeRule.onNodeWithTag("edit-configure").performClick()
-        composeRule.onAllNodesWithText("Cerrar").assertCountEquals(0)
-        composeRule.onNodeWithTag("configure-home-pages").assertExists()
-        composeRule.onNodeWithTag("configure-home-folder").assertExists()
-        composeRule.onNodeWithTag("configure-home-icons").assertExists()
-        composeRule.onNodeWithTag("configure-home-settings").assertExists()
-        val pagesBounds = composeRule.onNodeWithTag("configure-home-pages").fetchSemanticsNode().boundsInRoot
-        val folderBounds = composeRule.onNodeWithTag("configure-home-folder").fetchSemanticsNode().boundsInRoot
-        val iconsBounds = composeRule.onNodeWithTag("configure-home-icons").fetchSemanticsNode().boundsInRoot
-        val settingsBounds = composeRule.onNodeWithTag("configure-home-settings").fetchSemanticsNode().boundsInRoot
-        assertTrue("Panel buttons should use equal grid widths", kotlin.math.abs(pagesBounds.width - folderBounds.width) < 1f)
-        assertTrue("Second row should align with the first row", kotlin.math.abs(pagesBounds.left - iconsBounds.left) < 1f)
-        assertTrue("Second-row settings button should align with the right grid column", kotlin.math.abs(folderBounds.left - settingsBounds.left) < 1f)
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("appearance-shortcuts").assertExists()
+        composeRule.onNodeWithTag("appearance-open-icons").assertExists()
+        composeRule.onNodeWithTag("appearance-open-themes").assertExists()
+        composeRule.onNodeWithTag("appearance-open-wallpapers").assertExists()
+        composeRule.onNodeWithTag("home-icon-size-slider").assertExists()
+        composeRule.onAllNodesWithTag("nexo-temas-grid").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Elegir pack de iconos").assertCountEquals(0)
         composeRule.onAllNodesWithTag("settings-lock").assertCountEquals(0)
         composeRule.onNodeWithTag("settings-default-home").assertExists()
         composeRule.onNodeWithTag("settings-updates").assertExists()
@@ -2452,30 +2451,26 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun iconPackSelectionIsReachableFromHomeEdit() {
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+    fun iconPackSelectionIsReachableFromAppearanceSheet() {
         val previousPack = NexoTemasStore.selectedIconPack(composeRule.activity)
         val previousThemeId = NexoTemasStore.selectedThemeId(composeRule.activity)
-        composeRule.onNodeWithTag("edit-configure").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-settings").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("configure-home-icons").assertExists().performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("icon-pack-settings").performScrollToNode(hasTestTag("icon-pack-preview-tile-crema_marino"))
-        composeRule.onNodeWithTag("icon-pack-preview-tile-crema_marino").assertExists()
-        composeRule.onNodeWithTag("icon-pack-settings").performScrollToNode(hasTestTag("icon-pack-preview-tile-glass_white"))
-        composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").assertExists()
-        val tile = composeRule.onNodeWithTag("icon-pack-preview-tile-glass_white").fetchSemanticsNode().boundsInRoot
-        assertTrue("Pack card preview is square: ${tile.width} x ${tile.height}", kotlin.math.abs(tile.width - tile.height) < 2f)
-        composeRule.onNodeWithTag("icon-pack-preview-glass_white").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).performClick()
-        composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
-        composeRule.activityRule.scenario.onActivity { activity ->
-            assertEquals(IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(activity))
-            assertEquals("Applying icons must preserve the active theme", previousThemeId, NexoTemasStore.selectedThemeId(activity))
-            NexoTemasStore.applyIconPackOnly(activity, previousPack)
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("finish-home-edit").performClick()
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("appearance-open-icons").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("appearance-icon-crema_marino").assertExists()
+        composeRule.waitUntil(10_000) {
+            IconTheme.entries.all { pack ->
+                (0..3).all { index -> composeRule.onAllNodesWithTag("appearance-icon-sample-${pack.key}-$index").fetchSemanticsNodes().isNotEmpty() }
+            }
         }
+        composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
+        composeRule.onNodeWithTag("appearance-apply-icons").assertIsEnabled().performClick()
+        composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
+        assertEquals("Manual icon selection keeps current theme", previousThemeId, NexoTemasStore.selectedThemeId(composeRule.activity))
+        composeRule.activityRule.scenario.onActivity { activity -> NexoTemasStore.applyIconPackOnly(activity, previousPack) }
     }
 
     @Test
@@ -2633,5 +2628,123 @@ class HomeNavigationTest {
             PackageManager.MATCH_DEFAULT_ONLY
         )
         assertTrue(handlers.any { it.activityInfo.packageName == composeRule.activity.packageName })
+    }
+
+    @Test
+    fun appearanceShortcutsOpenThreeSheetsAndXDiscardsSelection() {
+        val ctx = composeRule.activity
+        val originalPack = NexoTemasStore.selectedIconPack(ctx)
+        val originalTheme = NexoTemasStore.selectedThemeId(ctx)
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("appearance-shortcuts").assertExists()
+        val buttons = listOf("appearance-open-icons", "appearance-open-themes", "appearance-open-wallpapers")
+        val bounds = buttons.map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        assertTrue("Three appearance shortcuts share one row", bounds[0].centerY == bounds[1].centerY && bounds[1].centerY == bounds[2].centerY)
+        assertTrue("Appearance shortcuts have equal width", bounds.all { kotlin.math.abs(it.width - bounds[0].width) < 1f })
+        buttons.forEachIndexed { index, tag ->
+            buttons.drop(index + 1).forEach { other ->
+                assertTrue("Shortcuts keep their left-to-right order", bounds[index].centerX < composeRule.onNodeWithTag(other).fetchSemanticsNode().boundsInRoot.centerX)
+            }
+        }
+        composeRule.onNodeWithTag("appearance-open-icons").performClick()
+        composeRule.onNodeWithTag("appearance-sheet-icons").assertExists()
+        composeRule.onNodeWithTag("appearance-apply-icons").assertTextContains("En uso").assertIsNotEnabled()
+        composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
+        assertEquals("Preselection does not persist before Apply", originalPack, NexoTemasStore.selectedIconPack(ctx))
+        composeRule.onNodeWithTag("appearance-sheet-close-icons").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-icons").fetchSemanticsNodes().isEmpty() }
+        assertEquals(originalPack, NexoTemasStore.selectedIconPack(ctx))
+        assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
+
+        composeRule.onNodeWithTag("appearance-open-themes").performClick()
+        composeRule.onNodeWithTag("appearance-sheet-themes").assertExists()
+        composeRule.onNodeWithTag("nexo-tema-card-noche_calida").performClick()
+        assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
+        composeRule.onNodeWithTag("appearance-sheet-close-themes").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty() }
+        assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
+
+        composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
+        composeRule.onNodeWithTag("appearance-sheet-wallpapers").assertExists()
+        composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
+        (1..6).forEach { composeRule.onNodeWithTag("appearance-wallpaper-$it").assertExists() }
+        val wallpaperPrefs = composeRule.activity.getSharedPreferences("nexo_appearance", 0)
+        val wallpaperBefore = wallpaperPrefs.getString("wallpaper_id", "system")
+        composeRule.onNodeWithTag("appearance-wallpaper-6").performClick()
+        assertEquals("Wallpaper selection is local until Apply", wallpaperBefore, wallpaperPrefs.getString("wallpaper_id", "system"))
+        composeRule.onNodeWithTag("appearance-sheet-close-wallpapers").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("close-nexo-settings").performClick()
+    }
+
+    @Test
+    fun appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme() {
+        val ctx = composeRule.activity
+        val prefsNames = listOf(NexoTemasStore.PREFS, "nexo_icon_settings", "nexo_appearance")
+        val saved = prefsNames.associateWith { ctx.getSharedPreferences(it, 0).all.toMap() }
+        fun restore() { prefsNames.forEach { name ->
+            val prefs = ctx.getSharedPreferences(name, 0); prefs.edit().clear().commit()
+            prefs.edit().also { e -> saved[name].orEmpty().forEach { (k,v) -> when(v) {
+                is String -> e.putString(k,v); is Boolean -> e.putBoolean(k,v); is Int -> e.putInt(k,v); is Long -> e.putLong(k,v); is Float -> e.putFloat(k,v); is Set<*> -> e.putStringSet(k,v.filterIsInstance<String>().toSet())
+            } } }.commit()
+        } }
+        try {
+            NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
+            NexoTemasStore.applyTheme(ctx, NexoTema.ORIGINAL)
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("appearance-open-themes").performClick()
+            composeRule.onNodeWithTag("nexo-tema-card-esmalte").performClick()
+            composeRule.onNodeWithTag("appearance-apply-themes").assertIsEnabled().performClick()
+            composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == NexoTema.ESMALTE.id }
+            assertEquals("Applying a theme applies its associated icon pack", NexoTema.ESMALTE.iconPack, NexoTemasStore.selectedIconPack(ctx))
+            composeRule.onNodeWithTag("appearance-open-icons").assertTextContains(IconTheme.ENAMEL_BLUE.title)
+            composeRule.onNodeWithTag("appearance-open-themes").assertTextContains(NexoTema.ESMALTE.titulo)
+            composeRule.onNodeWithTag("appearance-open-icons").performClick()
+            composeRule.onNodeWithTag("appearance-applied-appearance-icon-enamel_blue").assertExists()
+            composeRule.onNodeWithTag("appearance-icon-azul_marino").performClick()
+            assertEquals("Before Apply, icon selection is not persisted", IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(ctx))
+            composeRule.onNodeWithTag("appearance-apply-icons").performClick()
+            composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
+            assertEquals("Manual icon selection preserves active theme", NexoTema.ESMALTE.id, NexoTemasStore.selectedThemeId(ctx))
+        } finally { restore() }
+    }
+
+    @Test
+    fun appearanceKeepsPersonalizationNexoControlsPresent() {
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("personalization-accent"))
+        composeRule.onNodeWithTag("personalization-accent").assertExists()
+        composeRule.onNodeWithTag("personalization-wallpaper-dim").assertExists()
+        composeRule.onNodeWithTag("personalization-dock-visible").assertExists()
+        composeRule.onNodeWithTag("personalization-folder-glass").assertExists()
+        composeRule.onNodeWithTag("close-nexo-settings").performClick()
+    }
+
+    @Test
+    fun appearanceWallpaperApplyUsesExistingNexoResourceAndRestoresTestDevice() {
+        val context = composeRule.activity
+        val wallpaperManager = android.app.WallpaperManager.getInstance(context)
+        val metrics = context.resources.displayMetrics
+        val oldBitmap = runCatching { wallpaperManager.drawable?.toBitmap(metrics.widthPixels.coerceAtLeast(1), metrics.heightPixels.coerceAtLeast(1)) }.getOrNull()
+        val prefs = context.getSharedPreferences("nexo_appearance", 0)
+        val hadId = prefs.contains("wallpaper_id")
+        val oldId = prefs.getString("wallpaper_id", null)
+        try {
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
+            composeRule.onNodeWithTag("appearance-wallpaper-2").performClick()
+            assertEquals("Wallpaper is only preselected before Apply", oldId, prefs.getString("wallpaper_id", null))
+            composeRule.onNodeWithTag("appearance-apply-wallpapers").assertIsEnabled().performClick()
+            composeRule.waitUntil(5_000) { prefs.getString("wallpaper_id", null) == "nexo_wall_2" }
+            val applied = wallpaperManager.drawable?.toBitmap(64, 64)
+            assertTrue("NEXO wallpaper resource is applied to the test emulator", applied != null && applied.width > 0 && applied.height > 0)
+        } finally {
+            if (oldBitmap != null) runCatching { wallpaperManager.setBitmap(oldBitmap) }
+            if (hadId) prefs.edit().putString("wallpaper_id", oldId).commit() else prefs.edit().remove("wallpaper_id").commit()
+        }
     }
 }
