@@ -1,4 +1,4 @@
-name: Publish verified NEXO 1.0.20 OTA assets
+name: Publish verified NEXO 1.0.22 OTA assets
 on:
   workflow_dispatch:
     inputs:
@@ -20,20 +20,30 @@ jobs:
       - name: Download the signed and verified candidate artifact
         uses: actions/download-artifact@v6
         with:
-          name: NEXO-1.0.20-1021-Release-${{ inputs.source_commit }}
+          name: NEXO-1.0.22-1023-Release-${{ inputs.source_commit }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           run-id: ${{ inputs.artifact_run_id }}
           path: release-assets
-      - name: Verify APK and correct OTA manifest copy
+      - name: Verify the exact approved artifact before publication
+        env:
+          REQUESTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
+          REQUESTED_RUN_ID: ${{ inputs.artifact_run_id }}
         shell: bash
         run: |
           set -euo pipefail
           cd release-assets
-          test -s NEXO-1.0.20-1021-release.apk
+          test -s NEXO-1.0.22-1023-release.apk
           test -s nexo-update.json
           test -s SHA256.txt
-          actual="$(sha256sum NEXO-1.0.20-1021-release.apk | awk '{print toupper($1)}')"
+          grep -Fx "source_commit=$REQUESTED_SOURCE_COMMIT" metadata.txt
+          grep -Fx 'versionName=1.0.22' metadata.txt
+          grep -Fx 'versionCode=1023' metadata.txt
+          grep -Fx 'build_type=Release' metadata.txt
+          grep -Fx 'github_release_requested=false' metadata.txt
+          test "$REQUESTED_RUN_ID" = '49939367367'
+          test "$REQUESTED_SOURCE_COMMIT" = '2c79139c234a4bbec62edbe3d2037edbea3f784c'
+          actual="$(sha256sum NEXO-1.0.22-1023-release.apk | awk '{print toupper($1)}')"
           expected="$(tr -d '\r\n' < SHA256.txt | tr '[:lower:]' '[:upper:]')"
           test "$actual" = "$expected"
           python3 - <<'PY'
@@ -41,23 +51,25 @@ jobs:
           p='nexo-update.json'
           m=json.load(open(p))
           assert m['applicationId']=='com.nexo.launcher'
-          assert m['versionName']=='1.0.20' and m['versionCode']==1021
+          assert m['versionName']=='1.0.22' and m['versionCode']==1023
           assert m['sha256'].upper()==open('SHA256.txt').read().strip().upper()
-          assert m['apkUrl'].endswith('/NEXO-1.0.20-1021-release.apk')
-          m['changelog']='Actualización visual: cajón con superficies translúcidas Liquid Glass; catálogo de packs en tarjetas; miniaturas de temas más legibles. Se conservan categorías, búsqueda, apps y acciones.'
+          assert m['signingCertificateSha256'].lower()=='058532948c51385e15884cb14dc6a916deb3bc8d42d170a1c70336467d99a463'
+          assert m['apkUrl']=='https://github.com/matiascaggiano740-sudo/nexo/releases/download/v1.0.22/NEXO-1.0.22-1023-release.apk'
+          m['changelog']='Correcciones verificadas de iconos: glifos de marca, fallback desconocido sin deformación y contratos de píxeles de los packs. Se conserva la navegación y los datos.'
           with open(p,'w') as f: json.dump(m,f,separators=(',',':')); f.write('\n')
           PY
-      - name: Publish the verified OTA files to the existing 1.0.20 release
+      - name: Publish the verified 1.0.22/1023 OTA files
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.20
-          name: NEXO 1.0.20
+          tag_name: v1.0.22
+          name: NEXO 1.0.22
+          target_commitish: ${{ inputs.source_commit }}
           body: |
-            Actualización NEXO 1.0.20/1021: cajón Liquid Glass y mejoras visuales al selector de packs y temas.
+            NEXO 1.0.22/1023. Correcciones de iconos verificadas en CI y actualización firmada comprobada en emulador desde 1.0.21/1022, con UID y datos preservados.
 
-            Preserva categorías, búsqueda, apps y acciones. Actualización en emulador desde 1.0.19/1020 verificada; firma y datos preservados. Prueba física en POCO X7 Pro pendiente.
+            Prueba física en POCO X7 Pro pendiente.
           files: |
-            release-assets/NEXO-1.0.20-1021-release.apk
+            release-assets/NEXO-1.0.22-1023-release.apk
             release-assets/nexo-update.json
             release-assets/SHA256.txt
             release-assets/metadata.txt
