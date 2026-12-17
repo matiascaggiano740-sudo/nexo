@@ -33,4 +33,47 @@
 - Aprobación de Matías: probar KGP 2.3.0, manteniendo compileSdk 35 y sin abordar la UI de Temas.
 - Cambio limitado a `build.gradle.kts`: alinear `org.jetbrains.kotlin.android` y `org.jetbrains.kotlin.plugin.compose` de 2.0.21 a 2.3.0. AGP permanece 8.7.3; workflow usa Gradle 8.14.4.
 - Hipótesis: KGP 2.3.0 leerá el AAR IconPackManager 8.0 compilado con metadatos Kotlin 2.3.0. La CI debe compilar, pasar unit tests y luego ejecutar tests instrumentados de ADW.
-- No ampliar el alcance ni generar APK; resultado automático/manual se anotará después de la corrida.
+- CI #49964855701 (commit `8fb24990a657c7258e197f81cac1a09bb21bf3cb`) falló en configuración del proyecto: Kotlin 2.3.0 rechaza `kotlinOptions.jvmTarget` como error y exige el DSL `compilerOptions`; no llegaron a ejecutarse unit tests ni instrumentación.
+- Siguiente prueba autorizada: migrar únicamente la configuración equivalente de JVM target 17 en `app/build.gradle.kts` a `compilerOptions`, mantener bytecode JVM 17, AGP 8.7.3 y compileSdk 35, y volver a correr la CI completa. No generar APK ni ampliar alcance.
+
+## Especificación futura — Fondos de pantalla de NEXO (PENDIENTE, no implementar)
+
+**Bloqueo de alcance:** No crear código ni UI de fondos hasta cerrar la etapa del selector de Iconos y validar Kotlin 2.3.0 junto con IconPackManager 8.0. Esta sección registra requisitos solamente.
+
+**Origen y derechos**
+- Carpeta Drive designada por Matías: https://drive.google.com/drive/folders/1-J64Nd4tLjN5oK4WvYM8NHSYOwCAX7oq. Empieza vacía; Matías agregará los fondos.
+- No diseñar, generar, dibujar, inventar ni sustituir fondos. Línea inicial evangélica; después podrán ampliarse estéticas de NEXO.
+- El nombre del archivo sin extensión es el nombre canónico visible. No renombrar ni traducir; ejemplo: `Amanecer de Esperanza.webp` → `Amanecer de Esperanza`.
+- El usuario provee assets; registrar procedencia y validar derechos/licencia para uso comercial, sin asumir que existen.
+
+**Ingesta y empaquetado**
+- La app nunca debe depender de Drive en tiempo real. Definir ingesta/sincronización acotada desde carpeta Drive o lote recibido por repo.
+- Validar formato, resolución y nombre; optimizar WebP/AVIF sin pérdida visible ni inflar APK; registrar ID y nombre canónico derivados del archivo.
+- Disponibles embebidos o mediante catálogo/manifiesto remoto versionado. Documentar cómo incorporar fondos nuevos sin reescribir código.
+
+**Comportamiento del fondo**
+- Default `system`: fondo vivo actual de Android, mantener `FLAG_SHOW_WALLPAPER` y compatibilidad con `activityAlwaysRequestsTheLiveAndroidWallpaper`.
+- Estado persistido: `system` por defecto o `nexo:<id>`, restaurado al recrear Activity.
+- En modo NEXO renderizar una capa interna con efectos y dim actuales (`wallpaper_dim`, `oscuro`, etc.); no duplicar dim sobre el wallpaper del sistema.
+- Si el usuario no eligió fondo NEXO, el recurso falta o falla carga: regresar automáticamente al wallpaper del sistema. Nunca pantalla negra, gris ni placeholder vacío.
+
+**Configuración y vista previa**
+- Opción exacta en Configuración: “Fondos de pantalla de NEXO”. Al tocarla, abrir selector (hoja/pantalla/ventana) con fondos disponibles y opción visible “Fondo del sistema”.
+- Cada tarjeta muestra previsualización real de Home de NEXO con iconos, dock y grilla superpuestos, no una miniatura plana aislada.
+- Cerrar/cancelar vuelve a la misma sección de Configuración donde se abrió; no ir al Home del teléfono ni reiniciar navegación.
+
+**Independencia y asociación con temas**
+- Aplicar solo iconos nunca altera fondo; aplicar solo fondo nunca altera iconos ni colores/contraste.
+- Aplicar tema completo establece color/contraste + iconos + fondo asociado si lo trae; sin fondo asociado conserva el fondo actual o vuelve a `system` conforme a decisión documentada y probada.
+- Catálogo/IDs de fondos debe interoperar con el criterio de catálogo de iconos sin romper claves persistidas actuales.
+
+**Tests obligatorios cuando se habilite la etapa futura**
+- Default system; elegir NEXO muestra el fondo elegido y oculta el del sistema; volver a system restaura wallpaper del teléfono.
+- Fallback a system ante recurso inexistente o fallo de carga; persistencia al recrear Activity.
+- Nombre visible idéntico al basename del archivo aportado, sin extensión.
+- Previsualización real del Home con iconos/dock/grilla; sin tarjeta vacía/placeholders.
+- Cancelar/cerrar vuelve a la misma pantalla de Configuración.
+- Compatibilidad con `FLAG_SHOW_WALLPAPER`/test de wallpaper vivo.
+- Contraste/legibilidad de textos e iconos sobre cada fondo.
+
+- No implementar nada de esta sección durante la etapa actual. El requisito exacto de tema sin fondo asociado (mantener fondo actual vs. `system`) debe aclararse/decidirse antes de codificar porque la especificación admite ambas opciones.
