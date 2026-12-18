@@ -1,7 +1,7 @@
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
 
 java.lang.AssertionError: Failed to assert the following: (Text + InputText + EditableText contains 'En uso' (ignoreCase: false))
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'appearance-applied-appearance-icon-original')
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'appearance-apply-icons-disabled')
 
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
@@ -10,7 +10,7 @@ at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:258)
 at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
 at androidx.compose.ui.test.AssertionsKt.assertTextContains(Assertions.kt:204)
 at androidx.compose.ui.test.AssertionsKt.assertTextContains$default(Assertions.kt:200)
-at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2671)
+at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2675)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
@@ -18,21 +18,15 @@ FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppear
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2483)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2485)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme
 
-java.lang.AssertionError: Failed to inject touch input.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'appearance-icon-azul_marino')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
-at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:389)
-at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
-at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
-at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2749)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2756)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
@@ -40,4 +34,4 @@ FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPa
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:787)
+at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:788)
