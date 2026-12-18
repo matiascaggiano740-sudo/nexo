@@ -33,4 +33,4 @@
 
 - Run #50317664366: 72 ejecutados, 5 fallos. Se reordenan aserciones: esperar auto-cierre del selector tras click Compose y luego validar valores legacy/embedded. Esto distingue callback que no cierra de persistencia fallida; no se cambia el diseño ni se usa swipe.
 
-- Run #50321356265: 72 tests, 6 failures; four selector tests timed out waiting for auto-dismiss, so persistence was not checked. Next run uses Compose pointer click (`performTouchInput { click() }`) on the actual action Button and retains the auto-dismiss assertion before verifying both stores; no swipe or timeout increase.
+- Run #50324650251: 72 ejecutados, 4 fallos de timeout al esperar el auto-cierre del selector. La persistencia aún no quedó determinada por orden de aserciones. El siguiente test desplaza explícitamente cada botón de acción a pantalla (`performScrollTo`), verifica existence/enabled, pulsa con Compose y luego mantiene la espera de auto-cierre antes de leer ambas preferencias.
