@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -125,7 +127,7 @@ class NexoTemasBloqueCTest {
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
             openSettings(); openIcons()
-            composeRule.onNodeWithTag("restore-nexo-original-legacy").performClick()
+            composeRule.onNodeWithTag("restore-nexo-original-legacy").performSemanticsAction(SemanticsActions.OnClick) { it() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedTheme(ctx) == NexoTema.ORIGINAL && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ORIGINAL }
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-original").fetchSemanticsNodes().isNotEmpty())
@@ -165,8 +167,8 @@ class NexoTemasBloqueCTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-white_flat"))
             assertTrue(composeRule.onAllNodesWithTag("icon-pack-match-azul_marino").fetchSemanticsNodes().isNotEmpty())
             assertTrue(composeRule.onAllNodesWithTag("icon-pack-compat-azul_marino").fetchSemanticsNodes().isNotEmpty())
-            scrollToIconEntry("white_flat", "icon-pack-preview-azul_marino")
-            composeRule.onNodeWithTag("icon-pack-preview-azul_marino").assertExists().assertIsEnabled().performClick()
+            scrollToIconEntry("white_flat", "icon-entry-preview-settings-white_flat")
+            composeRule.onNodeWithTag("icon-entry-preview-settings-white_flat").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
             assertEquals("Aplicar pack no cambia el tema", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
