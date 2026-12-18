@@ -1,1 +1,103 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
+
+java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-soft_squircle' in scrollable container
+Semantics of the node:
+Node #2545 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@106c68'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 1 child, 7 siblings
+Selector used: (TestTag = 'unified-icon-selector-list-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2678)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
+
+java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-soft_squircle' in scrollable container
+Semantics of the node:
+Node #5545 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@89721e5'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 1 child, 7 siblings
+Selector used: (TestTag = 'unified-icon-selector-list-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2483)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme
+
+java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-white_flat' in scrollable container
+Semantics of the node:
+Node #13057 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@7bb792d'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 1 child, 7 siblings
+Selector used: (TestTag = 'unified-icon-selector-list-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2754)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#organizerManualCategoryWinsAutomaticFallbackAndDrawerKeepsEveryAppOnce
+
+java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "STOPPED")
+at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:454)
+at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:689)
+at androidx.test.core.app.ActivityScenario.recreate(ActivityScenario.java:718)
+at com.nexo.launcher.HomeNavigationTest.organizerManualCategoryWinsAutomaticFallbackAndDrawerKeepsEveryAppOnce(HomeNavigationTest.kt:543)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
+
+java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-dark_glass_embedded' in scrollable container
+Semantics of the node:
+Node #20349 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@8f35b77'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 1 child, 7 siblings
+Selector used: (TestTag = 'unified-icon-selector-list-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:786)
+
+
+FAIL com.nexo.launcher.IconSelectorInstrumentedTest#sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog
+
+android.view.ViewRootImpl$CalledFromWrongThreadException: Only the original thread that created a view hierarchy can touch its views. Expected: main Calling: Instr: androidx.test.runner.AndroidJUnitRunner
+at android.view.ViewRootImpl.checkThread(ViewRootImpl.java:11023)
+at android.view.ViewRootImpl.requestLayout(ViewRootImpl.java:2473)
+at android.view.View.requestLayout(View.java:28020)
+at android.view.View.requestLayout(View.java:28020)
+at android.view.View.requestLayout(View.java:28020)
+at android.view.ViewGroup.addView(ViewGroup.java:5083)
+at android.view.ViewGroup.addView(ViewGroup.java:5057)
+at com.android.internal.policy.PhoneWindow.addContentView(PhoneWindow.java:596)
+at android.app.Activity.addContentView(Activity.java:3869)
+at androidx.activity.ComponentActivity.addContentView(ComponentActivity.kt:419)
+at com.nexo.launcher.IconSelectorInstrumentedTest.sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog(IconSelectorInstrumentedTest.kt:58)
+
+
+FAIL com.nexo.launcher.IconSelectorInstrumentedTest#bothSettingsRoutesRenderTheSameUnifiedIds
+
+java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-white_flat' in scrollable container
+Semantics of the node:
+Node #22114 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@53b4d2c'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 1 child, 7 siblings
+Selector used: (TestTag = 'unified-icon-selector-list-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.IconSelectorInstrumentedTest.bothSettingsRoutesRenderTheSameUnifiedIds(IconSelectorInstrumentedTest.kt:117)
