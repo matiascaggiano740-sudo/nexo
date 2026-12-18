@@ -55,8 +55,7 @@ class IconSelectorInstrumentedTest {
         val host = ComposeView(composeRule.activity).apply {
             setContent { IconSelectorDialog(entries, selectedId = null, onSelect = {}, onDismiss = {}, routeTag = "test") }
         }
-        composeRule.activity.runOnUiThread { composeRule.activity.addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
-        composeRule.waitForIdle()
+        composeRule.activity.addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         try {
             entries.forEach { entry ->
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
@@ -73,26 +72,72 @@ class IconSelectorInstrumentedTest {
                 composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertTextContains("Aplicar")
             }
         } finally {
-            composeRule.activity.runOnUiThread { (host.parent as? ViewGroup)?.removeView(host) }
+            composeRule.activityRule.scenario.onActivity { (host.parent as? ViewGroup)?.removeView(host) }
         }
     }
 
     @Test fun selectingEmbeddedStylePersistsAndDoesNotChangeThemeAcrossActivityRecreation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("nexo_icon_selector", 0)
-        val oldEmbedded = prefs.getString("selected_embedded_style", null)
+        val oldId = prefs.getString("selected_embedded_style", null)
         val oldAdw = prefs.getString("selected_adw_package", null)
+        val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, 0)
+        val oldTheme = themePrefs.getString(NexoTemasStore.KEY_THEME, null)
+        val oldPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
         try {
-            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.DARK_GLASS, IconTheme.GLASS_DARK))
+            val beforeTheme = NexoTemasStore.selectedThemeId(context)
+            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.ENAMEL_BLUE, IconTheme.ENAMEL_BLUE))
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
-            assertEquals(EmbeddedIconStyle.DARK_GLASS.id, IconSelectorStore.selectedId(context))
+            assertEquals("enamel_blue_embedded", IconSelectorStore.selectedId(context))
+            assertEquals(beforeTheme, NexoTemasStore.selectedThemeId(context))
         } finally {
             prefs.edit().clear().apply {
-                if (oldEmbedded != null) putString("selected_embedded_style", oldEmbedded)
+                if (oldId != null) putString("selected_embedded_style", oldId)
                 if (oldAdw != null) putString("selected_adw_package", oldAdw)
             }.commit()
+            themePrefs.edit().apply {
+                if (oldTheme == null) remove(NexoTemasStore.KEY_THEME) else putString(NexoTemasStore.KEY_THEME, oldTheme)
+                if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack)
+            }.commit()
         }
+    }
+
+    @Test fun bothSettingsRoutesRenderTheSameUnifiedIds() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sharedIds = loadIconSelectorEntries(context).map { it.id }.toSet()
+        assertEquals(6, sharedIds.count { !it.startsWith("adw:") })
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("appearance-open-icons").performClick()
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("icon-selector-loaded-settings").fetchSemanticsNodes().isNotEmpty() }
+        sharedIds.forEach { id ->
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
+            composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()
+        }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").assertExists()
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("close-nexo-settings").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("open-nexo-settings").performClick()
+        composeRule.onNodeWithTag("settings-edit-home").performClick()
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.onNodeWithTag("configure-home-icons").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-home").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("icon-selector-loaded-home").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("icon-pack-settings").assertExists()
+        sharedIds.forEach { id ->
+            composeRule.onNodeWithTag("icon-pack-settings").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
+            composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()
+        }
+        composeRule.onNodeWithTag("unified-icon-selector-dialog-home").assertExists()
     }
 
     @Test fun selectingAdwFixturePersistsAcrossActivityRecreation() {
