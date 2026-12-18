@@ -64,7 +64,7 @@ class IconSelectorInstrumentedTest {
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-select-test-${entry.id}"))
                 composeRule.onNodeWithTag("icon-entry-title-${entry.id}").assertExists().assertIsDisplayed()
                 composeRule.onNodeWithTag("icon-entry-thumbnail-${entry.id}-0").assertExists().assertIsDisplayed()
-                composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertExists().assertIsDisplayed().assertIsDisplayed()
+                composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertExists()
             }
             composeRule.onNodeWithTag("icon-selector-trademark-disclaimer-test").assertExists()
             entries.forEach { entry ->

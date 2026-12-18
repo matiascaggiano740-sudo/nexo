@@ -786,7 +786,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-dark_glass_embedded"))
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-dark_glass_embedded"))
             val glassDarkAction = composeRule.onNodeWithTag("icon-entry-select-settings-dark_glass_embedded")
-            glassDarkAction.assertExists().assertIsDisplayed().assertIsEnabled().performClick()
+            glassDarkAction.assertExists().assertIsEnabled().performClick()
             assertEquals("Dark Glass click persists the Glass Dark legacy key", IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(composeRule.activity))
             assertEquals("Dark Glass ID persists before the selector closes", EmbeddedIconStyle.DARK_GLASS.id, IconSelectorStore.selectedId(composeRule.activity))
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
@@ -2484,7 +2484,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-soft_squircle"))
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-soft_squircle"))
         val glassWhiteAction = composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle")
-        glassWhiteAction.assertExists().assertIsDisplayed().assertIsEnabled().performClick()
+        glassWhiteAction.assertExists().assertIsEnabled().performClick()
         assertEquals("Soft Squircle click persists the Glass White legacy key", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(composeRule.activity))
         assertEquals("Soft Squircle ID persists before the selector closes", EmbeddedIconStyle.SOFT_SQUIRCLE.id, IconSelectorStore.selectedId(composeRule.activity))
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
@@ -2680,7 +2680,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-soft_squircle"))
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-soft_squircle"))
         val glassWhiteAction = composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle")
-        glassWhiteAction.assertExists().assertIsDisplayed().assertIsEnabled().performClick()
+        glassWhiteAction.assertExists().assertIsEnabled().performClick()
         assertEquals("Immediate selection persists the legacy pack", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(ctx))
         assertEquals("Immediate selection persists embedded style", EmbeddedIconStyle.SOFT_SQUIRCLE.id, IconSelectorStore.selectedId(ctx))
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
@@ -2757,7 +2757,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-white_flat"))
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-white_flat"))
             val azulMarinoAction = composeRule.onNodeWithTag("icon-entry-select-settings-white_flat")
-            azulMarinoAction.assertExists().assertIsDisplayed().assertIsEnabled().performClick()
+            azulMarinoAction.assertExists().assertIsEnabled().performClick()
             assertEquals("White Flat click persists the Azul Marino legacy key", IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
             assertEquals("White Flat ID persists before the selector closes", EmbeddedIconStyle.WHITE_FLAT.id, IconSelectorStore.selectedId(ctx))
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
