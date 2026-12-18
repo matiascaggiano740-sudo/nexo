@@ -1,16 +1,18 @@
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
 
-java.lang.AssertionError: Failed to assert the following: (Text + InputText + EditableText contains 'En uso' (ignoreCase: false))
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'appearance-apply-icons-disabled')
+java.lang.AssertionError: Failed to assert the following: (Text + InputText + EditableText contains 'Sistema original · En uso' (ignoreCase: false))
+Semantics of the node:
+Node #2728 at (l=89.0, t=1715.0, r=202.0, b=1768.0)px, Tag: 'appearance-applied-appearance-icon-original'
+Text = '[En uso]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+Has 9 siblings
+Selector used: (TestTag = 'appearance-applied-appearance-icon-original')
 
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
-at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:258)
+at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:260)
 at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
 at androidx.compose.ui.test.AssertionsKt.assertTextContains(Assertions.kt:204)
 at androidx.compose.ui.test.AssertionsKt.assertTextContains$default(Assertions.kt:200)
-at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2675)
+at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2673)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
@@ -26,7 +28,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPack
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2756)
+at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2757)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
@@ -35,3 +37,24 @@ androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied 
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
 at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:788)
+
+
+FAIL com.nexo.launcher.IconSelectorInstrumentedTest#sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog
+
+java.lang.IllegalStateException: com.nexo.launcher.MainActivity@2339b5a has already set content. If you have populated the Activity with a ComposeView, make sure to call setContent on that ComposeView instead of on the test rule; and make sure that that call to `setContent {}` is done after the ComposeTestRule has run
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.setContent(ComposeUiTest.android.kt:541)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.setContent(AndroidComposeTestRule.android.kt:381)
+at com.nexo.launcher.IconSelectorInstrumentedTest.sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog(IconSelectorInstrumentedTest.kt:53)
+
+
+FAIL com.nexo.launcher.IconSelectorInstrumentedTest#bothSettingsRoutesRenderTheSameUnifiedIds
+
+java.lang.AssertionError: Failed: performScrollToNode(TestTag = 'unified-icon-entry-white_flat')
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'unified-icon-selector-list-home')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.ActionsKt.scrollToMatchingDescendantOrReturnScrollable(Actions.kt:281)
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:240)
+at com.nexo.launcher.IconSelectorInstrumentedTest.bothSettingsRoutesRenderTheSameUnifiedIds(IconSelectorInstrumentedTest.kt:128)
