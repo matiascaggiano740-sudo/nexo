@@ -1,2 +1,62 @@
-FAIL com.nexo.launcher.NexoTemasBloqueBTest#ordenYCorrespondenciaTemaPackDeLasSeisTarjetas
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#aplicarTemaCompletoActualizaTemaPackYHomeSinReiniciar
 
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.NexoTemasBloqueCTest.openPreview(NexoTemasBloqueCTest.kt:54)
+at com.nexo.launcher.NexoTemasBloqueCTest.aplicarTemaCompletoActualizaTemaPackYHomeSinReiniciar(NexoTemasBloqueCTest.kt:69)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#volverOriginalEnUnToqueRestaurasTemaYPackSistema
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.NexoTemasBloqueCTest.openPreview(NexoTemasBloqueCTest.kt:54)
+at com.nexo.launcher.NexoTemasBloqueCTest.volverOriginalEnUnToqueRestaurasTemaYPackSistema(NexoTemasBloqueCTest.kt:122)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque
+
+java.lang.AssertionError: Failed to inject touch input.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'open-icon-packs')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:389)
+at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+at com.nexo.launcher.NexoTemasBloqueCTest.volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque(NexoTemasBloqueCTest.kt:108)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#cancelarVistaPreviaNoCambiaTemaPackLayoutPaginasWidgetsNiFondor
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.NexoTemasBloqueCTest.openPreview(NexoTemasBloqueCTest.kt:54)
+at com.nexo.launcher.NexoTemasBloqueCTest.cancelarVistaPreviaNoCambiaTemaPackLayoutPaginasWidgetsNiFondor(NexoTemasBloqueCTest.kt:134)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#aplicarSoloIconosConservaTemaYTokensActuales
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.NexoTemasBloqueCTest.openPreview(NexoTemasBloqueCTest.kt:54)
+at com.nexo.launcher.NexoTemasBloqueCTest.aplicarSoloIconosConservaTemaYTokensActuales(NexoTemasBloqueCTest.kt:88)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande
+
+java.lang.AssertionError: Failed to inject touch input.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'open-icon-packs')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:389)
+at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+at com.nexo.launcher.NexoTemasBloqueCTest.packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande(NexoTemasBloqueCTest.kt:148)
