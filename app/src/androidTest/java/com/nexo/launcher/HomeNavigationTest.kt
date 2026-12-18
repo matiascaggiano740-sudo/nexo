@@ -2670,6 +2670,7 @@ class HomeNavigationTest {
         waitForIconSelectorCatalog()
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-title-vector_geometric"))
         composeRule.onNodeWithTag("appearance-icon-original").assertExists()
+        composeRule.onNodeWithTag("appearance-applied-appearance-icon-original").assertTextContains("Sistema original · En uso")
         assertEquals("Original uses the legacy original key", IconTheme.ORIGINAL, IconTheme.fromKey("original"))
         assertEquals("Original remains the active legacy pack", IconTheme.ORIGINAL, NexoTemasStore.selectedIconPack(ctx))
         composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertTextContains("En uso")

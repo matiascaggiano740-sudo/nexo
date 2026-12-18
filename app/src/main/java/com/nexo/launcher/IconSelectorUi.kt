@@ -82,7 +82,7 @@ fun IconSelectorDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(entries, key = { it.id }) { entry ->
-                        val chosen = selectedId == entry.id
+                        val chosen = selectedId == entry.id || (selectedId == "system" && entry.legacyTheme == IconTheme.ORIGINAL)
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(Color(0xFF2B2118))
