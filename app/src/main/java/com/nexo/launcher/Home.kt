@@ -491,7 +491,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         activeWallpaperId = safe
     }
     LaunchedEffect(activeWallpaperId) {
-        val requested = NexoWallpaperCatalog.normalize(activeWallpaperId)
+        val requested = NexoWallpaperCatalog.normalize(ctx, activeWallpaperId)
         if (requested != activeWallpaperId) activeWallpaperId = requested
         activeWallpaperBitmap = if (requested.startsWith("nexo:")) {
             withContext(Dispatchers.IO) { runCatching { NexoWallpaperCatalog.load(ctx, requested) }.getOrNull() }
@@ -1721,7 +1721,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         },
         personalization = personalization,
         onPersonalizationChange = ::updatePersonalization,
-        onWallpaperApplied = { activeWallpaperId = NexoWallpaperCatalog.normalize(it) },
+        onWallpaperApplied = { activeWallpaperId = NexoWallpaperCatalog.normalize(ctx, it) },
         temaPreviewActivity = launcherActivity,
         onApplyPreviewTheme = ::applyPreviewTheme,
         onApplyPreviewIconPack = { pack ->

@@ -2710,10 +2710,10 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
-        (1..6).forEach { composeRule.onNodeWithTag("appearance-wallpaper-$it").assertExists() }
+        (1..6).forEach { composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-nexo_wall_$it")); composeRule.onNodeWithTag("appearance-wallpaper-nexo_wall_$it").assertExists() }
         val wallpaperPrefs = composeRule.activity.getSharedPreferences("nexo_appearance", 0)
         val wallpaperBefore = wallpaperPrefs.getString("wallpaper_id", "system")
-        composeRule.onNodeWithTag("appearance-wallpaper-6").performClick()
+        composeRule.onNodeWithTag("appearance-wallpaper-nexo_wall_6").performClick()
         assertEquals("Wallpaper selection is local until Apply", wallpaperBefore, wallpaperPrefs.getString("wallpaper_id", "system"))
         composeRule.onNodeWithTag("appearance-sheet-close-wallpapers").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isEmpty() }
