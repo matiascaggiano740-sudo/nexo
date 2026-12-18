@@ -44,7 +44,8 @@
 
 ## Bloque 2 — selector unificado (validación pendiente)
 
-- Build NEXO #50191690533, SHA `21fbc4b97df07669c886b7829519b2dfdd815e84`, pasó Bash 3.2 y unit tests debug/release, pero falló al compilar androidTest: `IconSelectorInstrumentedTest.kt` tenía imports inexistentes para `assertExists` y `fetchSemanticsNode`, y faltaba `onAllNodesWithTag`. Se quitaron los imports inválidos (las dos primeras son extensiones ya disponibles en el test) y se agregó el import válido faltante. Imports de `HomeNavigationTest.kt` revisados.
+- Build NEXO #50204822248, SHA `874df0b2b60b7cac152418e5d7dd53f7622463fa`: Bash 3.2 y unit tests debug/release pasaron; androidTest compiló y ejecutó 66/66 (0 omitidos), con 6 fallos. Cuatro fallos en pruebas de iconos (HomeNavigationTest.kt:779, 2471, 2659, 2733) ocurrieron porque la lista Compose existía antes de terminar de poblarse. Este fix agrega tag de catálogo cargado y hace esperar a él antes de buscar/scroll; tags de legacy ya existen en filas (`appearance-icon-*`, `appearance-applied-*`). Sin cambios de selección/persistencia.
+- Los otros fallos (#847 lanzamiento Camera2 y #666 IME/BACK) se mantienen activos: se amplían las esperas por actividad reanudada e insets del IME (20 s, por condición); no se desactivan. No ignorar ni borrar. `DrawerCategoryRelaunchTest` pasó. Diagnóstico reportó un ANR del launcher de sistema, sin crash/native crash de apps.
 - CI debe validar este fix; no avanzar al Bloque 3 hasta Build NEXO verde. Sin compilación local, APK, Temas, Fondos, compileSdk, workflows ni E2E.
 
 - Un selector compartido presenta seis estilos internos (`EmbeddedIconPackCatalog`) y packs ADW externos encontrados por `IconPackRepository`/IconPackManager 8.0. Ambas rutas abren `IconSelectorDialog`; la de Configuración y Editar inicio → Configurar → Iconos usan la misma función de catálogo y visualización.

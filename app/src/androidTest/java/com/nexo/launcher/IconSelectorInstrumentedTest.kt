@@ -105,7 +105,7 @@ class IconSelectorInstrumentedTest {
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("icon-selector-loaded-settings").fetchSemanticsNodes().isNotEmpty() }
         sharedIds.forEach { id ->
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
             composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()
@@ -123,7 +123,7 @@ class IconSelectorInstrumentedTest {
         composeRule.onNodeWithTag("settings-edit-home").performClick()
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithTag("configure-home-icons").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-home").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("icon-selector-loaded-home").fetchSemanticsNodes().isNotEmpty() }
         sharedIds.forEach { id ->
             composeRule.onNodeWithTag("unified-icon-selector-list-home").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
             composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()

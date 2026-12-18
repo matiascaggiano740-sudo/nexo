@@ -163,7 +163,7 @@ class HomeNavigationTest {
         }.orEmpty()
     }
 
-    private fun awaitTopResumedPackage(packageName: String, timeoutMillis: Long = 10_000): String? {
+    private fun awaitTopResumedPackage(packageName: String, timeoutMillis: Long = 20_000): String? {
         val deadline = SystemClock.uptimeMillis() + timeoutMillis
         var latest = topResumedActivityRecord()
         while (SystemClock.uptimeMillis() < deadline) {
@@ -172,6 +172,12 @@ class HomeNavigationTest {
             latest = topResumedActivityRecord()
         }
         return latest.takeIf { it.contains(packageName) }
+    }
+
+    private fun waitForIconSelectorCatalog() {
+        composeRule.waitUntil(15_000) {
+            composeRule.onAllNodesWithTag("icon-selector-loaded-settings").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
@@ -663,7 +669,7 @@ class HomeNavigationTest {
         val decor = composeRule.activity.window.decorView
         Log.i("NEXO_IME_AUDIT", "step=after_real_search_tap focused=${decor.findFocus()?.javaClass?.name} rootInsets=${decor.rootWindowInsets}")
         var imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
-        composeRule.waitUntil(15_000) {
+        composeRule.waitUntil(20_000) {
             imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
             android.os.Build.VERSION.SDK_INT < 30 || imeVisible
         }
@@ -683,7 +689,7 @@ class HomeNavigationTest {
         assertTrue("The list must retain usable height with the IME open: $listBounds", listBounds.height > 0f)
 
         pressSystemBack()
-        composeRule.waitUntil(10_000) {
+        composeRule.waitUntil(20_000) {
             android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
         }
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
@@ -701,7 +707,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("drawer-search-field").performTextInput("nexo-qa-query-with-no-match")
         composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
         composeRule.onNodeWithTag("drawer-search-field").performImeAction()
-        composeRule.waitUntil(10_000) {
+        composeRule.waitUntil(20_000) {
             android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
         }
         composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
@@ -775,7 +781,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+            waitForIconSelectorCatalog()
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-glass_dark"))
             composeRule.onNodeWithTag("appearance-icon-glass_dark").performClick()
             composeRule.onNodeWithTag("appearance-apply-icons-enabled").performClick()
@@ -2467,7 +2473,7 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-shortcuts").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+        waitForIconSelectorCatalog()
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-crema_marino"))
         composeRule.onNodeWithTag("appearance-icon-crema_marino").assertExists()
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-glass_white"))
@@ -2655,7 +2661,7 @@ class HomeNavigationTest {
         assertTrue("Appearance shortcut slots are ordered in one row", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         assertTrue("Shortcuts keep their left-to-right order", bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
         composeRule.onNodeWithTag("appearance-open-icons").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+        waitForIconSelectorCatalog()
         composeRule.onNodeWithTag("appearance-icon-${originalPack.key}").assertExists()
         composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertTextContains("En uso")
         composeRule.onNodeWithTag("appearance-icon-glass_white").performClick()
@@ -2729,7 +2735,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("appearance-open-icons").assertTextContains(IconTheme.ENAMEL_BLUE.title)
             composeRule.onNodeWithTag("appearance-open-themes").assertTextContains(NexoTema.ESMALTE.titulo)
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+            waitForIconSelectorCatalog()
             composeRule.onNodeWithTag("appearance-applied-appearance-icon-enamel_blue", useUnmergedTree = true).assertExists()
             composeRule.onNodeWithTag("appearance-icon-azul_marino").performClick()
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }

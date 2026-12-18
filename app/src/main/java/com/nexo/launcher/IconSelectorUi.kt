@@ -74,6 +74,7 @@ fun IconSelectorDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 if (loading && entries.isEmpty()) Text("Cargando estilos y packs instalados…", modifier = Modifier.testTag("icon-selector-loading-$routeTag"))
+                if (!loading && entries.isNotEmpty()) Spacer(Modifier.size(1.dp).testTag("icon-selector-loaded-$routeTag"))
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp)
                         .testTag(listTag ?: if (routeTag == "home") "icon-pack-settings" else "unified-icon-selector-list-$routeTag")
