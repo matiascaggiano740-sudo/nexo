@@ -42,11 +42,10 @@
 - Actualizar este estado compacto en el mismo commit que cada cambio funcional.
 - El entregable final es un único APK firmado, con SHA-256/certificado reportados; sin publicación en Play. La validación física en POCO X7 Pro queda aparte.
 
-## Bloque 2 — selector unificado (fix pendiente de CI)
+## Bloque 2 — selector unificado (validación pendiente)
 
-- Build NEXO #50184192051, SHA `88d654ddbf02934cf0093af45c5e549b08a5e67f`, falló durante compilación Kotlin antes de ejecutar tests: faltaba `import android.graphics.Bitmap` en `Apps.kt` (líneas 172, 177–181, 213–216). El fix mínimo agrega ese import. Bash 3.2 pasó; instrumentación Android 35 y unit tests quedaron sin ejecutar por el fallo de compilación.
-- Se corrigió el test de Ajustes que aún describía «descartar con X»: ahora verifica selección inmediata persistida tras cerrar, tema sin cambios y restaura preferencias en `finally`. El selector conserva pruebas de miniaturas reales, mismas dos rutas, fallback ADW y recreación Activity; no se eliminan tests ni asserts ni se introduce `@Ignore`.
-- Pendiente: push único del fix luego de confirmar que no haya Actions activa; no consultar Actions después del push. Build NEXO del nuevo SHA debe quedar verde antes de Bloque 3. Scope: import en `Apps.kt`, asserts equivalentes en `HomeNavigationTest.kt`/`IconSelectorInstrumentedTest.kt`, tag común en `UpdateUi.kt` y este registro. Sin Temas, Fondos, compileSdk, workflows ni E2E; sin APK.
+- Build NEXO #50191690533, SHA `21fbc4b97df07669c886b7829519b2dfdd815e84`, pasó Bash 3.2 y unit tests debug/release, pero falló al compilar androidTest: `IconSelectorInstrumentedTest.kt` tenía imports inexistentes para `assertExists` y `fetchSemanticsNode`, y faltaba `onAllNodesWithTag`. Se quitaron los imports inválidos (las dos primeras son extensiones ya disponibles en el test) y se agregó el import válido faltante. Imports de `HomeNavigationTest.kt` revisados.
+- CI debe validar este fix; no avanzar al Bloque 3 hasta Build NEXO verde. Sin compilación local, APK, Temas, Fondos, compileSdk, workflows ni E2E.
 
 - Un selector compartido presenta seis estilos internos (`EmbeddedIconPackCatalog`) y packs ADW externos encontrados por `IconPackRepository`/IconPackManager 8.0. Ambas rutas abren `IconSelectorDialog`; la de Configuración y Editar inicio → Configurar → Iconos usan la misma función de catálogo y visualización.
 - Cada tarjeta carga vistas previas reales: se prueban apps instaladas y, si no están, handlers de sistema disponibles; estilos embebidos usan su renderizador y ADW usa mappings reales con icono original exacto como fallback. Cada fila muestra título, descripción, miniaturas y acciones envueltas, sin `maxLines`/ellipsis en el selector.
