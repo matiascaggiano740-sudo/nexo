@@ -64,6 +64,7 @@ class NexoTemasBloqueATest {
         return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
     }
 
+    // Calculates WCAG AA ratios from production tokens, including alpha compositing on actual preview surfaces.
     @Test fun allThemePreviewTextCombinationsMeetWcagAaAgainstRealTokens() {
         NexoTema.orden.forEach { theme ->
             val t = theme.tokens
