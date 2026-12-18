@@ -3,7 +3,7 @@
 ## Estado actual
 
 - Entrega: un único APK Release firmado después de cerrar y validar los cinco bloques. No generar APK parcial ni publicar en Google Play.
-- Bloque 2 (selector unificado) pendiente de Build NEXO verde con las 72 pruebas; no avanzar al Bloque 3. Bloque 3: contraste/legibilidad; Bloque 4: fondos con preview, catálogo Drive y fallback; Bloque 5: Release/OTA y APK final.
+- Bloque 2 (selector unificado) VALIDADO: Build NEXO #50353358638, SHA `e1fdab7ac23a75ce06a08e75607309ecde505da9`, 72/72 instrumentadas verdes (65 HomeNavigationTest + 6 IconSelectorInstrumentedTest + 1 DrawerCategoryRelaunchTest), 0 fallos/errores/omitidas. Bloque 3: contraste/legibilidad; Bloque 4: fondos con preview, catálogo Drive y fallback; Bloque 5: Release/OTA y APK final.
 
 ## Bloque 2: validación y pruebas
 
@@ -36,3 +36,5 @@
 - Run #50324650251: 72 ejecutados, 4 fallos de timeout al esperar el auto-cierre del selector. La persistencia aún no quedó determinada por orden de aserciones. El siguiente test desplaza explícitamente cada botón de acción a pantalla (`performScrollTo`), verifica existence/enabled, pulsa con Compose y luego mantiene la espera de auto-cierre antes de leer ambas preferencias.
 
 - Build #50327648751 ejecutó 72: 71 pasaron, 1 falló. Único fallo en `iconPackSelectionIsReachableFromAppearanceSheet`: el assert esperaba el texto viejo “Blanco Relieve” en shortcut; la preferencia guardó GLASS_WHITE y la UI mostró Sistema porque los previews del test no se habían actualizado, así que se actualiza el assert a la selección esperada/documenta el valor real. Las cuatro preferencias legacy/ID y cierres automáticos pasaron. Revalidar 72/72.
+
+- Bloque 3 en curso (base e1fdab7): auditoría calculó contraste WCAG AA sobre tokens reales; texto blanco de control seleccionado sobre acento ESMALTE era 4.48:1, inferior a 4.5:1. Cambio acotado: el azul ESMALTE pasa de #2477D6 a #2374D0, elevando el contraste a 4.69:1. Se agrega test instrumentado parametrizado que compone alpha y verifica en los seis temas los pares reales de título/subtítulo de tarjeta, cabecera mini-preview, rótulo de widget preview y texto de control seleccionado. Se preserva la asociación tema→pack. Pendiente Build instrumentado completo. Preservar asociaciones tema→pack y la aplicación solo de iconos; no avanzar ni generar APK hasta validaciones instrumentadas completas.

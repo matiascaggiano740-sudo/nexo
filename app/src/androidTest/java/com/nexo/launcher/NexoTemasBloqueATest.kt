@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NexoTemasBloqueATest {
@@ -26,12 +27,67 @@ class NexoTemasBloqueATest {
         val n = NexoTema.NOCHE_CALIDA.tokens
         assertEquals(0xFF14110F, n.drawer); assertEquals(0xCC0E0C0A, n.dock)
         val e = NexoTema.ESMALTE.tokens
-        assertEquals(0xFF2477D6, e.accent); assertEquals(0xCC1E3A5F, e.dock); assertEquals(0xFFDCE6F2, e.divider)
+        assertEquals(0xFF2374D0, e.accent); assertEquals(0xCC1E3A5F, e.dock); assertEquals(0xFFDCE6F2, e.divider)
         val m = NexoTema.MARINO_PROFUNDO.tokens
         assertEquals(0xFF2F4672, m.primary); assertEquals(0xE62F4672, m.dock); assertEquals(0xFFD8DEE9, m.divider)
         val c = NexoTema.CREMA_MARINO.tokens
         assertEquals(0xD92F4672, c.dock); assertEquals(0xFF7FA6D9, c.stripeLight)
         assertEquals(0xFF3E639F, c.stripeMid); assertEquals(0xFF22365A, c.stripeDark)
+    }
+
+    private fun opaqueRgb(argb: Long): IntArray = intArrayOf(
+        ((argb shr 16) and 0xFF).toInt(), ((argb shr 8) and 0xFF).toInt(), (argb and 0xFF).toInt()
+    )
+
+    private fun composite(foreground: Long, background: Long): IntArray {
+        val fg = opaqueRgb(foreground)
+        val bg = opaqueRgb(background)
+        val alpha = ((foreground ushr 24) and 0xFF).toDouble() / 255.0
+        return IntArray(3) { i -> kotlin.math.round(fg[i] * alpha + bg[i] * (1.0 - alpha)).toInt() }
+    }
+
+    private fun blend(rgb: IntArray, background: IntArray, alpha: Double): IntArray = IntArray(3) { i ->
+        kotlin.math.round(rgb[i] * alpha + background[i] * (1.0 - alpha)).toInt()
+    }
+
+    private fun luminance(rgb: IntArray): Double {
+        fun linear(channel: Int): Double {
+            val value = channel / 255.0
+            return if (value <= 0.04045) value / 12.92 else Math.pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2])
+    }
+
+    private fun contrastRatio(foreground: IntArray, background: IntArray): Double {
+        val l1 = luminance(foreground)
+        val l2 = luminance(background)
+        return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+    }
+
+    @Test fun allThemePreviewTextCombinationsMeetWcagAaAgainstRealTokens() {
+        NexoTema.orden.forEach { theme ->
+            val t = theme.tokens
+            val card = opaqueRgb(t.card)
+            val drawer = opaqueRgb(t.drawer)
+            val title = opaqueRgb(t.drawerText)
+            val context = "${theme.id}"
+
+            assertTrue("$context card title on card must meet WCAG AA", contrastRatio(title, card) >= 4.5)
+            val subtitle = blend(title, card, 0.72)
+            assertTrue("$context 72%-opacity card subtitle on card must meet WCAG AA", contrastRatio(subtitle, card) >= 4.5)
+
+            val headerText = opaqueRgb(t.headerText)
+            val headerSurface = composite(t.headerPill, t.drawer)
+            assertTrue("$context mini-preview header text on its translucent header over drawer must meet WCAG AA",
+                contrastRatio(headerText, headerSurface) >= 4.5)
+
+            val widgetSurface = composite(0x8C000000L or (t.card and 0x00FFFFFFL), t.drawer)
+            val widgetText = blend(title, widgetSurface, 0.72)
+            assertTrue("$context widget label on preview widget surface must meet WCAG AA",
+                contrastRatio(widgetText, widgetSurface) >= 4.5)
+            assertTrue("$context selected-control text on accent must meet WCAG AA",
+                contrastRatio(opaqueRgb(t.onAccent), opaqueRgb(t.accent)) >= 4.5)
+        }
     }
 
     @Test fun ordenEIdsEstables() {

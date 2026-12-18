@@ -56,10 +56,10 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
     ESMALTE(
         "esmalte", "Esmalte", IconTheme.ENAMEL_BLUE,
         NexoThemeTokens(
-            accent = 0xFF2477D6, onAccent = 0xFFFFFFFF, drawer = 0xFFFDF8EF, drawerText = 0xFF1E3552,
+            accent = 0xFF2374D0, onAccent = 0xFFFFFFFF, drawer = 0xFFFDF8EF, drawerText = 0xFF1E3552,
             dock = 0xCC1E3A5F, headerPill = 0xE6FDF8EF, headerText = 0xFF1E3552,
             folder = 0xB3FFFFFF, folderBorder = 0xFFB9D2EE, settings = 0xFFFDF8EF, card = 0xFFFFFFFF,
-            sliderTrack = 0x662477D6, sliderActive = 0xFF2477D6, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE6F2,
+            sliderTrack = 0x662477D6, sliderActive = 0xFF2374D0, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE6F2,
         )
     ),
     MARINO_PROFUNDO(
