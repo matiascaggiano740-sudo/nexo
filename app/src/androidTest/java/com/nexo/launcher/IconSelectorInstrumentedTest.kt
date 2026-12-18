@@ -9,6 +9,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.ComposeView
+import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -50,22 +52,27 @@ class IconSelectorInstrumentedTest {
         val oneRouteIds = entries.map { it.id }.toSet()
         val otherRouteIds = loadIconSelectorEntries(context).map { it.id }.toSet()
         assertEquals(oneRouteIds, otherRouteIds)
-        composeRule.setContent {
-            IconSelectorDialog(entries, selectedId = null, onSelect = {}, onDismiss = {}, routeTag = "test")
+        val host = ComposeView(composeRule.activity).apply {
+            setContent { IconSelectorDialog(entries, selectedId = null, onSelect = {}, onDismiss = {}, routeTag = "test") }
         }
-        entries.forEach { entry ->
-            composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
-            composeRule.onNodeWithTag("icon-entry-title-${entry.id}").assertExists().assertIsDisplayed()
-            composeRule.onNodeWithTag("icon-entry-thumbnail-${entry.id}-0").assertExists().assertIsDisplayed()
-            composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertExists().assertIsDisplayed()
-        }
-        composeRule.onNodeWithTag("icon-selector-trademark-disclaimer-test").assertExists()
-        entries.forEach { entry ->
-            composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
-            val title = composeRule.onNodeWithTag("icon-entry-title-${entry.id}").fetchSemanticsNode().config
-            assertTrue("${entry.id} title is exposed as a complete semantic string", title.toString().contains(entry.title))
-            composeRule.onNodeWithTag("icon-entry-subtitle-${entry.id}").assertExists().assertTextContains(entry.subtitle)
-            composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertTextContains("Aplicar")
+        composeRule.activity.addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        try {
+            entries.forEach { entry ->
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
+                composeRule.onNodeWithTag("icon-entry-title-${entry.id}").assertExists().assertIsDisplayed()
+                composeRule.onNodeWithTag("icon-entry-thumbnail-${entry.id}-0").assertExists().assertIsDisplayed()
+                composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertExists().assertIsDisplayed()
+            }
+            composeRule.onNodeWithTag("icon-selector-trademark-disclaimer-test").assertExists()
+            entries.forEach { entry ->
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
+                val title = composeRule.onNodeWithTag("icon-entry-title-${entry.id}").fetchSemanticsNode().config
+                assertTrue("${entry.id} title is exposed as a complete semantic string", title.toString().contains(entry.title))
+                composeRule.onNodeWithTag("icon-entry-subtitle-${entry.id}").assertExists().assertTextContains(entry.subtitle)
+                composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertTextContains("Aplicar")
+            }
+        } finally {
+            composeRule.activity.runOnUiThread { (host.parent as? ViewGroup)?.removeView(host) }
         }
     }
 
@@ -123,9 +130,11 @@ class IconSelectorInstrumentedTest {
         composeRule.onNodeWithTag("settings-edit-home").performClick()
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithTag("configure-home-icons").performClick()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-home").fetchSemanticsNodes().isNotEmpty() }
         composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("icon-selector-loaded-home").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("icon-pack-settings").assertExists()
         sharedIds.forEach { id ->
-            composeRule.onNodeWithTag("unified-icon-selector-list-home").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
+            composeRule.onNodeWithTag("icon-pack-settings").performScrollToNode(hasTestTag("unified-icon-entry-$id"))
             composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists()
         }
         composeRule.onNodeWithTag("unified-icon-selector-dialog-home").assertExists()

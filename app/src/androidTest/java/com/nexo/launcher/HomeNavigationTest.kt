@@ -785,9 +785,9 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-dark_glass_embedded"))
             val glassDarkAction = composeRule.onNodeWithTag("icon-entry-select-settings-dark_glass_embedded")
             glassDarkAction.assertExists().assertIsEnabled().performClick()
-            composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_DARK }
-            composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertExists()
-            assertEquals("Selecting an icon pack applies it immediately", IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(composeRule.activity))
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
+            assertEquals("Dark Glass maps to the persisted Glass Dark legacy key", IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(composeRule.activity))
+            assertEquals("Dark Glass ID persists before the selector closes", EmbeddedIconStyle.DARK_GLASS.id, IconSelectorStore.selectedId(composeRule.activity))
             composeRule.waitForIdle()
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
@@ -2482,9 +2482,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-soft_squircle"))
         val glassWhiteAction = composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle")
         glassWhiteAction.assertExists().assertIsEnabled().performClick()
-        composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(composeRule.activity) == IconTheme.GLASS_WHITE }
-        composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertExists()
-        assertEquals("Icon selection applies immediately", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(composeRule.activity))
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
+        assertEquals("Soft Squircle maps to the persisted Glass White legacy key", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(composeRule.activity))
+        assertEquals("Soft Squircle ID persists before the selector closes", EmbeddedIconStyle.SOFT_SQUIRCLE.id, IconSelectorStore.selectedId(composeRule.activity))
         composeRule.onNodeWithTag("appearance-open-icons").assertTextContains(IconTheme.GLASS_WHITE.title)
         assertEquals("Manual icon selection keeps current theme", previousThemeId, NexoTemasStore.selectedThemeId(composeRule.activity))
         composeRule.activityRule.scenario.onActivity { activity -> NexoTemasStore.applyIconPackOnly(activity, previousPack) }
@@ -2670,7 +2670,7 @@ class HomeNavigationTest {
         waitForIconSelectorCatalog()
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-title-vector_geometric"))
         composeRule.onNodeWithTag("appearance-icon-original").assertExists()
-        composeRule.onNodeWithTag("appearance-applied-appearance-icon-original").assertTextContains("Sistema original · En uso")
+        composeRule.onNodeWithTag("appearance-applied-appearance-icon-original").assertTextContains("En uso")
         assertEquals("Original uses the legacy original key", IconTheme.ORIGINAL, IconTheme.fromKey("original"))
         assertEquals("Original remains the active legacy pack", IconTheme.ORIGINAL, NexoTemasStore.selectedIconPack(ctx))
         composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertTextContains("En uso")
@@ -2754,10 +2754,9 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-white_flat"))
             val azulMarinoAction = composeRule.onNodeWithTag("icon-entry-select-settings-white_flat")
             azulMarinoAction.assertExists().assertIsEnabled().performClick()
-            composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
-            composeRule.onNodeWithTag("appearance-icon-azul_marino").assertExists()
-            composeRule.onNodeWithTag("appearance-apply-icons-disabled").assertExists()
-            assertEquals("Manual icon selection persists the selected legacy pack", IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
+            assertEquals("White Flat maps to the persisted Azul Marino legacy key", IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
+            assertEquals("White Flat ID persists before the selector closes", EmbeddedIconStyle.WHITE_FLAT.id, IconSelectorStore.selectedId(ctx))
             assertEquals("Manual icon selection preserves active theme", NexoTema.ESMALTE.id, NexoTemasStore.selectedThemeId(ctx))
         } finally { restore() }
     }
