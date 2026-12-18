@@ -120,7 +120,6 @@ fun IconSelectorDialog(
                                     onClick = { onSelect(entry) },
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                         .testTag("icon-entry-select-$routeTag-${entry.id}")
-                                        .then(if (entry.legacyTheme != null) Modifier.testTag("icon-pack-apply-${entry.legacyTheme.key}") else Modifier)
                                 ) { Text(if (chosen) "Aplicado" else "Aplicar", softWrap = true) }
                             }
                         }

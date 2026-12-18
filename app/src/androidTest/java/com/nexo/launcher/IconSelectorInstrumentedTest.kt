@@ -61,7 +61,7 @@ class IconSelectorInstrumentedTest {
         }
         try {
             entries.forEach { entry ->
-                val actionTag = entry.legacyTheme?.let { "icon-pack-apply-${it.key}" } ?: "icon-entry-select-test-${entry.id}"
+                val actionTag = "icon-entry-select-test-${entry.id}"
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
                 composeRule.onNodeWithTag("icon-entry-title-${entry.id}").assertExists().assertIsDisplayed()
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-thumbnail-${entry.id}-0"))
@@ -71,7 +71,7 @@ class IconSelectorInstrumentedTest {
             }
             composeRule.onNodeWithTag("icon-selector-trademark-disclaimer-test").assertExists()
             entries.forEach { entry ->
-                val actionTag = entry.legacyTheme?.let { "icon-pack-apply-${it.key}" } ?: "icon-entry-select-test-${entry.id}"
+                val actionTag = "icon-entry-select-test-${entry.id}"
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
                 val title = composeRule.onNodeWithTag("icon-entry-title-${entry.id}").fetchSemanticsNode().config
                 assertTrue("${entry.id} title is exposed as a complete semantic string", title.toString().contains(entry.title))
