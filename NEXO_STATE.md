@@ -4,9 +4,9 @@
 
 - Objetivo único: entregar **un solo APK final** cuando los 5 bloques estén cerrados y validados. No generar ni publicar APK parcial/candidato; no publicar en Google Play.
 - Rama de trabajo: `zapia/launcher-refresh`. Base funcional previa verde: `a6fad01b` (Build NEXO 66/66 tests, Compose 1.9.0 sin crash de teardown).
-- Último Build NEXO: #50108254195 sobre `b82208e` (Bloque 1) terminó en **failure** por compilación Kotlin, no por instrumentación: `:app:compileDebugKotlin` y `:app:compileReleaseKotlin` fallaron en `EmbeddedIconPacks.kt:111`, `:121` y `:125` (`'val' cannot be reassigned` y `Assignment type mismatch: actual type is 'Paint.Style', but 'EmbeddedIconStyle' was expected`). El parámetro `style: EmbeddedIconStyle` de `renderPackTile` ocultaba la propiedad `Paint.style` en `.apply { style = Paint.Style.STROKE }`. Los pasos de instrumentación Android 35 y diagnósticos home-suite quedaron omitidos.
-- Fix aplicado en este commit: en esas tres líneas se usa `this.style = Paint.Style.STROKE`. No se cambiaron firmas, recursos, licencias, textos ni tests; tampoco temas, fondos, compileSdk ni workflows.
-- Validación pendiente: Build NEXO de este fix debe cerrar en verde antes de avanzar al Bloque 2. No se generó ningún APK.
+- Build NEXO #50184192051 sobre `88d654ddbf02934cf0093af45c5e549b08a5e67f` terminó **failure** a los 8m29s en compilación Kotlin: `Apps.kt:172,177,178,181,213–216`, `Unresolved reference: Bitmap`. Unit tests debug/release e instrumentación Android 35 fueron omitidos; Bash 3.2 pasó. No se generó APK.
+- Fix mínimo de este cambio: agregar `import android.graphics.Bitmap` a `Apps.kt`. La nueva ejecución Build NEXO de este fix queda pendiente; no avanzar al Bloque 3 hasta que cierre verde.
+- La instrumentación omitida no aporta conteos ni diagnósticos de crash/ANR/OOM/teardown para #50184192051. El fallo fue de compilación, antes de arrancar pruebas.
 - Nota: el commit automático `b62d9fc` ("nexo-ci: failure summary") fue creado por el workflow al fallar; contiene solo `ci-failure.txt` y se ignora.
 
 ## Plan de 5 bloques
@@ -34,15 +34,19 @@
 
 ## Reglas operativas vigentes
 
-- Verificación solicitada 2026-12-17 17:11 -03: `HomeNavigationTest.kt` se comparó byte a byte con la base `13ca52d`; contenido idéntico, 385 llamadas `assert…`, cero `@Ignore`. No se agregaron ignores ni se borraron asserts. `NEXO_STATE.md` compactado: 5,650 bytes (<15 KB). No se inició instalación local de SDK/Gradle ni compilación local.
+- En el fix del selector no se instaló SDK/Gradle local ni se compiló localmente. `HomeNavigationTest.kt` contiene 65 tests y no usa `@Ignore`; el selector suma 6 tests instrumentados. Se corrigió el caso de selección inmediata y restauración; validar asserts funcionales en CI.
 
-- No avanzar al Bloque 2 hasta que Build NEXO del Bloque 1 cierre en verde.
+- No avanzar al Bloque 3 hasta que Build NEXO del fix del Bloque 2 cierre en verde.
 - No hacer pushes que cancelen CI activa; comprobar ejecuciones activas antes de pushear.
 - No tocar temas, fondos, `compileSdk` ni workflows E2E sin pedido explícito.
 - Actualizar este estado compacto en el mismo commit que cada cambio funcional.
 - El entregable final es un único APK firmado, con SHA-256/certificado reportados; sin publicación en Play. La validación física en POCO X7 Pro queda aparte.
 
-## Bloque 2 — selector unificado (implementado localmente; push/CI pendientes)
+## Bloque 2 — selector unificado (fix pendiente de CI)
+
+- Build NEXO #50184192051, SHA `88d654ddbf02934cf0093af45c5e549b08a5e67f`, falló durante compilación Kotlin antes de ejecutar tests: faltaba `import android.graphics.Bitmap` en `Apps.kt` (líneas 172, 177–181, 213–216). El fix mínimo agrega ese import. Bash 3.2 pasó; instrumentación Android 35 y unit tests quedaron sin ejecutar por el fallo de compilación.
+- Se corrigió el test de Ajustes que aún describía «descartar con X»: ahora verifica selección inmediata persistida tras cerrar, tema sin cambios y restaura preferencias en `finally`. El selector conserva pruebas de miniaturas reales, mismas dos rutas, fallback ADW y recreación Activity; no se eliminan tests ni asserts ni se introduce `@Ignore`.
+- Pendiente: push único del fix luego de confirmar que no haya Actions activa; no consultar Actions después del push. Build NEXO del nuevo SHA debe quedar verde antes de Bloque 3. Scope: import en `Apps.kt`, asserts equivalentes en `HomeNavigationTest.kt`/`IconSelectorInstrumentedTest.kt`, tag común en `UpdateUi.kt` y este registro. Sin Temas, Fondos, compileSdk, workflows ni E2E; sin APK.
 
 - Un selector compartido presenta seis estilos internos (`EmbeddedIconPackCatalog`) y packs ADW externos encontrados por `IconPackRepository`/IconPackManager 8.0. Ambas rutas abren `IconSelectorDialog`; la de Configuración y Editar inicio → Configurar → Iconos usan la misma función de catálogo y visualización.
 - Cada tarjeta carga vistas previas reales: se prueban apps instaladas y, si no están, handlers de sistema disponibles; estilos embebidos usan su renderizador y ADW usa mappings reales con icono original exacto como fallback. Cada fila muestra título, descripción, miniaturas y acciones envueltas, sin `maxLines`/ellipsis en el selector.

@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
@@ -64,8 +65,8 @@ class IconSelectorInstrumentedTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
             val title = composeRule.onNodeWithTag("icon-entry-title-${entry.id}").fetchSemanticsNode().config
             assertTrue("${entry.id} title is exposed as a complete semantic string", title.toString().contains(entry.title))
-            assertTrue("${entry.id} description is present", entry.subtitle.isNotBlank())
-            assertTrue("${entry.id} action is explicitly labeled", "Aplicar".isNotBlank())
+            composeRule.onNodeWithTag("icon-entry-subtitle-${entry.id}").assertExists().assertTextContains(entry.subtitle)
+            composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertTextContains("Aplicar")
         }
     }
 

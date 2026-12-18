@@ -776,6 +776,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("appearance-icon-glass_dark"))
             composeRule.onNodeWithTag("appearance-icon-glass_dark").performClick()
             composeRule.onNodeWithTag("appearance-apply-icons-enabled").performClick()
             composeRule.waitForIdle()
@@ -2636,10 +2637,13 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun appearanceShortcutsOpenThreeSheetsAndXDiscardsSelection() {
+    fun appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately() {
         val ctx = composeRule.activity
         val originalPack = NexoTemasStore.selectedIconPack(ctx)
         val originalTheme = NexoTemasStore.selectedThemeId(ctx)
+        val selectorPrefs = ctx.getSharedPreferences("nexo_icon_selector", 0)
+        val previousSelectorValues = selectorPrefs.all.toMap()
+        try {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
@@ -2659,8 +2663,8 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
         composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").performTouchInput { swipeDown() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-list-settings").fetchSemanticsNodes().isEmpty() }
-        assertEquals(originalPack, NexoTemasStore.selectedIconPack(ctx))
-        assertEquals(originalTheme, NexoTemasStore.selectedThemeId(ctx))
+        assertEquals("Immediate selection remains persisted after dismissing the selector", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(ctx))
+        assertEquals("Icon-only selection leaves the active theme unchanged", originalTheme, NexoTemasStore.selectedThemeId(ctx))
 
         composeRule.onNodeWithTag("appearance-open-themes").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isNotEmpty() }
@@ -2682,6 +2686,20 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("appearance-sheet-close-wallpapers").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithTag("close-nexo-settings").performClick()
+        } finally {
+            val editor = selectorPrefs.edit().clear()
+            previousSelectorValues.forEach { (key, value) -> when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            } }
+            editor.commit()
+            NexoTemasStore.applyTheme(ctx, NexoTema.porId(originalTheme))
+            NexoTemasStore.applyIconPackOnly(ctx, originalPack)
+        }
     }
 
     @Test

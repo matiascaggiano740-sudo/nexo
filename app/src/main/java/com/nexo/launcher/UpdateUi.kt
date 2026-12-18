@@ -292,7 +292,7 @@ internal fun NexoSettingsDialog(
         loading = selectorLoading,
         routeTag = "settings",
         restoreTag = "restore-nexo-original-settings",
-        listTag = "appearance-grid-icons",
+        listTag = "unified-icon-selector-list-settings",
         showRestore = true,
         onRestoreLegacyOriginal = {
             onApplyPreviewTheme(NexoTema.ORIGINAL)
