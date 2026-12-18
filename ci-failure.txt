@@ -1,51 +1,46 @@
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
 
-java.lang.AssertionError: Immediate selection persists the legacy pack expected:<GLASS_WHITE> but was:<ORIGINAL>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2690)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2689)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
 
-java.lang.AssertionError: Soft Squircle click persists the Glass White legacy key expected:<GLASS_WHITE> but was:<ORIGINAL>
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2491)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{a96c0b0 u0 com.nexo.launcher/.MainActivity t72}
 at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2492)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:859)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme
 
-java.lang.AssertionError: White Flat click persists the Azul Marino legacy key expected:<AZUL_MARINO> but was:<ENAMEL_BLUE>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2769)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2768)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:673)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
 
-java.lang.AssertionError: Dark Glass click persists the Glass Dark legacy key expected:<GLASS_DARK> but was:<ORIGINAL>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:792)
-
-
-FAIL com.nexo.launcher.DrawerCategoryRelaunchTest#organizerCategorySurvivesClosingAndRelaunchingNexo
-
-java.lang.RuntimeException: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
-at androidx.test.espresso.Espresso.onIdle(Espresso.java:18)
-at androidx.test.espresso.Espresso.onIdle(Espresso.java:1)
-at androidx.compose.ui.test.EspressoLink_androidKt.runEspressoOnIdle(EspressoLink.android.kt:88)
-at androidx.compose.ui.test.EspressoLink.runUntilIdle(EspressoLink.android.kt:82)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.waitForIdle(ComposeUiTest.android.kt:383)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$waitForIdle(ComposeUiTest.android.kt:235)
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidTestOwner.getRoots(ComposeUiTest.android.kt:603)
-at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:81)
-at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:74)
-at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
-at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
-at com.nexo.l
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:791)
