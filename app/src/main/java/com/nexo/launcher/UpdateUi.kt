@@ -116,6 +116,7 @@ internal fun NexoSettingsDialog(
     showLabels: Boolean,
     personalization: NexoPersonalization,
     onPersonalizationChange: (NexoPersonalization) -> Unit,
+    onWallpaperApplied: (String) -> Unit = {},
     temaPreviewActivity: MainActivity? = null,
     onApplyPreviewTheme: (NexoTema) -> Unit = {},
     onApplyPreviewIconPack: (IconTheme) -> Unit = {},
@@ -142,7 +143,7 @@ internal fun NexoSettingsDialog(
     var selectedSelectorId by remember { mutableStateOf(selectedIconSelectorId(ctx, selectedIconPack)) }
     var showUnifiedIconSelector by remember { mutableStateOf(false) }
     var themePreselection by remember { mutableStateOf(NexoTemasStore.selectedThemeId(ctx)) }
-    var wallpaperPreselection by remember { mutableStateOf(ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system") }
+    var wallpaperPreselection by remember { mutableStateOf(NexoWallpaperCatalog.selected(ctx)) }
     fun dismissAppearanceSheet() { appearanceSheet = null }
     var iconPreviews: Map<IconTheme, List<AppItem>> by remember(previewApps) {
         mutableStateOf(IconTheme.entries.associateWith { previewApps.take(4) })
@@ -207,13 +208,13 @@ internal fun NexoSettingsDialog(
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).testTag("settings-content"), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
                     SettingsSection("APARIENCIA") {
                         val currentTheme = NexoTema.porId(selectedThemeId)
-                        val currentWallpaperId = ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system"
+                        val currentWallpaperId = NexoWallpaperCatalog.selected(ctx)
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val shortcutWidth = ((maxWidth - 16.dp) / 3).coerceAtLeast(1.dp)
                             Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.width(shortcutWidth), "appearance-open-icons") { iconPreselection = selectedIconPack; selectedSelectorId = selectedIconSelectorId(ctx, selectedIconPack); showUnifiedIconSelector = true }
                                 AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.width(shortcutWidth), "appearance-open-themes", temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
-                                AppearanceShortcut("Fondos", appearanceWallpaperTitle(currentWallpaperId), emptyList(), Modifier.width(shortcutWidth), "appearance-open-wallpapers", wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
+                                AppearanceShortcut("Fondos", NexoWallpaperCatalog.title(ctx, currentWallpaperId), previewApps.take(4), Modifier.width(shortcutWidth), "appearance-open-wallpapers", wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
                             }
                         }
                         HomeIconSizeSettings(
@@ -332,7 +333,7 @@ internal fun NexoSettingsDialog(
     appearanceSheet?.let { kind ->
         val currentThemeId = NexoTemasStore.selectedThemeId(ctx)
         val currentPack = NexoTemasStore.selectedIconPack(ctx)
-        val currentWallpaperId = ctx.getSharedPreferences("nexo_appearance", 0).getString("wallpaper_id", "system") ?: "system"
+        val currentWallpaperId = NexoWallpaperCatalog.selected(ctx)
         AppearanceSelectionSheet(
             kind = kind,
             selectedIcon = iconPreselection,
@@ -355,14 +356,17 @@ internal fun NexoSettingsDialog(
                     AppearanceSheetKind.ICONS -> Unit
                     AppearanceSheetKind.THEMES -> onApplyPreviewTheme(NexoTema.porId(themePreselection))
                     AppearanceSheetKind.WALLPAPERS -> {
-                        if (wallpaperPreselection == "photo" || wallpaperPreselection == "system") {
-                            ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", wallpaperPreselection).apply()
+                        if (wallpaperPreselection == "photo" || wallpaperPreselection == NexoWallpaperCatalog.SYSTEM_ID) {
+                            applied = ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", wallpaperPreselection).commit()
                         } else {
-                            val resource = appearanceWallpaperResource(wallpaperPreselection)
-                            applied = resource != null && runCatching { WallpaperManager.getInstance(ctx).setResource(resource) }.isSuccess
-                            if (applied) ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", wallpaperPreselection).apply()
-                            else Toast.makeText(ctx, localizedUiText("No se pudo aplicar el fondo", ctx), Toast.LENGTH_SHORT).show()
+                            val normalized = NexoWallpaperCatalog.normalize(wallpaperPreselection)
+                            applied = normalized.startsWith("nexo:") && withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { NexoWallpaperCatalog.load(ctx, normalized) }.getOrNull() != null
+                            }
+                            if (applied) applied = ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", normalized).commit()
+                            if (!applied) Toast.makeText(ctx, localizedUiText("No se pudo aplicar el fondo; se mantiene el fondo del sistema", ctx), Toast.LENGTH_SHORT).show()
                         }
+                        if (applied) onWallpaperApplied(NexoWallpaperCatalog.normalize(wallpaperPreselection))
                     }
                 }
                 if (applied) appearanceSheet = null
@@ -374,18 +378,7 @@ internal fun NexoSettingsDialog(
 
 private enum class AppearanceSheetKind { ICONS, THEMES, WALLPAPERS }
 
-private fun appearanceWallpaperTitle(id: String): String = when (id) {
-    "nexo_wall_1" -> "NEXO 1"; "nexo_wall_2" -> "NEXO 2"; "nexo_wall_3" -> "NEXO 3"
-    "nexo_wall_4" -> "NEXO 4"; "nexo_wall_5" -> "NEXO 5"; "nexo_wall_6" -> "NEXO 6"
-    "system" -> "Fondo del sistema"
-    else -> "Tu foto"
-}
-
-private fun appearanceWallpaperResource(id: String): Int? = when (id) {
-    "nexo_wall_1" -> R.drawable.nexo_wall_1; "nexo_wall_2" -> R.drawable.nexo_wall_2; "nexo_wall_3" -> R.drawable.nexo_wall_3
-    "nexo_wall_4" -> R.drawable.nexo_wall_4; "nexo_wall_5" -> R.drawable.nexo_wall_5; "nexo_wall_6" -> R.drawable.nexo_wall_6
-    else -> null
-}
+private fun appearanceWallpaperTitle(context: android.content.Context, id: String): String = NexoWallpaperCatalog.title(context, id)
 
 @Composable
 private fun AppearanceShortcut(label: String, current: String, apps: List<AppItem>, modifier: Modifier = Modifier, testTag: String, surfaceColor: Color = Color(0xFF25211C), wallpaperId: String? = null, temaPreview: NexoTema? = null, onClick: () -> Unit) {
@@ -397,13 +390,73 @@ private fun AppearanceShortcut(label: String, current: String, apps: List<AppIte
                 temaPreview != null -> NexoTemaMiniPreview(temaPreview, apps)
                 label == "Iconos" && apps.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(24.dp)) } }
                 wallpaperPreview != null -> Image(wallpaperPreview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                wallpaperId != null && wallpaperId != "photo" && appearanceWallpaperResource(wallpaperId) != null -> Image(painterResource(appearanceWallpaperResource(wallpaperId)!!), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                wallpaperId != null && wallpaperId.startsWith("nexo:") -> WallpaperShortcutPreview(wallpaperId.removePrefix("nexo:"), apps)
+                label == "Fondos" && wallpaperId == "system" -> SystemWallpaperHomePreview(apps)
                 label == "Fondos" -> Text("▧", color = LocalNexoAccent.current, fontSize = 23.sp)
                 else -> Text("NEXO", color = Color(0xFFD6AE70), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Text(localizedUiText(label), color = Color(0xFFF3EEE4), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
-        Text(localizedUiText(current), color = Color(0xFFBDB4A7), fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(if (label == "Fondos") current else localizedUiText(current), color = Color(0xFFBDB4A7), fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun WallpaperShortcutPreview(id: String, apps: List<AppItem>) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).testTag("wallpaper-shortcut-preview-$id")) {
+        WallpaperBackgroundLayer(id)
+        Column(Modifier.fillMaxSize().padding(5.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("09:41", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(18.dp)) } }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(2.dp), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(15.dp)) } }
+        }
+    }
+}
+
+@Composable
+private fun WallpaperHomePreview(
+    id: String, previewApps: List<AppItem>, activity: MainActivity?, homeCellHeightDp: Float,
+    showLabels: Boolean, currentPage: Int, quoteVisible: Boolean, now: java.time.LocalDateTime,
+    date: String, weather: WeatherInfo?, city: String, headerMode: NexoHeaderMode,
+    wallpaperDim: Float, wallpaperWarmTint: Float
+) {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf(previewApps) }
+    val pack = NexoTemasStore.selectedIconPack(context)
+    LaunchedEffect(pack) { apps = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { loadApps(context, pack) }.getOrDefault(previewApps) } }
+    val data = remember(context, activity, currentPage, quoteVisible, homeCellHeightDp) {
+        readNexoTemaPreviewData(context, activity, currentPage, quoteVisible, homeCellHeightDp)
+    }
+    val selectedTheme = NexoTema.porId(NexoTemasStore.selectedThemeId(context))
+    Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).testTag("wallpaper-preview-home-$id")) {
+        WallpaperBackgroundLayer(id)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = wallpaperDim.coerceIn(0f, 0.60f))))
+        Box(Modifier.fillMaxSize().background(Color(0xFFD6AE70).copy(alpha = wallpaperWarmTint.coerceIn(0f, 0.4f))))
+        NexoTemaHomePreview(apps, apps.associateBy { it.pkg }, data, activity, homeCellHeightDp, showLabels, selectedTheme.tokens, now, date, weather, city, headerMode)
+    }
+}
+
+@Composable
+private fun WallpaperBackgroundLayer(id: String) {
+    val context = LocalContext.current
+    var bitmap by remember(id) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(id) { bitmap = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { NexoWallpaperCatalog.load(context, id) }.getOrNull() } }
+    bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+}
+
+@Composable
+private fun SystemWallpaperHomePreview(apps: List<AppItem>) {
+    val context = LocalContext.current
+    val wallpaper = remember(context) { runCatching {
+        WallpaperManager.getInstance(context).drawable?.toBitmap(480, 800)?.asImageBitmap()
+    }.getOrNull() }
+    Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF24211D)).testTag("wallpaper-preview-home-system")) {
+        wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("09:41 · Sistema", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(20.dp)) } }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.4f)).padding(3.dp), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(18.dp)) } }
+        }
     }
 }
 
@@ -439,10 +492,17 @@ private fun AppearanceSelectionSheet(
                             NexoTemaCard(model, themePreviewApps, selected = selectedId == tema.id, previewHeight = 125.dp) { onSelectTheme(tema.id) }
                         }
                         AppearanceSheetKind.WALLPAPERS -> {
+                            item(key = "wallpaper-system") {
+                                AppearanceChoiceCard("Fondo del sistema", selectedId == NexoWallpaperCatalog.SYSTEM_ID, appliedId == NexoWallpaperCatalog.SYSTEM_ID, "appearance-wallpaper-system", onClick = { onSelectWallpaper(NexoWallpaperCatalog.SYSTEM_ID) }) {
+                                    SystemWallpaperHomePreview(themePreviewApps)
+                                }
+                            }
                             item(key = "wallpaper-photo") { AppearanceChoiceCard("Tu foto", selectedId == "photo", appliedId == "photo", "appearance-wallpaper-photo", onClick = onPickPhoto) { Text("▧", color = accent, fontSize = 30.sp) } }
-                            items((1..6).toList(), key = { "wallpaper-$it" }) { n ->
-                                val id = "nexo_wall_$n"
-                                AppearanceChoiceCard(appearanceWallpaperTitle(id), selectedId == id, appliedId == id, "appearance-wallpaper-$n", onClick = { onSelectWallpaper(id) }) { Image(painterResource(appearanceWallpaperResource(id)!!), null, Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop) }
+                            items(NexoWallpaperCatalog.all(LocalContext.current), key = { "wallpaper-${it.id}" }) { wallpaper ->
+                                val id = NexoWallpaperCatalog.persistedId(wallpaper.id)
+                                AppearanceChoiceCard(wallpaper.title, selectedId == id, appliedId == id, "appearance-wallpaper-${wallpaper.id}", onClick = { onSelectWallpaper(id) }, canonicalName = wallpaper.assetPath != null) {
+                                    WallpaperHomePreview(wallpaper.id, themePreviewApps, temaPreviewActivity, homeCellHeightDp, showLabels, temaPreviewCurrentPage, temaPreviewQuoteVisible, temaPreviewNow, temaPreviewDate, temaPreviewWeather, temaPreviewCity, temaPreviewHeaderMode, personalization.wallpaperDim, personalization.wallpaperWarmTint)
+                                }
                             }
                         }
                     }
@@ -454,10 +514,10 @@ private fun AppearanceSelectionSheet(
 }
 
 @Composable
-private fun AppearanceChoiceCard(title: String, selected: Boolean, applied: Boolean, tag: String, onClick: () -> Unit, preview: @Composable () -> Unit) {
+private fun AppearanceChoiceCard(title: String, selected: Boolean, applied: Boolean, tag: String, onClick: () -> Unit, canonicalName: Boolean = false, preview: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF25211C)).border(if(selected) 2.dp else 1.dp, if(selected || applied) LocalNexoAccent.current else Color.White.copy(alpha=0.12f), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(8.dp).testTag(tag), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.fillMaxWidth().height(125.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1915)), contentAlignment = Alignment.Center) { preview(); if(applied) Text("✓", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(LocalNexoAccent.current).padding(horizontal = 8.dp, vertical = 4.dp).testTag("appearance-applied-$tag"), color = Color(0xFF2B2118), fontWeight = FontWeight.Bold) }
-        Text(localizedUiText(title), color = Color(0xFFF3EEE4), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(if (canonicalName) title else localizedUiText(title), color = Color(0xFFF3EEE4), fontWeight = FontWeight.SemiBold, maxLines = 2, softWrap = true)
     }
 }
 

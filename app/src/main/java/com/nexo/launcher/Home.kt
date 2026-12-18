@@ -481,6 +481,27 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var photoTick by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     var wallpaperDim by remember { mutableFloatStateOf(ctx.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
+    var activeWallpaperId by remember { mutableStateOf(NexoWallpaperCatalog.selected(ctx)) }
+    var activeWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(Unit) {
+        val prefs = ctx.getSharedPreferences("nexo_appearance", 0)
+        val raw = prefs.getString("wallpaper_id", NexoWallpaperCatalog.SYSTEM_ID)
+        val safe = NexoWallpaperCatalog.normalize(ctx, raw)
+        if (safe != raw) prefs.edit().putString("wallpaper_id", safe).commit()
+        activeWallpaperId = safe
+    }
+    LaunchedEffect(activeWallpaperId) {
+        val requested = NexoWallpaperCatalog.normalize(activeWallpaperId)
+        if (requested != activeWallpaperId) activeWallpaperId = requested
+        activeWallpaperBitmap = if (requested.startsWith("nexo:")) {
+            withContext(Dispatchers.IO) { runCatching { NexoWallpaperCatalog.load(ctx, requested) }.getOrNull() }
+                ?: run {
+                    ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", NexoWallpaperCatalog.SYSTEM_ID).commit()
+                    activeWallpaperId = NexoWallpaperCatalog.SYSTEM_ID
+                    null
+                }
+        } else null
+    }
     val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val effectiveDim = wallpaperDim
     LaunchedEffect(homeIntentGeneration) {
@@ -1066,6 +1087,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             LocalNexoThemeTokens provides activeNexoTheme.tokens
         ) {
         val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)
+        activeWallpaperBitmap?.let { wallpaper ->
+            Image(wallpaper, contentDescription = null, modifier = Modifier.fillMaxSize().testTag("home-nexo-wallpaper-${activeWallpaperId.removePrefix("nexo:")}"), contentScale = ContentScale.Crop)
+        }
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-currentPage * 18), 0) }
             .background(Color.Black.copy(alpha = if (editingHome) minOf(baseDim, 0.12f) else baseDim)))
         Box(Modifier.fillMaxSize().background(Color(0xFFD6AE70).copy(alpha = personalization.wallpaperWarmTint)))
@@ -1697,6 +1721,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         },
         personalization = personalization,
         onPersonalizationChange = ::updatePersonalization,
+        onWallpaperApplied = { activeWallpaperId = NexoWallpaperCatalog.normalize(it) },
         temaPreviewActivity = launcherActivity,
         onApplyPreviewTheme = ::applyPreviewTheme,
         onApplyPreviewIconPack = { pack ->

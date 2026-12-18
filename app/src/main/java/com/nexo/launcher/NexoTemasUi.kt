@@ -406,7 +406,7 @@ internal fun NexoTemaLargePreviewDialog(
 
 /** Home de solo lectura: layout real del usuario, iconos del tema temporal, dock y widgets como marco. */
 @Composable
-private fun NexoTemaHomePreview(
+internal fun NexoTemaHomePreview(
     apps: List<AppItem>,
     dockByPackage: Map<String, AppItem>,
     data: NexoTemaPreviewData,
