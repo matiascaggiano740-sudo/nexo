@@ -2,7 +2,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppear
 
 java.lang.AssertionError: Failed to assert the following: (Text + InputText + EditableText contains 'Blanco Relieve' (ignoreCase: false))
 Semantics of the node:
-Node #5612 at (l=58.0, t=330.0, r=365.0, b=640.0)px, Tag: 'appearance-open-icons'
+Node #5597 at (l=58.0, t=330.0, r=365.0, b=640.0)px, Tag: 'appearance-open-icons'
 ContentDescription = '[Iconos, Sistema, Archivos, Búsqueda por voz, Calendario, Chrome]'
 Focused = 'false'
 Text = '[Iconos, Sistema]'
@@ -15,4 +15,4 @@ at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:260)
 at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
 at androidx.compose.ui.test.AssertionsKt.assertTextContains(Assertions.kt:204)
 at androidx.compose.ui.test.AssertionsKt.assertTextContains$default(Assertions.kt:200)
-at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2496)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2498)
