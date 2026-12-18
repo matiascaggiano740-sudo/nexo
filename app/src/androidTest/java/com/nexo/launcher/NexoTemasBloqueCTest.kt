@@ -46,13 +46,31 @@ class NexoTemasBloqueCTest {
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
-    private fun openPreview(id: String) {
+    private fun openThemes() {
         composeRule.onNodeWithTag("appearance-open-themes").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-grid-themes").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun selectTheme(id: String) {
         composeRule.onNodeWithTag("appearance-grid-themes").performScrollToNode(hasTestTag("nexo-tema-card-$id"))
         composeRule.onNodeWithTag("nexo-tema-card-$id").performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("nexo-tema-preview", useUnmergedTree = true).assertExists()
+    }
+    private fun applyTheme(id: String) {
+        selectTheme(id)
+        composeRule.onNodeWithTag("appearance-apply-themes").assertIsEnabled().performClick()
+    }
+    private fun waitForIconSelectorCatalog() {
+        composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("icon-selector-loaded-settings").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun openIcons() {
+        composeRule.onNodeWithTag("appearance-open-icons").performClick()
+        waitForIconSelectorCatalog()
+    }
+    private fun scrollToIconEntry(entryId: String, actionTag: String) {
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$entryId"))
+        composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag(actionTag))
+        composeRule.onNodeWithTag(actionTag).assertExists()
+        composeRule.onNodeWithTag(actionTag).performScrollTo()
+        composeRule.onNodeWithTag(actionTag).performScrollTo()
     }
     private fun closeSettings() {
         composeRule.onNodeWithTag("close-nexo-settings").performClick()
@@ -66,8 +84,7 @@ class NexoTemasBloqueCTest {
             val generation = activity.homeIntentGeneration.intValue
             val homeBefore = snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets"))
             val widgetIdsBefore = activity.hostedWidgetIds.toList()
-            openSettings(); openPreview("marino_profundo")
-            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertIsEnabled().performClick()
+            openSettings(); openThemes(); applyTheme("marino_profundo")
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == "marino_profundo" && NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-applied-theme-marino_profundo").fetchSemanticsNodes().isNotEmpty() }
             assertEquals("La misma actividad permanece viva", activity, composeRule.activity)
@@ -76,7 +93,8 @@ class NexoTemasBloqueCTest {
             assertEquals("La preferencia de compatibilidad se mantiene sincronizada", IconTheme.AZUL_MARINO.key, ctx.getSharedPreferences("nexo_icon_settings", 0).getString("theme", null))
             assertEquals("Tema no mueve páginas, fondo ni widgets", homeBefore, snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets")))
             assertEquals("La colocación de widgets no cambia", widgetIdsBefore, activity.hostedWidgetIds.toList())
-            assertTrue("La vista previa se cierra tras aplicar", composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty() }
+            assertTrue("La hoja de temas se cierra tras aplicar", composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty())
             closeSettings()
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
     }
@@ -85,13 +103,15 @@ class NexoTemasBloqueCTest {
         val original = snapshot()
         try {
             resetStore()
-            openSettings(); openPreview("esmalte")
-            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).assertIsEnabled().performClick()
+            openSettings(); openThemes(); applyTheme("esmalte")
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == "esmalte" }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty() }
             closeSettings()
             val beforeHome = snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets"))
-            openSettings(); openPreview("marino_profundo")
-            composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertIsEnabled().performClick()
+            openSettings(); openIcons()
+            scrollToIconEntry("white_flat", "icon-entry-select-settings-white_flat")
+            composeRule.onNodeWithTag("icon-entry-select-settings-white_flat").assertExists().assertIsEnabled().performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
             assertEquals("No cambia tema aplicado", "esmalte", NexoTemasStore.selectedThemeId(ctx))
             assertEquals("No cambia tokens/layout/fondo", beforeHome, snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets")))
@@ -104,11 +124,9 @@ class NexoTemasBloqueCTest {
         val original = snapshot()
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
-            openSettings()
-            composeRule.onNodeWithTag("open-icon-packs").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("icon-pack-settings").performScrollToNode(hasTestTag("restore-nexo-original"))
-            composeRule.onNodeWithTag("restore-nexo-original").performClick()
+            openSettings(); openIcons()
+            composeRule.onNodeWithTag("restore-nexo-original-legacy").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedTheme(ctx) == NexoTema.ORIGINAL && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ORIGINAL }
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-original").fetchSemanticsNodes().isNotEmpty())
             closeSettings()
@@ -119,8 +137,7 @@ class NexoTemasBloqueCTest {
         val original = snapshot()
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
-            openSettings(); openPreview("original")
-            composeRule.onNodeWithTag("nexo-tema-apply-theme", useUnmergedTree = true).performClick()
+            openSettings(); openThemes(); applyTheme("original")
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedTheme(ctx) == NexoTema.ORIGINAL && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ORIGINAL }
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-original").fetchSemanticsNodes().isNotEmpty())
             closeSettings()
@@ -131,9 +148,9 @@ class NexoTemasBloqueCTest {
         val original = snapshot()
         try {
             val theme = NexoTemasStore.selectedThemeId(ctx); val pack = NexoTemasStore.selectedIconPack(ctx)
-            val before = snapshot(); val widgetIds = composeRule.activity.hostedWidgetIds.toList(); openSettings(); openPreview("amanecer")
-            composeRule.onNodeWithTag("nexo-tema-preview-cancel", useUnmergedTree = true).performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+            val before = snapshot(); val widgetIds = composeRule.activity.hostedWidgetIds.toList(); openSettings(); openThemes(); selectTheme("amanecer")
+            composeRule.onNodeWithTag("appearance-sheet-close-themes").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty() }
             assertEquals(theme, NexoTemasStore.selectedThemeId(ctx)); assertEquals(pack, NexoTemasStore.selectedIconPack(ctx))
             assertEquals(before, snapshot())
             assertEquals("Cancelar no desplaza ni quita widgets", widgetIds, composeRule.activity.hostedWidgetIds.toList())
@@ -144,16 +161,13 @@ class NexoTemasBloqueCTest {
     @Test fun packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande() {
         val original = snapshot()
         try {
-            resetStore(); openSettings()
-            composeRule.onNodeWithTag("open-icon-packs").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("icon-pack-settings", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("icon-pack-settings").performScrollToNode(hasTestTag("icon-pack-match-azul_marino"))
+            resetStore(); openSettings(); openIcons()
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-white_flat"))
             assertTrue(composeRule.onAllNodesWithTag("icon-pack-match-azul_marino").fetchSemanticsNodes().isNotEmpty())
-            composeRule.onNodeWithTag("icon-pack-preview-azul_marino").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            assertTrue(composeRule.onAllNodesWithTag("nexo-tema-apply-theme", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-            composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).assertIsEnabled()
-            composeRule.onNodeWithTag("nexo-tema-apply-icons", useUnmergedTree = true).performClick()
+            assertTrue(composeRule.onAllNodesWithTag("icon-pack-compat-azul_marino").fetchSemanticsNodes().isNotEmpty())
+            scrollToIconEntry("white_flat", "icon-pack-preview-azul_marino")
+            composeRule.onNodeWithTag("icon-pack-preview-azul_marino").assertExists().assertIsEnabled().performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
             assertEquals("Aplicar pack no cambia el tema", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
             closeSettings()
