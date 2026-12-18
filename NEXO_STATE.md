@@ -16,3 +16,5 @@
 
 
 - Fix siguiente tras Build #50235227000 (72 casos, 7 fallos): se restauran tags de fila/título truncados por un commit intermedio (`unified-icon-entry-*`, `appearance-icon-*`) y se adjunta ComposeView por `scenario.onActivity` en hilo principal. Retener assert activo de auto-cierre; volver a correr las 72 pruebas antes de validar Bloque 2.
+
+- En #50260703403 se ejecutaron 72 (65+6+1): 5 fallos. Los 4 casos de selección hicieron click pero el pack persistido siguió igual; el test visual falló por assertIsDisplayed sobre un botón no visible al desplazarse solo al título. Nuevo ajuste desplaza al botón accionable y exige visibilidad/enabled antes del click; el test visual desplaza al botón antes de comprobar display. Retener aserciones de persistencia inmediata y auto-cierre; revalidar 72/72.
