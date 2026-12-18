@@ -1,30 +1,18 @@
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2689)
-
-
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2491)
+java.lang.AssertionError: Failed to assert the following: (Text + InputText + EditableText contains 'Blanco Relieve' (ignoreCase: false))
+Semantics of the node:
+Node #5612 at (l=58.0, t=330.0, r=365.0, b=640.0)px, Tag: 'appearance-open-icons'
+ContentDescription = '[Iconos, Sistema, Archivos, Búsqueda por voz, Calendario, Chrome]'
+Focused = 'false'
+Text = '[Iconos, Sistema]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 2 siblings
+Selector used: (TestTag = 'appearance-open-icons')
 
-
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2768)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:791)
+at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:260)
+at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
+at androidx.compose.ui.test.AssertionsKt.assertTextContains(Assertions.kt:204)
+at androidx.compose.ui.test.AssertionsKt.assertTextContains$default(Assertions.kt:200)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2496)
