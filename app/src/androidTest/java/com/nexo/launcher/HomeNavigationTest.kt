@@ -2806,7 +2806,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
             composeRule.onNodeWithTag("appearance-wallpaper-system").assertExists()
-            composeRule.onNodeWithTag("wallpaper-preview-home-system").assertExists()
+            composeRule.onNodeWithTag("wallpaper-preview-home-system", useUnmergedTree = true).assertExists()
             composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
             (1..6).forEach { n ->
                 composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-nexo_wall_$n"))
@@ -2815,7 +2815,7 @@ class HomeNavigationTest {
             NexoWallpaperCatalog.all(context).filter { it.assetPath != null }.forEach { wallpaper ->
                 composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-${wallpaper.id}"))
                 composeRule.onNodeWithTag("appearance-wallpaper-${wallpaper.id}").assertExists()
-                composeRule.onNodeWithTag("wallpaper-preview-home-${wallpaper.id}").assertExists()
+                composeRule.onNodeWithTag("wallpaper-preview-home-${wallpaper.id}", useUnmergedTree = true).assertExists()
                 assertTrue("Wallpaper '${wallpaper.title}' decodes from its packaged asset", NexoWallpaperCatalog.load(context, wallpaper.id) != null)
             }
             assertEquals(listOf("Amanecer en la montaña", "La piedra y la luz", "Paloma de vidrio líquido", "Columna de luz en el desierto", "Olivo esmalte sobre crema"), NexoWallpaperCatalog.all(context).drop(6).map { it.title })
