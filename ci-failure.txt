@@ -1,65 +1,53 @@
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
 
-java.lang.AssertionError: No node found that matches TestTag = 'icon-pack-apply-glass_white' in scrollable container
-Semantics of the node:
-Node #2524 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
-CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@18ac4d0'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
-Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
-Has 1 child, 7 siblings
-Selector used: (TestTag = 'unified-icon-selector-list-settings')
-
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
-at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2681)
+java.lang.AssertionError: Immediate selection persists the legacy pack expected:<GLASS_WHITE> but was:<ORIGINAL>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:2684)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#iconPackSelectionIsReachableFromAppearanceSheet
 
-java.lang.AssertionError: No node found that matches TestTag = 'icon-pack-apply-glass_white' in scrollable container
-Semantics of the node:
-Node #5465 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
-CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@66f0de4'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
-Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
-Has 1 child, 7 siblings
-Selector used: (TestTag = 'unified-icon-selector-list-settings')
+java.lang.AssertionError: Soft Squircle click persists the Glass White legacy key expected:<GLASS_WHITE> but was:<ORIGINAL>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2488)
 
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
-at com.nexo.launcher.HomeNavigationTest.iconPackSelectionIsReachableFromAppearanceSheet(HomeNavigationTest.kt:2485)
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{9a3525f u0 com.nexo.launcher/.MainActivity t72}
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:858)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme
 
-java.lang.AssertionError: No node found that matches TestTag = 'icon-pack-apply-azul_marino' in scrollable container
-Semantics of the node:
-Node #12967 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
-CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@b3f1910'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
-Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
-Has 1 child, 7 siblings
-Selector used: (TestTag = 'unified-icon-selector-list-settings')
+java.lang.AssertionError: White Flat click persists the Azul Marino legacy key expected:<AZUL_MARINO> but was:<ENAMEL_BLUE>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2761)
 
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
-at com.nexo.launcher.HomeNavigationTest.appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(HomeNavigationTest.kt:2758)
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:673)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
 
-java.lang.AssertionError: No node found that matches TestTag = 'icon-pack-apply-glass_dark' in scrollable container
-Semantics of the node:
-Node #20613 at (l=63.0, t=1547.0, r=777.0, b=1659.0)px, Tag: 'unified-icon-selector-list-settings'
-CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@8005664'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=3367.0, maxValue=3367.0, reverseScrolling=false)'
-Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
-Has 1 child, 7 siblings
-Selector used: (TestTag = 'unified-icon-selector-list-settings')
-
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
-at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:787)
+java.lang.AssertionError: Dark Glass click persists the Glass Dark legacy key expected:<GLASS_DARK> but was:<ORIGINAL>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:790)
 
 
 FAIL com.nexo.launcher.IconSelectorInstrumentedTest#sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog
