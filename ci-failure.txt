@@ -34,8 +34,18 @@ at org.junit.Assert.assertEquals(Assert.java:120)
 at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:792)
 
 
-FAIL com.nexo.launcher.IconSelectorInstrumentedTest#sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog
+FAIL com.nexo.launcher.DrawerCategoryRelaunchTest#organizerCategorySurvivesClosingAndRelaunchingNexo
 
-java.lang.AssertionError: Assert failed: The component is not displayed!
-at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
-at com.nexo.launcher.IconSelectorInstrumentedTest.sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog(IconSelectorInstrumentedTest.kt:68)
+java.lang.RuntimeException: java.util.concurrent.ExecutionException: java.lang.IllegalArgumentException: performMeasureAndLayout called during measure layout
+at androidx.test.espresso.Espresso.onIdle(Espresso.java:18)
+at androidx.test.espresso.Espresso.onIdle(Espresso.java:1)
+at androidx.compose.ui.test.EspressoLink_androidKt.runEspressoOnIdle(EspressoLink.android.kt:88)
+at androidx.compose.ui.test.EspressoLink.runUntilIdle(EspressoLink.android.kt:82)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.waitForIdle(ComposeUiTest.android.kt:383)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment.access$waitForIdle(ComposeUiTest.android.kt:235)
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidTestOwner.getRoots(ComposeUiTest.android.kt:603)
+at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:81)
+at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes$default(TestOwner.kt:74)
+at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes(SemanticsNodeInteraction.kt:249)
+at androidx.compose.ui.test.SemanticsNodeInteractionCollection.fetchSemanticsNodes$default(SemanticsNodeInteraction.kt:245)
+at com.nexo.l
