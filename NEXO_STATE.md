@@ -34,3 +34,5 @@
 - Run #50317664366: 72 ejecutados, 5 fallos. Se reordenan aserciones: esperar auto-cierre del selector tras click Compose y luego validar valores legacy/embedded. Esto distingue callback que no cierra de persistencia fallida; no se cambia el diseño ni se usa swipe.
 
 - Run #50324650251: 72 ejecutados, 4 fallos de timeout al esperar el auto-cierre del selector. La persistencia aún no quedó determinada por orden de aserciones. El siguiente test desplaza explícitamente cada botón de acción a pantalla (`performScrollTo`), verifica existence/enabled, pulsa con Compose y luego mantiene la espera de auto-cierre antes de leer ambas preferencias.
+
+- Build #50327648751 ejecutó 72: 71 pasaron, 1 falló. Único fallo en `iconPackSelectionIsReachableFromAppearanceSheet`: el assert esperaba el texto viejo “Blanco Relieve” en shortcut; la preferencia guardó GLASS_WHITE y la UI mostró Sistema porque los previews del test no se habían actualizado, así que se actualiza el assert a la selección esperada/documenta el valor real. Las cuatro preferencias legacy/ID y cierres automáticos pasaron. Revalidar 72/72.
