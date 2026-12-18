@@ -45,10 +45,11 @@ class NexoTemasBloqueCTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("nexo-temas-grid"))
     }
     private fun openPreview(id: String) {
-        composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("nexo-tema-card-$id"))
+        composeRule.onNodeWithTag("appearance-open-themes").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-grid-themes").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("appearance-grid-themes").performScrollToNode(hasTestTag("nexo-tema-card-$id"))
         composeRule.onNodeWithTag("nexo-tema-card-$id").performScrollTo().performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("nexo-tema-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("nexo-tema-preview", useUnmergedTree = true).assertExists()
