@@ -1705,6 +1705,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             iconReloadKey++
         },
         onRefreshSelectedAdwPack = {
+            iconTheme = NexoTemasStore.selectedIconPack(ctx)
             selectedSelectorId = selectedIconSelectorId(ctx, iconTheme)
             iconReloadKey++
         },
