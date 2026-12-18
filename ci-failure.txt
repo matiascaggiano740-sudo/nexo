@@ -1,15 +1,1 @@
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal
-
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but found '2' nodes that satisfy: (TestTag = 'wallpaper-preview-home-system')
-Nodes found:
-1) Node #1686 at (l=730.0, t=346.0, r=1005.0, b=482.0)px, Tag: 'wallpaper-preview-home-system'
-Has 9 children, 2 siblings
-2) Node #1719 at (l=68.0, t=405.0, r=506.0, b=720.0)px, Tag: 'wallpaper-preview-home-system'
-Has 9 children, 2 siblings
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomeNavigationTest.appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal(HomeNavigationTest.kt:2809)
+sin xml de fallos

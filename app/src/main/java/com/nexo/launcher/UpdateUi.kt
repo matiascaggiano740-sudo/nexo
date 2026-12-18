@@ -349,18 +349,6 @@ internal fun NexoSettingsDialog(
                 runCatching { wallpaperPickerLauncher.launch(Intent(Intent.ACTION_SET_WALLPAPER)) }
                     .onFailure { Toast.makeText(ctx, localizedUiText("No se pudo abrir el selector de fondos", ctx), Toast.LENGTH_SHORT).show() }
             },
-            temaPreviewActivity = temaPreviewActivity,
-            homeCellHeightDp = homeCellHeightDp,
-            showLabels = showLabels,
-            currentPage = temaPreviewCurrentPage,
-            quoteVisible = temaPreviewQuoteVisible,
-            now = temaPreviewNow,
-            date = temaPreviewDate,
-            weather = temaPreviewWeather,
-            city = temaPreviewCity,
-            headerMode = temaPreviewHeaderMode,
-            wallpaperDim = personalization.wallpaperDim,
-            wallpaperWarmTint = personalization.wallpaperWarmTint,
             onDismiss = ::dismissAppearanceSheet,
             onApply = {
                 var applied = true
@@ -371,12 +359,14 @@ internal fun NexoSettingsDialog(
                         if (wallpaperPreselection == "photo" || wallpaperPreselection == NexoWallpaperCatalog.SYSTEM_ID) {
                             applied = ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", wallpaperPreselection).commit()
                         } else {
-                            val normalized = NexoWallpaperCatalog.normalize(ctx, wallpaperPreselection)
-                            applied = normalized.startsWith("nexo:") && runCatching { NexoWallpaperCatalog.load(ctx, normalized) }.getOrNull() != null
+                            val normalized = NexoWallpaperCatalog.normalize(wallpaperPreselection)
+                            applied = normalized.startsWith("nexo:") && withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { NexoWallpaperCatalog.load(ctx, normalized) }.getOrNull() != null
+                            }
                             if (applied) applied = ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", normalized).commit()
                             if (!applied) Toast.makeText(ctx, localizedUiText("No se pudo aplicar el fondo; se mantiene el fondo del sistema", ctx), Toast.LENGTH_SHORT).show()
                         }
-                        if (applied) onWallpaperApplied(NexoWallpaperCatalog.normalize(ctx, wallpaperPreselection))
+                        if (applied) onWallpaperApplied(NexoWallpaperCatalog.normalize(wallpaperPreselection))
                     }
                 }
                 if (applied) appearanceSheet = null
@@ -475,16 +465,11 @@ private fun AppearanceSelectionSheet(
     kind: AppearanceSheetKind, selectedIcon: IconTheme, selectedTheme: String, selectedWallpaper: String,
     iconPreviews: Map<IconTheme, List<AppItem>>, themePreviewApps: List<AppItem>, wallpaperAppliedId: String,
     onSelectIcon: (IconTheme) -> Unit, onSelectTheme: (String) -> Unit, onSelectWallpaper: (String) -> Unit,
-    onPickPhoto: () -> Unit, temaPreviewActivity: MainActivity?, homeCellHeightDp: Float, showLabels: Boolean,
-    currentPage: Int, quoteVisible: Boolean, now: java.time.LocalDateTime, date: String, weather: WeatherInfo?, city: String,
-    headerMode: NexoHeaderMode, wallpaperDim: Float, wallpaperWarmTint: Float,
-    onDismiss: () -> Unit, onApply: () -> Unit
+    onPickPhoto: () -> Unit, onDismiss: () -> Unit, onApply: () -> Unit
 ) {
     val selectedId = when (kind) { AppearanceSheetKind.ICONS -> selectedIcon.key; AppearanceSheetKind.THEMES -> selectedTheme; AppearanceSheetKind.WALLPAPERS -> selectedWallpaper }
     val appliedId = when (kind) { AppearanceSheetKind.ICONS -> NexoTemasStore.selectedIconPack(LocalContext.current).key; AppearanceSheetKind.THEMES -> NexoTemasStore.selectedThemeId(LocalContext.current); AppearanceSheetKind.WALLPAPERS -> wallpaperAppliedId }
     val accent = LocalNexoAccent.current
-    val context = LocalContext.current
-    val wallpapers = remember(context) { NexoWallpaperCatalog.all(context) }
     val title = when(kind) { AppearanceSheetKind.ICONS -> "Iconos"; AppearanceSheetKind.THEMES -> "Temas"; AppearanceSheetKind.WALLPAPERS -> "Fondos de pantalla" }
     val subtitle = when(kind) { AppearanceSheetKind.ICONS -> "Elegí un pack."; AppearanceSheetKind.THEMES -> "Elegí un tema."; AppearanceSheetKind.WALLPAPERS -> "Elegí un fondo." }
     var sheetVisible by remember { mutableStateOf(false) }
@@ -513,10 +498,10 @@ private fun AppearanceSelectionSheet(
                                 }
                             }
                             item(key = "wallpaper-photo") { AppearanceChoiceCard("Tu foto", selectedId == "photo", appliedId == "photo", "appearance-wallpaper-photo", onClick = onPickPhoto) { Text("▧", color = accent, fontSize = 30.sp) } }
-                            items(wallpapers, key = { "wallpaper-${it.id}" }) { wallpaper ->
+                            items(NexoWallpaperCatalog.all(LocalContext.current), key = { "wallpaper-${it.id}" }) { wallpaper ->
                                 val id = NexoWallpaperCatalog.persistedId(wallpaper.id)
                                 AppearanceChoiceCard(wallpaper.title, selectedId == id, appliedId == id, "appearance-wallpaper-${wallpaper.id}", onClick = { onSelectWallpaper(id) }, canonicalName = wallpaper.assetPath != null) {
-                                    WallpaperHomePreview(wallpaper.id, themePreviewApps, temaPreviewActivity, homeCellHeightDp, showLabels, currentPage, quoteVisible, now, date, weather, city, headerMode, wallpaperDim, wallpaperWarmTint)
+                                    WallpaperHomePreview(wallpaper.id, themePreviewApps, temaPreviewActivity, homeCellHeightDp, showLabels, temaPreviewCurrentPage, temaPreviewQuoteVisible, temaPreviewNow, temaPreviewDate, temaPreviewWeather, temaPreviewCity, temaPreviewHeaderMode, personalization.wallpaperDim, personalization.wallpaperWarmTint)
                                 }
                             }
                         }

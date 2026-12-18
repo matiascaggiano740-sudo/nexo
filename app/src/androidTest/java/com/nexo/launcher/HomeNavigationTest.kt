@@ -2806,7 +2806,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
             composeRule.onNodeWithTag("appearance-wallpaper-system").assertExists()
-            composeRule.onNodeWithTag("wallpaper-preview-home-system", useUnmergedTree = true).assertExists()
+            composeRule.onAllNodesWithTag("wallpaper-preview-home-system", useUnmergedTree = true).assertCountEquals(2)
             composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
             (1..6).forEach { n ->
                 composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-nexo_wall_$n"))
