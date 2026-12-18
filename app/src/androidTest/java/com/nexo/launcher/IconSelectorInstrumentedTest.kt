@@ -61,18 +61,24 @@ class IconSelectorInstrumentedTest {
         }
         try {
             entries.forEach { entry ->
-                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-select-test-${entry.id}"))
+                val actionTag = entry.legacyTheme?.let { "icon-pack-apply-${it.key}" } ?: "icon-entry-select-test-${entry.id}"
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
                 composeRule.onNodeWithTag("icon-entry-title-${entry.id}").assertExists().assertIsDisplayed()
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-thumbnail-${entry.id}-0"))
                 composeRule.onNodeWithTag("icon-entry-thumbnail-${entry.id}-0").assertExists().assertIsDisplayed()
-                composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertExists()
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag(actionTag))
+                composeRule.onNodeWithTag(actionTag).assertExists().assertIsDisplayed()
             }
             composeRule.onNodeWithTag("icon-selector-trademark-disclaimer-test").assertExists()
             entries.forEach { entry ->
+                val actionTag = entry.legacyTheme?.let { "icon-pack-apply-${it.key}" } ?: "icon-entry-select-test-${entry.id}"
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))
                 val title = composeRule.onNodeWithTag("icon-entry-title-${entry.id}").fetchSemanticsNode().config
                 assertTrue("${entry.id} title is exposed as a complete semantic string", title.toString().contains(entry.title))
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-subtitle-${entry.id}"))
                 composeRule.onNodeWithTag("icon-entry-subtitle-${entry.id}").assertExists().assertTextContains(entry.subtitle)
-                composeRule.onNodeWithTag("icon-entry-select-test-${entry.id}").assertTextContains("Aplicar")
+                composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag(actionTag))
+                composeRule.onNodeWithTag(actionTag).assertTextContains("Aplicar")
             }
         } finally {
             composeRule.activityRule.scenario.onActivity { (host.parent as? ViewGroup)?.removeView(host) }
