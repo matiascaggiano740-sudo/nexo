@@ -13,3 +13,6 @@
 - Suite esperada: 65 `HomeNavigationTest` + 6 `IconSelectorInstrumentedTest` + 1 `DrawerCategoryRelaunchTest` = 72. El último Build del SHA `30af7868` ejecutó solo 38 tests y no constituye validación de 72. El filtro por defecto vigente incluye las tres clases.
 - `IconSelectorInstrumentedTest` monta el contenido visual en una ComposeView adjunta dentro de `scenario.onActivity` (UI thread); para la ruta Home espera el diálogo y `icon-selector-loaded-home`, verifica el tag `icon-pack-settings` y luego desplaza.
 - Sin `@Ignore`; sin eliminar asserts. No tocar Temas, Fondos, `compileSdk` ni E2E. No APK hasta 72/72 verde.
+
+
+- Fix siguiente tras Build #50235227000 (72 casos, 7 fallos): se restauran tags de fila/título truncados por un commit intermedio (`unified-icon-entry-*`, `appearance-icon-*`) y se adjunta ComposeView por `scenario.onActivity` en hilo principal. Retener assert activo de auto-cierre; volver a correr las 72 pruebas antes de validar Bloque 2.

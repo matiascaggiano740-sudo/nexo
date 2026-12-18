@@ -52,10 +52,13 @@ class IconSelectorInstrumentedTest {
         val oneRouteIds = entries.map { it.id }.toSet()
         val otherRouteIds = loadIconSelectorEntries(context).map { it.id }.toSet()
         assertEquals(oneRouteIds, otherRouteIds)
-        val host = ComposeView(composeRule.activity).apply {
-            setContent { IconSelectorDialog(entries, selectedId = null, onSelect = {}, onDismiss = {}, routeTag = "test") }
+        lateinit var host: ComposeView
+        composeRule.activityRule.scenario.onActivity { activity ->
+            host = ComposeView(activity).apply {
+                setContent { IconSelectorDialog(entries, selectedId = null, onSelect = {}, onDismiss = {}, routeTag = "test") }
+            }
+            activity.addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        composeRule.activity.addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         try {
             entries.forEach { entry ->
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-title-${entry.id}"))

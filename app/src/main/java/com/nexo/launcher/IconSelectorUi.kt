@@ -87,7 +87,7 @@ fun IconSelectorDialog(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(Color(0xFF2B2118))
                                 .border(if (chosen) 2.dp else 1.dp, if (chosen) Color(0xFFD6AE70) else Color(0xFF766A5D), RoundedCornerShape(14.dp))
-                                .testTag("nified-icon-entry-${entry.id}").padding(10.dp),
+                                .testTag("unified-icon-entry-${entry.id}").padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Text(
@@ -96,7 +96,7 @@ fun IconSelectorDialog(
                                     .then(if (entry.legacyTheme != null) Modifier.testTag("icon-pack-${entry.legacyTheme.key}") else Modifier)
                             )
                             if (entry.legacyTheme != null) {
-                                Text(entry.legacyTheme.title, modifier = Modifier.testTag("ppearance-icon-${entry.legacyTheme.key}"))
+                                Text(entry.legacyTheme.title, modifier = Modifier.testTag("appearance-icon-${entry.legacyTheme.key}"))
                                 if (chosen) Text("En uso", modifier = Modifier.testTag("appearance-applied-appearance-icon-${entry.legacyTheme.key}"))
                                 Text(if (chosen) "En uso" else "Aplicar", modifier = Modifier.testTag(if (chosen) "appearance-apply-icons-disabled" else "appearance-apply-icons-enabled"))
                                 Text(entry.legacyTheme.title, modifier = Modifier.testTag("icon-pack-match-${entry.legacyTheme.key}")
