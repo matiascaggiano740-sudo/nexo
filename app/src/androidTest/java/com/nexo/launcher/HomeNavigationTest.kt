@@ -787,7 +787,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-dark_glass_embedded"))
             val glassDarkAction = composeRule.onNodeWithTag("icon-entry-select-settings-dark_glass_embedded")
             glassDarkAction.assertExists().assertIsEnabled()
-            composeRule.onNodeWithTag("icon-entry-select-settings-dark_glass_embedded").performClick()
+            composeRule.onNodeWithTag("icon-entry-select-settings-dark_glass_embedded").performTouchInput { click() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             assertEquals("Dark Glass click persists the Glass Dark legacy key", IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(composeRule.activity))
             assertEquals("Dark Glass ID persists before the selector closes", EmbeddedIconStyle.DARK_GLASS.id, IconSelectorStore.selectedId(composeRule.activity))
@@ -2486,7 +2486,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-soft_squircle"))
         val glassWhiteAction = composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle")
         glassWhiteAction.assertExists().assertIsEnabled()
-        composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle").performClick()
+        composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle").performTouchInput { click() }
         composeRule.waitForIdle()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
         assertEquals("Soft Squircle click persists the Glass White legacy key", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(composeRule.activity))
@@ -2684,7 +2684,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-soft_squircle"))
         val glassWhiteAction = composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle")
         glassWhiteAction.assertExists().assertIsEnabled()
-        composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle").performClick()
+        composeRule.onNodeWithTag("icon-entry-select-settings-soft_squircle").performTouchInput { click() }
         composeRule.waitForIdle()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
         assertEquals("Immediate selection persists the legacy pack", IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(ctx))
@@ -2763,7 +2763,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-white_flat"))
             val azulMarinoAction = composeRule.onNodeWithTag("icon-entry-select-settings-white_flat")
             azulMarinoAction.assertExists().assertIsEnabled()
-            composeRule.onNodeWithTag("icon-entry-select-settings-white_flat").performClick()
+            composeRule.onNodeWithTag("icon-entry-select-settings-white_flat").performTouchInput { click() }
             composeRule.waitForIdle()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             assertEquals("White Flat click persists the Azul Marino legacy key", IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))

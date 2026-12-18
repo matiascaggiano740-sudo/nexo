@@ -32,3 +32,5 @@
 - Run #50314768747: 72 ejecutados, 5 fallos. El tap de sistema desde coordenadas de Activity no activó el Button dentro de AlertDialog; se cambia a `performClick()` sobre el botón Compose real con el tag estable, manteniendo asserts de preferencias inmediatas, selección y auto-cierre. El test visual conserva scroll y checks de existencia/texto; no exigir `isDisplayed` a miniatura en viewport dialogado.
 
 - Run #50317664366: 72 ejecutados, 5 fallos. Se reordenan aserciones: esperar auto-cierre del selector tras click Compose y luego validar valores legacy/embedded. Esto distingue callback que no cierra de persistencia fallida; no se cambia el diseño ni se usa swipe.
+
+- Run #50321356265: 72 tests, 6 failures; four selector tests timed out waiting for auto-dismiss, so persistence was not checked. Next run uses Compose pointer click (`performTouchInput { click() }`) on the actual action Button and retains the auto-dismiss assertion before verifying both stores; no swipe or timeout increase.
