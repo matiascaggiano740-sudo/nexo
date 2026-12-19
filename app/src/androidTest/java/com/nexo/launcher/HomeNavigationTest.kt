@@ -2797,7 +2797,6 @@ class HomeNavigationTest {
 
     @Test
     fun appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal() {
-        // Full wallpaper catalog and system preview remain covered alongside the existing appearance suite.
         val context = composeRule.activity
         val prefs = context.getSharedPreferences("nexo_appearance", 0)
         val hadId = prefs.contains("wallpaper_id")
