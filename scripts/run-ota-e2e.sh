@@ -53,8 +53,9 @@ adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat.txt" 2>&1
 
 # Compose owns the emulator's UiAutomation session. Do not launch `uiautomator dump`
 # here: a second accessibility automation crashes Android 15/35. The instrumented test
-# tries the native confirmation through its existing session; this shell fallback taps
-# only after dumpsys proves the native PackageInstaller confirmation activity is foreground.
+# waits while this shell observes PackageInstallerActivity and taps only its native
+# Update button. Then a fresh adb package query and a fresh instrumentation process
+# verify the installed version and preserved user preferences.
 installed=0
 confirmed=0
 echo 'Waiting for the Android PackageInstaller screen; accept Update only inside this disposable CI emulator.' | tee "$ARTIFACTS/installer-confirmation.txt"

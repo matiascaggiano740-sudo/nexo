@@ -99,15 +99,10 @@ class OtaEndToEndTest {
         )
         val targetVersionCode = InstrumentationRegistry.getArguments().getString("targetVersionCode")?.toLongOrNull()
             ?: error("OTA test must receive targetVersionCode instrumentation argument")
-        Log.i(TAG, "OTA_INSTALLER_HANDOFF_WAITING targetVersionCode=$targetVersionCode; keeping app/FileProvider alive for Android confirmation")
-        composeRule.waitUntil(180_000) {
-            runCatching {
-                val info = target.packageManager.getPackageInfo(target.packageName, 0)
-                @Suppress("DEPRECATION")
-                val installedCode = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-                installedCode >= targetVersionCode
-            }.getOrDefault(false)
-        }
+        Log.i(TAG, "OTA_INSTALLER_HANDOFF_WAITING targetVersionCode=$targetVersionCode; CI host will confirm native installer and verify installed package/data")
+        // Keep Compose activity and FileProvider alive while CI confirms Android's installer.
+        // PackageManager in this process can retain pre-update PackageInfo, so CI checks versionCode.
+        Thread.sleep(300_000)
         Log.i(TAG, "OTA_INSTALLER_UPDATE_OBSERVED targetVersionCode=$targetVersionCode")
     }
 
