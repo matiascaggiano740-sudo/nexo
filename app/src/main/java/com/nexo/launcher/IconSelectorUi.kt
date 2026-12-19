@@ -199,7 +199,6 @@ private fun IconSelectorEntryCard(
                 Text(
                     entry.title, color = Color(0xFFF3EEE4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, softWrap = true,
                     modifier = Modifier.testTag("icon-entry-title-${entry.id}")
-                        .then(if (entry.legacyTheme != null) Modifier.testTag("icon-pack-${entry.legacyTheme.key}") else Modifier)
                 )
                 Text(
                     entry.subtitle, color = Color(0xFFBDB4A7), fontSize = 11.sp, lineHeight = 15.sp,
@@ -215,9 +214,7 @@ private fun IconSelectorEntryCard(
             ) {
                 Text(
                     entry.legacyTheme.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.testTag("appearance-icon-${entry.legacyTheme.key}")
-                        .then(Modifier.testTag("icon-pack-match-${entry.legacyTheme.key}"))
-                        .then(if (entry.legacyTheme == IconTheme.AZUL_MARINO) Modifier.testTag("icon-pack-match-azul_marino") else Modifier)
+                    modifier = Modifier.testTag("icon-pack-match-${entry.legacyTheme.key}")
                 )
                 Text(
                     "Compatible con esta app", color = Color(0xFF9E9589), fontSize = 11.sp,
@@ -240,8 +237,7 @@ private fun IconSelectorEntryCard(
             OutlinedButton(
                 onClick = { onPreview(entry) },
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                    .testTag("icon-entry-preview-$routeTag-${entry.id}")
-                    .then(if (entry.legacyTheme != null) Modifier.testTag("icon-pack-preview-${entry.legacyTheme.key}") else Modifier),
+                    .testTag("icon-entry-preview-$routeTag-${entry.id}"),
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
             ) { Text("Vista previa", softWrap = true, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
