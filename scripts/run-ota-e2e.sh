@@ -102,7 +102,8 @@ wait "$instrumentation_pid"
 instrumentation_status=$?
 set -e
 echo "OTA instrumentation exit after package replacement=$instrumentation_status (expected if Android terminated the replaced test process)." | tee -a "$ARTIFACTS/installer-confirmation.txt"
-grep -Fq 'OTA_INSTALLER_HANDOFF_WAITING' "$ARTIFACTS/ota-ui-instrumentation.txt"
+# The handoff marker was verified from live logcat before proceeding; instrumentation
+# stdout may only flush after Android replaces the running package.
 
 # Dismiss Android’s success screen before post-install instrumentation; while it remains open,
 # Android can keep the just-updated launcher package frozen and reject process relaunch.
