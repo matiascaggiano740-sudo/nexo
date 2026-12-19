@@ -71,7 +71,24 @@ jobs:
           mkdir -p release-delivery
           curl --fail --location --silent --show-error "$baseline_apk_url" -o release-delivery/baseline-release.apk
           curl --fail --location --silent --show-error "$baseline_sha_url" -o release-delivery/baseline-SHA256.txt
-          expected_baseline_sha="$(awk -v asset="$baseline_apk" '$2==asset || $2=="*" asset {print toupper($1); exit}' release-delivery/baseline-SHA256.txt)"
+          expected_baseline_sha="$(python3 - "$baseline_apk" release-delivery/baseline-SHA256.txt <<'PYHASH'
+          import re, sys
+          asset, path = sys.argv[1:]
+          expected = None
+          for raw in open(path, encoding="ascii"):
+              fields = raw.strip().split()
+              if not fields or not re.fullmatch(r"[0-9a-fA-F]{64}", fields[0]):
+                  continue
+              # Accept both common sha256sum records and this project's historical
+              # SHA256.txt format: one bare 64-character digest followed by newline.
+              if len(fields) == 1 or (len(fields) >= 2 and fields[1].lstrip("*") == asset):
+                  expected = fields[0].upper()
+                  break
+          if expected is None:
+              raise SystemExit("SHA256.txt has no valid digest for the selected baseline APK")
+          print(expected)
+          PYHASH
+          )"
           test -n "$expected_baseline_sha"
           actual_baseline_sha="$(sha256sum release-delivery/baseline-release.apk | awk '{print toupper($1)}')"
           test "$actual_baseline_sha" = "$expected_baseline_sha"

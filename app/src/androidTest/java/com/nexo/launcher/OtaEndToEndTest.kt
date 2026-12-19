@@ -97,7 +97,18 @@ class OtaEndToEndTest {
             "Expected Android system package installer to be foreground after hash, package, version and certificate validation. Resumed activity: $resumedLine",
             hasAndroidInstallerOnTop(top)
         )
-        Log.i(TAG, "E2E: installer handoff completed; CI driver will accept Android confirmation and verify installed data/version")
+        val targetVersionCode = InstrumentationRegistry.getArguments().getString("targetVersionCode")?.toLongOrNull()
+            ?: error("OTA test must receive targetVersionCode instrumentation argument")
+        Log.i(TAG, "OTA_INSTALLER_HANDOFF_WAITING targetVersionCode=$targetVersionCode; keeping app/FileProvider alive for Android confirmation")
+        composeRule.waitUntil(180_000) {
+            runCatching {
+                val info = target.packageManager.getPackageInfo(target.packageName, 0)
+                @Suppress("DEPRECATION")
+                val installedCode = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                installedCode >= targetVersionCode
+            }.getOrDefault(false)
+        }
+        Log.i(TAG, "OTA_INSTALLER_UPDATE_OBSERVED targetVersionCode=$targetVersionCode")
     }
 
     private fun openUpdater() {

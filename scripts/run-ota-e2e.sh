@@ -25,22 +25,37 @@ adb shell appops set com.nexo.launcher REQUEST_INSTALL_PACKAGES allow
 adb shell pm grant com.nexo.launcher android.permission.REQUEST_INSTALL_PACKAGES >/dev/null 2>&1 || true
 
 adb logcat -c
-set +e
-first="$(adb shell am instrument -w \
+# Keep the instrumentation activity alive after it opens Android's installer. This keeps
+# FileProvider alive while PackageInstaller stages the verified APK from its content URI.
+adb shell am instrument -w \
   -e targetVersionCode "$TARGET_VERSION_CODE" \
   -e targetVersionName "$TARGET_VERSION_NAME" \
   -e class 'com.nexo.launcher.OtaEndToEndTest#realUpdaterRejectsBadHashThenOpensAndroidInstallerForVerifiedRelease' \
-  com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
-first_status=$?
-set -e
-printf '%s\n' "$first" | tee "$ARTIFACTS/ota-ui-instrumentation.txt"
-test "$first_status" -eq 0
-echo "$first" | grep -Fq 'OK (1 test)'
+  com.nexo.launcher.test/androidx.test.runner.AndroidJUnitRunner > "$ARTIFACTS/ota-ui-instrumentation.txt" 2>&1 &
+instrumentation_pid=$!
+handoff_seen=0
+for attempt in $(seq 1 240); do
+  if grep -Fq 'OTA_INSTALLER_HANDOFF_WAITING' "$ARTIFACTS/ota-ui-instrumentation.txt"; then handoff_seen=1; break; fi
+  if ! kill -0 "$instrumentation_pid" 2>/dev/null; then
+    cat "$ARTIFACTS/ota-ui-instrumentation.txt"
+    echo 'OTA instrumentation ended before verified APK reached Android installer.' >&2
+    exit 1
+  fi
+  sleep 1
+done
+test "$handoff_seen" -eq 1 || { cat "$ARTIFACTS/ota-ui-instrumentation.txt"; echo 'Timed out waiting for verified APK installer handoff.' >&2; exit 1; }
+cat "$ARTIFACTS/ota-ui-instrumentation.txt"
 adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat.txt" 2>&1
 
-adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-before-confirm.txt"
-grep -E 'mResumedActivity|topResumedActivity' "$ARTIFACTS/installer-activity-before-confirm.txt" | tee "$ARTIFACTS/installer-top-activity.txt"
-grep -Eq 'com\.android\.packageinstaller|com\.google\.android\.packageinstaller|com\.android\.permissioncontroller|com\.google\.android\.permissioncontroller' "$ARTIFACTS/installer-top-activity.txt"
+# The UI assertion is made while instrumentation is still holding FileProvider alive.
+installer_seen=0
+for attempt in $(seq 1 30); do
+  adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-before-confirm.txt"
+  grep -E 'mResumedActivity|topResumedActivity' "$ARTIFACTS/installer-activity-before-confirm.txt" | tee "$ARTIFACTS/installer-top-activity.txt" || true
+  if grep -Eq 'com\.android\.packageinstaller|com\.google\.android\.packageinstaller|com\.android\.permissioncontroller|com\.google\.android\.permissioncontroller' "$ARTIFACTS/installer-top-activity.txt"; then installer_seen=1; break; fi
+  sleep 1
+done
+test "$installer_seen" -eq 1 || { echo 'Android package installer did not remain in the foreground after OTA handoff.' >&2; exit 1; }
 
 # Confirm only inside the disposable CI emulator, through Android's own installer UI.
 installed=0
@@ -91,6 +106,13 @@ for attempt in $(seq 1 60); do
 done
 test "$installed" -eq 1 || { echo 'Android installer did not complete the OTA update.' >&2; exit 1; }
 echo "Android PackageInstaller installed versionCode=$TARGET_VERSION_CODE." | tee -a "$ARTIFACTS/installer-confirmation.txt"
+# Instrumentation is expected to be killed by Android while replacing its own package.
+set +e
+wait "$instrumentation_pid"
+instrumentation_status=$?
+set -e
+echo "OTA instrumentation exit after package replacement=$instrumentation_status (expected if Android terminated the replaced test process)." | tee -a "$ARTIFACTS/installer-confirmation.txt"
+grep -Fq 'OTA_INSTALLER_HANDOFF_WAITING' "$ARTIFACTS/ota-ui-instrumentation.txt"
 
 # Dismiss Android’s success screen before post-install instrumentation; while it remains open,
 # Android can keep the just-updated launcher package frozen and reject process relaunch.
@@ -115,4 +137,4 @@ if (( post_status != 0 )); then
 fi
 grep -Fq 'OK (1 test)' "$ARTIFACTS/post-install-instrumentation.txt" || { echo 'Post-install instrumentation did not report one passing test.' >&2; exit 1; }
 adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-final.txt" 2>&1
-echo 'OTA E2E PASS: manifest error surfaced; bad hash rejected; verified APK handed to Android installer; signed update installed; preferences preserved.' | tee "$ARTIFACTS/ota-e2e-result.txt"
+echo 'OTA E2E PASS: manifest error surfaced; bad hash rejected; verified APK handed to Android installer while FileProvider stayed alive; signed update installed; preferences preserved.' | tee "$ARTIFACTS/ota-e2e-result.txt"
