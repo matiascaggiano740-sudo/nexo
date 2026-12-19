@@ -45,7 +45,7 @@ require(releaseVersionOverrides.isEmpty() || explicitReleaseTaskGraph) {
     "Release version overrides may only be used by explicit assembleRelease/bundleRelease tasks"
 }
 require(forbiddenTestOverrides.isEmpty() || !explicitReleaseTaskGraph) {
-    "Test-only Gradle version/signing overrides cannot be used with assembleRelease/bundleRelease"
+    "Test-only Gradle properties ${forbiddenTestOverrides.joinToString()} cannot be used in a Release/bundle task graph; use version.properties-derived Release identity"
 }
 
 android {
