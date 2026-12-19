@@ -35,15 +35,19 @@ adb shell am instrument -w \
 instrumentation_pid=$!
 handoff_seen=0
 for attempt in $(seq 1 240); do
-  if grep -Fq 'OTA_INSTALLER_HANDOFF_WAITING' "$ARTIFACTS/ota-ui-instrumentation.txt"; then handoff_seen=1; break; fi
+  # am instrument may keep stdout buffered until the test exits. logcat is the
+  # streaming source of truth while the test intentionally waits for installation.
+  adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-live.txt" 2>/dev/null || true
+  if grep -Fq 'OTA_INSTALLER_HANDOFF_WAITING' "$ARTIFACTS/ota-flow-logcat-live.txt"; then handoff_seen=1; break; fi
   if ! kill -0 "$instrumentation_pid" 2>/dev/null; then
     cat "$ARTIFACTS/ota-ui-instrumentation.txt"
+    adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-failed-handoff.txt" 2>&1 || true
     echo 'OTA instrumentation ended before verified APK reached Android installer.' >&2
     exit 1
   fi
   sleep 1
 done
-test "$handoff_seen" -eq 1 || { cat "$ARTIFACTS/ota-ui-instrumentation.txt"; echo 'Timed out waiting for verified APK installer handoff.' >&2; exit 1; }
+test "$handoff_seen" -eq 1 || { cat "$ARTIFACTS/ota-ui-instrumentation.txt"; adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-timeout.txt" 2>&1 || true; echo 'Timed out waiting for verified APK installer handoff.' >&2; exit 1; }
 cat "$ARTIFACTS/ota-ui-instrumentation.txt"
 adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat.txt" 2>&1
 
