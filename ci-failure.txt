@@ -1,1 +1,7 @@
-sin xml de fallos
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande
+
+java.lang.AssertionError
+at org.junit.Assert.fail(Assert.java:87)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at org.junit.Assert.assertTrue(Assert.java:53)
+at com.nexo.launcher.NexoTemasBloqueCTest.packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande(NexoTemasBloqueCTest.kt:168)
