@@ -1,7 +1,1 @@
-FAIL com.nexo.launcher.IconSelectorInstrumentedTest#originalArtworkPreservingStylesKeepBrandPixelsAndApplyTheirSelectedTile
-
-java.lang.AssertionError: SOFT_SQUIRCLE retains its selected light tile behind original artwork expected:<-1> but was:<-460036>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at com.nexo.launcher.IconSelectorInstrumentedTest.originalArtworkPreservingStylesKeepBrandPixelsAndApplyTheirSelectedTile(IconSelectorInstrumentedTest.kt:79)
+sin xml de fallos
