@@ -64,8 +64,7 @@ for attempt in $(seq 1 90); do
   if grep -Eq "versionCode=$TARGET_VERSION_CODE([[:space:]]|$)" "$ARTIFACTS/installed-package-dump.txt"; then installed=1; confirmed=1; break; fi
   adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-current.txt" 2>&1 || true
   top_line="$(grep -E 'mResumedActivity|topResumedActivity' "$ARTIFACTS/installer-activity-current.txt" | tail -n 1 || true)"
-  if [[ "$top_line" == *'com.google.android.packageinstaller/com.google.android.packageinstaller.PackageInstallerActivity'* ||
-        "$top_line" == *'com.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity'* ]]; then
+  if grep -Eq 'com\.(google\.)?android\.packageinstaller/com\.android\.packageinstaller\.PackageInstallerActivity' "$ARTIFACTS/installer-activity-current.txt"; then
     echo "Android native installer confirmation screen: $top_line" | tee -a "$ARTIFACTS/installer-confirmation.txt"
     printf '%s\n' 'Pixel 6 / Android 35 confirmation control bounds verified from prior UIAutomator evidence: Update [798,1297][978,1439].' | tee -a "$ARTIFACTS/installer-confirmation.txt"
     adb shell input tap 888 1368
