@@ -220,7 +220,11 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-            test -n "$sdk_root"
+            if [ -z "$sdk_root" ]; then
+              adb_path="$(command -v adb)"
+              test -n "$adb_path"
+              sdk_root="$(cd "$(dirname "$adb_path")/.." && pwd)"
+            fi
             build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
             test -x "$build_tools/aapt" && test -x "$build_tools/apksigner"
             export PATH="$build_tools:$PATH"
