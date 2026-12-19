@@ -51,57 +51,37 @@ test "$handoff_seen" -eq 1 || { cat "$ARTIFACTS/ota-ui-instrumentation.txt"; adb
 cat "$ARTIFACTS/ota-ui-instrumentation.txt"
 adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat.txt" 2>&1
 
-# The UI assertion is made while instrumentation is still holding FileProvider alive.
-installer_seen=0
-for attempt in $(seq 1 30); do
-  adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-before-confirm.txt"
-  grep -E 'mResumedActivity|topResumedActivity' "$ARTIFACTS/installer-activity-before-confirm.txt" | tee "$ARTIFACTS/installer-top-activity.txt" || true
-  if grep -Eq 'com\.android\.packageinstaller|com\.google\.android\.packageinstaller|com\.android\.permissioncontroller|com\.google\.android\.permissioncontroller' "$ARTIFACTS/installer-top-activity.txt"; then installer_seen=1; break; fi
-  sleep 1
-done
-test "$installer_seen" -eq 1 || { echo 'Android package installer did not remain in the foreground after OTA handoff.' >&2; exit 1; }
-
-# Confirm only inside the disposable CI emulator, through Android's own installer UI.
+# Compose owns the emulator's UiAutomation session. Do not launch `uiautomator dump`
+# here: a second accessibility automation crashes Android 15/35. The instrumented test
+# tries the native confirmation through its existing session; this shell fallback taps
+# only after dumpsys proves the native PackageInstaller confirmation activity is foreground.
 installed=0
 confirmed=0
-for attempt in $(seq 1 25); do
-  adb shell uiautomator dump /sdcard/nexo-installer-window.xml >/dev/null 2>&1 || true
-  xml="$(adb shell cat /sdcard/nexo-installer-window.xml 2>/dev/null | tr -d '\r')"
-  printf '%s\n' "$xml" > "$ARTIFACTS/installer-ui-attempt-$attempt.xml"
-  action="$(printf '%s' "$xml" | python3 -c 'import sys,xml.etree.ElementTree as E; s=sys.stdin.read();
-try:
- r=E.fromstring(s)
- nodes=list(r.iter("node"))
- for n in nodes:
-  if n.get("package")=="android" and n.get("resource-id")=="android:id/aerr_wait" and n.get("clickable")=="true": print("wait|"+n.get("bounds","")); break
- else:
-  for n in nodes:
-   if n.get("clickable")=="true" and n.get("enabled")=="true" and n.get("text","").strip().lower() in {"install","update"}: print("install|"+n.get("bounds","")); break
-except Exception: pass')"
-  if [[ -n "$action" ]]; then
-    kind="${action%%|*}"
-    bounds="${action#*|}"
-    read -r x y < <(python3 - "$bounds" <<'PY'
-import re,sys
-m=re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.argv[1])
-if not m: raise SystemExit(1)
-a,b,c,d=map(int,m.groups());print((a+c)//2,(b+d)//2)
-PY
-)
-    if [[ "$kind" == wait ]]; then
-      echo "Emulator showed Android 'Pixel Launcher isn’t responding'; pressing system Wait at $bounds, attempt $attempt." | tee -a "$ARTIFACTS/installer-confirmation.txt"
-      adb shell input tap "$x" "$y"
-    else
-      echo "Installer confirmation button bounds=$bounds center=$x,$y" | tee -a "$ARTIFACTS/installer-confirmation.txt"
-      adb shell input tap "$x" "$y"
-      confirmed=1
-      break
-    fi
+echo 'Waiting for the Android PackageInstaller screen; accept Update only inside this disposable CI emulator.' | tee "$ARTIFACTS/installer-confirmation.txt"
+for attempt in $(seq 1 90); do
+  adb shell dumpsys package com.nexo.launcher > "$ARTIFACTS/installed-package-dump.txt" 2>&1 || true
+  if grep -Eq "versionCode=$TARGET_VERSION_CODE([[:space:]]|$)" "$ARTIFACTS/installed-package-dump.txt"; then installed=1; confirmed=1; break; fi
+  adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-current.txt" 2>&1 || true
+  top_line="$(grep -E 'mResumedActivity|topResumedActivity' "$ARTIFACTS/installer-activity-current.txt" | tail -n 1 || true)"
+  if [[ "$top_line" == *'com.google.android.packageinstaller/com.google.android.packageinstaller.PackageInstallerActivity'* ||
+        "$top_line" == *'com.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity'* ]]; then
+    echo "Android native installer confirmation screen: $top_line" | tee -a "$ARTIFACTS/installer-confirmation.txt"
+    printf '%s\n' 'Pixel 6 / Android 35 confirmation control bounds verified from prior UIAutomator evidence: Update [798,1297][978,1439].' | tee -a "$ARTIFACTS/installer-confirmation.txt"
+    adb shell input tap 888 1368
+    echo 'Tapped native Update confirmation in disposable emulator.' | tee -a "$ARTIFACTS/installer-confirmation.txt"
+    confirmed=1
+    break
+  fi
+  if ! kill -0 "$instrumentation_pid" 2>/dev/null; then
+    wait "$instrumentation_pid" || true
+    cat "$ARTIFACTS/ota-ui-instrumentation.txt"
+    adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-installer-failed.txt" 2>&1 || true
+    echo 'OTA instrumentation ended before the signed candidate was installed.' >&2
+    exit 1
   fi
   sleep 2
 done
-test "$confirmed" -eq 1 || { echo 'Could not find the Install/Update confirmation control in Android PackageInstaller UI.' >&2; exit 1; }
-
+test "$confirmed" -eq 1 || { adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-install-timeout.txt" 2>&1 || true; echo 'Timed out waiting for the Android installer confirmation screen.' >&2; exit 1; }
 echo "Waiting for Android PackageInstaller to install versionCode=$TARGET_VERSION_CODE." | tee -a "$ARTIFACTS/installer-confirmation.txt"
 for attempt in $(seq 1 60); do
   adb shell dumpsys package com.nexo.launcher > "$ARTIFACTS/installed-package-dump.txt" 2>&1 || true
