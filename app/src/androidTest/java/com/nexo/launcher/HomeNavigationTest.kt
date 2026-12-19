@@ -258,6 +258,7 @@ class HomeNavigationTest {
             val emptyModernStoresLegacy = LauncherBackup.parse(backup).apply {
                 getJSONObject("settings").remove("drawerAssignments")
                 getJSONObject("settings").remove("drawerCategories")
+                getJSONObject("settings").remove("homeGridGapDp")
                 getJSONObject("settings").put("manualCategories", org.json.JSONObject().put("com.example.legacy", "Legacy Category"))
             }
             categories.edit().clear().commit()
