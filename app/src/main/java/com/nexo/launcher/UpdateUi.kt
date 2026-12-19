@@ -31,6 +31,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +55,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.CompositionLocalProvider
@@ -210,8 +213,8 @@ internal fun NexoSettingsDialog(
                         val currentTheme = NexoTema.porId(selectedThemeId)
                         val currentWallpaperId = NexoWallpaperCatalog.selected(ctx)
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val shortcutWidth = ((maxWidth - 16.dp) / 3).coerceAtLeast(1.dp)
-                            Row(Modifier.fillMaxWidth().testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val shortcutWidth = ((maxWidth - 24.dp - 20.dp) / 3).coerceAtLeast(1.dp)
+                            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag("appearance-shortcuts"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 AppearanceShortcut("Iconos", selectedIconPack.title, iconPreviews[selectedIconPack].orEmpty(), Modifier.width(shortcutWidth), "appearance-open-icons") { iconPreselection = selectedIconPack; selectedSelectorId = selectedIconSelectorId(ctx, selectedIconPack); showUnifiedIconSelector = true }
                                 AppearanceShortcut("Temas", currentTheme.titulo, previewApps.take(3), Modifier.width(shortcutWidth), "appearance-open-themes", temaPreview = currentTheme) { themePreselection = selectedThemeId; appearanceSheet = AppearanceSheetKind.THEMES }
                                 AppearanceShortcut("Fondos", NexoWallpaperCatalog.title(ctx, currentWallpaperId), previewApps.take(4), Modifier.width(shortcutWidth), "appearance-open-wallpapers", wallpaperId = currentWallpaperId) { wallpaperPreselection = currentWallpaperId; appearanceSheet = AppearanceSheetKind.WALLPAPERS }
@@ -224,7 +227,7 @@ internal fun NexoSettingsDialog(
                             showLabels = showLabels,
                             onIconScaleChange = onIconScaleChange
                         )
-                        Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                        Text(localizedUiText("Columnas y filas de la cuadrícula no se cambian en esta versión para no mover la distribución existente."), color = Color(0xFF9E9589), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
                     }
                     SettingsSection("Personalización NEXO") {
                         Text(localizedUiText("Color acento"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
@@ -247,7 +250,7 @@ internal fun NexoSettingsDialog(
                         PersonalizationToggle("Mostrar dock", personalization.dockVisible, "personalization-dock-visible") { onPersonalizationChange(personalization.copy(dockVisible = it)) }
                         if (personalization.dockVisible) {
                             Text(localizedUiText("Cantidad en dock: ${personalization.dockCount}"), color = Color(0xFFF3EEE4), modifier = Modifier.padding(horizontal = 16.dp))
-                            Slider(value = personalization.dockCount.toFloat(), onValueChange = { onPersonalizationChange(personalization.copy(dockCount = it.toInt().coerceIn(3, 6))) }, valueRange = 3f..6f, steps = 2, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)), modifier = Modifier.testTag("personalization-dock-count"))
+                            NexoSlider(value = personalization.dockCount.toFloat(), onValueChange = { onPersonalizationChange(personalization.copy(dockCount = it.toInt().coerceIn(3, 6))) }, valueRange = 3f..6f, steps = 2, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("personalization-dock-count"))
                         }
                         Text(localizedUiText("Vidrio de carpetas"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
                         NexoSegmentedControl(NexoFolderGlass.entries, personalization.folderGlass, "personalization-folder-glass") { onPersonalizationChange(personalization.copy(folderGlass = it)) }
@@ -391,23 +394,47 @@ private enum class AppearanceSheetKind { ICONS, THEMES, WALLPAPERS }
 private fun appearanceWallpaperTitle(context: android.content.Context, id: String): String = NexoWallpaperCatalog.title(context, id)
 
 @Composable
-private fun AppearanceShortcut(label: String, current: String, apps: List<AppItem>, modifier: Modifier = Modifier, testTag: String, surfaceColor: Color = Color(0xFF25211C), wallpaperId: String? = null, temaPreview: NexoTema? = null, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val wallpaperPreview = remember(wallpaperId) { null as androidx.compose.ui.graphics.ImageBitmap? }
-    Column(modifier.fillMaxWidth().height(118.dp).testTag(testTag).clip(RoundedCornerShape(16.dp)).background(Color(0xFF25211C)).clickable(onClick = onClick).semantics { contentDescription = "$label, $current" }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+private fun AppearanceShortcut(label: String, current: String, apps: List<AppItem>, modifier: Modifier = Modifier, testTag: String, surfaceColor: Color = Color(0xFF171411), wallpaperId: String? = null, temaPreview: NexoTema? = null, onClick: () -> Unit) {
+    val accent = LocalNexoAccent.current
+    Column(
+        modifier.fillMaxWidth().height(122.dp).testTag(testTag).clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF2B2520)).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick).semantics { contentDescription = "$label, $current" }.padding(7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(surfaceColor), contentAlignment = Alignment.Center) {
             when {
-                temaPreview != null -> NexoTemaMiniPreview(temaPreview, apps)
-                label == "Iconos" && apps.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(24.dp)) } }
-                wallpaperPreview != null -> Image(wallpaperPreview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                temaPreview != null -> CompactThemeSwatch(temaPreview, apps)
+                label == "Iconos" && apps.isNotEmpty() -> Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(20.dp), contentScale = ContentScale.Fit) }
+                }
                 wallpaperId != null && wallpaperId.startsWith("nexo:") -> WallpaperShortcutPreview(wallpaperId.removePrefix("nexo:"), apps)
-                label == "Fondos" && wallpaperId == "system" -> SystemWallpaperHomePreview(apps)
-                label == "Fondos" -> Text("▧", color = LocalNexoAccent.current, fontSize = 23.sp)
+                label == "Fondos" && wallpaperId == "system" -> SystemWallpaperHomePreview(apps, compact = true)
+                label == "Fondos" -> Text("▧", color = accent, fontSize = 23.sp)
                 else -> Text("NEXO", color = Color(0xFFD6AE70), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Text(localizedUiText(label), color = Color(0xFFF3EEE4), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
-        Text(if (label == "Fondos") current else localizedUiText(current), color = Color(0xFFBDB4A7), fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(localizedUiText(label), color = Color(0xFFF3EEE4), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
+        Text(if (label == "Fondos") current else localizedUiText(current), color = Color(0xFFBDB4A7), fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 3.dp))
+    }
+}
+
+@Composable
+private fun CompactThemeSwatch(tema: NexoTema, apps: List<AppItem>) {
+    val tokens = tema.tokens
+    Column(
+        Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(nexoTemaColor(tokens.drawer)).padding(6.dp),
+        verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.fillMaxWidth(0.68f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(nexoTemaColor(tokens.headerPill)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            apps.take(3).forEach { app ->
+                Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(nexoTemaColor(tokens.card)), contentAlignment = Alignment.Center) {
+                    Image(app.icon, app.label, Modifier.size(15.dp), contentScale = ContentScale.Fit)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth(0.78f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(nexoTemaColor(tokens.dock)))
     }
 }
 
@@ -455,17 +482,30 @@ private fun WallpaperBackgroundLayer(id: String) {
 }
 
 @Composable
-private fun SystemWallpaperHomePreview(apps: List<AppItem>) {
+private fun SystemWallpaperHomePreview(apps: List<AppItem>, compact: Boolean = false) {
     val context = LocalContext.current
     val wallpaper = remember(context) { runCatching {
         WallpaperManager.getInstance(context).drawable?.toBitmap(480, 800)?.asImageBitmap()
     }.getOrNull() }
-    Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF24211D)).testTag("wallpaper-preview-home-system")) {
+    Box(
+        Modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier.height(120.dp))
+            .clip(RoundedCornerShape(if (compact) 0.dp else 12.dp)).background(Color(0xFF24211D))
+            .testTag("wallpaper-preview-home-system")
+    ) {
         wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text("09:41 · Sistema", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(20.dp)) } }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.4f)).padding(3.dp), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(18.dp)) } }
+        if (compact) {
+            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Text("09:41", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(16.dp)) }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Text("09:41 · Sistema", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(20.dp)) } }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.4f)).padding(3.dp), horizontalArrangement = Arrangement.SpaceEvenly) { apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(18.dp)) } }
+            }
         }
     }
 }
@@ -492,14 +532,26 @@ private fun AppearanceSelectionSheet(
     LaunchedEffect(Unit) { sheetVisible = true }
     val scope = rememberCoroutineScope()
     fun closeSheet() { scope.launch { sheetVisible = false; kotlinx.coroutines.delay(230); onDismiss() } }
-    androidx.compose.ui.window.Dialog(onDismissRequest = ::closeSheet, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).graphicsLayer { translationY = size.height * sheetProgress }.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Color(0xFF171411)).padding(horizontal = 18.dp, vertical = 12.dp).testTag("appearance-sheet-${kind.name.lowercase()}")) {
-                Row(Modifier.fillMaxWidth().pointerInput(kind) { var drag = 0f; detectVerticalDragGestures(onVerticalDrag = { _, amount -> drag += amount }, onDragEnd = { if (drag > 90f) closeSheet() }) }.testTag("appearance-sheet-header-${kind.name.lowercase()}"), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(localizedUiText(title), color = Color(0xFFF3EEE4), fontSize = 24.sp, fontWeight = FontWeight.SemiBold); Text(localizedUiText(subtitle), color = Color(0xFFBDB4A7), fontSize = 14.sp) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = ::closeSheet, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f)).pointerInput(kind) { detectTapGestures { closeSheet() } },
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Column(
+                Modifier.fillMaxWidth().fillMaxHeight(0.92f).graphicsLayer { translationY = size.height * sheetProgress }
+                    .pointerInput(kind) { detectTapGestures { } }
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Color(0xFF171411))
+                    .navigationBarsPadding().testTag("appearance-sheet-${kind.name.lowercase()}")
+            ) {
+                Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF4B4339)))
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp).pointerInput(kind) { var drag = 0f; detectVerticalDragGestures(onVerticalDrag = { _, amount -> drag += amount }, onDragEnd = { if (drag > 90f) closeSheet() }) }.testTag("appearance-sheet-header-${kind.name.lowercase()}"), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(localizedUiText(title), color = Color(0xFFF3EEE4), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                        Text(localizedUiText(subtitle), color = Color(0xFFBDB4A7), fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
                     TextButton(onClick = ::closeSheet, modifier = Modifier.testTag("appearance-sheet-close-${kind.name.lowercase()}")) { Text("×", color = accent, fontSize = 28.sp) }
                 }
-                LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f).fillMaxWidth().testTag("appearance-grid-${kind.name.lowercase()}"), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+                LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp).testTag("appearance-grid-${kind.name.lowercase()}"), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 10.dp, bottom = 16.dp)) {
                     when (kind) {
                         AppearanceSheetKind.ICONS -> Unit
                         AppearanceSheetKind.THEMES -> items(NexoTema.orden, key = { "theme-${it.id}" }) { tema ->
@@ -512,7 +564,14 @@ private fun AppearanceSelectionSheet(
                                     SystemWallpaperHomePreview(themePreviewApps)
                                 }
                             }
-                            item(key = "wallpaper-photo") { AppearanceChoiceCard("Tu foto", selectedId == "photo", appliedId == "photo", "appearance-wallpaper-photo", onClick = onPickPhoto) { Text("▧", color = accent, fontSize = 30.sp) } }
+                            item(key = "wallpaper-photo") {
+                                AppearanceChoiceCard("Tu foto", selectedId == "photo", appliedId == "photo", "appearance-wallpaper-photo", onClick = onPickPhoto) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("▧", color = accent, fontSize = 28.sp)
+                                        Text(localizedUiText("Elegí una foto de tu galería"), color = Color(0xFF9E9589), fontSize = 10.sp)
+                                    }
+                                }
+                            }
                             items(wallpapers, key = { "wallpaper-${it.id}" }) { wallpaper ->
                                 val id = NexoWallpaperCatalog.persistedId(wallpaper.id)
                                 AppearanceChoiceCard(wallpaper.title, selectedId == id, appliedId == id, "appearance-wallpaper-${wallpaper.id}", onClick = { onSelectWallpaper(id) }, canonicalName = wallpaper.assetPath != null) {
@@ -522,7 +581,12 @@ private fun AppearanceSelectionSheet(
                         }
                     }
                 }
-                androidx.compose.material3.Button(onClick = onApply, enabled = selectedId != appliedId, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("appearance-apply-${kind.name.lowercase()}")) { Text(localizedUiText(if (selectedId == appliedId) "En uso" else "Aplicar")) }
+                Button(
+                    onClick = onApply, enabled = selectedId != appliedId,
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 12.dp).height(52.dp).testTag("appearance-apply-${kind.name.lowercase()}"),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF241C12), disabledContainerColor = Color(0xFF2A251F), disabledContentColor = Color(0xFF8E8578))
+                ) { Text(localizedUiText(if (selectedId == appliedId) "En uso" else "Aplicar"), fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -530,9 +594,27 @@ private fun AppearanceSelectionSheet(
 
 @Composable
 private fun AppearanceChoiceCard(title: String, selected: Boolean, applied: Boolean, tag: String, onClick: () -> Unit, canonicalName: Boolean = false, preview: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF25211C)).border(if(selected) 2.dp else 1.dp, if(selected || applied) LocalNexoAccent.current else Color.White.copy(alpha=0.12f), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(8.dp).testTag(tag), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.fillMaxWidth().height(125.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1915)), contentAlignment = Alignment.Center) { preview(); if(applied) Text("✓", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(LocalNexoAccent.current).padding(horizontal = 8.dp, vertical = 4.dp).testTag("appearance-applied-$tag"), color = Color(0xFF2B2118), fontWeight = FontWeight.Bold) }
-        Text(if (canonicalName) title else localizedUiText(title), color = Color(0xFFF3EEE4), fontWeight = FontWeight.SemiBold, maxLines = 2, softWrap = true)
+    val accent = LocalNexoAccent.current
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF211C17))
+            .border(if (selected) 2.dp else 1.dp, if (selected || applied) accent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).padding(8.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().height(125.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF171411)), contentAlignment = Alignment.Center) {
+            preview()
+            if (applied) Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(accent).padding(horizontal = 8.dp, vertical = 3.dp).testTag("appearance-applied-$tag"),
+                contentAlignment = Alignment.Center
+            ) { Text("✓", color = Color(0xFF2B2118), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+        Text(
+            if (canonicalName) title else localizedUiText(title),
+            color = if (selected || applied) Color(0xFFF3EEE4) else Color(0xFFDDD5C7),
+            fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2, softWrap = true,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+        )
     }
 }
 
@@ -696,11 +778,42 @@ private fun LanguageChoiceRow(
     }
 }
 
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun NexoSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    steps: Int = 0
+) {
+    val accent = LocalNexoAccent.current
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        steps = steps,
+        modifier = modifier,
+        thumb = {
+            Box(
+                Modifier.size(26.dp).clip(RoundedCornerShape(50)).background(Color(0xFF171411)).border(2.dp, accent, RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center
+            ) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(accent)) }
+        },
+        track = { state ->
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF3E372E))) {
+                Box(Modifier.fillMaxWidth(state.coercedValueAsFraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(accent))
+            }
+        }
+    )
+}
+
 @Composable
 private fun PersonalizationSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onChange: (Float) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(localizedUiText("$title · ${(value * 100).toInt()}%"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.bodyMedium)
-        Slider(value = value, onValueChange = onChange, valueRange = range, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)), modifier = Modifier.testTag(tag))
+        NexoSlider(value = value, onValueChange = onChange, valueRange = range, modifier = Modifier.fillMaxWidth().testTag(tag))
     }
 }
 
@@ -751,19 +864,19 @@ private fun <T> NexoSegmentedControl(
 
 @Composable
 private fun PersonalizationToggle(title: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Text(localizedUiText(title), color = Color(0xFFF3EEE4), modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp))
+    Row(Modifier.fillMaxWidth().testTag(tag).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(localizedUiText(title), color = Color(0xFFF3EEE4), modifier = Modifier.weight(1f).padding(vertical = 8.dp))
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
 @Composable
 private fun HomeGridSpacingSettings(gapDp: Float, onChange: (Float) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(localizedUiText("Separación de la cuadrícula"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall)
         Text(localizedUiText("Ajustá el espacio entre apps y widgets."), color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall)
-        Slider(value = gapDp, onValueChange = onChange, valueRange = 4f..14f, steps = 4,
-            colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)), modifier = Modifier.fillMaxWidth().testTag("home-grid-gap-slider"))
+        NexoSlider(value = gapDp, onValueChange = onChange, valueRange = 4f..14f, steps = 4,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag("home-grid-gap-slider"))
         Text("${localizedUiText("Separación actual")}: ${gapDp.toInt()} dp", color = Color(0xFFBDB4A7), style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -830,11 +943,10 @@ private fun HomeIconSizeSettings(
             color = Color(0xFFBDB4A7), style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("home-icon-size-value")
         )
-        Slider(
+        NexoSlider(
             value = iconScale.coerceIn(0f, 1f),
             onValueChange = onIconScaleChange,
             valueRange = 0f..1f,
-            colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AE70), activeTrackColor = Color(0xFFD6AE70), inactiveTrackColor = Color(0xFF6A6257)),
             modifier = Modifier.fillMaxWidth().testTag("home-icon-size-slider")
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
