@@ -19,24 +19,38 @@ val testVersionName = providers.gradleProperty("nexo.test.versionName").orNull
 require((testVersionCode == null) == (testVersionName == null)) {
     "nexo.test.versionCode and nexo.test.versionName must be supplied together"
 }
-val configuredVersionCode = (testVersionCode ?: releaseVersion.getProperty("VERSION_CODE")).toInt()
-val configuredVersionName = testVersionName ?: releaseVersion.getProperty("VERSION_NAME")
+val releaseOverrideCode = providers.gradleProperty("nexo.release.versionCode").orNull
+val releaseOverrideName = providers.gradleProperty("nexo.release.versionName").orNull
+require((releaseOverrideCode == null) == (releaseOverrideName == null)) {
+    "nexo.release.versionCode and nexo.release.versionName must be supplied together"
+}
+val configuredVersionCode = (testVersionCode ?: releaseOverrideCode ?: releaseVersion.getProperty("VERSION_CODE")).toInt()
+val configuredVersionName = testVersionName ?: releaseOverrideName ?: releaseVersion.getProperty("VERSION_NAME")
 val signDebugWithReleaseForOtaTest = providers.gradleProperty("nexo.test.signDebugWithRelease")
     .orElse("false").get().toBoolean()
+val dynamicReleaseVersionRequested = releaseOverrideCode != null || releaseOverrideName != null
+require(!dynamicReleaseVersionRequested || (testVersionCode == null && testVersionName == null)) {
+    "Dynamic Release version cannot be combined with test version overrides"
+}
 val forbiddenTestOverrides = listOf(
     "nexo.test.versionCode", "nexo.test.versionName", "nexo.test.signDebugWithRelease",
     "nexo.test.updateApiUrl", "nexo.test.allowCleartext", "nexo.test.allowLoopbackHttp"
 ).filter { providers.gradleProperty(it).isPresent }
+val releaseVersionOverrides = listOf("nexo.release.versionCode", "nexo.release.versionName")
+    .filter { providers.gradleProperty(it).isPresent }
 
 gradle.taskGraph.addTaskExecutionGraphListener { graph ->
     val releaseOrBundleTasks = graph.allTasks.filter { task ->
-        task.name.contains("release", ignoreCase = true)
+        task.name.contains("release", ignoreCase = true) || task.name.contains("bundle", ignoreCase = true)
     }
     if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
         throw GradleException(
             "Test-only Gradle properties ${forbiddenTestOverrides.joinToString()} cannot be used in a Release/bundle task graph: " +
                 releaseOrBundleTasks.joinToString { task -> task.path }
         )
+    }
+    if (releaseVersionOverrides.isNotEmpty() && releaseOrBundleTasks.isEmpty()) {
+        throw GradleException("Release version overrides may only be used by an explicit Release/bundle task graph")
     }
 }
 

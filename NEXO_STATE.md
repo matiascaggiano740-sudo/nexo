@@ -3,7 +3,7 @@
 ## Estado actual
 
 - Entrega: un único APK Release firmado después de cerrar y validar los cinco bloques. No generar APK parcial ni publicar en Google Play.
-- Bloque 2 (selector unificado) VALIDADO: Build NEXO #50353358638, SHA `e1fdab7ac23a75ce06a08e75607309ecde505da9`, 72/72 instrumentadas verdes (65 HomeNavigationTest + 6 IconSelectorInstrumentedTest + 1 DrawerCategoryRelaunchTest), 0 fallos/errores/omitidas. Bloque 3 (contraste/legibilidad) VALIDADO en Build #50386359987; Bloque 4 (fondos con preview, catálogo Drive y fallback) EN CURSO; Bloque 5 (Release/OTA y APK final) pendiente.
+- Bloque 2 (selector unificado) VALIDADO: Build NEXO #50353358638, SHA `e1fdab7ac23a75ce06a08e75607309ecde505da9`, 72/72 instrumentadas verdes (65 HomeNavigationTest + 6 IconSelectorInstrumentedTest + 1 DrawerCategoryRelaunchTest), 0 fallos/errores/omitidas. Bloque 3 (contraste/legibilidad) VALIDADO en Build #50386359987; Bloque 4 (Fondos NEXO) VALIDADO en Build #50433275040, SHA `527f2ffe8bf2c6872892277aa1f8bbbac3ff57b5`, 102/102 instrumentadas verdes. Bloque 5 (Release/OTA) en preparación; APK final sigue bloqueado por Bloque 1.
 
 ## Bloque 2: validación y pruebas
 
@@ -51,6 +51,18 @@
 ## Bloque 4 — implementación en curso
 
 - Carpeta aprobada: Drive `1-J64Nd4tLjN5oK4WvYM8NHSYOwCAX7oq`; Matías confirmó derechos de distribución el 2026-12-18. Se descargaron cinco JPG originales, cada uno 672x1456; peso total 700,360 bytes. Nombres canónicos (sin extensión, sin traducir): `Amanecer en la montaña`, `La piedra y la luz`, `Paloma de vidrio líquido`, `Columna de luz en el desierto`, `Olivo esmalte sobre crema`. Mantener además los seis recursos actuales `nexo_wall_1`–`nexo_wall_6`.
-- Cambio en preparación: catálogo versionado JSON + assets empacados; selección interna de Home con ID persistido `nexo:<id>`, predeterminado y fallback `system`; no modificar wallpaper global del Android al aplicar fondo de NEXO; conservar `FLAG_SHOW_WALLPAPER`. Aplicar con preselección cancelable, opción visible de Fondo del sistema y preview Home con fondo, tema, iconos, grilla y dock reales.
+- Implementado: catálogo versionado JSON + assets empacados; selección interna de Home con ID persistido `nexo:<id>`, predeterminado y fallback `system`; no modifica wallpaper global de Android al aplicar fondo NEXO; conserva `FLAG_SHOW_WALLPAPER`. Aplicar con preselección cancelable, opción visible Fondo del sistema y preview Home con fondo, tema, iconos, grilla y dock.
+- VALIDADO: Build NEXO #50433275040, SHA `527f2ffe8bf2c6872892277aa1f8bbbac3ff57b5`, éxito; XML `tests=102`, `failures=0`, `errors=0`, `skipped=0`. Incluye catálogo de seis recursos anteriores y cinco de Drive, nombres exactos, previews, aplicación/persistencia/fallback. Runs anteriores #50420452763 y #50431790632 ejecutaron la suite pero fallaron por intermitencias ajenas a Fondos (drawer/IME y mensaje transitorio de reparación); repetición íntegra verde confirmó.
 - Ingesta futura sin tocar código Kotlin: validar imagen y nombre, añadir JPG/entrada al catálogo del repo. No se optimizaron los originales (73–272 KB por imagen; resolución ya 672x1456). Procedencia y derechos documentados arriba.
 - Prueba ampliada incorporada en `HomeNavigationTest`: todos los 11 fondos y nombres, decodificación/preview, X descarta, Aplicar interno, persistencia tras Activity recreate, fallback de ID ausente a sistema y `FLAG_SHOW_WALLPAPER`. Aún sin CI, por lo tanto Bloque 4 no validado. Sin APK parcial.
+
+
+## Bloque 1 — bloqueante para entrega final
+
+- Pendiente auditoría aceptada: no existen seis paquetes de producción ADW con `AndroidManifest.xml`, `appfilter.xml`, `drawable.xml` y drawables propios; solo hay un lector de packs ADW instalados y una fixture de instrumentación. Los seis estilos incrustados de NEXO no equivalen a seis paquetes ADW instalables. El catálogo contiene iconos Material genéricos bajo Apache-2.0, lo cual no concede licencias sobre marcas de terceros. No asumir permiso de distribuir/recolorear logos comerciales sin fuente/licencia documentada. No compilar ni entregar APK final hasta resolver los seis packs y las licencias según la especificación aprobada.
+
+## Bloque 5 — Release/OTA en preparación, no validado
+
+- El workflow anterior `.github/workflows/release-delivery.yml` fija `VERSION_CODE=1024`, `VERSION_NAME=1.0.23`, versión baseline 1023/1.0.22 y deja el APK referencia dentro del artefacto. La última Release observada era v1.0.23/1024 con `NEXO-1.0.23-1024-release.apk`.
+- Borrador de corrección preparado localmente: leer candidato desde `version.properties`; descubrir la última Release como baseline, obtener su APK y SHA-256, validar package/version/firma; generar nombres/manifest dinámicos; probar actualización `adb install -r` en emulador Android 35; artefacto solo con el APK candidato y pruebas, sin APK de referencia; no publicar. Script destino `scripts/release-upgrade-smoke.sh`. Aún no subido ni ejecutado por CI. No se ejecutará mientras el Bloque 1 siga pendiente.
+- Build #50433275040 de la rama, SHA `527f2ffe8bf2c6872892277aa1f8bbbac3ff57b5`, confirma que `assembleRelease` depende de unit tests Release y compilación de tests android, pero no representa el Release/OTA integral. El run de OTA #50420452760 del SHA `5d305fbc67e955ae4e4bde43d35697f1c5da0dec` fue éxito en su comprobación específica; no valida aún el workflow dinámico ni la integración del cambio de Fondos.
