@@ -62,6 +62,9 @@ object SystemMaterialSymbolCatalog {
     fun mappedPackages(): Set<String> = packageToSymbol.keys
 }
 
+internal fun needsOriginalIconFallback(systemSymbolId: Int?, isSystemApplication: Boolean): Boolean =
+    systemSymbolId == null && isSystemApplication
+
 /**
  * Uses Material Symbols for known generic system apps and neutral initials for third parties in
  * monochrome styles. In the two color-preserving styles, third-party icons are kept unchanged
@@ -76,8 +79,18 @@ fun renderEmbeddedPackIcon(
 ): ImageBitmap = runCatching {
     val pack = EmbeddedIconPackCatalog.byStyle(style) ?: error("Unknown embedded pack")
     val systemSymbol = SystemMaterialSymbolCatalog.drawableFor(packageName)
-    if (systemSymbol == null && pack.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED) {
+    val applicationInfo = runCatching {
+        context.packageManager.getApplicationInfo(packageName, 0)
+    }.getOrNull()
+    val isSystemApplication = applicationInfo?.let {
+        it.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or
+            android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+    } == true
+    if (needsOriginalIconFallback(systemSymbol, isSystemApplication)) {
         return@runCatching original.toBitmap(192, 192, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    if (systemSymbol == null && pack.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED) {
+        return@runCatching renderOriginalOnPackTile(context, original, style)
     }
     renderPackTile(context, style, systemSymbol, appLabel)
 }.getOrElse {
@@ -94,7 +107,26 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.CREMA_MARINO -> EmbeddedIconStyle.WHITE_GLASS
 }
 
-private fun renderPackTile(context: Context, style: EmbeddedIconStyle, symbolId: Int?, appLabel: String): ImageBitmap {
+/** Preserve the complete original third-party artwork and color while applying the selected NEXO tile beneath it. */
+private fun renderOriginalOnPackTile(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
+    val size = 192
+    val tile = renderPackTile(context, style, symbolId = null, appLabel = "", drawMonogram = false)
+        .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
+    val canvas = Canvas(tile)
+    val artwork = original.constantState?.newDrawable()?.mutate() ?: original
+    val inset = 24
+    artwork.setBounds(inset, inset, size - inset, size - inset)
+    artwork.draw(canvas)
+    return tile.asImageBitmap()
+}
+
+private fun renderPackTile(
+    context: Context,
+    style: EmbeddedIconStyle,
+    symbolId: Int?,
+    appLabel: String,
+    drawMonogram: Boolean = true,
+): ImageBitmap {
     val size = 192
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -141,7 +173,7 @@ private fun renderPackTile(context: Context, style: EmbeddedIconStyle, symbolId:
         val inset = if (style == EmbeddedIconStyle.WHITE_FLAT) 34 else 48
         drawable.setBounds(inset, inset, size - inset, size - inset)
         drawable.draw(canvas)
-    } else {
+    } else if (drawMonogram) {
         val initial = appLabel.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
         if (initial.isEmpty()) error("Missing app name for monogram")
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

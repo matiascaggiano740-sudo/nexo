@@ -46,6 +46,12 @@ class IconThemesTest {
         assertEquals(0, bundledIconAssets(IconTheme.ORIGINAL).size)
     }
 
+    @Test fun embeddedRendererPreservesUnmappedSystemIconsInsteadOfInventingMonograms() {
+        assertTrue(needsOriginalIconFallback(systemSymbolId = null, isSystemApplication = true))
+        assertTrue(!needsOriginalIconFallback(systemSymbolId = 123, isSystemApplication = true))
+        assertTrue(!needsOriginalIconFallback(systemSymbolId = null, isSystemApplication = false))
+    }
+
     @Test fun sixEmbeddedPacksAreIndependentOfLegacyThemeKeys() {
         assertEquals(6, EmbeddedIconPackCatalog.packs.size)
         assertEquals(listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric"), EmbeddedIconPackCatalog.packs.map { it.style.id })

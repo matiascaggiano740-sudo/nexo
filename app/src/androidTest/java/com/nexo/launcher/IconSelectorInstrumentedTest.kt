@@ -46,6 +46,41 @@ class IconSelectorInstrumentedTest {
         }
     }
 
+    @Test fun unmappedSystemApplicationsFallBackToTheirOriginalIcon() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceColor = android.graphics.Color.rgb(41, 157, 223)
+        val original = android.graphics.drawable.ColorDrawable(sourceColor)
+        val image = renderEmbeddedPackIcon(
+            context,
+            original,
+            EmbeddedIconStyle.WHITE_FLAT,
+            "com.android.providers.media",
+            "Media",
+        ).asAndroidBitmap()
+        val appInfo = context.packageManager.getApplicationInfo("com.android.providers.media", 0)
+        assertTrue("Android platform media provider is a system package", appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0)
+        assertTrue("unmapped system app keeps original color instead of a monogram", (0 until image.height).any { y ->
+            (0 until image.width).any { x -> image.getPixel(x, y) == sourceColor }
+        })
+    }
+
+    @Test fun originalArtworkPreservingStylesKeepBrandPixelsAndApplyTheirSelectedTile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceColor = android.graphics.Color.rgb(31, 121, 201)
+        listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
+            val image = renderEmbeddedPackIcon(
+                context,
+                android.graphics.drawable.ColorDrawable(sourceColor),
+                style,
+                "example.thirdparty",
+                "Example",
+            ).asAndroidBitmap()
+            assertEquals("$style preserves the source artwork's exact center color", sourceColor, image.getPixel(96, 96))
+            assertEquals("$style retains its selected light tile behind original artwork", android.graphics.Color.WHITE, image.getPixel(12, 96))
+            assertEquals("$style keeps its rounded transparent exterior", 0, android.graphics.Color.alpha(image.getPixel(0, 0)))
+        }
+    }
+
     @Test fun sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
