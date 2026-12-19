@@ -218,7 +218,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 900
-          script: bash scripts/release-upgrade-smoke.sh
+          script: |
+            sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            test -n "$sdk_root"
+            build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+            test -x "$build_tools/aapt" && test -x "$build_tools/apksigner"
+            export PATH="$build_tools:$PATH"
+            bash scripts/release-upgrade-smoke.sh
 
       - name: Record the verified in-place update
         shell: bash
