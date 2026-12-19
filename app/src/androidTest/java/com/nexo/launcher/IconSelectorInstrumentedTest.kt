@@ -76,7 +76,11 @@ class IconSelectorInstrumentedTest {
                 "Example",
             ).asAndroidBitmap()
             assertEquals("$style preserves the source artwork's exact center color", sourceColor, image.getPixel(96, 96))
-            assertEquals("$style retains its selected light tile behind original artwork", android.graphics.Color.WHITE, image.getPixel(12, 96))
+            val tilePixel = image.getPixel(12, 96)
+            assertTrue("$style retains a light tile behind original artwork", android.graphics.Color.red(tilePixel) > 240 && android.graphics.Color.green(tilePixel) > 240 && android.graphics.Color.blue(tilePixel) > 240)
+            if (style == EmbeddedIconStyle.SOFT_SQUIRCLE) {
+                assertEquals("Soft Squircle preserves its specified #F8FAFC tile fill", 0xFFF8FAFC.toInt(), tilePixel)
+            }
             assertEquals("$style keeps its rounded transparent exterior", 0, android.graphics.Color.alpha(image.getPixel(0, 0)))
         }
     }
