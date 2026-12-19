@@ -260,6 +260,7 @@ class HomeNavigationTest {
                 getJSONObject("settings").remove("drawerCategories")
                 getJSONObject("settings").remove("homeGridGapDp")
                 getJSONObject("settings").remove("swipeDownAction")
+                getJSONObject("settings").remove("hiddenApps")
                 getJSONObject("settings").put("manualCategories", org.json.JSONObject().put("com.example.legacy", "Legacy Category"))
             }
             categories.edit().clear().commit()
