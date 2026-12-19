@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Run this end-to-end signed upgrade on each approved source HEAD; it is CI-only and never publishes.
 set -euo pipefail
 
 ARTIFACTS="$GITHUB_WORKSPACE/ota-e2e-artifacts"
