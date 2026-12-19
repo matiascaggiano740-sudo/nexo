@@ -1,1 +1,8 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale
+
+java.lang.AssertionError: expected:<6.0> but was:<12.0>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:577)
+at org.junit.Assert.assertEquals(Assert.java:701)
+at com.nexo.launcher.HomeNavigationTest.backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale(HomeNavigationTest.kt:268)
