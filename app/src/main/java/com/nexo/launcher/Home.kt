@@ -1629,7 +1629,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             )
         }
         if (!editingHome && !drawer && dragPreview != null) Surface(
-            color = Color(0xD9212226), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
+            color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp)
                 .onGloballyPositioned { trashTargetBounds = it.boundsInRoot() }
                 .testTag("home-trash-target")
@@ -2541,18 +2541,6 @@ private fun HomeEditOverview(
     }.testTag("home-edit-overlay")) {
         // Keep the live wallpaper, icons, widgets and dock visible; only add a light edit tint.
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.025f)))
-        if (showTrashTarget) Surface(
-            color = Color(0xD9212226), shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp,
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp)
-                .onGloballyPositioned { onTrashBoundsChanged(it.boundsInRoot()) }
-                .testTag("home-trash-target")
-        ) {
-            Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
-                Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
-            }
-        }
         Surface(
             color = LocalNexoAccent.current,
             shape = RoundedCornerShape(28.dp),
@@ -2566,6 +2554,17 @@ private fun HomeEditOverview(
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (showTrashTarget) Surface(
+                color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp,
+                modifier = Modifier.onGloballyPositioned { onTrashBoundsChanged(it.boundsInRoot()) }
+                    .testTag("home-trash-target")
+            ) {
+                Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
+                    Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pages.size > 1) pages.indices.forEach { page ->
                     Box(Modifier.size(if (page == currentPage) 9.dp else 7.dp)
@@ -2588,13 +2587,13 @@ private fun HomeEditOverview(
                     Text(localizedUiText(if (primaryPage == currentPage) "Principal ✓" else "Principal"), color = if (primaryPage == currentPage) LocalNexoAccent.current else Color.White, fontSize = 11.sp, maxLines = 1)
                 }
             }
-            Surface(color = Color(0xD9212226), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
+            Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
                 modifier = Modifier.fillMaxWidth().height(86.dp).testTag("poco-edit-toolbar")) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     EditToolbarAction("▧", "Fondo", "edit-wallpaper") { showNexoWallpapers = true }
                     EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
                     EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
-                    EditToolbarAction("⚙", "Configurar", "edit-configure") { showConfigure = true }
+                    EditToolbarAction("✎", "Configurar", "edit-configure") { showConfigure = true }
                     EditToolbarAction("⚙", "Ajustes", "open-nexo-settings", onSettings)
                 }
             }
