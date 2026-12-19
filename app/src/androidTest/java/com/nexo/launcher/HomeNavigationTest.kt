@@ -264,7 +264,7 @@ class HomeNavigationTest {
             customCategories.edit().putString("categories", "[]").commit()
             LauncherBackup.restore(composeRule.activity, emptyModernStoresLegacy)
             assertEquals("Legacy manualCategories migrate into the organizer's assignment key", "legacy_category", categories.getString("com.example.legacy", null))
-            assertTrue("Legacy manualCategories migrate their custom category label", customCategories.getString("categories", "[]").contains("Legacy Category"))
+            assertTrue("Legacy manualCategories migrate their custom category label", customCategories.getString("categories", "[]").orEmpty().contains("Legacy Category"))
             assertEquals(6f, home.getFloat("home_grid_gap_dp", -1f), 0.0001f)
             assertEquals("none", home.getString("swipe_down_action", null))
             assertEquals(setOf("com.example.keep-hidden"), home.getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet()))
