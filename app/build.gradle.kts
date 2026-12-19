@@ -38,20 +38,14 @@ val forbiddenTestOverrides = listOf(
 ).filter { providers.gradleProperty(it).isPresent }
 val releaseVersionOverrides = listOf("nexo.release.versionCode", "nexo.release.versionName")
     .filter { providers.gradleProperty(it).isPresent }
-
-gradle.taskGraph.addTaskExecutionGraphListener { graph ->
-    val releaseOrBundleTasks = graph.allTasks.filter { task ->
-        task.name.contains("release", ignoreCase = true) || task.name.contains("bundle", ignoreCase = true)
-    }
-    if (forbiddenTestOverrides.isNotEmpty() && releaseOrBundleTasks.isNotEmpty()) {
-        throw GradleException(
-            "Test-only Gradle properties ${forbiddenTestOverrides.joinToString()} cannot be used in a Release/bundle task graph: " +
-                releaseOrBundleTasks.joinToString { task -> task.path }
-        )
-    }
-    if (releaseVersionOverrides.isNotEmpty() && releaseOrBundleTasks.isEmpty()) {
-        throw GradleException("Release version overrides may only be used by an explicit Release/bundle task graph")
-    }
+val explicitReleaseTaskGraph = gradle.startParameter.taskNames.any { taskName ->
+    taskName.substringAfterLast(":") == "assembleRelease" || taskName.substringAfterLast(":") == "bundleRelease"
+}
+require(releaseVersionOverrides.isEmpty() || explicitReleaseTaskGraph) {
+    "Release version overrides may only be used by explicit assembleRelease/bundleRelease tasks"
+}
+require(forbiddenTestOverrides.isEmpty() || !explicitReleaseTaskGraph) {
+    "Test-only Gradle version/signing overrides cannot be used with assembleRelease/bundleRelease"
 }
 
 android {
