@@ -58,19 +58,31 @@ adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat.txt" 2>&1
 # verify the installed version and preserved user preferences.
 installed=0
 confirmed=0
-echo 'Waiting for the Android PackageInstaller screen; accept Update only inside this disposable CI emulator.' | tee "$ARTIFACTS/installer-confirmation.txt"
+echo 'Waiting for Android PackageInstaller; confirm Update only in the disposable CI emulator.' | tee "$ARTIFACTS/installer-confirmation.txt"
 for attempt in $(seq 1 90); do
   adb shell dumpsys package com.nexo.launcher > "$ARTIFACTS/installed-package-dump.txt" 2>&1 || true
   if grep -Eq "versionCode=$TARGET_VERSION_CODE([[:space:]]|$)" "$ARTIFACTS/installed-package-dump.txt"; then installed=1; confirmed=1; break; fi
   adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-current.txt" 2>&1 || true
   top_line="$(grep -E 'mResumedActivity|topResumedActivity' "$ARTIFACTS/installer-activity-current.txt" | tail -n 1 || true)"
   if grep -Eq 'com\.(google\.)?android\.packageinstaller/com\.android\.packageinstaller\.PackageInstallerActivity' "$ARTIFACTS/installer-activity-current.txt"; then
-    echo "Android native installer confirmation screen: $top_line" | tee -a "$ARTIFACTS/installer-confirmation.txt"
-    printf '%s\n' 'Pixel 6 / Android 35 confirmation control bounds verified from prior UIAutomator evidence: Update [798,1297][978,1439].' | tee -a "$ARTIFACTS/installer-confirmation.txt"
+    if (( attempt <= 3 )); then
+      echo "Waiting for native confirmation screen to settle (attempt $attempt): $top_line" | tee -a "$ARTIFACTS/installer-confirmation.txt"
+      sleep 2
+      continue
+    fi
+    echo "Native Update screen foreground; tapping verified button (attempt $attempt): $top_line" | tee -a "$ARTIFACTS/installer-confirmation.txt"
+    # Captured on this workflow's Android 35 Pixel 6: Update [798,1297][978,1439].
     adb shell input tap 888 1368
-    echo 'Tapped native Update confirmation in disposable emulator.' | tee -a "$ARTIFACTS/installer-confirmation.txt"
     confirmed=1
-    break
+    sleep 2
+    adb shell dumpsys package com.nexo.launcher > "$ARTIFACTS/installed-package-dump.txt" 2>&1 || true
+    if grep -Eq "versionCode=$TARGET_VERSION_CODE([[:space:]]|$)" "$ARTIFACTS/installed-package-dump.txt"; then installed=1; break; fi
+    adb shell dumpsys activity activities > "$ARTIFACTS/installer-activity-after-tap.txt" 2>&1 || true
+    if ! grep -Eq 'com\.(google\.)?android\.packageinstaller/com\.android\.packageinstaller\.PackageInstallerActivity' "$ARTIFACTS/installer-activity-after-tap.txt"; then
+      echo 'Native installer left confirmation screen; waiting for install result.' | tee -a "$ARTIFACTS/installer-confirmation.txt"
+      sleep 3
+    fi
+    continue
   fi
   if ! kill -0 "$instrumentation_pid" 2>/dev/null; then
     wait "$instrumentation_pid" || true
@@ -81,14 +93,8 @@ for attempt in $(seq 1 90); do
   fi
   sleep 2
 done
-test "$confirmed" -eq 1 || { adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-install-timeout.txt" 2>&1 || true; echo 'Timed out waiting for the Android installer confirmation screen.' >&2; exit 1; }
-echo "Waiting for Android PackageInstaller to install versionCode=$TARGET_VERSION_CODE." | tee -a "$ARTIFACTS/installer-confirmation.txt"
-for attempt in $(seq 1 60); do
-  adb shell dumpsys package com.nexo.launcher > "$ARTIFACTS/installed-package-dump.txt" 2>&1 || true
-  if grep -Eq "versionCode=$TARGET_VERSION_CODE([[:space:]]|$)" "$ARTIFACTS/installed-package-dump.txt"; then installed=1; break; fi
-  sleep 2
-done
-test "$installed" -eq 1 || { echo 'Android installer did not complete the OTA update.' >&2; exit 1; }
+test "$confirmed" -eq 1 || { adb logcat -d -s NexoOtaE2E:I > "$ARTIFACTS/ota-flow-logcat-install-timeout.txt" 2>&1 || true; echo 'Timed out waiting for Android installer confirmation.' >&2; exit 1; }
+test "$installed" -eq 1 || { echo 'Android PackageInstaller did not install the signed candidate.' >&2; exit 1; }
 echo "Android PackageInstaller installed versionCode=$TARGET_VERSION_CODE." | tee -a "$ARTIFACTS/installer-confirmation.txt"
 # Instrumentation is expected to be killed by Android while replacing its own package.
 set +e
