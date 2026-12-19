@@ -41,6 +41,11 @@ class OtaEndToEndTest {
         composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithText(localizedUiText("Actualizaciones de NEXO", target)).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.waitUntil(15_000) {
+            val status = composeRule.onAllNodesWithTag("update-status-message").fetchSemanticsNodes()
+                .firstOrNull()?.config?.toString().orEmpty()
+            status.contains("503")
+        }
         val firstText = composeRule.onNodeWithTag("update-status-message").fetchSemanticsNode().config.toString()
         Log.i(TAG, "OTA_DIAGNOSTIC HTTP_ERROR_DIALOG=$firstText")
         val serverEvents = FixtureServer.events.toList()
