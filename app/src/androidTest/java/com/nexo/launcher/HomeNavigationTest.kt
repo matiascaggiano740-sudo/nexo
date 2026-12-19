@@ -256,6 +256,7 @@ class HomeNavigationTest {
             assertEquals("Legacy manualCategories must not replace current organizer assignments", mapOf("com.example.keep-current" to "current_category"), categories.all.filterValues { it is String }.mapValues { it.value as String })
             assertEquals("[\"Current Category\"]", customCategories.getString("categories", null))
             val emptyModernStoresLegacy = LauncherBackup.parse(backup).apply {
+                getJSONObject("settings").remove("homeIconScale")
                 getJSONObject("settings").remove("drawerAssignments")
                 getJSONObject("settings").remove("drawerCategories")
                 getJSONObject("settings").remove("homeGridGapDp")
