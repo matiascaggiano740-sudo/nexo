@@ -1,6 +1,8 @@
 FAIL com.nexo.launcher.HomeNavigationTest#backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale
 
-org.junit.ComparisonFailure: expected:<[none]> but was:<[settings]>
-at org.junit.Assert.assertEquals(Assert.java:117)
+java.lang.AssertionError: expected:<[com.example.keep-hidden]> but was:<[com.example.secret]>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
 at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.HomeNavigationTest.backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale(HomeNavigationTest.kt:270)
+at com.nexo.launcher.HomeNavigationTest.backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale(HomeNavigationTest.kt:272)
