@@ -9,6 +9,8 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.text.Normalizer
+import java.util.Locale
 
 /** Versioned, portable subset of NEXO's user-owned launcher layout and settings. */
 object LauncherBackup {
@@ -40,10 +42,22 @@ object LauncherBackup {
                 .put("widthSpan", activity.widgetColumnSpan(id))
                 .put("cell", activity.hostedWidgetCells[id] ?: JSONObject.NULL))
         }
-        val categories = context.getSharedPreferences("nexo_app_categories", Context.MODE_PRIVATE)
+        val legacyCategories = context.getSharedPreferences("nexo_app_categories", Context.MODE_PRIVATE)
+        val assignments = context.getSharedPreferences("nexo_drawer_assignments", Context.MODE_PRIVATE)
+        val customCategories = context.getSharedPreferences("nexo_drawer_categories", Context.MODE_PRIVATE)
         val visual = context.getSharedPreferences("nexo", Context.MODE_PRIVATE)
         val catJson = JSONObject()
-        categories.all.forEach { (key, value) -> if (value is String) catJson.put(key, value) }
+        legacyCategories.all.forEach { (key, value) -> if (value is String) catJson.put(key, value) }
+        val drawerAssignmentsJson = JSONObject()
+        assignments.all.forEach { (key, value) -> if (value is String) drawerAssignmentsJson.put(key, value) }
+        val drawerCategoriesJson = runCatching {
+            JSONArray(customCategories.getString("categories", "[]")).let { stored ->
+                JSONArray().also { exported ->
+                    (0 until stored.length()).map { stored.optString(it).trim() }
+                        .filter(String::isNotBlank).distinct().forEach(exported::put)
+                }
+            }
+        }.getOrDefault(JSONArray())
         val folderRaw = home.getString("user_folders", "[]").orEmpty()
         val photoData = portablePhoto(context, visual.getString("photo", null))
             ?: visual.getString("photo_backup_b64", null)
@@ -61,6 +75,8 @@ object LauncherBackup {
                 .put("homeIconScale", home.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE))
                 .put("photoJpegBase64", photoData ?: JSONObject.NULL)
                 .put("manualCategories", catJson)
+                .put("drawerAssignments", drawerAssignmentsJson)
+                .put("drawerCategories", drawerCategoriesJson)
                 .put("iconTheme", savedIconTheme(context).key)
                 .put("hiddenApps", JSONArray(readHiddenAppPackages(context).sorted()))
                 .put("homeGridGapDp", home.getFloat("home_grid_gap_dp", 8f))
@@ -169,12 +185,51 @@ object LauncherBackup {
         if (settings.has("swipeUpAction")) homeEditor.putString("swipe_up_action", settings.optString("swipeUpAction", "drawer").takeIf { it in setOf("drawer", "none") } ?: "drawer")
         if (settings.has("swipeDownAction")) homeEditor.putString("swipe_down_action", settings.optString("swipeDownAction", "none").takeIf { it in setOf("settings", "none") } ?: "none")
         homeEditor.apply()
-        val categories = context.getSharedPreferences("nexo_app_categories", Context.MODE_PRIVATE)
-        val catEditor = categories.edit().clear()
-        val categoryJson = settings.optJSONObject("manualCategories") ?: JSONObject()
-        categoryJson.keys().forEach { key -> categoryJson.optString(key).takeIf(String::isNotBlank)?.let { catEditor.putString(key, it) } }
-        catEditor.apply()
+        val assignments = context.getSharedPreferences("nexo_drawer_assignments", Context.MODE_PRIVATE)
+        val customCategories = context.getSharedPreferences("nexo_drawer_categories", Context.MODE_PRIVATE)
+        if (settings.has("drawerAssignments")) {
+            val assignmentJson = settings.optJSONObject("drawerAssignments") ?: JSONObject()
+            val assignmentEditor = assignments.edit().clear()
+            assignmentJson.keys().forEach { packageName ->
+                assignmentJson.optString(packageName).takeIf(String::isNotBlank)?.let { assignmentEditor.putString(packageName, it) }
+            }
+            assignmentEditor.apply()
+        }
+        if (settings.has("drawerCategories")) {
+            val categoryJson = settings.optJSONArray("drawerCategories") ?: JSONArray()
+            val categories = (0 until categoryJson.length()).mapNotNull { categoryJson.optString(it).trim().takeIf(String::isNotBlank) }.distinct()
+            customCategories.edit().putString("categories", JSONArray(categories).toString()).apply()
+        }
+        // Version-1 backups used manualCategories. Import them only when the modern
+        // organizer stores are still empty; never replace current assignments/categories.
+        if (!settings.has("drawerAssignments") && !settings.has("drawerCategories") && settings.has("manualCategories") && assignments.all.isEmpty()) {
+            val legacyMap = settings.optJSONObject("manualCategories") ?: JSONObject()
+            val assignmentEditor = assignments.edit()
+            val importedLabels = mutableSetOf<String>()
+            legacyMap.keys().forEach { packageName ->
+                legacyMap.optString(packageName).trim().takeIf(String::isNotBlank)?.let { category ->
+                    assignmentEditor.putString(packageName, drawerCategoryKey(category))
+                    importedLabels += category
+                }
+            }
+            assignmentEditor.apply()
+            if (importedLabels.isNotEmpty()) {
+                val stored = runCatching { JSONArray(customCategories.getString("categories", "[]")) }.getOrDefault(JSONArray())
+                val merged = (0 until stored.length()).map { stored.optString(it).trim() }.filter(String::isNotBlank).toMutableSet()
+                merged.addAll(importedLabels)
+                customCategories.edit().putString("categories", JSONArray(merged.toList()).toString()).apply()
+                val oldCustomPrefs = context.getSharedPreferences("nexo_custom_categories", Context.MODE_PRIVATE)
+                val oldMerged = oldCustomPrefs.getStringSet("names", emptySet()).orEmpty().toMutableSet().apply { addAll(importedLabels) }
+                oldCustomPrefs.edit().putStringSet("names", oldMerged).apply()
+            }
+        }
         return Restored(pages, dock, folders, root.optJSONArray("widgets") ?: JSONArray(), city, quote, restoredIconScale)
+    }
+
+    private fun drawerCategoryKey(name: String): String {
+        val normalized = Normalizer.normalize(name.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        return normalized.replace(Regex("[^a-z0-9]+"), "_").trim('_').take(48)
     }
 
     private fun portablePhoto(context: Context, uriText: String?): String? {
