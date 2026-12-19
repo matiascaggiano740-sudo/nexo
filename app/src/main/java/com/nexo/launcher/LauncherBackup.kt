@@ -202,7 +202,13 @@ object LauncherBackup {
         }
         // Version-1 backups used manualCategories. Import them only when the modern
         // organizer stores are still empty; never replace current assignments/categories.
-        if (!settings.has("drawerAssignments") && !settings.has("drawerCategories") && settings.has("manualCategories") && assignments.all.isEmpty()) {
+        val existingCustomCategories = runCatching {
+            JSONArray(customCategories.getString("categories", "[]")).let { stored ->
+                (0 until stored.length()).mapNotNull { stored.optString(it).trim().takeIf(String::isNotBlank) }.toSet()
+            }
+        }.getOrElse { setOf("__unreadable_existing_categories__") }
+        if (!settings.has("drawerAssignments") && !settings.has("drawerCategories") && settings.has("manualCategories") &&
+            assignments.all.isEmpty() && existingCustomCategories.isEmpty()) {
             val legacyMap = settings.optJSONObject("manualCategories") ?: JSONObject()
             val assignmentEditor = assignments.edit()
             val importedLabels = mutableSetOf<String>()

@@ -261,7 +261,7 @@ class HomeNavigationTest {
                 getJSONObject("settings").put("manualCategories", org.json.JSONObject().put("com.example.legacy", "Legacy Category"))
             }
             categories.edit().clear().commit()
-            customCategories.edit().clear().commit()
+            customCategories.edit().putString("categories", "[]").commit()
             LauncherBackup.restore(composeRule.activity, emptyModernStoresLegacy)
             assertEquals("Legacy manualCategories migrate into the organizer's assignment key", "legacy_category", categories.getString("com.example.legacy", null))
             assertTrue("Legacy manualCategories migrate their custom category label", customCategories.getString("categories", "[]").contains("Legacy Category"))
