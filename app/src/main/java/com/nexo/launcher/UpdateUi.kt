@@ -789,6 +789,8 @@ private fun NexoSlider(
     steps: Int = 0
 ) {
     val accent = LocalNexoAccent.current
+    val span = (valueRange.endInclusive - valueRange.start).let { if (it == 0f) 1f else it }
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
     Slider(
         value = value,
         onValueChange = onValueChange,
@@ -801,9 +803,9 @@ private fun NexoSlider(
                 contentAlignment = Alignment.Center
             ) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(accent)) }
         },
-        track = { state ->
+        track = {
             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF3E372E))) {
-                Box(Modifier.fillMaxWidth(state.coercedValueAsFraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(accent))
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(accent))
             }
         }
     )
