@@ -1,6 +1,6 @@
 FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
 
-java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{76eaa5e u0 com.nexo.launcher/.MainActivity t72}
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{8ea40ad u0 com.nexo.launcher/.MainActivity t72}
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
 at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:861)
