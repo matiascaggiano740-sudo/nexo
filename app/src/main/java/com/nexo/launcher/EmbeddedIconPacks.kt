@@ -95,7 +95,7 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.COLOR_FONDO -> EmbeddedIconStyle.COLOR_FONDO
 }
 
-private data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
+internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
 
 /** Reads the bundled package to icon mapping and decodes the mapped WebP artworks on demand. */
 internal object IconPackAssets {
