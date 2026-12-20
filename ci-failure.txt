@@ -1,1 +1,44 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{56b6bb9 u0 com.nexo.launcher/.MainActivity t72}
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:940)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:743)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#ordenYCorrespondenciaTemaPackDeLasSeisTarjetas
+
+java.lang.AssertionError: expected:<6> but was:<7>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.NexoTemasBloqueBTest.ordenYCorrespondenciaTemaPackDeLasSeisTarjetas(NexoTemasBloqueBTest.kt:51)
+
+
+FAIL com.nexo.launcher.EmbeddedIconPacksInstrumentedTest#lightColorPacksKeepOriginalThirdPartyArtworkOnTheirTile
+
+java.lang.IllegalArgumentException: cannot use a recycled source in createBitmap
+at android.graphics.Bitmap.createBitmap(Bitmap.java:932)
+at android.graphics.Bitmap.createScaledBitmap(Bitmap.java:854)
+at androidx.core.graphics.drawable.DrawableKt.toBitmap(Drawable.kt:62)
+at com.nexo.launcher.EmbeddedIconPacksKt.renderEmbeddedPackIcon(EmbeddedIconPacks.kt:93)
+at com.nexo.launcher.EmbeddedIconPacksInstrumentedTest.lightColorPacksKeepOriginalThirdPartyArtworkOnTheirTile(IconThemesInstrumentedTest.kt:366)
+
+
+FAIL com.nexo.launcher.EmbeddedIconPacksInstrumentedTest#monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette
+
+java.lang.IllegalArgumentException: cannot use a recycled source in createBitmap
+at android.graphics.Bitmap.createBitmap(Bitmap.java:932)
+at android.graphics.Bitmap.createScaledBitmap(Bitmap.java:854)
+at androidx.core.graphics.drawable.DrawableKt.toBitmap(Drawable.kt:62)
+at com.nexo.launcher.EmbeddedIconPacksKt.renderEmbeddedPackIcon(EmbeddedIconPacks.kt:93)
+at com.nexo.launcher.EmbeddedIconPacksInstrumentedTest.monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette(IconThemesInstrumentedTest.kt:346)
