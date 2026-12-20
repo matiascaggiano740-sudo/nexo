@@ -2734,6 +2734,13 @@ class HomeNavigationTest {
             PackageManager.MATCH_DEFAULT_ONLY
         )
         assertTrue(handlers.any { it.activityInfo.packageName == composeRule.activity.packageName })
+        val info = composeRule.activity.packageManager.getActivityInfo(
+            android.content.ComponentName(composeRule.activity, MainActivity::class.java), 0
+        )
+        assertTrue(
+            "NEXO home activity must stay out of the Recents list",
+            info.flags and android.content.pm.ActivityInfo.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0
+        )
     }
 
     @Test

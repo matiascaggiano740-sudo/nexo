@@ -74,3 +74,11 @@
 - `HomeNavigationTest`: pruebas actualizadas para exigir Recientes con el buscador enfocado y vacío, ausencia de Recientes al escribir, y reaparición al limpiar la búsqueda.
 - Validación: Build NEXO #50644732355 (`c9570210`) ejecutó 125 pruebas y falló en 5. Fallos reales corregidos: (1) `renderOwnArtwork` en `EmbeddedIconPacks.kt` reciclaba el bitmap del drawable recibido cuando `iconArtworkBitmap` reutilizaba su bitmap de 128 px; ahora trabaja sobre una copia propia. (2) `NexoTemasBloqueBTest.ordenYCorrespondenciaTemaPackDeLasSeisTarjetas` esperaba 6 tarjetas pero el listado tiene 7 (Original + seis packs); se corrigió la expectativa. Los otros 3 fallos fueron de entorno: un diálogo ANR de `com.google.android.apps.nexuslauncher` bloqueó los toques inyectados y la apertura del teclado en dos pruebas de `HomeNavigationTest`; se repite el Build.
 - Validación pendiente en Build NEXO; el APK firmado se genera después con `release-delivery.yml` (candidato sin publicación) y se entrega a Matías para probar en POCO X7 Pro. No se declara aprobación visual hasta la prueba física.
+
+## 2026-12-20 — NEXO fuera de Aplicaciones recientes
+
+- Pedido de Matías: al estar configurado como launcher predeterminado, NEXO aparece en Aplicaciones recientes como una app abierta. Debe comportarse como el launcher de POCO y no listarse.
+- Cambio en `AndroidManifest.xml`: `MainActivity` agrega `android:excludeFromRecents="true"` (mantiene `singleTask`, filtros HOME+DEFAULT y LAUNCHER). Así la tarea de NEXO queda excluida de Aplicaciones recientes aunque se haya abierto con el icono LAUNCHER; las apps que abre NEXO siguen en sus propias tareas.
+- `HomeNavigationTest.androidCanResolveNexoAsAHomeActivityWithoutChangingTheDefault` ahora verifica también `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`.
+- Validación: pendiente en Build NEXO; el APK Release firmado se genera después con `release-delivery.yml` (candidato sin publicación). Primera APK candidata de esta sesión: `NEXO-1.0.24-1025-Release-d86e531f` (release-delivery #50653309362, éxito), anterior a este cambio de manifiesto.
+
