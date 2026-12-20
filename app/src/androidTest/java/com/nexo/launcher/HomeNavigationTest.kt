@@ -503,7 +503,9 @@ class HomeNavigationTest {
         }.firstOrNull { (first, second) -> automaticDrawerCategory(first) != automaticDrawerCategory(second) }
         assertTrue("The emulator needs apps in at least two distinct automatic categories beyond Redes Sociales and Otras", candidatePair != null)
         val (manualTarget, automaticTarget) = requireNotNull(candidatePair)
+        val hadOriginalRecent = homePrefs.contains(RECENT_APPS_PREFERENCE)
         val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
+        homePrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(appPackage))).commit()
         try {
             composeRule.openAppDrawerBySwipeUp()
             composeRule.waitForIdle()
@@ -549,7 +551,7 @@ class HomeNavigationTest {
             }
             composeRule.onNodeWithTag("drawer-search-results-heading").assertExists()
             composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").assertCountEquals(1)
-            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.onNodeWithTag("drawer-search-clear").performClick()
             composeRule.onNodeWithTag("drawer-search-field").performClick()
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(automaticTarget.label)
@@ -586,30 +588,46 @@ class HomeNavigationTest {
     @Test
     fun drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val target = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
-        assertTrue("The emulator must expose at least one launchable app", target != null)
-        val appPackage = target!!.activityInfo.packageName
+        val targets = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .filter { it.activityInfo.packageName != composeRule.activity.packageName }
+            .distinctBy { it.activityInfo.packageName }
+        assertTrue("The emulator must expose at least two launchable apps", targets.size >= 2)
+        val recentPackage = targets[0].activityInfo.packageName
+        val target = targets.first { it.activityInfo.packageName != recentPackage }
+        val appPackage = target.activityInfo.packageName
         val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
-        composeRule.openAppDrawerBySwipeUp()
-        composeRule.waitForIdle()
-        val drawer = composeRule.onNodeWithTag("app-drawer-surface").fetchSemanticsNode().boundsInRoot
-        val search = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
-        val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
-        assertTrue("The app search should be anchored below the results list", search.top >= listBounds.bottom - 2f)
-        assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
-        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
-        assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
-        composeRule.waitForIdle()
-        val result = composeRule.onNodeWithTag("drawer-app-$appPackage").fetchSemanticsNode().boundsInRoot
-        val list = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
-        assertTrue("Filtered app should start at the first (left) grid column: app=$result list=$list", kotlin.math.abs(result.left - list.left) < 3f)
-        composeRule.onAllNodesWithTag("drawer-app-$appPackage").assertCountEquals(1)
-        composeRule.onAllNodesWithTag("drawer-app-menu-$appPackage").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
-        composeRule.onNodeWithTag("drawer-search-clear").performClick()
-        composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadOriginalRecent = homePrefs.contains(RECENT_APPS_PREFERENCE)
+        val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
+        homePrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(recentPackage))).commit()
+        try {
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+            val drawer = composeRule.onNodeWithTag("app-drawer-surface").fetchSemanticsNode().boundsInRoot
+            val search = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+            val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
+            assertTrue("The app search should be anchored below the results list", search.top >= listBounds.bottom - 2f)
+            assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
+            composeRule.waitForIdle()
+            val result = composeRule.onNodeWithTag("drawer-app-$appPackage").fetchSemanticsNode().boundsInRoot
+            val list = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
+            assertTrue("Filtered app should start at the first (left) grid column: app=$result list=$list", kotlin.math.abs(result.left - list.left) < 3f)
+            composeRule.onAllNodesWithTag("drawer-app-$appPackage").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("drawer-app-menu-$appPackage").assertCountEquals(0)
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onNodeWithTag("drawer-recent-app-$recentPackage").assertExists()
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+        } finally {
+            if (hadOriginalRecent) homePrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
+            else homePrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
+            if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) {
+                pressBackInNexo()
+            }
+        }
     }
 
     @Test
@@ -700,58 +718,73 @@ class HomeNavigationTest {
         assertTrue("The emulator must provide a launchable app for the IME search test", target != null)
         val packageName = target!!.activityInfo.packageName
         val appLabel = target.loadLabel(composeRule.activity.packageManager).toString()
-        composeRule.openAppDrawerBySwipeUp()
-        val searchField = composeRule.onNodeWithTag("drawer-search-field")
-        searchField.assertExists()
-        tapWithSystemInput("drawer-search-field")
-        val decor = composeRule.activity.window.decorView
-        Log.i("NEXO_IME_AUDIT", "step=after_real_search_tap focused=${decor.findFocus()?.javaClass?.name} rootInsets=${decor.rootWindowInsets}")
-        var imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
-        composeRule.waitUntil(20_000) {
-            imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
-            android.os.Build.VERSION.SDK_INT < 30 || imeVisible
-        }
-        Log.i("NEXO_IME_AUDIT", "step=ime_visible visible=$imeVisible imeInsets=${decor.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())}")
-        assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
-            decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
+        val recentPackage = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName && it.activityInfo.packageName != packageName }
+            ?.activityInfo?.packageName ?: packageName
+        val recentPrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val hadOriginalRecent = recentPrefs.contains(RECENT_APPS_PREFERENCE)
+        val originalRecent = recentPrefs.getString(RECENT_APPS_PREFERENCE, null)
+        recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(recentPackage))).commit()
+        try {
+            composeRule.openAppDrawerBySwipeUp()
+            val searchField = composeRule.onNodeWithTag("drawer-search-field")
+            searchField.assertExists()
+            tapWithSystemInput("drawer-search-field")
+            val decor = composeRule.activity.window.decorView
+            Log.i("NEXO_IME_AUDIT", "step=after_real_search_tap focused=${decor.findFocus()?.javaClass?.name} rootInsets=${decor.rootWindowInsets}")
+            var imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            composeRule.waitUntil(20_000) {
+                imeVisible = decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+                android.os.Build.VERSION.SDK_INT < 30 || imeVisible
+            }
+            Log.i("NEXO_IME_AUDIT", "step=ime_visible visible=$imeVisible imeInsets=${decor.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())}")
+            assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
+                decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
 
-        composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-app-$packageName").fetchSemanticsNodes().isNotEmpty() }
-        val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
-        val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
-        val resultBounds = composeRule.onNodeWithTag("drawer-app-$packageName").fetchSemanticsNode().boundsInRoot
-        val imeBottom = decor.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
-        val imeTopInWindow = decor.height - imeBottom
-        assertTrue("Search must remain above the IME: search=$searchBounds imeTop=$imeTopInWindow", searchBounds.bottom <= imeTopInWindow + 2)
-        assertTrue("Results must remain visible above the IME: result=$resultBounds imeTop=$imeTopInWindow", resultBounds.bottom <= imeTopInWindow + 2)
-        assertTrue("The list must retain usable height with the IME open: $listBounds", listBounds.height > 0f)
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-app-$packageName").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onNodeWithTag("drawer-recent-app-$recentPackage").assertExists()
+            val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+            val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
+            val resultBounds = composeRule.onNodeWithTag("drawer-app-$packageName").fetchSemanticsNode().boundsInRoot
+            val imeBottom = decor.rootWindowInsets?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
+            val imeTopInWindow = decor.height - imeBottom
+            assertTrue("Search must remain above the IME: search=$searchBounds imeTop=$imeTopInWindow", searchBounds.bottom <= imeTopInWindow + 2)
+            assertTrue("Results must remain visible above the IME: result=$resultBounds imeTop=$imeTopInWindow", resultBounds.bottom <= imeTopInWindow + 2)
+            assertTrue("The list must retain usable height with the IME open: $listBounds", listBounds.height > 0f)
 
-        pressSystemBack()
-        composeRule.waitUntil(20_000) {
-            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
-        }
-        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
-        composeRule.onNodeWithTag("drawer-app-$packageName").assertExists()
+            pressSystemBack()
+            composeRule.waitUntil(20_000) {
+                android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
+            }
+            composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+            composeRule.onNodeWithTag("drawer-app-$packageName").assertExists()
 
-        composeRule.onNodeWithTag("drawer-search-field").performClick()
-        composeRule.waitUntil(10_000) {
-            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.waitUntil(10_000) {
+                android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            }
+            composeRule.onNodeWithTag("drawer-search-field").performTextClearance()
+            composeRule.onNodeWithTag("app-drawer-list").performTouchInput { swipeUp() }
+            composeRule.waitForIdle()
+            val scrolledSearchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
+            assertTrue("Scrolling results must not move the anchored search capsule", kotlin.math.abs(scrolledSearchBounds.top - searchBounds.top) < 2f)
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput("nexo-qa-query-with-no-match")
+            composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
+            composeRule.onNodeWithTag("drawer-search-field").performImeAction()
+            composeRule.waitUntil(20_000) {
+                android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
+            }
+            composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
+            pressBackInNexo()
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+        } finally {
+            if (hadOriginalRecent) recentPrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
+            else recentPrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
         }
-        composeRule.onNodeWithTag("drawer-search-field").performTextClearance()
-        composeRule.onNodeWithTag("app-drawer-list").performTouchInput { swipeUp() }
-        composeRule.waitForIdle()
-        val scrolledSearchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
-        assertTrue("Scrolling results must not move the anchored search capsule", kotlin.math.abs(scrolledSearchBounds.top - searchBounds.top) < 2f)
-        composeRule.onNodeWithTag("drawer-search-field").performTextInput("nexo-qa-query-with-no-match")
-        composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
-        composeRule.onNodeWithTag("drawer-search-field").performImeAction()
-        composeRule.waitUntil(20_000) {
-            android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false
-        }
-        composeRule.onNodeWithText("No se encontraron aplicaciones").assertExists()
-        pressBackInNexo()
-        composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
     }
 
     @Test

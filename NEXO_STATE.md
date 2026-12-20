@@ -51,3 +51,11 @@
 - Causa en HEAD `eb7ef9c`: `loadIconSelectorEntries()` devolvía solo ADW externos; selección embebida se borraba al elegirla y el render activo no usaba el renderer NEXO. El Pack 6 no tenía tema propio.
 - Corrección propuesta en rama: selector compartido retorna original + catálogo NEXO + ADW externos; selección embebida/original se persiste; Home y dock renderizan el pack elegido y fallback original; Pack 6 (`vector_geometric`) tiene tema asociado propio sin cambiar claves legacy. Pruebas actualizadas para verificar lista, miniaturas, selección y asociación.
 - Primera CI #50589492731: unit tests OK; instrumentación detectó una expectativa de test equivocada (`white_glass` legacy vs `white_glass_embedded`). 73/74 pasaron. Corregido el test. Repetición Build #50590592952 en SHA `9797023439623e6e362411da5e79ac4e41480c27`: unit tests e instrumentación Android 35 verdes; 74/74, 0 fallos/errores/omitidas. OTA #50589492724 en SHA padre `66536c0d6cef71d54464ade922036bd8ffc27a7e` terminó success. No se generó APK parcial. Revisión visual de los siete temas/opciones y prueba física POCO X7 Pro siguen pendientes; el Build verde no equivale a aprobación visual.
+
+
+## 2026-12-20 — Recientes visibles durante búsqueda
+
+- Matías reportó que las apps recientes desaparecen al buscar en el cajón. Causa confirmada en `Home.kt`: el árbol Compose solo creaba la sección Recientes cuando `q.isBlank()` y además la vaciaba con el teclado abierto.
+- Corrección preparada: mantener Recientes al inicio durante búsqueda/IME; excluir los paquetes de ese bloque de la lista de Resultados para no duplicarlos; conservar categorías solo cuando la búsqueda está vacía; mostrar estado sin coincidencias solo si no hay coincidencia ni en la lista reciente.
+- Pruebas instrumentadas actualizadas para exigir Recientes durante búsqueda y con IME y distinguir el paquete reciente del paquete buscado. Pendiente Build/CI en el commit que integra este arreglo.
+- Packs originales: NEXO tiene lector ADW de packs instalados, pero la referencia visual no contiene nombre de producto ni package IDs. No se van a generar iconos sustitutivos. Para integrar esos packs exactos hacen falta sus package IDs/enlaces y validar permiso de redistribución; el APK 1.0.24 no contiene los seis packs exactos y no debe tomarse como solución visual.

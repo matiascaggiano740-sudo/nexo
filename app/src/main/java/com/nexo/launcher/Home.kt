@@ -3828,7 +3828,19 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
         recentPackages.mapNotNull(appByPackage::get)
     }
     val recentLimit = if (configuration.screenHeightDp < 720) 4 else 6
-    val visibleRecentApps = if (imeVisible) emptyList() else recentApps.take(recentLimit)
+    // Keep the recent-app strip visible while searching and while the IME is open.
+    val visibleRecentApps = recentApps.take(recentLimit)
+    val visibleRecentPackages = remember(visibleRecentApps) { visibleRecentApps.mapTo(mutableSetOf()) { it.pkg } }
+    val searchResultApps = remember(orderedApps, visibleRecentPackages) {
+        orderedApps.filterNot { it.pkg in visibleRecentPackages }
+    }
+    val normalizedQuery = normalizedDrawerSearchText(q)
+    val matchingRecentApps = remember(visibleRecentApps, normalizedQuery) {
+        if (normalizedQuery.isEmpty()) visibleRecentApps else visibleRecentApps.filter { app ->
+            normalizedDrawerSearchText(app.label).contains(normalizedQuery) ||
+                normalizedDrawerSearchText(app.pkg).contains(normalizedQuery)
+        }
+    }
 
     Column(
         Modifier.fillMaxSize()
@@ -3886,30 +3898,29 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
             contentPadding = PaddingValues(bottom = 16.dp),
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("app-drawer-list")
         ) {
-            if (q.isBlank()) {
-                item(key = "recent-heading") {
-                    DrawerCategoryTitle("Recientes", Modifier.testTag("recent-apps-heading"))
+            item(key = "recent-heading") {
+                DrawerCategoryTitle("Recientes", Modifier.testTag("recent-apps-heading"))
+            }
+            if (visibleRecentApps.isEmpty()) {
+                item(key = "recent-empty") {
+                    Text(
+                        localizedUiText("Las apps que abras desde NEXO aparecerán aquí."),
+                        color = drawerText.copy(alpha = 0.72f), fontSize = 12.sp,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("recent-apps-empty"),
+                        textAlign = TextAlign.Center
+                    )
                 }
-                if (visibleRecentApps.isEmpty()) {
-                    item(key = "recent-empty") {
-                        Text(
-                            localizedUiText(if (recentApps.isEmpty()) "Las apps que abras desde NEXO aparecerán aquí."
-                            else "Escribí para buscar entre todas las aplicaciones."),
-                            color = drawerText.copy(alpha = 0.72f), fontSize = 12.sp,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("recent-apps-empty"),
-                            textAlign = TextAlign.Center
+            } else {
+                items(visibleRecentApps.chunked(4), key = { row -> "recent-${row.joinToString { it.pkg }}" }) { row ->
+                    DrawerAppRow(row, "drawer-recent-app", textColor = drawerText, onLaunch = {
+                        recentPackages = decodeRecentAppPackages(
+                            ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                         )
-                    }
-                } else {
-                    items(visibleRecentApps.chunked(4), key = { row -> "recent-${row.joinToString { it.pkg }}" }) { row ->
-                        DrawerAppRow(row, "drawer-recent-app", textColor = drawerText, onLaunch = {
-                            recentPackages = decodeRecentAppPackages(
-                                ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
-                            )
-                            close()
-                        })
-                    }
+                        close()
+                    })
                 }
+            }
+            if (q.isBlank()) {
                 categoryGroups.forEach { (category, members) ->
                     item(key = "category-$category") {
                         DrawerCategoryTitle(category, Modifier.testTag("drawer-category-$category"))
@@ -3923,7 +3934,7 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         }, categoryName = category)
                     }
                 }
-            } else if (orderedApps.isEmpty()) {
+            } else if (searchResultApps.isEmpty() && matchingRecentApps.isEmpty()) {
                 item(key = "empty-search") {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 36.dp).testTag("drawer-empty-search"),
@@ -3936,11 +3947,11 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                             modifier = Modifier.padding(top = 3.dp))
                     }
                 }
-            } else {
+            } else if (searchResultApps.isNotEmpty()) {
                 item(key = "search-results-heading") {
                     DrawerCategoryTitle("Resultados", Modifier.testTag("drawer-search-results-heading"))
                 }
-                items(orderedApps.chunked(4), key = { row -> "all-${row.joinToString { it.pkg }}" }) { row ->
+                items(searchResultApps.chunked(4), key = { row -> "all-${row.joinToString { it.pkg }}" }) { row ->
                     DrawerAppRow(row, "drawer-app", textColor = drawerText, onLaunch = {
                         recentPackages = decodeRecentAppPackages(
                             ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
