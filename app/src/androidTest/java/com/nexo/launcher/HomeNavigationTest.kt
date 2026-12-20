@@ -627,6 +627,14 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.onNodeWithTag("drawer-recent-app-$recentPackage").assertExists()
+            // An app in the recent strip must also be found as a search result.
+            val recentLabel = targets.first { it.activityInfo.packageName == recentPackage }
+                .loadLabel(composeRule.activity.packageManager).toString()
+            composeRule.onNodeWithTag("drawer-search-field").performTextInput(recentLabel)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("drawer-search-results-heading").assertExists()
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("drawer-app-$recentPackage").assertCountEquals(1)
         } finally {
             if (hadOriginalRecent) homePrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else homePrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
@@ -2739,7 +2747,7 @@ class HomeNavigationTest {
         )
         assertTrue(
             "NEXO home activity must stay out of the Recents list",
-            info.flags and android.content.pm.ActivityInfo.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0
+            info.flags and android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0
         )
     }
 

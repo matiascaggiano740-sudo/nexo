@@ -81,4 +81,10 @@
 - Cambio en `AndroidManifest.xml`: `MainActivity` agrega `android:excludeFromRecents="true"` (mantiene `singleTask`, filtros HOME+DEFAULT y LAUNCHER). Así la tarea de NEXO queda excluida de Aplicaciones recientes aunque se haya abierto con el icono LAUNCHER; las apps que abre NEXO siguen en sus propias tareas.
 - `HomeNavigationTest.androidCanResolveNexoAsAHomeActivityWithoutChangingTheDefault` ahora verifica también `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`.
 - Validación: pendiente en Build NEXO; el APK Release firmado se genera después con `release-delivery.yml` (candidato sin publicación). Primera APK candidata de esta sesión: `NEXO-1.0.24-1025-Release-d86e531f` (release-delivery #50653309362, éxito), anterior a este cambio de manifiesto.
+- Intento #50656048207 sobre `ed5c2f19` falló al compilar la prueba: la constante correcta es `ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS` (no `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`). `assembleRelease` depende de `compileDebugAndroidTestKotlin`, por eso `release-delivery` #50656266518 también falló. Corregido.
+
+## 2026-12-20 — Recientes y búsqueda: una app reciente también sale en Resultados
+
+- Pedido de Matías: una app que está en Recientes también debe aparecer como resultado de búsqueda; una cosa no quita la otra. Con `showRecents = q.isBlank()`, al escribir la búsqueda `visibleRecentApps` queda vacío, `searchResultApps` incluye todas las apps (incluidas las recientes) y no hay exclusiones por paquete reciente. Al borrar la búsqueda, Recientes vuelve.
+- `drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned` ahora también busca la app que está en Recientes y exige que aparezca como `drawer-app-<pkg>` en Resultados, sin sección Recientes durante la búsqueda.
 
