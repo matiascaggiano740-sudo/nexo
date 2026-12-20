@@ -1,7 +1,31 @@
-FAIL com.nexo.launcher.NexoTemasBloqueCTest#packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned
 
-java.lang.AssertionError
-at org.junit.Assert.fail(Assert.java:87)
+java.lang.IllegalStateException: The current thread must have a looper!
+at android.view.Choreographer$1.initialValue(Choreographer.java:116)
+at android.view.Choreographer$1.initialValue(Choreographer.java:111)
+at java.lang.ThreadLocal.setInitialValue(ThreadLocal.java:195)
+at java.lang.ThreadLocal.get(ThreadLocal.java:172)
+at android.view.Choreographer.getInstance(Choreographer.java:311)
+at androidx.compose.foundation.lazy.layout.AndroidPrefetchScheduler.<init>(PrefetchScheduler.android.kt:90)
+at androidx.compose.foundation.lazy.layout.PrefetchScheduler_androidKt.rememberDefaultPrefetchScheduler(PrefetchScheduler.android.kt:38)
+at androidx.compose.foundation.lazy.layout.LazyLayoutKt$LazyLayout$1.invoke(LazyLayout.kt:64)
+at androidx.compose.foundation.lazy.layout.LazyLayoutKt$LazyLayout$1.invoke(LazyLayout.kt:56)
+at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.kt:130)
+at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.kt:51)
+at androidx.compose.foundation.lazy.layout.LazySaveableStateHolderKt$LazySaveableStateHolderProvider$1.invoke(LazySaveableStateHolder.kt:50)
+at androidx.compose.foundation.lazy.layout.LazySaveableSt
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{967d332 u0 com.nexo.launcher/.MainActivity t72}
+at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at org.junit.Assert.assertTrue(Assert.java:53)
-at com.nexo.launcher.NexoTemasBloqueCTest.packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande(NexoTemasBloqueCTest.kt:168)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:898)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:710)
