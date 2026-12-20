@@ -503,9 +503,7 @@ class HomeNavigationTest {
         }.firstOrNull { (first, second) -> automaticDrawerCategory(first) != automaticDrawerCategory(second) }
         assertTrue("The emulator needs apps in at least two distinct automatic categories beyond Redes Sociales and Otras", candidatePair != null)
         val (manualTarget, automaticTarget) = requireNotNull(candidatePair)
-        val hadOriginalRecent = homePrefs.contains(RECENT_APPS_PREFERENCE)
         val originalRecent = homePrefs.getString(RECENT_APPS_PREFERENCE, null)
-        homePrefs.edit().putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(appPackage))).commit()
         try {
             composeRule.openAppDrawerBySwipeUp()
             composeRule.waitForIdle()
