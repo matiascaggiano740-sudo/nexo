@@ -1,0 +1,57 @@
+name: NEXO ADW patch helper
+
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - scripts/nexo-adw-*.patch
+      - scripts/nexo-adw-trigger.txt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexo-adw-helper
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending ADW icon patches
+        run: |
+          set -e
+          applied=0
+          for p in $(ls scripts/nexo-adw-*.patch 2>/dev/null | sort -V); do
+            if git apply --reverse --check "$p" >/dev/null 2>&1; then
+              echo "$p already applied"
+              continue
+            fi
+            git apply "$p"
+            applied=1
+            echo "applied $p"
+          done
+          if [ "$applied" = "0" ]; then
+            echo "nothing new to apply"
+            exit 0
+          fi
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@users.noreply.github.com"
+          git add -A
+          git commit -m "test: validate external ADW icon packs"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:zapia/launcher-refresh; then
+              echo "pushed"
+              exit 0
+            fi
+            sleep 4
+            git fetch origin zapia/launcher-refresh
+            git rebase FETCH_HEAD || { git rebase --abort; exit 1; }
+          done
+          exit 1
