@@ -24,7 +24,7 @@ class NexoTemasBloqueCTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
     private val ctx: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private val prefsNames = listOf("nexo_temas", "nexo_icon_settings", "nexo_home", "nexo_personalization", "nexo", "nexo_widgets")
+    private val prefsNames = listOf("nexo_temas", "nexo_icon_settings", "nexo_icon_selector", "nexo_home", "nexo_personalization", "nexo", "nexo_widgets")
     private fun snapshot(names: List<String> = prefsNames) = names.associateWith { ctx.getSharedPreferences(it, 0).all.toMap() }
     private fun restore(values: Map<String, Map<String, Any?>>) {
         values.forEach { (name, entries) ->
@@ -38,8 +38,9 @@ class NexoTemasBloqueCTest {
         }
     }
     private fun resetStore() {
-        ctx.getSharedPreferences(NexoTemasStore.PREFS, 0).edit().clear().commit()
+                    ctx.getSharedPreferences(NexoTemasStore.PREFS, 0).edit().clear().commit()
         ctx.getSharedPreferences("nexo_icon_settings", 0).edit().clear().commit()
+        ctx.getSharedPreferences("nexo_icon_selector", 0).edit().clear().commit()
         NexoTemasStore.applyTheme(ctx, NexoTema.ORIGINAL)
     }
     private fun openSettings() {
@@ -111,10 +112,12 @@ class NexoTemasBloqueCTest {
             closeSettings()
             val beforeHome = snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets"))
             openSettings(); openIcons()
-            scrollToIconEntry("white_flat", "icon-entry-select-settings-white_flat")
-            composeRule.onNodeWithTag("icon-entry-select-settings-white_flat").assertExists().assertIsEnabled().performClick()
+            val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
+            val adwEntry = "adw:$fixture"
+            scrollToIconEntry(adwEntry, "icon-entry-select-settings-$adwEntry")
+            composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-            composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
+            composeRule.waitUntil(5_000) { IconSelectorStore.selectedAdwPackage(ctx) == fixture }
             assertEquals("No cambia tema aplicado", "esmalte", NexoTemasStore.selectedThemeId(ctx))
             assertEquals("No cambia tokens/layout/fondo", beforeHome, snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets")))
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-esmalte").fetchSemanticsNodes().isNotEmpty())
@@ -160,17 +163,18 @@ class NexoTemasBloqueCTest {
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
     }
 
-    @Test fun packEnIconosExplicaCompatibilidadYAbreLaVistaPreviaWGrande() {
+    @Test fun packAdwInstaladoSeMuestraYAplicaSinCambiarTema() {
         val original = snapshot()
         try {
             resetStore(); openSettings(); openIcons()
-            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-white_flat"))
-            assertTrue(composeRule.onAllNodesWithTag("icon-pack-match-azul_marino").fetchSemanticsNodes().isNotEmpty())
-            assertTrue(composeRule.onAllNodesWithTag("icon-pack-compat-azul_marino").fetchSemanticsNodes().isNotEmpty())
-            scrollToIconEntry("white_flat", "icon-entry-preview-settings-white_flat")
-            composeRule.onNodeWithTag("icon-entry-preview-settings-white_flat").assertExists().assertIsEnabled().performClick()
+            val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
+            val adwEntry = "adw:$fixture"
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
+            assertTrue(composeRule.onAllNodesWithTag("icon-entry-title-$adwEntry").fetchSemanticsNodes().isNotEmpty())
+            scrollToIconEntry(adwEntry, "icon-entry-select-settings-$adwEntry")
+            composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-            composeRule.waitUntil(5_000) { NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
+            composeRule.waitUntil(5_000) { IconSelectorStore.selectedAdwPackage(ctx) == fixture }
             assertEquals("Aplicar pack no cambia el tema", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
             closeSettings()
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }

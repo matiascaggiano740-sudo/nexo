@@ -28,14 +28,15 @@ import org.junit.runner.RunWith
 class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
-    @Test fun everyEmbeddedAndInstalledPackHasNonemptyRealThumbnails() {
+    @Test fun everyInstalledAdwPackHasNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
-        assertTrue("the six embedded styles are present", entries.count { it.embeddedStyle != null } == 6)
+        assertTrue("the six generated NEXO packs are retired from the selector", entries.none { it.embeddedStyle != null })
         val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
         assertTrue("installed androidTest ADW fixture appears in unified list", entries.any { it.adwPack?.packageName == fixturePackage })
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
         entries.forEach { entry ->
+            assertTrue("${entry.id} is an installed ADW pack", entry.adwPack != null)
             assertTrue("${entry.id} has preview", entry.thumbnails.isNotEmpty())
             entry.thumbnails.forEach { image ->
                 val bitmap = image.asAndroidBitmap()
@@ -44,41 +45,6 @@ class IconSelectorInstrumentedTest {
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 assertTrue("${entry.id} thumbnail is not blank", pixels.any { android.graphics.Color.alpha(it) > 0 })
             }
-        }
-    }
-
-    @Test fun unmappedSystemApplicationsFallBackToTheirOriginalIcon() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val sourceColor = android.graphics.Color.rgb(41, 157, 223)
-        val original = android.graphics.drawable.ColorDrawable(sourceColor)
-        val image = renderEmbeddedPackIcon(
-            context,
-            original,
-            EmbeddedIconStyle.WHITE_FLAT,
-            "com.android.providers.media",
-            "Media",
-        ).asAndroidBitmap()
-        val appInfo = context.packageManager.getApplicationInfo("com.android.providers.media", 0)
-        assertTrue("Android platform media provider is a system package", appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0)
-        assertTrue("unmapped system app keeps original color instead of a monogram", (0 until image.height).any { y ->
-            (0 until image.width).any { x -> image.getPixel(x, y) == sourceColor }
-        })
-    }
-
-    @Test fun allSixEmbeddedStylesKeepThirdPartyArtworkInsteadOfReplacingItWithInitials() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val sourceColor = android.graphics.Color.rgb(31, 121, 201)
-        EmbeddedIconStyle.entries.forEach { style ->
-            val image = renderEmbeddedPackIcon(
-                context,
-                android.graphics.drawable.ColorDrawable(sourceColor),
-                style,
-                "example.thirdparty",
-                "Example",
-            ).asAndroidBitmap()
-            assertEquals("$style preserves the source artwork's exact center color", sourceColor, image.getPixel(96, 96))
-            assertTrue("$style keeps its own selected tile behind the original artwork", image.getPixel(12, 96) != sourceColor)
-            assertEquals("$style preserves transparent exterior", 0, android.graphics.Color.alpha(image.getPixel(0, 0)))
         }
     }
 
@@ -121,37 +87,11 @@ class IconSelectorInstrumentedTest {
         }
     }
 
-    @Test fun selectingEmbeddedStylePersistsAndDoesNotChangeThemeAcrossActivityRecreation() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs = context.getSharedPreferences("nexo_icon_selector", 0)
-        val oldId = prefs.getString("selected_embedded_style", null)
-        val oldAdw = prefs.getString("selected_adw_package", null)
-        val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, 0)
-        val oldTheme = themePrefs.getString(NexoTemasStore.KEY_THEME, null)
-        val oldPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
-        try {
-            val beforeTheme = NexoTemasStore.selectedThemeId(context)
-            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.ENAMEL_BLUE, IconTheme.ENAMEL_BLUE))
-            composeRule.activityRule.scenario.recreate()
-            composeRule.waitForIdle()
-            assertEquals("enamel_blue_embedded", IconSelectorStore.selectedId(context))
-            assertEquals(beforeTheme, NexoTemasStore.selectedThemeId(context))
-        } finally {
-            prefs.edit().clear().apply {
-                if (oldId != null) putString("selected_embedded_style", oldId)
-                if (oldAdw != null) putString("selected_adw_package", oldAdw)
-            }.commit()
-            themePrefs.edit().apply {
-                if (oldTheme == null) remove(NexoTemasStore.KEY_THEME) else putString(NexoTemasStore.KEY_THEME, oldTheme)
-                if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack)
-            }.commit()
-        }
-    }
-
     @Test fun bothSettingsRoutesRenderTheSameUnifiedIds() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sharedIds = loadIconSelectorEntries(context).map { it.id }.toSet()
-        assertEquals(6, sharedIds.count { !it.startsWith("adw:") })
+        assertTrue("installed ADW packs are listed", sharedIds.isNotEmpty())
+        assertEquals("only installed ADW packs are listed", 0, sharedIds.count { !it.startsWith("adw:") })
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
@@ -216,46 +156,25 @@ class IconSelectorInstrumentedTest {
         val missing = android.content.Intent(android.content.Intent.ACTION_MAIN).setComponent(android.content.ComponentName("example.unmapped", "example.unmapped.Launcher"))
         assertTrue("missing component falls back to original drawable", repository.resolveIcon(pack!!, missing, original) === original)
     }
-    @Test fun embeddedPackSurfacesMatchDistinctSixStylePaletteWhilePreservingBrandArtwork() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val sourceColor = android.graphics.Color.rgb(31, 121, 201)
-        val samples = EmbeddedIconStyle.entries.associateWith { style ->
-            renderEmbeddedPackIcon(context, android.graphics.drawable.ColorDrawable(sourceColor), style, "example.thirdparty", "Example").asAndroidBitmap()
-        }
-        samples.forEach { (style, bitmap) ->
-            assertEquals("$style keeps the unmodified center artwork", sourceColor, bitmap.getPixel(96, 96))
-            assertEquals("$style keeps rounded corners transparent", 0, android.graphics.Color.alpha(bitmap.getPixel(0, 0)))
-        }
-        val whiteFlat = samples.getValue(EmbeddedIconStyle.WHITE_FLAT)
-        assertEquals("white-flat has no opaque surface behind the logo", 0, android.graphics.Color.alpha(whiteFlat.getPixel(96, 12)))
-        val soft = samples.getValue(EmbeddedIconStyle.SOFT_SQUIRCLE).getPixel(18, 96)
-        assertTrue("soft squircle uses a light neutral surface", android.graphics.Color.red(soft) > 220 && android.graphics.Color.green(soft) > 220 && android.graphics.Color.blue(soft) > 220)
-        val dark = samples.getValue(EmbeddedIconStyle.DARK_GLASS).getPixel(18, 96)
-        assertTrue("dark glass uses a dark surface", android.graphics.Color.red(dark) < 70 && android.graphics.Color.green(dark) < 80 && android.graphics.Color.blue(dark) < 100)
-        val enamel = samples.getValue(EmbeddedIconStyle.ENAMEL_BLUE).getPixel(18, 96)
-        assertTrue("enamel uses the specified blue family", android.graphics.Color.blue(enamel) > android.graphics.Color.red(enamel))
-        val geometric = samples.getValue(EmbeddedIconStyle.GEOMETRIC).getPixel(96, 18)
-        assertTrue("geometric pack includes its blue vector surface", android.graphics.Color.blue(geometric) > android.graphics.Color.red(geometric))
-    }
 
-    @Test fun applyingACompleteThemeResetsManualPackToItsAssociatedPack() {
+    @Test fun applyingACompleteThemeClearsManualAdwSelection() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
         val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, 0)
         val legacyPrefs = context.getSharedPreferences("nexo_icon_settings", 0)
         val selectorPrefs = context.getSharedPreferences("nexo_icon_selector", 0)
         val oldTheme = themePrefs.getString(NexoTemasStore.KEY_THEME, null)
         val oldPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
         val oldLegacy = legacyPrefs.getString("theme", null)
-        val oldEmbedded = selectorPrefs.getString("selected_embedded_style", null)
-        val oldAdw = selectorPrefs.getString("selected_adw_package", null)
+        val oldSelector = selectorPrefs.all.toMap()
         try {
-            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.WHITE_FLAT, IconTheme.AZUL_MARINO))
-            assertEquals("white_flat", IconSelectorStore.selectedId(context))
+            assertTrue(IconSelectorStore.selectAdw(context, fixturePackage))
+            assertEquals("adw:$fixturePackage", IconSelectorStore.selectedId(context))
             assertTrue(NexoTemasStore.applyTheme(context, NexoTema.ESMALTE))
             assertEquals(IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(context))
             assertEquals("esmalte", NexoTemasStore.selectedThemeId(context))
-            assertEquals("enamel_blue_embedded", selectedIconSelectorId(context, IconTheme.ENAMEL_BLUE))
-            assertNull(IconSelectorStore.selectedId(context))
+            assertNull("complete theme clears the manual ADW selection", IconSelectorStore.selectedId(context))
+            assertEquals("system", selectedIconSelectorId(context, IconTheme.ENAMEL_BLUE))
             assertTrue(NexoTemasStore.applyIconPackOnly(context, IconTheme.GLASS_WHITE))
             assertEquals("esmalte", NexoTemasStore.selectedThemeId(context))
             assertEquals(IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(context))
@@ -265,11 +184,16 @@ class IconSelectorInstrumentedTest {
                 if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack)
             }.commit()
             legacyPrefs.edit().apply { if (oldLegacy == null) remove("theme") else putString("theme", oldLegacy) }.commit()
-            selectorPrefs.edit().apply {
-                if (oldEmbedded == null) remove("selected_embedded_style") else putString("selected_embedded_style", oldEmbedded)
-                if (oldAdw == null) remove("selected_adw_package") else putString("selected_adw_package", oldAdw)
+            selectorPrefs.edit().clear().apply {
+                oldSelector.forEach { (key, value) -> when (value) {
+                    is String -> putString(key, value)
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                } }
             }.commit()
         }
     }
-
 }
