@@ -405,8 +405,11 @@ private fun AppearanceShortcut(label: String, current: String, apps: List<AppIte
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(surfaceColor), contentAlignment = Alignment.Center) {
             when {
                 temaPreview != null -> CompactThemeSwatch(temaPreview, apps)
-                label == "Iconos" && apps.isNotEmpty() -> Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(20.dp), contentScale = ContentScale.Fit) }
+                label == "Iconos" && apps.isNotEmpty() -> BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 1.dp)) {
+                    val iconSize = minOf(20.dp, ((maxWidth - 6.dp) / 4).coerceAtLeast(1.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        apps.take(4).forEach { Image(it.icon, it.label, Modifier.size(iconSize), contentScale = ContentScale.Fit) }
+                    }
                 }
                 wallpaperId != null && wallpaperId.startsWith("nexo:") -> WallpaperShortcutPreview(wallpaperId.removePrefix("nexo:"), apps)
                 label == "Fondos" && wallpaperId == "system" -> SystemWallpaperHomePreview(apps, compact = true)

@@ -424,6 +424,7 @@ internal fun NexoTemaHomePreview(
     val pageTokens = data.pages.getOrNull(data.currentPage).orEmpty()
     val slots = List(HomeGrid.CELL_COUNT) { index -> pageTokens.getOrNull(index)?.takeIf { it.isNotBlank() } ?: "-" }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compactPreview = maxHeight < 220.dp
         val widthDp = maxWidth.value.coerceAtLeast(1f)
         val columns = HomeGrid.COLUMN_COUNT.toFloat()
         val gapDp = HOME_GRID_GAP_DP
@@ -439,8 +440,15 @@ internal fun NexoTemaHomePreview(
             ) {
                 Column {
                     Text(localizedUiText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))), color = nexoTemaColor(tokens.headerText), fontSize = 28.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
-                    if (headerMode != NexoHeaderMode.CLOCK_ONLY) Text(localizedUiText(date), color = nexoTemaColor(tokens.headerText), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (headerMode == NexoHeaderMode.CLOCK_WEATHER) Text(localizedUiText(weather?.let { "${it.temp}° · ${it.label} · ${it.city}" } ?: if (city.isBlank()) "Toca para elegir tu ciudad" else city), color = nexoTemaColor(tokens.headerText), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (headerMode != NexoHeaderMode.CLOCK_ONLY) {
+                        val previewDate = if (compactPreview) now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM", java.util.Locale.getDefault())) else date
+                        Text(localizedUiText(previewDate), color = nexoTemaColor(tokens.headerText), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (headerMode == NexoHeaderMode.CLOCK_WEATHER) {
+                        val previewWeather = weather?.let { if (compactPreview) "${it.temp}° · ${it.label}" else "${it.temp}° · ${it.label} · ${it.city}" }
+                            ?: if (city.isBlank()) "Toca para elegir tu ciudad" else city
+                        Text(localizedUiText(previewWeather), color = nexoTemaColor(tokens.headerText), fontSize = 11.sp, maxLines = if (compactPreview) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
