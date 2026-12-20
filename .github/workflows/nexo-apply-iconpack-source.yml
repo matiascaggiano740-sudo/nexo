@@ -29,9 +29,21 @@ jobs:
           test -s /tmp/nexo-iconpack-source.patch
           git apply --check /tmp/nexo-iconpack-source.patch
           git apply /tmp/nexo-iconpack-source.patch
+          ASSETS_WF=".github/workflows/nexo-apply-iconpack-assets.yml"
+          WF_B64=""
+          if [ -f "$ASSETS_WF" ]; then
+            WF_B64=$(base64 -w0 "$ASSETS_WF")
+            rm -f "$ASSETS_WF"
+          fi
           rm -f scripts/nexo-iconpack-source.patch.b64 scripts/nexo-iconpack-source.patch.b64.part* scripts/nexo-iconpack-source.apply .github/workflows/nexo-apply-iconpack-source.yml
           git config user.name "nexo-ci"
           git config user.email "nexo-ci@nexo.local"
           git add -A
           git commit -m "feat: integrate real color icon packs and 13 themes (nexo-block-c-ci)"
           git push origin HEAD:zapia/launcher-refresh
+          if [ -n "$WF_B64" ]; then
+            curl -sS -X PUT "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/${ASSETS_WF}" \
+              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -d "{\"message\":\"add assets workflow\",\"content\":\"${WF_B64}\",\"branch\":\"zapia/launcher-refresh\"}"
+          fi
