@@ -37,7 +37,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -182,7 +181,7 @@ private fun IconSelectorEntryCard(
     onPreview: (IconSelectorEntry) -> Unit,
     onSelect: (IconSelectorEntry) -> Unit
 ) {
-    val chosen = selectedId == entry.id || (selectedId == "system" && entry.legacyTheme == IconTheme.ORIGINAL)
+    val chosen = selectedId == entry.id || (selectedId == "system" && entry.id == "system")
     val accent = LocalNexoAccent.current
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
@@ -215,7 +214,7 @@ private fun IconSelectorEntryCard(
                 )
                 Text(
                     entry.subtitle, color = Color(0xFFBDB4A7), fontSize = 11.sp, lineHeight = 15.sp,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis, softWrap = true,
+                    softWrap = true,
                     modifier = Modifier.testTag("icon-entry-subtitle-${entry.id}")
                 )
             }

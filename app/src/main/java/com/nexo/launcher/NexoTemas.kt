@@ -80,10 +80,19 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
             sliderTrack = 0x662F4672, sliderActive = 0xFF2F4672, sliderThumb = 0xFFD6AE70, divider = 0xFFE3EAF3,
             stripeLight = 0xFF7FA6D9, stripeMid = 0xFF3E639F, stripeDark = 0xFF22365A,
         )
+    ),
+    VECTOR_GEOMETRIC(
+        "vector_geometric", "Vector Geométrico", IconTheme.GEOMETRIC,
+        NexoThemeTokens(
+            primary = 0xFF1B3A6B, accent = 0xFF3D6DB5, onAccent = 0xFFFFFFFF, drawer = 0xFFFFFDF5, drawerText = 0xFF1B3A6B,
+            dock = 0xE61B3A6B, headerPill = 0xE6FFFFFF, headerText = 0xFF1B3A6B,
+            folder = 0xB3FFFFFF, folderBorder = 0xFF3D6DB5, settings = 0xFFFFFDF5, card = 0xFFFFFFFF,
+            sliderTrack = 0x663D6DB5, sliderActive = 0xFF3D6DB5, sliderThumb = 0xFF1B3A6B, divider = 0xFFDCE4F0,
+        )
     );
 
     companion object {
-        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO)
+        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO, VECTOR_GEOMETRIC)
         fun porId(id: String?): NexoTema = orden.firstOrNull { it.id == id } ?: ORIGINAL
     }
 }

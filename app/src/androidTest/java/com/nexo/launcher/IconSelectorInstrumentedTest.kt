@@ -28,15 +28,17 @@ import org.junit.runner.RunWith
 class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
-    @Test fun everyInstalledAdwPackHasNonemptyRealThumbnails() {
+    @Test fun originalAndSixBundledPacksHaveNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
-        assertTrue("the six generated NEXO packs are retired from the selector", entries.none { it.embeddedStyle != null })
+        assertEquals("original phone icons plus exactly six bundled NEXO packs", 7, entries.count { it.adwPack == null })
+        assertEquals("the original phone pack is first", "system", entries.first().id)
+        assertEquals(6, entries.count { it.embeddedStyle != null })
         val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
         assertTrue("installed androidTest ADW fixture appears in unified list", entries.any { it.adwPack?.packageName == fixturePackage })
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
         entries.forEach { entry ->
-            assertTrue("${entry.id} is an installed ADW pack", entry.adwPack != null)
+            if (entry.adwPack != null) assertTrue("${entry.id} is an installed ADW pack", entry.adwPack != null)
             assertTrue("${entry.id} has preview", entry.thumbnails.isNotEmpty())
             entry.thumbnails.forEach { image ->
                 val bitmap = image.asAndroidBitmap()
@@ -46,6 +48,22 @@ class IconSelectorInstrumentedTest {
                 assertTrue("${entry.id} thumbnail is not blank", pixels.any { android.graphics.Color.alpha(it) > 0 })
             }
         }
+    }
+
+    @Test fun eachBundledIconPackHasExactlyOneAssociatedThemeAndOriginalIsSeparate() {
+        val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
+        assertEquals("Original + six NEXO packs before optional ADW packs", 7, entries.take(7).size)
+        assertEquals("Original del teléfono", entries.first().title)
+        val bundled = entries.drop(1).take(6)
+        assertEquals(EmbeddedIconPackCatalog.packs.map { it.style.id }, bundled.map { it.embeddedStyle?.id })
+        bundled.forEach { entry ->
+            val style = entry.embeddedStyle!!
+            val associatedTheme = legacyThemeForEmbeddedStyle(style)
+            assertEquals("Integrado en NEXO · tema asociado: ${associatedTheme.title}", entry.subtitle)
+            assertEquals(associatedTheme, entry.legacyTheme)
+        }
+        assertEquals(IconTheme.ORIGINAL, NexoTema.ORIGINAL.iconPack)
+        assertEquals(IconTheme.GEOMETRIC, NexoTema.VECTOR_GEOMETRIC.iconPack)
     }
 
     @Test fun sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog() {
@@ -91,7 +109,9 @@ class IconSelectorInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sharedIds = loadIconSelectorEntries(context).map { it.id }.toSet()
         assertTrue("installed ADW packs are listed", sharedIds.isNotEmpty())
-        assertEquals("only installed ADW packs are listed", 0, sharedIds.count { !it.startsWith("adw:") })
+        assertEquals("phone original plus six bundled packs are listed", 7, sharedIds.count { !it.startsWith("adw:") })
+        assertTrue(sharedIds.contains("system"))
+        assertTrue(EmbeddedIconPackCatalog.packs.all { sharedIds.contains(it.style.id) })
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("open-nexo-settings").performClick()
@@ -147,6 +167,33 @@ class IconSelectorInstrumentedTest {
         }
     }
 
+    @Test fun selectingBundledPackPersistsAcrossRecreationAndSystemRestoresPhoneIcons() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_icon_selector", 0)
+        val oldValues = prefs.all.toMap()
+        val themes = context.getSharedPreferences(NexoTemasStore.PREFS, 0)
+        val oldTheme = themes.getString(NexoTemasStore.KEY_THEME, null)
+        val oldPack = themes.getString(NexoTemasStore.KEY_PACK, null)
+        try {
+            val activeTheme = NexoTemasStore.selectedThemeId(context)
+            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.WHITE_GLASS, IconTheme.CREMA_MARINO))
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            assertEquals("white_glass", selectedIconSelectorId(context, NexoTemasStore.selectedIconPack(context)))
+            assertEquals("manual icon-only selection preserves current theme", activeTheme, NexoTemasStore.selectedThemeId(context))
+            assertTrue(IconSelectorStore.selectSystem(context))
+            assertEquals("system", selectedIconSelectorId(context, NexoTemasStore.selectedIconPack(context)))
+        } finally {
+            prefs.edit().clear().commit()
+            prefs.edit().apply { oldValues.forEach { (key, value) -> when (value) {
+                is String -> putString(key, value); is Boolean -> putBoolean(key, value); is Int -> putInt(key, value)
+                is Long -> putLong(key, value); is Float -> putFloat(key, value); is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+            } } }.commit()
+            themes.edit().apply { if (oldTheme == null) remove(NexoTemasStore.KEY_THEME) else putString(NexoTemasStore.KEY_THEME, oldTheme)
+                if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack) }.commit()
+        }
+    }
+
     @Test fun externalFixtureDiscoveryAndMissingMappingKeepOriginalDrawable() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val repository = IconPackRepository(context.packageManager)
@@ -174,7 +221,7 @@ class IconSelectorInstrumentedTest {
             assertEquals(IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(context))
             assertEquals("esmalte", NexoTemasStore.selectedThemeId(context))
             assertNull("complete theme clears the manual ADW selection", IconSelectorStore.selectedId(context))
-            assertEquals("system", selectedIconSelectorId(context, IconTheme.ENAMEL_BLUE))
+            assertEquals("enamel_blue_embedded", selectedIconSelectorId(context, IconTheme.ENAMEL_BLUE))
             assertTrue(NexoTemasStore.applyIconPackOnly(context, IconTheme.GLASS_WHITE))
             assertEquals("esmalte", NexoTemasStore.selectedThemeId(context))
             assertEquals(IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(context))

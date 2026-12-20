@@ -43,3 +43,11 @@
 - Cambio acotado propuesto en `EmbeddedIconPacks.kt`: mantener intacto el arte real de terceros (sin monogramas ni recolor), escalarlo según el tile de cada uno de los seis estilos; refinar Soft Squircle, Cristal Oscuro y Vidrio Blanco con superficies, borde/reflejo y sombra diferenciados. IDs, fallback original, materiales de sistema y metadatos de licencia se conservan.
 - Temas: aplicar un tema completo despeja selección manual de iconos para volver al pack asociado; «solo iconos» conserva tema/fondo. Las previsualizaciones de tema cargan explícitamente su pack asociado. Añadida selección de color de texto con contraste WCAG >= 4.5:1 sobre superficies compuestas y prueba unitaria por tema.
 - Archivos a validar: `Apps.kt`, `EmbeddedIconPacks.kt`, `NexoTemas.kt`, `NexoTemasUi.kt`, `IconThemesTest.kt`, `IconSelectorInstrumentedTest.kt`. Sin cambios de APK ni publicación. CI y revisión visual física todavía pendientes; no afirmar aprobación estética ni compatibilidad POCO.
+
+
+## 2026-12-20 — Corrección solicitada: Original + seis packs y temas
+
+- Especificación vigente de Matías: selector de Iconos con **Original del teléfono + seis packs NEXO integrados**, sin APK externas ni descargas; Temas con **NEXO Original + un tema para cada uno de los seis packs**. Aplicar solo iconos no modifica colores/tema; cada tema completo aplica su pack asociado.
+- Causa en HEAD `eb7ef9c`: `loadIconSelectorEntries()` devolvía solo ADW externos; selección embebida se borraba al elegirla y el render activo no usaba el renderer NEXO. El Pack 6 no tenía tema propio.
+- Corrección propuesta en rama: selector compartido retorna original + catálogo NEXO + ADW externos; selección embebida/original se persiste; Home y dock renderizan el pack elegido y fallback original; Pack 6 (`vector_geometric`) tiene tema asociado propio sin cambiar claves legacy. Pruebas actualizadas para verificar lista, miniaturas, selección y asociación.
+- Estado: cambios pendientes de CI en el commit siguiente. No compilar localmente, no generar APK parcial; distinguir resultado de CI de revisión visual y de prueba física en POCO X7 Pro.

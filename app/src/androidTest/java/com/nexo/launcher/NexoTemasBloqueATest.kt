@@ -92,7 +92,7 @@ class NexoTemasBloqueATest {
     }
 
     @Test fun ordenEIdsEstables() {
-        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino"), NexoTema.orden.map { it.id })
+        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric"), NexoTema.orden.map { it.id })
     }
 
     @Test fun instalacionNuevaQuedaEnOriginal() {

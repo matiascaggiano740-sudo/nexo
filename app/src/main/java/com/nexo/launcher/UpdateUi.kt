@@ -320,10 +320,11 @@ internal fun NexoSettingsDialog(
             scope.launch { delay(250); onApplyPreviewIconPack(entry.legacyTheme) }
         } },
         onSelect = { entry ->
-            val applied = if (entry.adwPack != null) IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)
-            else {
-                val style = entry.embeddedStyle ?: return@IconSelectorDialog
-                IconSelectorStore.selectEmbedded(ctx, style, entry.legacyTheme ?: legacyThemeForEmbeddedStyle(style))
+            val applied = when {
+                entry.adwPack != null -> IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)
+                entry.id == "system" -> IconSelectorStore.selectSystem(ctx)
+                entry.embeddedStyle != null -> IconSelectorStore.selectEmbedded(ctx, entry.embeddedStyle, entry.legacyTheme ?: legacyThemeForEmbeddedStyle(entry.embeddedStyle))
+                else -> false
             }
             if (applied) {
                 selectedSelectorId = entry.id

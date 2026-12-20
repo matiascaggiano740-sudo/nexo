@@ -7,9 +7,10 @@ import org.junit.Test
 
 class IconThemesTest {
     @Test fun sixThemesAreSelectableInRequiredStableOrder() {
-        assertEquals(listOf("original", "glass_white", "glass_dark", "enamel_blue", "azul_marino", "crema_marino"), IconTheme.entries.map { it.key })
+        assertEquals(listOf("original", "glass_white", "glass_dark", "enamel_blue", "azul_marino", "crema_marino", "vector_geometric"), IconTheme.entries.map { it.key })
         assertEquals("Azul Marino", IconTheme.AZUL_MARINO.title)
         assertEquals("Crema Marino", IconTheme.CREMA_MARINO.title)
+        assertEquals("Vector Geométrico", IconTheme.GEOMETRIC.title)
         assertEquals(IconTheme.AZUL_MARINO, IconTheme.fromKey("azul_marino"))
         assertEquals(IconTheme.CREMA_MARINO, IconTheme.fromKey("crema_marino"))
         assertEquals(IconTheme.ORIGINAL, IconTheme.fromKey("unknown"))
@@ -93,6 +94,15 @@ class IconThemesTest {
         assertEquals("Cristal oscuro con reflejo y borde; logos de marca intactos", EmbeddedIconPackCatalog.find("dark_glass_embedded")?.description)
     }
 
+    @Test fun originalAndAllSixEmbeddedPacksHaveOneAssociatedTheme() {
+        val models = nexoTemaCardModels(null)
+        assertEquals(7, models.size)
+        assertEquals(IconTheme.ORIGINAL, models.first().tema.iconPack)
+        EmbeddedIconPackCatalog.packs.forEach { pack ->
+            assertEquals("${pack.style} has exactly one theme", 1, models.count { it.tema.iconPack == legacyThemeForEmbeddedStyle(pack.style) })
+        }
+    }
+
     @Test fun everyThemeKeepsReadableTextOnItsActualLabeledSurfaces() {
         NexoTema.orden.forEach { theme ->
             val tokens = theme.tokens
@@ -119,6 +129,9 @@ class IconThemesTest {
         assertEquals(IconTheme.ENAMEL_BLUE, NexoTema.ESMALTE.iconPack)
         assertEquals(IconTheme.AZUL_MARINO, NexoTema.MARINO_PROFUNDO.iconPack)
         assertEquals(IconTheme.CREMA_MARINO, NexoTema.CREMA_MARINO.iconPack)
+        assertEquals(IconTheme.GEOMETRIC, NexoTema.VECTOR_GEOMETRIC.iconPack)
+        assertEquals("vector_geometric", NexoTema.VECTOR_GEOMETRIC.id)
+        assertEquals(7, NexoTema.orden.size)
     }
 
 }

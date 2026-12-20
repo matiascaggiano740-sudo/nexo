@@ -1775,12 +1775,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         },
         onDismiss = { showIconPackChoices = false },
         onSelect = { entry ->
-            val applied = if (entry.adwPack != null) {
-                IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)
-            } else {
-                val style = entry.embeddedStyle ?: return@IconSelectorDialog
-                val legacy = entry.legacyTheme ?: legacyThemeForEmbeddedStyle(style)
-                IconSelectorStore.selectEmbedded(ctx, style, legacy)
+            val applied = when {
+                entry.adwPack != null -> IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)
+                entry.id == "system" -> IconSelectorStore.selectSystem(ctx)
+                entry.embeddedStyle != null -> IconSelectorStore.selectEmbedded(ctx, entry.embeddedStyle, entry.legacyTheme ?: legacyThemeForEmbeddedStyle(entry.embeddedStyle))
+                else -> false
             }
             if (applied) {
                 selectedSelectorId = entry.id

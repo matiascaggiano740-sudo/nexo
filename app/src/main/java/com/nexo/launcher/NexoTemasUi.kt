@@ -68,12 +68,13 @@ internal data class NexoTemaCardModel(
 internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardModel> =
     NexoTema.orden.map { tema ->
         val packTitulo = when (tema.iconPack) {
-            IconTheme.ORIGINAL -> "Sistema"
+            IconTheme.ORIGINAL -> "Original del teléfono"
             IconTheme.GLASS_WHITE -> "Vidrio Blanco"
             IconTheme.GLASS_DARK -> "Vidrio Negro"
             IconTheme.ENAMEL_BLUE -> "Esmalte Azul"
             IconTheme.AZUL_MARINO -> "Azul Marino"
             IconTheme.CREMA_MARINO -> "Crema Marino"
+            IconTheme.GEOMETRIC -> "Vector Geométrico"
         }
         NexoTemaCardModel(tema, tema.titulo, packTitulo, tema.id == selectedThemeId)
     }

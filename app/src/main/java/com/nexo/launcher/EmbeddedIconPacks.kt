@@ -102,6 +102,7 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.ENAMEL_BLUE -> EmbeddedIconStyle.ENAMEL_BLUE
     IconTheme.AZUL_MARINO -> EmbeddedIconStyle.WHITE_FLAT
     IconTheme.CREMA_MARINO -> EmbeddedIconStyle.WHITE_GLASS
+    IconTheme.GEOMETRIC -> EmbeddedIconStyle.GEOMETRIC
 }
 
 /** Preserve the complete original third-party artwork and color while applying the selected NEXO tile beneath it. */

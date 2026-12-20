@@ -2795,7 +2795,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
             waitForIconSelectorCatalog()
             assertEquals("Esmalte azul theme keeps its persisted icon key", IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(ctx))
-            assertEquals("A complete theme starts without a manual ADW selection", "system", selectedIconSelectorId(ctx, IconTheme.ENAMEL_BLUE))
+            assertEquals("A complete theme selects its associated embedded pack", "enamel_blue_embedded", selectedIconSelectorId(ctx, IconTheme.ENAMEL_BLUE))
             val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
             val adwEntry = "adw:$adwFixture"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
