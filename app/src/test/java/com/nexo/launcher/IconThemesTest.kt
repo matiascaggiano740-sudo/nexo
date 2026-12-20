@@ -47,10 +47,11 @@ class IconThemesTest {
         assertEquals(0, bundledIconAssets(IconTheme.ORIGINAL).size)
     }
 
-    @Test fun embeddedRendererPreservesUnmappedSystemIconsInsteadOfInventingMonograms() {
-        assertTrue(needsOriginalIconFallback(systemSymbolId = null, isSystemApplication = true))
-        assertTrue(!needsOriginalIconFallback(systemSymbolId = 123, isSystemApplication = true))
-        assertTrue(!needsOriginalIconFallback(systemSymbolId = null, isSystemApplication = false))
+    @Test fun unmappedSystemAppsKeepTheirOwnArtworkInsteadOfGenericSymbols() {
+        assertNull("unmapped system packages have no generic symbol", SystemMaterialSymbolCatalog.drawableFor("com.android.deskclock"))
+        assertTrue("all embedded packs restyle the app's own installed artwork", EmbeddedIconPackCatalog.packs.all {
+            it.style.thirdPartyPolicy == ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK
+        })
     }
 
     @Test fun sixEmbeddedPacksAreIndependentOfLegacyThemeKeys() {
@@ -59,8 +60,8 @@ class IconThemesTest {
         assertEquals(6, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
         assertEquals(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconPackCatalog.find("white_flat")?.style)
         assertNull(EmbeddedIconPackCatalog.find("not-a-pack"))
-        assertTrue("all six embedded packs preserve third-party app artwork", EmbeddedIconPackCatalog.packs.all {
-            it.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED
+        assertTrue("all six embedded packs restyle the app's own installed artwork", EmbeddedIconPackCatalog.packs.all {
+            it.style.thirdPartyPolicy == ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK
         })
         assertNull("third-party social logos are not substituted with Material brand mappings", SystemMaterialSymbolCatalog.drawableFor("com.whatsapp"))
         assertNull(SystemMaterialSymbolCatalog.drawableFor("com.spotify.music"))
@@ -88,10 +89,10 @@ class IconThemesTest {
         }
     }
 
-    @Test fun embeddedPackPoliciesNeverReplaceThirdPartyBrandArtWithMonograms() {
-        assertTrue(EmbeddedIconPackCatalog.packs.all { it.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED })
-        assertEquals("Fondo transparente; arte de marca original a escala del pack", EmbeddedIconPackCatalog.find("white_flat")?.description)
-        assertEquals("Cristal oscuro con reflejo y borde; logos de marca intactos", EmbeddedIconPackCatalog.find("dark_glass_embedded")?.description)
+    @Test fun embeddedPackPoliciesRestyleOwnArtworkWithoutReplacingBrandArtWithMonograms() {
+        assertTrue(EmbeddedIconPackCatalog.packs.all { it.style.thirdPartyPolicy == ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK })
+        assertEquals("Silueta blanca del icono original sobre fondo transparente", EmbeddedIconPackCatalog.find("white_flat")?.description)
+        assertEquals("Cristal oscuro con reflejo, borde y silueta blanca del icono", EmbeddedIconPackCatalog.find("dark_glass_embedded")?.description)
     }
 
     @Test fun originalAndAllSixEmbeddedPacksHaveOneAssociatedTheme() {

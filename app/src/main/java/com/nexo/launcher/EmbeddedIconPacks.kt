@@ -6,24 +6,28 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.drawable.toBitmap
+import kotlin.math.min
 
 /** Six NEXO-owned styles. These IDs are independent of persisted legacy theme IDs. */
 enum class EmbeddedIconStyle(val id: String, val title: String, val thirdPartyPolicy: ThirdPartyIconPolicy) {
-    WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    DARK_GLASS("dark_glass_embedded", "Pack 4 · Cristal Oscuro", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    WHITE_GLASS("white_glass_embedded", "Pack 5 · Vidrio Blanco", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
+    WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK),
+    SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK),
+    ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK),
+    DARK_GLASS("dark_glass_embedded", "Pack 4 · Cristal Oscuro", ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK),
+    WHITE_GLASS("white_glass_embedded", "Pack 5 · Vidrio Blanco", ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK),
+    GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK),
 }
 
-enum class ThirdPartyIconPolicy { ORIGINAL_UNCHANGED }
+/** Every bundled pack restyles the app's own installed artwork; no generic symbol replaces a brand logo. */
+enum class ThirdPartyIconPolicy { RESTYLED_OWN_ARTWORK }
 
 data class EmbeddedIconPack(
     val style: EmbeddedIconStyle,
@@ -33,12 +37,12 @@ data class EmbeddedIconPack(
 
 object EmbeddedIconPackCatalog {
     val packs: List<EmbeddedIconPack> = listOf(
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Fondo transparente; arte de marca original a escala del pack"),
-        EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Contenedor claro; arte original sin modificar"),
-        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Degradado azul esmaltado, brillo superior y arte original sin recolorear"),
-        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Cristal oscuro con reflejo y borde; logos de marca intactos"),
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Vidrio blanco con sombra suave, borde y arte original sin modificar"),
-        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Arte original sobre fondo geométrico azul"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Silueta blanca del icono original sobre fondo transparente"),
+        EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Squircle claro con sombra suave y el icono original a color"),
+        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Placa azul esmaltada con brillo y silueta blanca del icono"),
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Cristal oscuro con reflejo, borde y silueta blanca del icono"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Vidrio blanco con sombra suave, borde y el icono original a color"),
+        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Rombo geométrico azul con silueta blanca del icono"),
     )
 
     fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
@@ -63,10 +67,18 @@ object SystemMaterialSymbolCatalog {
     fun mappedPackages(): Set<String> = packageToSymbol.keys
 }
 
-internal fun needsOriginalIconFallback(systemSymbolId: Int?, isSystemApplication: Boolean): Boolean =
-    systemSymbolId == null && isSystemApplication
+private val MONOCHROME_PACKS = setOf(
+    EmbeddedIconStyle.WHITE_FLAT,
+    EmbeddedIconStyle.ENAMEL_BLUE,
+    EmbeddedIconStyle.DARK_GLASS,
+    EmbeddedIconStyle.GEOMETRIC,
+)
 
-/** Uses generic Material Symbols for mapped system apps; third-party artwork is never replaced or recolored. */
+/**
+ * Renders the selected pack for any launcher icon.
+ * Mapped system packages use a Material Design Icon; every other package (system or third-party)
+ * keeps its own installed artwork, restyled for the pack (white silhouette or color art on the tile).
+ */
 fun renderEmbeddedPackIcon(
     context: Context,
     original: Drawable,
@@ -74,22 +86,9 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap = runCatching {
-    val pack = EmbeddedIconPackCatalog.byStyle(style) ?: error("Unknown embedded pack")
     val systemSymbol = SystemMaterialSymbolCatalog.drawableFor(packageName)
-    val applicationInfo = runCatching {
-        context.packageManager.getApplicationInfo(packageName, 0)
-    }.getOrNull()
-    val isSystemApplication = applicationInfo?.let {
-        it.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or
-            android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-    } == true
-    if (needsOriginalIconFallback(systemSymbol, isSystemApplication)) {
-        return@runCatching original.toBitmap(192, 192, Bitmap.Config.ARGB_8888).asImageBitmap()
-    }
-    if (systemSymbol == null && pack.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED) {
-        return@runCatching renderOriginalOnPackTile(context, original, style)
-    }
-    renderPackTile(context, style, systemSymbol)
+    if (systemSymbol != null) renderPackTile(context, style, systemSymbol)
+    else renderOwnArtwork(context, original, style)
 }.getOrElse {
     original.toBitmap(192, 192, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
@@ -105,23 +104,81 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.GEOMETRIC -> EmbeddedIconStyle.GEOMETRIC
 }
 
-/** Preserve the complete original third-party artwork and color while applying the selected NEXO tile beneath it. */
-private fun renderOriginalOnPackTile(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
-    val size = 192
-    val tile = renderPackTile(context, style, symbolId = null)
-        .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
-    val canvas = Canvas(tile)
-    val artwork = original.constantState?.newDrawable()?.mutate() ?: original
-    val inset = when (style) {
-        EmbeddedIconStyle.WHITE_FLAT -> 34       // 65% glyph footprint on transparent tile
-        EmbeddedIconStyle.SOFT_SQUIRCLE -> 47    // ~25% side margin
-        EmbeddedIconStyle.ENAMEL_BLUE -> 44      // ~54% glyph scale
-        EmbeddedIconStyle.DARK_GLASS -> 38       // ~60% brand art, never recolored
-        EmbeddedIconStyle.WHITE_GLASS -> 47      // ~25% side margin
-        EmbeddedIconStyle.GEOMETRIC -> 30
+private fun renderOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
+    // Crop transparent padding and remove a flat package tile so the real logo fills the pack box.
+    val artwork = iconArtworkBitmap(original, IconTheme.GLASS_WHITE)
+    if (style in MONOCHROME_PACKS) {
+        val silhouette = monochromeSilhouette(artwork, Color.WHITE)
+        if (silhouette != null) {
+            val result = compositeOnTile(context, style, silhouette, 0.62f)
+            silhouette.recycle()
+            artwork.recycle()
+            return result
+        }
     }
-    artwork.setBounds(inset, inset, size - inset, size - inset)
-    artwork.draw(canvas)
+    val box = if (style == EmbeddedIconStyle.WHITE_FLAT) 0.66f else 0.58f
+    val result = compositeOnTile(context, style, artwork, box)
+    artwork.recycle()
+    return result
+}
+
+/** Converts the app's own artwork into a single-color silhouette, preserving its alpha shape. */
+private fun monochromeSilhouette(source: Bitmap, color: Int): Bitmap? {
+    val w = source.width
+    val h = source.height
+    if (w <= 0 || h <= 0) return null
+    val pixels = IntArray(w * h)
+    source.getPixels(pixels, 0, w, 0, 0, w, h)
+    var visible = 0
+    var opaque = 0
+    for (p in pixels) {
+        val a = Color.alpha(p)
+        if (a > 20) visible++
+        if (a > 200) opaque++
+    }
+    if (visible < (w * h) * 0.04f) return null
+    var border = 0
+    var borderOpaque = 0
+    fun countBorder(x: Int, y: Int) {
+        border++
+        if (Color.alpha(pixels[y * w + x]) > 200) borderOpaque++
+    }
+    for (x in 0 until w) { countBorder(x, 0); countBorder(x, h - 1) }
+    for (y in 1 until h - 1) { countBorder(0, y); countBorder(w - 1, y) }
+    // A full-bleed photo/gradient tile has no silhouette outline; keep its own color art on the pack tile instead of a solid block.
+    if (opaque > visible * 0.82f && borderOpaque > border * 0.5f) return null
+    val tinted = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+    }
+    Canvas(tinted).drawBitmap(source, 0f, 0f, paint)
+    return tinted
+}
+
+private fun compositeOnTile(context: Context, style: EmbeddedIconStyle, artwork: Bitmap, boxFraction: Float): ImageBitmap {
+    val tile = renderPackTile(context, style, symbolId = null).asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
+    val size = tile.width.toFloat()
+    val box = size * boxFraction
+    val scale = min(box / artwork.width, box / artwork.height)
+    val drawW = artwork.width * scale
+    val drawH = artwork.height * scale
+    val left = (size - drawW) / 2f
+    val top = (size - drawH) / 2f
+    val canvas = Canvas(tile)
+    // White flat icons need a soft dark edge to stay legible over light wallpapers.
+    if (style == EmbeddedIconStyle.WHITE_FLAT) {
+        val shadowTop = top + size * 0.018f
+        canvas.drawBitmap(
+            artwork, null, RectF(left, shadowTop, left + drawW, shadowTop + drawH),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = PorterDuffColorFilter(0x55000000, PorterDuff.Mode.SRC_IN)
+            }
+        )
+    }
+    canvas.drawBitmap(
+        artwork, null, RectF(left, top, left + drawW, top + drawH),
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    )
     return tile.asImageBitmap()
 }
 
@@ -136,7 +193,6 @@ private fun renderPackTile(
     val white = Color.WHITE
     val navy = Color.rgb(27, 58, 107)
     val blue = Color.rgb(61, 109, 181)
-    val light = Color.rgb(248, 250, 252)
     val bounds = RectF(0f, 0f, size.toFloat(), size.toFloat())
     val radius = 48f
     when (style) {

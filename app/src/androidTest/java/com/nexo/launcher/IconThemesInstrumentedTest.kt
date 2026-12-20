@@ -1,6 +1,10 @@
 package com.nexo.launcher
 
 import android.graphics.Bitmap
+import android.graphics.BitmapDrawable
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.test.platform.app.InstrumentationRegistry
@@ -311,21 +315,19 @@ class IconThemesInstrumentedTest {
 
 @RunWith(AndroidJUnit4::class)
 class EmbeddedIconPacksInstrumentedTest {
-    @Test fun sixEmbeddedStylesRenderForSystemAppsAndColorPreservingStylesUseOriginalForThirdParties() {
+    @Test fun sixEmbeddedStylesRenderDistinctTilesForSystemApps() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val original = context.getDrawable(R.drawable.nexo_ms_settings)!!
-        val originalSample = original.toBitmap(192, 192, Bitmap.Config.ARGB_8888)
         assertEquals(6, EmbeddedIconPackCatalog.packs.size)
-        EmbeddedIconPackCatalog.packs.forEach { pack ->
-            val rendered = renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración")
-            assertEquals("${pack.style} produces a drawable", 192, rendered.asAndroidBitmap().width)
-            assertEquals(192, rendered.asAndroidBitmap().height)
+        val renders = EmbeddedIconPackCatalog.packs.map { pack ->
+            renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap().also { icon ->
+                assertEquals("${pack.style} produces a 192x192 drawable", 192, icon.width)
+                assertEquals(192, icon.height)
+                assertTrue("${pack.style} has visible pixels", visiblePixelCount(icon) > 400)
+            }
         }
-        listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
-            val rendered = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
-            assertEquals("$style uses the original icon dimensions", originalSample.width, rendered.width)
-            assertEquals(originalSample.getPixel(48, 48), rendered.getPixel(48, 48))
-        }
+        assertEquals("every embedded pack renders a distinct tile", 6, renders.map { pixelSignature(it) }.distinct().size)
+        renders.forEach { it.recycle() }
     }
 
     @Test fun ApacheLicenseNoticeIsBundledInTheAppAssets() {
@@ -335,14 +337,64 @@ class EmbeddedIconPacksInstrumentedTest {
         assertTrue(text.contains("Version 2.0"))
     }
 
-    @Test fun monochromeStylesUseNeutralThirdPartyInitialsAndBundleMaterialVectorDrawables() {
+    @Test fun monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val greenSource = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(greenSource).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 180, 70) })
+        val original = BitmapDrawable(context.resources, greenSource)
+        listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
+            val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
+            assertEquals(192, icon.width)
+            assertEquals(192, icon.height)
+            val pixels = IntArray(192 * 192)
+            icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
+            val white = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 235 && Color.green(it) > 235 && Color.blue(it) > 235 }
+            val green = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 140 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
+            assertTrue("$style paints the app glyph as a white silhouette", white > 800)
+            assertEquals("$style removes the original green color", 0, green)
+            icon.recycle()
+        }
+        greenSource.recycle()
+    }
+
+    @Test fun lightColorPacksKeepOriginalThirdPartyArtworkOnTheirTile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val greenSource = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(greenSource).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 180, 70) })
+        val original = BitmapDrawable(context.resources, greenSource)
+        listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
+            val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
+            assertEquals(192, icon.width)
+            assertEquals(192, icon.height)
+            val pixels = IntArray(192 * 192)
+            icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
+            val green = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 140 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
+            val lightTile = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 230 && Color.green(it) > 230 && Color.blue(it) > 230 }
+            assertTrue("$style paints the original artwork on its tile", green > 800)
+            assertTrue("$style paints a light pack tile around the artwork", lightTile > 4000)
+            icon.recycle()
+        }
+        greenSource.recycle()
+    }
+
+    @Test fun materialSymbolsStayAvailableOnlyForMappedSystemPackages() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertNotNull(context.getDrawable(R.drawable.nexo_ms_phone))
         assertNotNull(context.getDrawable(R.drawable.nexo_ms_settings))
-        listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
-            val icon = renderEmbeddedPackIcon(context, context.getDrawable(R.drawable.nexo_ms_settings)!!, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
-            assertEquals(192, icon.width)
-            assertTrue("$style monogram has visible pixels", (0 until icon.height).sumOf { y -> (0 until icon.width).count { x -> android.graphics.Color.alpha(icon.getPixel(x, y)) > 0 } } > 400)
-        }
+        assertNotNull(SystemMaterialSymbolCatalog.drawableFor("com.android.settings"))
+        assertNull("third-party packages never get a generic symbol", SystemMaterialSymbolCatalog.drawableFor("com.whatsapp"))
+        assertNull(SystemMaterialSymbolCatalog.drawableFor("com.spotify.music"))
+    }
+
+    private fun visiblePixelCount(bitmap: Bitmap): Int {
+        var visible = 0
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (Color.alpha(bitmap.getPixel(x, y)) > 0) visible++
+        return visible
+    }
+
+    private fun pixelSignature(bitmap: Bitmap): List<Int> {
+        val values = ArrayList<Int>(bitmap.width * bitmap.height / 13)
+        for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) values.add(bitmap.getPixel(x, y))
+        return values
     }
 }
