@@ -226,7 +226,7 @@ fun renderEmbeddedPackIcon(
 }
 
 /** Draws the pack tile and the mapped glyph (192x192 ARGB bitmap). */
-private fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean): ImageBitmap {
+internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean): ImageBitmap {
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, style)
