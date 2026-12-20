@@ -15,15 +15,15 @@ import androidx.core.graphics.drawable.toBitmap
 
 /** Six NEXO-owned styles. These IDs are independent of persisted legacy theme IDs. */
 enum class EmbeddedIconStyle(val id: String, val title: String, val thirdPartyPolicy: ThirdPartyIconPolicy) {
-    WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", ThirdPartyIconPolicy.MONOGRAM),
+    WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
     SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", ThirdPartyIconPolicy.MONOGRAM),
-    DARK_GLASS("dark_glass_embedded", "Pack 4 · Cristal Oscuro", ThirdPartyIconPolicy.MONOGRAM),
+    ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
+    DARK_GLASS("dark_glass_embedded", "Pack 4 · Cristal Oscuro", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
     WHITE_GLASS("white_glass_embedded", "Pack 5 · Vidrio Blanco", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
-    GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", ThirdPartyIconPolicy.MONOGRAM),
+    GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", ThirdPartyIconPolicy.ORIGINAL_UNCHANGED),
 }
 
-enum class ThirdPartyIconPolicy { MONOGRAM, ORIGINAL_UNCHANGED }
+enum class ThirdPartyIconPolicy { ORIGINAL_UNCHANGED }
 
 data class EmbeddedIconPack(
     val style: EmbeddedIconStyle,
@@ -33,12 +33,12 @@ data class EmbeddedIconPack(
 
 object EmbeddedIconPackCatalog {
     val packs: List<EmbeddedIconPack> = listOf(
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Glifo blanco sobre fondo transparente"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Arte original sobre fondo transparente"),
         EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Contenedor claro; arte original sin modificar"),
-        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Símbolo blanco sobre gradiente azul"),
-        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Símbolo genérico o inicial; nunca recolorea logos"),
+        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Arte original sobre gradiente azul"),
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Arte original sobre cristal oscuro; sin alterar logos"),
         EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Contenedor blanco; arte original sin modificar"),
-        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Azules y blanco, sin contenedor ni sombra"),
+        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Arte original sobre fondo geométrico azul"),
     )
 
     fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
@@ -66,11 +66,7 @@ object SystemMaterialSymbolCatalog {
 internal fun needsOriginalIconFallback(systemSymbolId: Int?, isSystemApplication: Boolean): Boolean =
     systemSymbolId == null && isSystemApplication
 
-/**
- * Uses Material Symbols for known generic system apps and neutral initials for third parties in
- * monochrome styles. In the two color-preserving styles, third-party icons are kept unchanged
- * unless a documented, brand-specific permission is added. Rendering failure also falls back.
- */
+/** Uses generic Material Symbols for mapped system apps; third-party artwork is never replaced or recolored. */
 fun renderEmbeddedPackIcon(
     context: Context,
     original: Drawable,
@@ -93,7 +89,7 @@ fun renderEmbeddedPackIcon(
     if (systemSymbol == null && pack.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED) {
         return@runCatching renderOriginalOnPackTile(context, original, style)
     }
-    renderPackTile(context, style, systemSymbol, appLabel)
+    renderPackTile(context, style, systemSymbol)
 }.getOrElse {
     original.toBitmap(192, 192, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
@@ -111,7 +107,7 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
 /** Preserve the complete original third-party artwork and color while applying the selected NEXO tile beneath it. */
 private fun renderOriginalOnPackTile(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
     val size = 192
-    val tile = renderPackTile(context, style, symbolId = null, appLabel = "", drawMonogram = false)
+    val tile = renderPackTile(context, style, symbolId = null)
         .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
     val canvas = Canvas(tile)
     val artwork = original.constantState?.newDrawable()?.mutate() ?: original
@@ -125,8 +121,6 @@ private fun renderPackTile(
     context: Context,
     style: EmbeddedIconStyle,
     symbolId: Int?,
-    appLabel: String,
-    drawMonogram: Boolean = true,
 ): ImageBitmap {
     val size = 192
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -174,16 +168,6 @@ private fun renderPackTile(
         val inset = if (style == EmbeddedIconStyle.WHITE_FLAT) 34 else 48
         drawable.setBounds(inset, inset, size - inset, size - inset)
         drawable.draw(canvas)
-    } else if (drawMonogram) {
-        val initial = appLabel.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
-        if (initial.isEmpty()) error("Missing app name for monogram")
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = glyphColor
-            textAlign = Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            textSize = if (style == EmbeddedIconStyle.WHITE_FLAT || style == EmbeddedIconStyle.ENAMEL_BLUE) 96f else 82f
-        }
-        canvas.drawText(initial, size / 2f, size / 2f - (paint.ascent() + paint.descent()) / 2f, paint)
     }
     return bitmap.asImageBitmap()
 }

@@ -58,9 +58,9 @@ class IconThemesTest {
         assertEquals(6, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
         assertEquals(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconPackCatalog.find("white_flat")?.style)
         assertNull(EmbeddedIconPackCatalog.find("not-a-pack"))
-        assertEquals(ThirdPartyIconPolicy.MONOGRAM, EmbeddedIconPackCatalog.byStyle(EmbeddedIconStyle.WHITE_FLAT)?.style?.thirdPartyPolicy)
-        assertEquals(ThirdPartyIconPolicy.ORIGINAL_UNCHANGED, EmbeddedIconPackCatalog.byStyle(EmbeddedIconStyle.SOFT_SQUIRCLE)?.style?.thirdPartyPolicy)
-        assertEquals(ThirdPartyIconPolicy.ORIGINAL_UNCHANGED, EmbeddedIconPackCatalog.byStyle(EmbeddedIconStyle.WHITE_GLASS)?.style?.thirdPartyPolicy)
+        assertTrue("all six embedded packs preserve third-party app artwork", EmbeddedIconPackCatalog.packs.all {
+            it.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED
+        })
         assertNull("third-party social logos are not substituted with Material brand mappings", SystemMaterialSymbolCatalog.drawableFor("com.whatsapp"))
         assertNull(SystemMaterialSymbolCatalog.drawableFor("com.spotify.music"))
         assertTrue(SystemMaterialSymbolCatalog.mappedPackages().all { it.startsWith("com.android.") })

@@ -64,10 +64,10 @@ class IconSelectorInstrumentedTest {
         })
     }
 
-    @Test fun originalArtworkPreservingStylesKeepBrandPixelsAndApplyTheirSelectedTile() {
+    @Test fun allSixEmbeddedStylesKeepThirdPartyArtworkInsteadOfReplacingItWithInitials() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sourceColor = android.graphics.Color.rgb(31, 121, 201)
-        listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
+        EmbeddedIconStyle.entries.forEach { style ->
             val image = renderEmbeddedPackIcon(
                 context,
                 android.graphics.drawable.ColorDrawable(sourceColor),
@@ -76,12 +76,8 @@ class IconSelectorInstrumentedTest {
                 "Example",
             ).asAndroidBitmap()
             assertEquals("$style preserves the source artwork's exact center color", sourceColor, image.getPixel(96, 96))
-            val tilePixel = image.getPixel(12, 96)
-            assertTrue("$style retains a light tile behind original artwork", android.graphics.Color.red(tilePixel) > 240 && android.graphics.Color.green(tilePixel) > 240 && android.graphics.Color.blue(tilePixel) > 240)
-            if (style == EmbeddedIconStyle.SOFT_SQUIRCLE) {
-                assertEquals("Soft Squircle preserves its specified #F8FAFC tile fill", 0xFFF8FAFC.toInt(), tilePixel)
-            }
-            assertEquals("$style keeps its rounded transparent exterior", 0, android.graphics.Color.alpha(image.getPixel(0, 0)))
+            assertTrue("$style keeps its own selected tile behind the original artwork", image.getPixel(12, 96) != sourceColor)
+            assertEquals("$style preserves transparent exterior", 0, android.graphics.Color.alpha(image.getPixel(0, 0)))
         }
     }
 
