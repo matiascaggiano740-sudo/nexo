@@ -1,0 +1,68 @@
+name: nexo-apply-iconpack-assets
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - tools/iconpacks/**
+      - .github/workflows/nexo-apply-iconpack-assets.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-iconpack-assets
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download pinned icon filters
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tools/iconpacks
+          curl -fsSL -o arcticons-appfilter.xml https://raw.githubusercontent.com/Arcticons-Team/Arcticons/987fef3612fe9ae745c936cc539c60caa894d06d/newicons/appfilter.xml
+          mkdir -p lawnicons-develop/app/assets
+          curl -fsSL -o lawnicons-develop/app/assets/appfilter.xml https://raw.githubusercontent.com/LawnchairLauncher/lawnicons/6caee04a1f45fbe7950bc1b98f966c48141a55ef/app/assets/appfilter.xml
+      - name: Install Node dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tools/iconpacks
+          npm install
+      - name: Build package-to-icon map
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tools/iconpacks
+          python3 build_map.py
+      - name: Render WebP icon assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tools/iconpacks
+          node generate_assets.cjs ../../app/src/main/assets/iconpacks
+      - name: Commit generated assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/main/assets/iconpacks
+          if git diff --cached --quiet; then
+            echo "No asset changes to commit"
+            exit 0
+          fi
+          git commit -m "assets: generate real icon-pack WebP artwork"
+          git push origin HEAD:zapia/launcher-refresh
