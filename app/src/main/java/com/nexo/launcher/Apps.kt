@@ -59,9 +59,8 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSe
             val originalDrawable = originalLauncherDrawable(pm, ri.activityInfo)
             val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
             val external = if (honorManualSelection) resolveSelectedAdwIcon(ctx, launch, originalDrawable) else null to false
-            val embeddedStyle = if (honorManualSelection) selectedEmbeddedStyle(ctx, theme) else embeddedStyleForLegacyPack(theme)
-            val themedIcon = if (external.second) external.first else embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, pkg, ri.loadLabel(pm).toString()) }
-            val icon = themedIcon ?: originalBitmap.asImageBitmap()
+            // Icon art comes only from the installed ADW pack selected by the user, or from the app itself.
+            val icon = external.first ?: originalBitmap.asImageBitmap()
             AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, theme != IconTheme.ORIGINAL)
         }.getOrNull() }
         .sortedBy { it.label.lowercase() }
@@ -88,9 +87,7 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorMa
         val label = info.loadLabel(pm).toString()
         val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
         val external = if (honorManualSelection) resolveSelectedAdwIcon(ctx, intent, originalDrawable) else null to false
-        val embeddedStyle = if (honorManualSelection) selectedEmbeddedStyle(ctx, theme) else embeddedStyleForLegacyPack(theme)
-        val themedIcon = if (external.second) external.first else embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, info.packageName, label) }
-        val icon = themedIcon ?: originalBitmap.asImageBitmap()
+        val icon = external.first ?: originalBitmap.asImageBitmap()
         AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = theme != IconTheme.ORIGINAL)
     }.getOrNull() }
 }
@@ -111,11 +108,9 @@ object IconSelectorStore {
     private const val PREFS = "nexo_icon_selector"
     private const val KEY_EMBEDDED = "selected_embedded_style"
     private const val KEY_ADW = "selected_adw_package"
-    fun selectedId(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { p ->
-        p.getString(KEY_ADW, null)?.let { "adw:$it" } ?: p.getString(KEY_EMBEDDED, null)
-    }
-    fun selectedId(context: Context, legacy: IconTheme): String = selectedId(context)
-        ?: embeddedStyleForLegacyPack(legacy)?.id ?: "system"
+    /** Only an installed ADW pack counts as a manual icon choice; embedded NEXO styles are retired. */
+    fun selectedId(context: Context): String? = selectedAdwPackage(context)?.let { "adw:$it" }
+    fun selectedId(context: Context, legacy: IconTheme): String = selectedId(context) ?: "system"
     fun selectedAdwPackage(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ADW, null)
     /** Applying a complete theme must restore its associated embedded pack, not a previous manual selector choice. */
     fun clearManualSelection(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -126,10 +121,11 @@ object IconSelectorStore {
         val pack = repo.installedPacks().firstOrNull { it.packageName == packageName } ?: return original
         return repo.resolveIcon(pack, intent, original)
     }
+    /** Kept for source compatibility with old callers; embedded styles no longer draw icon art. */
     fun selectEmbedded(context: Context, style: EmbeddedIconStyle, legacyTheme: IconTheme): Boolean {
         if (!NexoTemasStore.applyIconPackOnly(context, legacyTheme)) return false
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_EMBEDDED, style.id).remove(KEY_ADW).commit()
+            .remove(KEY_EMBEDDED).remove(KEY_ADW).commit()
     }
     fun selectAdw(context: Context, packageName: String): Boolean {
         val repo = IconPackRepository(context.packageManager)
@@ -168,13 +164,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         val systemIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         listOf(SelectorSample("android", "Android", systemIntent, fallbackOriginal))
     }
-    val embedded = EmbeddedIconPackCatalog.packs.map { pack ->
-        val images = baseSamples.take(3).map { app ->
-            resolveSelectorThumbnail(context, IconSelectorEntry(pack.style.id, pack.style.title, pack.description, embeddedStyle = pack.style, thumbnails = emptyList()), app.packageName, app.label, app.intent, app.original)
-        }
-        IconSelectorEntry(pack.style.id, pack.style.title, pack.description, embeddedStyle = pack.style,
-            legacyTheme = legacyThemeForEmbeddedStyle(pack.style), thumbnails = images.ifEmpty { listOf(fallbackOriginal.toBitmap(96,96,Bitmap.Config.ARGB_8888).asImageBitmap()) })
-    }
+    // Only real installed ADW packs are offered; the six generated NEXO styles are retired.
     val external = installedAdw.mapNotNull { pack ->
         val images = baseSamples.take(3).map { app ->
             val resolved = adwRepository.resolveIcon(pack, app.intent, app.original)
@@ -184,7 +174,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         IconSelectorEntry(pack.id, pack.name, "Pack ADW instalado · ${pack.packageName}", adwPack = pack,
             thumbnails = images.ifEmpty { listOf(fallbackOriginal.toBitmap(96,96,Bitmap.Config.ARGB_8888).asImageBitmap()) })
     }
-    return embedded + external
+    return external
 }
 
 private data class SelectorSample(val packageName: String, val label: String, val intent: Intent, val original: android.graphics.drawable.Drawable)
@@ -200,9 +190,7 @@ private fun knownSelectorSample(pm: PackageManager, packageName: String, fallbac
 fun selectedIconSelectorId(context: Context, legacy: IconTheme): String {
     val external = IconSelectorStore.selectedAdwPackage(context)
     if (external != null && IconPackRepository(context.packageManager).installedPacks().any { it.packageName == external }) return "adw:$external"
-    return IconSelectorStore.selectedId(context)
-        ?: embeddedStyleForLegacyPack(legacy)?.id
-        ?: "system"
+    return "system"
 }
 
 fun resolveSelectorThumbnail(
