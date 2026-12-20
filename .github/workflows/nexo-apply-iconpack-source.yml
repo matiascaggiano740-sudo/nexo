@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base64 --decode scripts/nexo-iconpack-source.patch.b64 | gunzip > /tmp/nexo-iconpack-source.patch
+          gunzip -c scripts/nexo-iconpack-source.patch.b64 > /tmp/nexo-iconpack-source.patch
           test -s /tmp/nexo-iconpack-source.patch
           git apply --check /tmp/nexo-iconpack-source.patch
           git apply /tmp/nexo-iconpack-source.patch
