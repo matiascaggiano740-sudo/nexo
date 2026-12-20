@@ -243,4 +243,25 @@ class IconSelectorInstrumentedTest {
             }.commit()
         }
     }
+    @Test fun whiteFlatKeepsArtworkVisibleWithTranslucentContrastBacking() {
+        val glyph = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(glyph).drawLine(
+            60f, 96f, 132f, 96f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                strokeWidth = 8f
+            },
+        )
+        try {
+            val rendered = renderMappedBitmap(EmbeddedIconStyle.WHITE_FLAT, glyph, tintWhite = false).asAndroidBitmap()
+            val backing = rendered.getPixel(18, 96)
+            assertTrue("translucent dark backing is present", android.graphics.Color.alpha(backing) in 140..165)
+            assertTrue("backing remains dark enough for contrast", android.graphics.Color.red(backing) < 40 && android.graphics.Color.green(backing) < 50 && android.graphics.Color.blue(backing) < 70)
+            val glyphPixel = rendered.getPixel(96, 96)
+            assertTrue("white glyph remains unchanged and bright", android.graphics.Color.red(glyphPixel) > 240 && android.graphics.Color.green(glyphPixel) > 240 && android.graphics.Color.blue(glyphPixel) > 240)
+        } finally {
+            glyph.recycle()
+        }
+    }
+
 }

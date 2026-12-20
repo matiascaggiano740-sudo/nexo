@@ -249,7 +249,14 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
     val radius = size * 0.25f
     val stroke2 = 2.4f
     when (style) {
-        EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.COLOR_FONDO -> Unit
+        EmbeddedIconStyle.WHITE_FLAT -> {
+            // Soft dark backing keeps the unchanged white glyph readable on light wallpaper areas.
+            val inset = size * 0.075f
+            canvas.drawRoundRect(RectF(inset, inset, size - inset, size - inset), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x990C1424.toInt()
+            })
+        }
+        EmbeddedIconStyle.COLOR_FONDO -> Unit
         EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.COLOR_ORIGINAL -> {
             canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x385A78AA })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
