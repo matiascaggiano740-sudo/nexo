@@ -1,31 +1,17 @@
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal
 
-java.lang.IllegalStateException: The current thread must have a looper!
-at android.view.Choreographer$1.initialValue(Choreographer.java:116)
-at android.view.Choreographer$1.initialValue(Choreographer.java:111)
-at java.lang.ThreadLocal.setInitialValue(ThreadLocal.java:195)
-at java.lang.ThreadLocal.get(ThreadLocal.java:172)
-at android.view.Choreographer.getInstance(Choreographer.java:311)
-at androidx.compose.foundation.lazy.layout.AndroidPrefetchScheduler.<init>(PrefetchScheduler.android.kt:90)
-at androidx.compose.foundation.lazy.layout.PrefetchScheduler_androidKt.rememberDefaultPrefetchScheduler(PrefetchScheduler.android.kt:38)
-at androidx.compose.foundation.lazy.layout.LazyLayoutKt$LazyLayout$1.invoke(LazyLayout.kt:64)
-at androidx.compose.foundation.lazy.layout.LazyLayoutKt$LazyLayout$1.invoke(LazyLayout.kt:56)
-at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.kt:130)
-at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.kt:51)
-at androidx.compose.foundation.lazy.layout.LazySaveableStateHolderKt$LazySaveableStateHolderProvider$1.invoke(LazySaveableStateHolder.kt:50)
-at androidx.compose.foundation.lazy.layout.LazySaveableSt
-
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
-
-java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{967d332 u0 com.nexo.launcher/.MainActivity t72}
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:898)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:710)
+java.lang.ArrayIndexOutOfBoundsException: length=2560; index=-1197
+at androidx.compose.runtime.SlotTableKt.groupSize(SlotTable.kt:3756)
+at androidx.compose.runtime.SlotTableKt.access$groupSize(SlotTable.kt:1)
+at androidx.compose.runtime.SlotWriter.groupSize(SlotTable.kt:1354)
+at androidx.compose.runtime.SlotWriter.slotsEndAllIndex$runtime_release(SlotTable.kt:1700)
+at androidx.compose.runtime.ComposerKt.removeCurrentGroup(Composer.kt:4902)
+at androidx.compose.runtime.CompositionImpl.dispose(Composition.kt:840)
+at androidx.compose.ui.platform.WrappedComposition.dispose(Wrapper.android.kt:154)
+at androidx.compose.ui.platform.WrappedComposition.onStateChanged(Wrapper.android.kt:165)
+at androidx.lifecycle.LifecycleRegistry$ObserverWithState.dispatchEvent(LifecycleRegistry.jvm.kt:320)
+at androidx.lifecycle.LifecycleRegistry.backwardPass(LifecycleRegistry.jvm.kt:272)
+at androidx.lifecycle.LifecycleRegistry.sync(LifecycleRegistry.jvm.kt:289)
+at androidx.lifecycle.LifecycleRegistry.moveToState(LifecycleRegistry.jvm.kt:142)
+at androidx.lifecycle.LifecycleRegistry.handleLifecycleEvent(LifecycleRegistry.jvm.kt:124)
+at androidx.lifecycle.ReportFragment$Companion.dispatch$lifecycle_runtime_rele
