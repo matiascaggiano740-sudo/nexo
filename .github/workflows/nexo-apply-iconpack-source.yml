@@ -1,0 +1,36 @@
+name: nexo-apply-iconpack-source
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - scripts/nexo-iconpack-source.patch.b64
+      - .github/workflows/nexo-apply-iconpack-source.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-iconpack-source
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply icon pack source patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode scripts/nexo-iconpack-source.patch.b64 | gunzip > /tmp/nexo-iconpack-source.patch
+          test -s /tmp/nexo-iconpack-source.patch
+          git apply --check /tmp/nexo-iconpack-source.patch
+          git apply /tmp/nexo-iconpack-source.patch
+          rm -f scripts/nexo-iconpack-source.patch.b64 .github/workflows/nexo-apply-iconpack-source.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "feat: integrate real color icon packs and 13 themes (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
