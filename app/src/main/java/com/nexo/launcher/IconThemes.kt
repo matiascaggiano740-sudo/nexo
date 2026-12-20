@@ -20,7 +20,13 @@ enum class IconTheme(val key: String, val title: String) {
     ENAMEL_BLUE("enamel_blue", "Esmalte Azul"),
     AZUL_MARINO("azul_marino", "Azul Marino"),
     CREMA_MARINO("crema_marino", "Crema Marino"),
-    GEOMETRIC("vector_geometric", "Vector Geométrico");
+    GEOMETRIC("vector_geometric", "Vector Geométrico"),
+    COLOR_ORIGINAL("color_original", "Color Original"),
+    COLOR_PORCELANA("color_porcelana", "Color Porcelana"),
+    COLOR_CREMA("color_crema", "Color Crema"),
+    COLOR_HIELO("color_hielo", "Color Hielo"),
+    COLOR_VIDRIO("color_vidrio", "Color Vidrio"),
+    COLOR_FONDO("color_fondo", "Color sin Placa");
 
     companion object {
         fun fromKey(key: String?): IconTheme = entries.firstOrNull { it.key == key } ?: ORIGINAL
@@ -30,7 +36,9 @@ enum class IconTheme(val key: String, val title: String) {
 /** Every user-provided artwork file bundled for a pack. */
 internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
     IconTheme.ORIGINAL, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO -> intArrayOf()
-    IconTheme.ENAMEL_BLUE, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.GEOMETRIC -> intArrayOf()
+    IconTheme.ENAMEL_BLUE, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.GEOMETRIC,
+    IconTheme.COLOR_ORIGINAL, IconTheme.COLOR_PORCELANA, IconTheme.COLOR_CREMA, IconTheme.COLOR_HIELO,
+    IconTheme.COLOR_VIDRIO, IconTheme.COLOR_FONDO -> intArrayOf()
 }
 
 /** Reconstruye la caché de iconos (revisión manual profunda); se regenera al dibujar cada icono. */
@@ -40,6 +48,7 @@ internal fun clearIconThemeCaches() {
     enamelBitmapCache.evictAll()
     marinoBitmapCache.evictAll()
     IconGlyphLibrary.clearCache()
+    IconPackAssets.clear()
 }
 
 /** Exact byte and entry counts for theme artwork retained by process-wide LRU caches. */

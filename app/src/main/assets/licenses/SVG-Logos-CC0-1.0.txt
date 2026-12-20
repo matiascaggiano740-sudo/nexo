@@ -1,0 +1,6 @@
+SVG Logos (Gil Barba)
+License: CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+NEXO uses SVG Logos full-color artwork on NEXO tiles. The logos keep their
+original brand colors, including on dark themes and dark backgrounds.

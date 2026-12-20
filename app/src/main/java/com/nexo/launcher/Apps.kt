@@ -176,7 +176,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         knownSelectorSample(pm, "com.android.dialer", "Teléfono"),
         knownSelectorSample(pm, "com.android.camera2", "Cámara"),
     )).distinctBy { it.packageName }.take(12)
-    val fallbackOriginal = runCatching { context.getDrawable(R.drawable.nexo_ms_apps) }.getOrNull()
+    val fallbackOriginal = runCatching { context.getDrawable(R.drawable.nexo_launcher_foreground) }.getOrNull()
         ?: android.graphics.drawable.ColorDrawable(android.graphics.Color.DKGRAY)
     val baseSamples = guaranteedSamples.ifEmpty {
         val systemIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -256,6 +256,12 @@ fun legacyThemeForEmbeddedStyle(style: EmbeddedIconStyle): IconTheme = when (sty
     EmbeddedIconStyle.DARK_GLASS -> IconTheme.GLASS_DARK
     EmbeddedIconStyle.WHITE_GLASS -> IconTheme.CREMA_MARINO
     EmbeddedIconStyle.GEOMETRIC -> IconTheme.GEOMETRIC
+    EmbeddedIconStyle.COLOR_ORIGINAL -> IconTheme.COLOR_ORIGINAL
+    EmbeddedIconStyle.COLOR_PORCELANA -> IconTheme.COLOR_PORCELANA
+    EmbeddedIconStyle.COLOR_CREMA -> IconTheme.COLOR_CREMA
+    EmbeddedIconStyle.COLOR_HIELO -> IconTheme.COLOR_HIELO
+    EmbeddedIconStyle.COLOR_VIDRIO -> IconTheme.COLOR_VIDRIO
+    EmbeddedIconStyle.COLOR_FONDO -> IconTheme.COLOR_FONDO
 }
 
 

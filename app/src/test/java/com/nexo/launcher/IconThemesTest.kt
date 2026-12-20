@@ -6,11 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IconThemesTest {
-    @Test fun sixThemesAreSelectableInRequiredStableOrder() {
-        assertEquals(listOf("original", "glass_white", "glass_dark", "enamel_blue", "azul_marino", "crema_marino", "vector_geometric"), IconTheme.entries.map { it.key })
+    @Test fun themesAreSelectableInRequiredStableOrder() {
+        assertEquals(
+            listOf("original", "glass_white", "glass_dark", "enamel_blue", "azul_marino", "crema_marino", "vector_geometric",
+                "color_original", "color_porcelana", "color_crema", "color_hielo", "color_vidrio", "color_fondo"),
+            IconTheme.entries.map { it.key }
+        )
         assertEquals("Azul Marino", IconTheme.AZUL_MARINO.title)
         assertEquals("Crema Marino", IconTheme.CREMA_MARINO.title)
         assertEquals("Vector Geométrico", IconTheme.GEOMETRIC.title)
+        assertEquals("Color Original", IconTheme.COLOR_ORIGINAL.title)
         assertEquals(IconTheme.AZUL_MARINO, IconTheme.fromKey("azul_marino"))
         assertEquals(IconTheme.CREMA_MARINO, IconTheme.fromKey("crema_marino"))
         assertEquals(IconTheme.ORIGINAL, IconTheme.fromKey("unknown"))
@@ -19,54 +24,55 @@ class IconThemesTest {
         assertEquals("Negro Neón", IconTheme.GLASS_DARK.title)
         assertEquals("Esmalte Azul", IconTheme.ENAMEL_BLUE.title)
         assertEquals(IconTheme.ENAMEL_BLUE, IconTheme.fromKey("enamel_blue"))
+        assertEquals(IconTheme.COLOR_ORIGINAL, IconTheme.fromKey("color_original"))
+        assertEquals(IconTheme.COLOR_FONDO, IconTheme.fromKey("color_fondo"))
         assertEquals(0, bundledIconAssets(IconTheme.ENAMEL_BLUE).size)
-        listOf("com.android.dialer", "com.google.android.apps.translate", "com.google.android.apps.messaging",
-            "com.android.camera", "com.google.android.contacts", "com.android.chrome",
-            "com.google.android.apps.walletnfcrel", "com.google.android.deskclock").forEach { pkg ->
-            assertNull("Enamel uses its shared Drive-asset-free template for $pkg", themedIconResource(IconTheme.ENAMEL_BLUE, pkg))
+    }
+
+    @Test fun allThemesUseTheSharedRenderedPackPathInsteadOfBundledGenericGlyphs() {
+        IconTheme.entries.forEach { theme ->
+            assertNull("$theme does not substitute generic bundled artwork", themedIconResource(theme, "com.google.android.apps.photos"))
+            assertNull("$theme does not substitute generic bundled artwork", themedIconResource(theme, "com.google.android.apps.youtube.music"))
+            assertTrue("$theme has no legacy bundled artwork", bundledIconAssets(theme).isEmpty())
         }
-    }
-
-    @Test fun darkThemeAlwaysUsesOriginalPackageArtInsteadOfGenericBundledGlyphs() {
-        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.google.android.apps.youtube.music"))
-        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.miui.gallery"))
-        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.google.android.apps.photos"))
-        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
-    }
-
-    @Test fun whiteAndDarkDriveArtworkMapsStayWithinTheirSelectedPacks() {
-        val white = bundledIconAssets(IconTheme.GLASS_WHITE).toSet()
-        val dark = bundledIconAssets(IconTheme.GLASS_DARK).toSet()
-        assertNull("Vidrio Blanco uses each app's original logo on the shared tile", themedIconResource(IconTheme.GLASS_WHITE, "com.whatsapp"))
-        assertNull("Vidrio Negro uses each app's original artwork", themedIconResource(IconTheme.GLASS_DARK, "com.spotify.music"))
-        assertTrue("Vidrio Blanco avoids duplicated white app backgrounds", white.isEmpty())
-        assertTrue("Vidrio Negro must not select a generic replacement icon", dark.isEmpty())
-        assertNull(themedIconResource(IconTheme.GLASS_WHITE, "com.unknown.app"))
-        assertNull(themedIconResource(IconTheme.GLASS_DARK, "com.unknown.app"))
         assertNull(themedIconResource(IconTheme.ORIGINAL, "com.whatsapp"))
-        assertEquals(0, bundledIconAssets(IconTheme.ORIGINAL).size)
     }
 
-    @Test fun unmappedSystemAppsKeepTheirOwnArtworkInsteadOfGenericSymbols() {
-        assertNull("unmapped system packages have no generic symbol", SystemMaterialSymbolCatalog.drawableFor("com.android.deskclock"))
-        assertTrue("all embedded packs restyle the app's own installed artwork", EmbeddedIconPackCatalog.packs.all {
-            it.style.thirdPartyPolicy == ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK
-        })
-    }
-
-    @Test fun sixEmbeddedPacksAreIndependentOfLegacyThemeKeys() {
-        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
-        assertEquals(listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric"), EmbeddedIconPackCatalog.packs.map { it.style.id })
-        assertEquals(6, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
+    @Test fun twelveEmbeddedPacksComeFromOpenLicensedRealIconCollections() {
+        assertEquals(12, EmbeddedIconPackCatalog.packs.size)
+        assertEquals(
+            listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric",
+                "color_original", "color_porcelana", "color_crema", "color_hielo", "color_vidrio", "color_fondo"),
+            EmbeddedIconPackCatalog.packs.map { it.style.id }
+        )
+        assertEquals(12, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
         assertEquals(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconPackCatalog.find("white_flat")?.style)
+        assertEquals(EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconPackCatalog.find("color_original")?.style)
         assertNull(EmbeddedIconPackCatalog.find("not-a-pack"))
-        assertTrue("all six embedded packs restyle the app's own installed artwork", EmbeddedIconPackCatalog.packs.all {
-            it.style.thirdPartyPolicy == ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK
-        })
-        assertNull("third-party social logos are not substituted with Material brand mappings", SystemMaterialSymbolCatalog.drawableFor("com.whatsapp"))
-        assertNull(SystemMaterialSymbolCatalog.drawableFor("com.spotify.music"))
-        assertTrue(SystemMaterialSymbolCatalog.mappedPackages().all { it.startsWith("com.android.") })
+        assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.WHITE_FLAT.source)
+        assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.ENAMEL_BLUE.source)
+        assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.GEOMETRIC.source)
+        assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.SOFT_SQUIRCLE.source)
+        assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.WHITE_GLASS.source)
+        listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA,
+            EmbeddedIconStyle.COLOR_CREMA, EmbeddedIconStyle.COLOR_HIELO, EmbeddedIconStyle.COLOR_VIDRIO,
+            EmbeddedIconStyle.COLOR_FONDO).forEach { assertEquals(IconPackSource.SVG_LOGOS, it.source) }
+        assertTrue(EmbeddedIconPackCatalog.packs.all { it.license.contains("CC0") || it.license.contains("CC BY-SA 4.0") })
+        assertEquals("Línea blanca de Arcticons sobre fondo transparente", EmbeddedIconPackCatalog.find("white_flat")?.description)
+        assertEquals("Logo a todo color de SVG Logos sobre squircle claro", EmbeddedIconPackCatalog.find("color_original")?.description)
+        assertEquals("Logo a todo color de SVG Logos directamente sobre el fondo, sin placa", EmbeddedIconPackCatalog.find("color_fondo")?.description)
         assertEquals(IconTheme.GLASS_WHITE, IconTheme.fromKey("glass_white"))
+    }
+
+    @Test fun embeddedPackPoliciesMatchTheirIconSource() {
+        EmbeddedIconPackCatalog.packs.forEach { pack ->
+            val expected = when (pack.style.source) {
+                IconPackSource.ARCTICONS -> ThirdPartyIconPolicy.ARCTICONS_LINE
+                IconPackSource.SIMPLE_ICONS -> ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR
+                IconPackSource.SVG_LOGOS -> ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR
+            }
+            assertEquals(expected, pack.style.thirdPartyPolicy)
+        }
     }
 
     @Test fun marinoThemesHaveStableKeysAndNoBundledAssets() {
@@ -76,32 +82,17 @@ class IconThemesTest {
         assertTrue(bundledIconAssets(IconTheme.CREMA_MARINO).isEmpty())
     }
 
-    @Test fun everyWhiteAndDarkListedAssetIsUnique() {
-        assertTrue("Vidrio Blanco uses original app art on a shared tile", bundledIconAssets(IconTheme.GLASS_WHITE).isEmpty())
-        assertTrue("Vidrio Negro uses original app art on a shared tile", bundledIconAssets(IconTheme.GLASS_DARK).isEmpty())
-    }
-
-
-    @Test fun sharedGeneratedThemesRoutePhotosAndMusicThroughRenderer() {
-        listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO).forEach { theme ->
-            assertNull("$theme does not substitute generic theme artwork for Photos", themedIconResource(theme, "com.google.android.apps.photos"))
-            assertNull("$theme does not substitute generic theme artwork for YT Music", themedIconResource(theme, "com.google.android.apps.youtube.music"))
-        }
-    }
-
-    @Test fun embeddedPackPoliciesRestyleOwnArtworkWithoutReplacingBrandArtWithMonograms() {
-        assertTrue(EmbeddedIconPackCatalog.packs.all { it.style.thirdPartyPolicy == ThirdPartyIconPolicy.RESTYLED_OWN_ARTWORK })
-        assertEquals("Silueta blanca del icono original sobre fondo transparente", EmbeddedIconPackCatalog.find("white_flat")?.description)
-        assertEquals("Cristal oscuro con reflejo, borde y silueta blanca del icono", EmbeddedIconPackCatalog.find("dark_glass_embedded")?.description)
-    }
-
-    @Test fun originalAndAllSixEmbeddedPacksHaveOneAssociatedTheme() {
+    @Test fun originalAndAllTwelveEmbeddedPacksHaveOneAssociatedTheme() {
         val models = nexoTemaCardModels(null)
-        assertEquals(7, models.size)
+        assertEquals(13, models.size)
         assertEquals(IconTheme.ORIGINAL, models.first().tema.iconPack)
+        val packThemes = EmbeddedIconPackCatalog.packs.map { legacyThemeForEmbeddedStyle(it.style) }
+        assertEquals("every embedded pack maps to a distinct IconTheme", 12, packThemes.distinct().size)
         EmbeddedIconPackCatalog.packs.forEach { pack ->
             assertEquals("${pack.style} has exactly one theme", 1, models.count { it.tema.iconPack == legacyThemeForEmbeddedStyle(pack.style) })
+            assertEquals(pack.style, embeddedStyleForLegacyPack(legacyThemeForEmbeddedStyle(pack.style)))
         }
+        assertNull(embeddedStyleForLegacyPack(IconTheme.ORIGINAL))
     }
 
     @Test fun everyThemeKeepsReadableTextOnItsActualLabeledSurfaces() {
@@ -132,7 +123,8 @@ class IconThemesTest {
         assertEquals(IconTheme.CREMA_MARINO, NexoTema.CREMA_MARINO.iconPack)
         assertEquals(IconTheme.GEOMETRIC, NexoTema.VECTOR_GEOMETRIC.iconPack)
         assertEquals("vector_geometric", NexoTema.VECTOR_GEOMETRIC.id)
-        assertEquals(7, NexoTema.orden.size)
+        assertEquals(IconTheme.COLOR_ORIGINAL, NexoTema.COLOR_ORIGINAL.iconPack)
+        assertEquals(IconTheme.COLOR_FONDO, NexoTema.COLOR_FONDO.iconPack)
+        assertEquals(13, NexoTema.orden.size)
     }
-
 }

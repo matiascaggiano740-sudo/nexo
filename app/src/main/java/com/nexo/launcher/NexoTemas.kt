@@ -89,10 +89,66 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
             folder = 0xB3FFFFFF, folderBorder = 0xFF3D6DB5, settings = 0xFFFFFDF5, card = 0xFFFFFFFF,
             sliderTrack = 0x663D6DB5, sliderActive = 0xFF3D6DB5, sliderThumb = 0xFF1B3A6B, divider = 0xFFDCE4F0,
         )
+    ),
+    COLOR_ORIGINAL(
+        "color_original", "Color Original", IconTheme.COLOR_ORIGINAL,
+        NexoThemeTokens(
+            accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
+            dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
+            folder = 0xB3FFFFFF, folderBorder = 0xFFC7D2E4, settings = 0xFFFDFAF3, card = 0xFFFFFFFF,
+            sliderTrack = 0x662F4672, sliderActive = 0xFF2F4672, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE4F0,
+        )
+    ),
+    COLOR_PORCELANA(
+        "color_porcelana", "Color Porcelana", IconTheme.COLOR_PORCELANA,
+        NexoThemeTokens(
+            accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
+            dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
+            folder = 0xB3FFFFFF, folderBorder = 0xFFC7D2E4, settings = 0xFFFDFAF3, card = 0xFFFFFFFF,
+            sliderTrack = 0x662F4672, sliderActive = 0xFF2F4672, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE4F0,
+        )
+    ),
+    COLOR_CREMA(
+        "color_crema", "Color Crema", IconTheme.COLOR_CREMA,
+        NexoThemeTokens(
+            accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
+            dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
+            folder = 0xB3FFFFFF, folderBorder = 0xFFC7D2E4, settings = 0xFFFDFAF3, card = 0xFFFFFFFF,
+            sliderTrack = 0x662F4672, sliderActive = 0xFF2F4672, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE4F0,
+            stripeLight = 0xFF7FA6D9, stripeMid = 0xFF3E639F, stripeDark = 0xFF22365A,
+        )
+    ),
+    COLOR_HIELO(
+        "color_hielo", "Color Hielo", IconTheme.COLOR_HIELO,
+        NexoThemeTokens(
+            accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
+            dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
+            folder = 0xB3FFFFFF, folderBorder = 0xFFC7D2E4, settings = 0xFFFDFAF3, card = 0xFFFFFFFF,
+            sliderTrack = 0x662F4672, sliderActive = 0xFF2F4672, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE4F0,
+        )
+    ),
+    COLOR_VIDRIO(
+        "color_vidrio", "Color Vidrio", IconTheme.COLOR_VIDRIO,
+        NexoThemeTokens(
+            accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
+            dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
+            folder = 0xB3FFFFFF, folderBorder = 0xFFC7D2E4, settings = 0xFFFDFAF3, card = 0xFFFFFFFF,
+            sliderTrack = 0x662F4672, sliderActive = 0xFF2F4672, sliderThumb = 0xFFD6AE70, divider = 0xFFDCE4F0,
+        )
+    ),
+    COLOR_FONDO(
+        "color_fondo", "Color sin Placa", IconTheme.COLOR_FONDO,
+        NexoThemeTokens(
+            accent = 0xFFD6AE70, onAccent = 0xFF2B2118, drawer = 0xFF14110F, drawerText = 0xFFF7EBD7,
+            dock = 0xCC0E0C0A, headerPill = 0xB314110F, headerText = 0xFFF7EBD7,
+            folder = 0xB31E1A16, folderBorder = 0x33D6AE70, settings = 0xFF14110F, card = 0xFF211B16,
+            sliderTrack = 0x66D6AE70, sliderActive = 0xFFD6AE70, sliderThumb = 0xFFD6AE70, divider = 0x33F7EBD7,
+        )
     );
 
     companion object {
-        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO, VECTOR_GEOMETRIC)
+        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO, VECTOR_GEOMETRIC,
+            COLOR_ORIGINAL, COLOR_PORCELANA, COLOR_CREMA, COLOR_HIELO, COLOR_VIDRIO, COLOR_FONDO)
         fun porId(id: String?): NexoTema = orden.firstOrNull { it.id == id } ?: ORIGINAL
     }
 }

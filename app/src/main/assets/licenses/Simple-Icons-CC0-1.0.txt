@@ -1,0 +1,6 @@
+Simple Icons
+License: CC0 1.0 Universal (public domain dedication), with exceptions noted by Simple Icons
+https://creativecommons.org/publicdomain/zero/1.0/
+
+NEXO uses Simple Icons brand glyphs in their brand colors on NEXO tiles.
+Individual icon exceptions are documented by the Simple Icons project.

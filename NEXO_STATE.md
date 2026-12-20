@@ -83,6 +83,13 @@
 - Validación: pendiente en Build NEXO; el APK Release firmado se genera después con `release-delivery.yml` (candidato sin publicación). Primera APK candidata de esta sesión: `NEXO-1.0.24-1025-Release-d86e531f` (release-delivery #50653309362, éxito), anterior a este cambio de manifiesto.
 - Intento #50656048207 sobre `ed5c2f19` falló al compilar la prueba: la constante correcta es `ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS` (no `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`). `assembleRelease` depende de `compileDebugAndroidTestKotlin`, por eso `release-delivery` #50656266518 también falló. Corregido.
 
+## 2026-12-20 — Iconos reales a color (Pack 7 + A + C)
+
+- Integrados los tres packs abiertos aprobados: SVG Logos (Pack 7, a todo color, CC0), Simple Icons (color de marca, CC0) y Arcticons (línea blanca, CC BY-SA 4.0). Packs 8-12 quedan fuera. Los temas oscuros conservan el logo original a todo color (placa clara para Negro Neón).
+- `EmbeddedIconPacks.kt`: 12 estilos con assets WebP reales + map.json; `IconPackAssets` carga mapeo; fallback propio sin símbolos genéricos; licencias en assets.
+- `IconThemes.kt`, `NexoTemas.kt`, `NexoTemasUi.kt`, `Apps.kt`: 13 temas (Original + 12 packs) y títulos actualizados.
+- Tests instrumentados/unitarios actualizados a 12 packs y 13 temas. Pendiente validación CI y APK.
+
 ## 2026-12-20 — Recientes y búsqueda: una app reciente también sale en Resultados
 
 - Pedido de Matías: una app que está en Recientes también debe aparecer como resultado de búsqueda; una cosa no quita la otra. Con `showRecents = q.isBlank()`, al escribir la búsqueda `visibleRecentApps` queda vacío, `searchResultApps` incluye todas las apps (incluidas las recientes) y no hay exclusiones por paquete reciente. Al borrar la búsqueda, Recientes vuelve.

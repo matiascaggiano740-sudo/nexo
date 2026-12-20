@@ -31,9 +31,9 @@ class IconSelectorInstrumentedTest {
     @Test fun originalAndSixBundledPacksHaveNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
-        assertEquals("original phone icons plus exactly six bundled NEXO packs", 7, entries.count { it.adwPack == null })
+        assertEquals("original phone icons plus exactly twelve bundled NEXO packs", 13, entries.count { it.adwPack == null })
         assertEquals("the original phone pack is first", "system", entries.first().id)
-        assertEquals(6, entries.count { it.embeddedStyle != null })
+        assertEquals(12, entries.count { it.embeddedStyle != null })
         val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
         assertTrue("installed androidTest ADW fixture appears in unified list", entries.any { it.adwPack?.packageName == fixturePackage })
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
@@ -52,9 +52,9 @@ class IconSelectorInstrumentedTest {
 
     @Test fun eachBundledIconPackHasExactlyOneAssociatedThemeAndOriginalIsSeparate() {
         val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
-        assertEquals("Original + six NEXO packs before optional ADW packs", 7, entries.take(7).size)
+        assertEquals("Original + twelve NEXO packs before optional ADW packs", 13, entries.take(13).size)
         assertEquals("Original del teléfono", entries.first().title)
-        val bundled = entries.drop(1).take(6)
+        val bundled = entries.drop(1).take(12)
         assertEquals(EmbeddedIconPackCatalog.packs.map { it.style.id }, bundled.map { it.embeddedStyle?.id })
         bundled.forEach { entry ->
             val style = entry.embeddedStyle!!
@@ -109,7 +109,7 @@ class IconSelectorInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sharedIds = loadIconSelectorEntries(context).map { it.id }.toSet()
         assertTrue("installed ADW packs are listed", sharedIds.isNotEmpty())
-        assertEquals("phone original plus six bundled packs are listed", 7, sharedIds.count { !it.startsWith("adw:") })
+        assertEquals("phone original plus twelve bundled packs are listed", 13, sharedIds.count { !it.startsWith("adw:") })
         assertTrue(sharedIds.contains("system"))
         assertTrue(EmbeddedIconPackCatalog.packs.all { sharedIds.contains(it.style.id) })
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }

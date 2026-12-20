@@ -315,10 +315,10 @@ class IconThemesInstrumentedTest {
 
 @RunWith(AndroidJUnit4::class)
 class EmbeddedIconPacksInstrumentedTest {
-    @Test fun sixEmbeddedStylesRenderDistinctTilesForSystemApps() {
+    @Test fun twelveEmbeddedStylesRenderDistinctTilesForSystemApps() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = context.getDrawable(R.drawable.nexo_ms_settings)!!
-        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
+        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
+        assertEquals(12, EmbeddedIconPackCatalog.packs.size)
         val renders = EmbeddedIconPackCatalog.packs.map { pack ->
             renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap().also { icon ->
                 assertEquals("${pack.style} produces a 192x192 drawable", 192, icon.width)
@@ -326,30 +326,31 @@ class EmbeddedIconPacksInstrumentedTest {
                 assertTrue("${pack.style} has visible pixels", visiblePixelCount(icon) > 400)
             }
         }
-        assertEquals("every embedded pack renders a distinct tile", 6, renders.map { pixelSignature(it) }.distinct().size)
+        assertEquals("every embedded pack renders a distinct tile", 12, renders.map { pixelSignature(it) }.distinct().size)
         renders.forEach { it.recycle() }
     }
 
-    @Test fun ApacheLicenseNoticeIsBundledInTheAppAssets() {
+    @Test fun licenseNoticesAreBundledInTheAppAssets() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val text = context.assets.open("licenses/Material-Design-Icons-Apache-2.0.txt").bufferedReader().use { it.readText() }
-        assertTrue(text.contains("Apache License"))
-        assertTrue(text.contains("Version 2.0"))
+        listOf("Material-Design-Icons-Apache-2.0.txt", "Arcticons-CC-BY-SA-4.0.txt", "Simple-Icons-CC0-1.0.txt", "SVG-Logos-CC0-1.0.txt").forEach { file ->
+            val text = context.assets.open("licenses/$file").bufferedReader().use { it.readText() }
+            assertTrue("$file mentions a license", text.contains("License") || text.contains("CC"))
+        }
     }
 
     @Test fun monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val greenSource = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(greenSource).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 180, 70) })
-        val original = BitmapDrawable(context.resources, greenSource)
-        listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
+        val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
+        listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
             val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
             assertEquals(192, icon.width)
             assertEquals(192, icon.height)
             val pixels = IntArray(192 * 192)
             icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
-            val white = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 235 && Color.green(it) > 235 && Color.blue(it) > 235 }
-            val green = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 140 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
+            val white = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.red(it) > 235 && android.graphics.Color.green(it) > 235 && android.graphics.Color.blue(it) > 235 }
+            val green = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.green(it) > 140 && android.graphics.Color.green(it) > android.graphics.Color.red(it) + 40 && android.graphics.Color.green(it) > android.graphics.Color.blue(it) + 30 }
             assertTrue("$style paints the app glyph as a white silhouette", white > 800)
             assertEquals("$style removes the original green color", 0, green)
             icon.recycle()
@@ -357,19 +358,37 @@ class EmbeddedIconPacksInstrumentedTest {
         greenSource.recycle()
     }
 
-    @Test fun lightColorPacksKeepOriginalThirdPartyArtworkOnTheirTile() {
+    @Test fun fullColorPacksKeepWhatsAppGreenOnTheirTile() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val greenSource = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(greenSource).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 180, 70) })
-        val original = BitmapDrawable(context.resources, greenSource)
+        val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
+        listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA, EmbeddedIconStyle.COLOR_FONDO).forEach { style ->
+            val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
+            assertEquals(192, icon.width)
+            assertEquals(192, icon.height)
+            val pixels = IntArray(192 * 192)
+            icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
+            val green = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.green(it) > 140 && android.graphics.Color.green(it) > android.graphics.Color.red(it) + 40 && android.graphics.Color.green(it) > android.graphics.Color.blue(it) + 30 }
+            assertTrue("$style paints the original WhatsApp artwork on its tile", green > 800)
+            icon.recycle()
+        }
+        greenSource.recycle()
+    }
+
+    @Test fun simpleColorPacksKeepOriginalThirdPartyArtworkOnTheirTile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
         listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
             val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap()
             assertEquals(192, icon.width)
             assertEquals(192, icon.height)
             val pixels = IntArray(192 * 192)
             icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
-            val green = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 140 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
-            val lightTile = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 230 && Color.green(it) > 230 && Color.blue(it) > 230 }
+            val green = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.green(it) > 140 && android.graphics.Color.green(it) > android.graphics.Color.red(it) + 40 && android.graphics.Color.green(it) > android.graphics.Color.blue(it) + 30 }
+            val lightTile = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.red(it) > 230 && android.graphics.Color.green(it) > 230 && android.graphics.Color.blue(it) > 230 }
             assertTrue("$style paints the original artwork on its tile", green > 800)
             assertTrue("$style paints a light pack tile around the artwork", lightTile > 4000)
             icon.recycle()
@@ -377,22 +396,19 @@ class EmbeddedIconPacksInstrumentedTest {
         greenSource.recycle()
     }
 
-    @Test fun materialSymbolsStayAvailableOnlyForMappedSystemPackages() {
+    @Test fun realMappedIconsAreUsedForWhatsApp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertNotNull(context.getDrawable(R.drawable.nexo_ms_phone))
-        assertNotNull(context.getDrawable(R.drawable.nexo_ms_settings))
-        assertNotNull(SystemMaterialSymbolCatalog.drawableFor("com.android.settings"))
-        assertNull("third-party packages never get a generic symbol", SystemMaterialSymbolCatalog.drawableFor("com.whatsapp"))
-        assertNull(SystemMaterialSymbolCatalog.drawableFor("com.spotify.music"))
+        assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.COLOR_ORIGINAL, "com.whatsapp"))
+        assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.SOFT_SQUIRCLE, "com.whatsapp"))
     }
 
-    private fun visiblePixelCount(bitmap: Bitmap): Int {
+    private fun visiblePixelCount(bitmap: android.graphics.Bitmap): Int {
         var visible = 0
-        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (Color.alpha(bitmap.getPixel(x, y)) > 0) visible++
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 0) visible++
         return visible
     }
 
-    private fun pixelSignature(bitmap: Bitmap): List<Int> {
+    private fun pixelSignature(bitmap: android.graphics.Bitmap): List<Int> {
         val values = ArrayList<Int>(bitmap.width * bitmap.height / 13)
         for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) values.add(bitmap.getPixel(x, y))
         return values
