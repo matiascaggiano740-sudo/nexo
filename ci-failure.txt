@@ -1,0 +1,6 @@
+FAIL com.nexo.launcher.IconSelectorInstrumentedTest#selectingBundledPackPersistsAcrossRecreationAndSystemRestoresPhoneIcons
+
+org.junit.ComparisonFailure: expected:<white_glass[]> but was:<white_glass[_embedded]>
+at org.junit.Assert.assertEquals(Assert.java:117)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.IconSelectorInstrumentedTest.selectingBundledPackPersistsAcrossRecreationAndSystemRestoresPhoneIcons(IconSelectorInstrumentedTest.kt:182)
