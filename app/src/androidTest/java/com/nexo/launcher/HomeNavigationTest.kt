@@ -549,7 +549,7 @@ class HomeNavigationTest {
             }
             composeRule.onNodeWithTag("drawer-search-results-heading").assertExists()
             composeRule.onAllNodesWithTag("drawer-app-${manualTarget.pkg}").assertCountEquals(1)
-            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
             composeRule.onNodeWithTag("drawer-search-clear").performClick()
             composeRule.onNodeWithTag("drawer-search-field").performClick()
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(automaticTarget.label)
@@ -608,6 +608,11 @@ class HomeNavigationTest {
             assertTrue("App drawer search should stay inside the drawer bounds", search.top >= drawer.top && search.bottom <= drawer.bottom)
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             assertTrue("App drawer should not advertise its app count", composeRule.onAllNodesWithText("disponibles", substring = true).fetchSemanticsNodes().isEmpty())
+            // Focusing search with an empty query keeps the recent section visible.
+            composeRule.onNodeWithTag("drawer-search-field").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
+            composeRule.onNodeWithTag("drawer-recent-app-$recentPackage").assertExists()
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
             composeRule.waitForIdle()
             val result = composeRule.onNodeWithTag("drawer-app-$appPackage").fetchSemanticsNode().boundsInRoot
@@ -615,10 +620,13 @@ class HomeNavigationTest {
             assertTrue("Filtered app should start at the first (left) grid column: app=$result list=$list", kotlin.math.abs(result.left - list.left) < 3f)
             composeRule.onAllNodesWithTag("drawer-app-$appPackage").assertCountEquals(1)
             composeRule.onAllNodesWithTag("drawer-app-menu-$appPackage").assertCountEquals(0)
+            composeRule.onNodeWithTag("drawer-search-results-heading").assertExists()
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("drawer-recent-app-$recentPackage").assertCountEquals(0)
+            composeRule.onNodeWithTag("drawer-search-clear").performClick()
+            composeRule.waitForIdle()
             composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.onNodeWithTag("drawer-recent-app-$recentPackage").assertExists()
-            composeRule.onNodeWithTag("drawer-search-clear").performClick()
-            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
         } finally {
             if (hadOriginalRecent) homePrefs.edit().putString(RECENT_APPS_PREFERENCE, originalRecent).commit()
             else homePrefs.edit().remove(RECENT_APPS_PREFERENCE).commit()
@@ -740,10 +748,11 @@ class HomeNavigationTest {
             assertTrue("Android 15 emulator must expose visible IME insets", android.os.Build.VERSION.SDK_INT < 30 ||
                 decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true)
 
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(appLabel)
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("drawer-app-$packageName").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
-            composeRule.onNodeWithTag("drawer-recent-app-$recentPackage").assertExists()
+            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("drawer-recent-app-$recentPackage").assertCountEquals(0)
             val searchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
             val listBounds = composeRule.onNodeWithTag("app-drawer-list").fetchSemanticsNode().boundsInRoot
             val resultBounds = composeRule.onNodeWithTag("drawer-app-$packageName").fetchSemanticsNode().boundsInRoot
@@ -765,6 +774,8 @@ class HomeNavigationTest {
                 android.os.Build.VERSION.SDK_INT < 30 || decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
             }
             composeRule.onNodeWithTag("drawer-search-field").performTextClearance()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("recent-apps-heading").assertExists()
             composeRule.onNodeWithTag("app-drawer-list").performTouchInput { swipeUp() }
             composeRule.waitForIdle()
             val scrolledSearchBounds = composeRule.onNodeWithTag("app-drawer-search-container").fetchSemanticsNode().boundsInRoot
