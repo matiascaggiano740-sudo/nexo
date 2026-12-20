@@ -4,7 +4,7 @@ on:
     branches:
       - zapia/launcher-refresh
     paths:
-      - scripts/nexo-iconpack-source.patch.b64
+      - scripts/nexo-iconpack-source.apply
       - .github/workflows/nexo-apply-iconpack-source.yml
 permissions:
   contents: write
@@ -24,11 +24,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gunzip -c scripts/nexo-iconpack-source.patch.b64 > /tmp/nexo-iconpack-source.patch
+          cat scripts/nexo-iconpack-source.patch.b64.part* > /tmp/nexo-iconpack-source.patch.b64
+          base64 --decode /tmp/nexo-iconpack-source.patch.b64 | gunzip > /tmp/nexo-iconpack-source.patch
           test -s /tmp/nexo-iconpack-source.patch
           git apply --check /tmp/nexo-iconpack-source.patch
           git apply /tmp/nexo-iconpack-source.patch
-          rm -f scripts/nexo-iconpack-source.patch.b64 .github/workflows/nexo-apply-iconpack-source.yml
+          rm -f scripts/nexo-iconpack-source.patch.b64 scripts/nexo-iconpack-source.patch.b64.part* scripts/nexo-iconpack-source.apply .github/workflows/nexo-apply-iconpack-source.yml
           git config user.name "nexo-ci"
           git config user.email "nexo-ci@nexo.local"
           git add -A
