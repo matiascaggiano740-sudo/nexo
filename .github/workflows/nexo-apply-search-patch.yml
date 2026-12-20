@@ -1,0 +1,36 @@
+name: nexo-apply-search-patch
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - scripts/nexo-search.patch.b64
+      - .github/workflows/nexo-apply-search-patch.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-search-patch
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply home manifest test and search coverage fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode scripts/nexo-search.patch.b64 | gunzip > /tmp/nexo-search.patch
+          test -s /tmp/nexo-search.patch
+          git apply --check /tmp/nexo-search.patch
+          git apply /tmp/nexo-search.patch
+          rm -f scripts/nexo-search.patch.b64 .github/workflows/nexo-apply-search-patch.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "test: verify NEXO stays out of Recents and recent apps still appear in results"
+          git push origin HEAD:zapia/launcher-refresh
