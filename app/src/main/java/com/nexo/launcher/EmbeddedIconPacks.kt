@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -105,8 +106,12 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
 }
 
 private fun renderOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
+    // Work on our own copy so iconArtworkBitmap never recycles the caller's drawable bitmap.
+    val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
+        BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
+    } else original
     // Crop transparent padding and remove a flat package tile so the real logo fills the pack box.
-    val artwork = iconArtworkBitmap(original, IconTheme.GLASS_WHITE)
+    val artwork = iconArtworkBitmap(source, IconTheme.GLASS_WHITE)
     if (style in MONOCHROME_PACKS) {
         val silhouette = monochromeSilhouette(artwork, Color.WHITE)
         if (silhouette != null) {

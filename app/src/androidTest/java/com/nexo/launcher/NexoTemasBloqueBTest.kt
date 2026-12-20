@@ -48,7 +48,7 @@ class NexoTemasBloqueBTest {
 
     @Test fun ordenYCorrespondenciaTemaPackDeLasSeisTarjetas() {
         val models = nexoTemaCardModels("original")
-        assertEquals(6, models.size)
+        assertEquals(7, models.size)
         assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric"), models.map { it.tema.id })
         assertEquals(listOf("Original del teléfono", "Vidrio Blanco", "Vidrio Negro", "Esmalte Azul", "Azul Marino", "Crema Marino", "Vector Geométrico"), models.map { it.packTitulo })
         openSettingsTemas()
