@@ -179,7 +179,7 @@ class IconSelectorInstrumentedTest {
             assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.WHITE_GLASS, IconTheme.CREMA_MARINO))
             composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
-            assertEquals("white_glass", selectedIconSelectorId(context, NexoTemasStore.selectedIconPack(context)))
+            assertEquals("white_glass_embedded", selectedIconSelectorId(context, NexoTemasStore.selectedIconPack(context)))
             assertEquals("manual icon-only selection preserves current theme", activeTheme, NexoTemasStore.selectedThemeId(context))
             assertTrue(IconSelectorStore.selectSystem(context))
             assertEquals("system", selectedIconSelectorId(context, NexoTemasStore.selectedIconPack(context)))
