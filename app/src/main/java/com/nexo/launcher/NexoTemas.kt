@@ -124,6 +124,7 @@ object NexoTemasStore {
         val packSaved = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit()
             .putString("theme", tema.iconPack.key).commit()
         if (!packSaved) return false
+        if (!IconSelectorStore.clearManualSelection(context)) return false
         if (oldPack != tema.iconPack) clearIconThemeCaches()
         return true
     }
@@ -157,4 +158,47 @@ object NexoTemasStore {
         }
         return tema
     }
+}
+
+
+/** WCAG contrast helpers for opaque ARGB tokens; platform independent for deterministic unit tests. */
+internal fun nexoCompositeArgb(foreground: Long, background: Long): Long {
+    val fa = ((foreground ushr 24) and 0xFF) / 255.0
+    val ba = ((background ushr 24) and 0xFF) / 255.0
+    val outA = fa + ba * (1.0 - fa)
+    if (outA <= 0.0) return 0L
+    fun channel(shift: Int): Long {
+        val f = ((foreground ushr shift) and 0xFF) / 255.0
+        val b = ((background ushr shift) and 0xFF) / 255.0
+        return (((f * fa + b * ba * (1.0 - fa)) / outA) * 255.0).toLong().coerceIn(0, 255)
+    }
+    return ((outA * 255.0).toLong() shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+}
+
+internal fun nexoRelativeLuminance(argb: Long): Double {
+    fun linear(shift: Int): Double {
+        val c = ((argb ushr shift) and 0xFF) / 255.0
+        return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+}
+
+internal fun nexoContrastRatio(first: Long, second: Long): Double {
+    val a = nexoRelativeLuminance(first)
+    val b = nexoRelativeLuminance(second)
+    return (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+}
+
+internal fun nexoTextForLayer(preferred: Long, layer: Long, parentSurface: Long, minimumRatio: Double = 4.5): Long =
+    nexoReadableTextColor(preferred, nexoCompositeArgb(layer, parentSurface), minimumRatio)
+
+/** Keep the specified token when readable; otherwise choose the highest-contrast neutral text. */
+internal fun nexoReadableTextColor(preferred: Long, surface: Long, minimumRatio: Double = 4.5): Long {
+    val extremes = listOf(0xFF000000L, 0xFFFFFFFFL).map { wallpaper -> nexoCompositeArgb(surface, wallpaper) }
+    fun worstContrast(text: Long): Double = extremes.minOf { renderedSurface ->
+        nexoContrastRatio(nexoCompositeArgb(text, renderedSurface), renderedSurface)
+    }
+    if (worstContrast(preferred) >= minimumRatio) return preferred
+    val candidates = listOf(0xFF000000L, 0xFFFFFFFFL)
+    return candidates.maxBy { worstContrast(it) }
 }

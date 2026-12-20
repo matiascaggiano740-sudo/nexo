@@ -151,7 +151,7 @@ internal fun NexoTemasSection(
         )
         Text(
             localizedUiText("Tocá un tema para ver cómo quedaría tu inicio y tu cajón."),
-            color = Color(0xFFBDB4A7), style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            color = Color(0xFFE8DCC8), style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
         )
         Column(
@@ -208,20 +208,20 @@ internal fun NexoTemaCard(
                         .semantics { contentDescription = "Tema aplicado" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("✓", color = nexoTemaColor(tokens.onAccent), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("✓", color = nexoTemaColor(nexoReadableTextColor(tokens.onAccent, tokens.accent)), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         Text(
             localizedUiText(model.nombre),
-            color = nexoTemaColor(tokens.drawerText),
+            color = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.card)),
             fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("nexo-tema-name-${model.tema.id}")
         )
         Text(
             localizedUiText(model.packTitulo),
-            color = nexoTemaColor(tokens.drawerText).copy(alpha = 0.72f),
+            color = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.card)),
             fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).testTag("nexo-tema-pack-${model.tema.id}")
@@ -236,7 +236,7 @@ internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, pre
     val context = LocalContext.current
     var themedApps by remember(tema) { mutableStateOf<List<AppItem>>(emptyList()) }
     LaunchedEffect(tema) {
-        themedApps = withContext(Dispatchers.IO) { runCatching { loadApps(context, tema.iconPack) }.getOrDefault(emptyList()) }
+        themedApps = withContext(Dispatchers.IO) { runCatching { loadApps(context, tema.iconPack, honorManualSelection = false) }.getOrDefault(emptyList()) }
     }
     val allApps = themedApps.ifEmpty { previewApps }
     val preferredPackages = listOf("com.android.chrome", "com.google.android.apps.maps", "com.google.android.gm", "com.google.android.apps.messaging", "com.whatsapp")
@@ -253,7 +253,7 @@ internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, pre
                 .clip(RoundedCornerShape(13.dp)).background(nexoTemaColor(tokens.headerPill))
                 .padding(horizontal = 9.dp, vertical = 6.dp)
         ) {
-            Text(localizedUiText(tema.titulo), color = nexoTemaColor(tokens.headerText), fontSize = 10.sp,
+            Text(localizedUiText(tema.titulo), color = nexoTemaColor(nexoTextForLayer(tokens.headerText, tokens.headerPill, tokens.drawer)), fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
@@ -265,7 +265,7 @@ internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, pre
                             .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
                         contentAlignment = Alignment.Center
                     ) { Image(app.icon, localizedUiText(app.label), Modifier.size(31.dp), contentScale = ContentScale.Fit) }
-                    Text(localizedUiText(app.label), color = nexoTemaColor(tokens.drawerText).copy(alpha = 0.90f),
+                    Text(localizedUiText(app.label), color = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.drawer)),
                         fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
                 }
@@ -306,7 +306,7 @@ internal fun NexoTemaLargePreviewDialog(
     var themedApps by remember(tema, previewPack) { mutableStateOf<List<AppItem>>(emptyList()) }
     var themedDockByPackage by remember(tema, previewPack) { mutableStateOf<Map<String, AppItem>>(emptyMap()) }
     LaunchedEffect(tema, previewPack) {
-        val loaded = withContext(Dispatchers.IO) { runCatching { loadApps(context, previewPack) }.getOrDefault(emptyList()) }
+        val loaded = withContext(Dispatchers.IO) { runCatching { loadApps(context, previewPack, honorManualSelection = false) }.getOrDefault(emptyList()) }
         themedApps = loaded
         themedDockByPackage = loaded.associateBy { it.pkg }
     }
@@ -361,7 +361,7 @@ internal fun NexoTemaLargePreviewDialog(
                 ) {
                     Text(
                         localizedUiText("Home"),
-                        color = if (!showDrawer) nexoTemaColor(tokens.onAccent) else Color(0xFFF3EEE4)
+                        color = if (!showDrawer) nexoTemaColor(nexoReadableTextColor(tokens.onAccent, tokens.accent)) else Color(0xFFF3EEE4)
                     )
                 }
                 TextButton(
@@ -372,7 +372,7 @@ internal fun NexoTemaLargePreviewDialog(
                 ) {
                     Text(
                         localizedUiText("Cajón"),
-                        color = if (showDrawer) nexoTemaColor(tokens.onAccent) else Color(0xFFF3EEE4)
+                        color = if (showDrawer) nexoTemaColor(nexoReadableTextColor(tokens.onAccent, tokens.accent)) else Color(0xFFF3EEE4)
                     )
                 }
             }
@@ -439,15 +439,15 @@ internal fun NexoTemaHomePreview(
                     .padding(horizontal = 16.dp, vertical = 10.dp).testTag("nexo-tema-preview-header")
             ) {
                 Column {
-                    Text(localizedUiText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))), color = nexoTemaColor(tokens.headerText), fontSize = 28.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                    Text(localizedUiText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))), color = nexoTemaColor(nexoTextForLayer(tokens.headerText, tokens.headerPill, tokens.drawer)), fontSize = 28.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
                     if (headerMode != NexoHeaderMode.CLOCK_ONLY) {
                         val previewDate = if (compactPreview) now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM", java.util.Locale.getDefault())) else date
-                        Text(localizedUiText(previewDate), color = nexoTemaColor(tokens.headerText), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(localizedUiText(previewDate), color = nexoTemaColor(nexoTextForLayer(tokens.headerText, tokens.headerPill, tokens.drawer)), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (headerMode == NexoHeaderMode.CLOCK_WEATHER) {
                         val previewWeather = weather?.let { if (compactPreview) "${it.temp}° · ${it.label}" else "${it.temp}° · ${it.label} · ${it.city}" }
                             ?: if (city.isBlank()) "Toca para elegir tu ciudad" else city
-                        Text(localizedUiText(previewWeather), color = nexoTemaColor(tokens.headerText), fontSize = 11.sp, maxLines = if (compactPreview) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        Text(localizedUiText(previewWeather), color = nexoTemaColor(nexoTextForLayer(tokens.headerText, tokens.headerPill, tokens.drawer)), fontSize = 11.sp, maxLines = if (compactPreview) 1 else 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -483,7 +483,7 @@ internal fun NexoTemaHomePreview(
                                             val app = byPackage[token]
                                             if (app != null) {
                                                 AppIcon(
-                                                    app, iconSize, nexoTemaColor(tokens.drawerText),
+                                                    app, iconSize, nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.drawer)),
                                                     showLabel = showLabels,
                                                     longPressEnabled = false,
                                                     testTag = "nexo-tema-preview-app-${app.pkg}"
@@ -513,7 +513,7 @@ internal fun NexoTemaHomePreview(
                             .border(1.dp, nexoTemaColor(tokens.folderBorder), RoundedCornerShape(16.dp))
                             .testTag("nexo-tema-preview-widget-${placement.id}")
                     ) {
-                        Text(localizedUiText("Widget"), color = nexoTemaColor(tokens.drawerText).copy(alpha = 0.72f), fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
+                        Text(localizedUiText("Widget"), color = nexoTemaColor(nexoTextForLayer(tokens.drawerText, tokens.card and 0x8CFFFFFFL, tokens.drawer)), fontSize = 11.sp, modifier = Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -530,7 +530,7 @@ internal fun NexoTemaHomePreview(
                         val app = dockByPackage[pkg] ?: byPackage[pkg]
                         if (app != null) {
                             AppIcon(
-                                app, iconSize * 0.85f, nexoTemaColor(tokens.drawerText),
+                                app, iconSize * 0.85f, nexoTemaColor(nexoTextForLayer(tokens.drawerText, tokens.dock, tokens.drawer)),
                                 showLabel = false, longPressEnabled = false,
                                 expandLabelToConstraints = true,
                                 testTag = "nexo-tema-preview-dock-app-${app.pkg}"
@@ -548,7 +548,7 @@ internal fun NexoTemaHomePreview(
 /** Cajón de solo lectura con las apps reales renderizadas con el pack del tema. */
 @Composable
 private fun NexoTemaDrawerPreview(apps: List<AppItem>, tokens: NexoThemeTokens) {
-    val textColor = nexoTemaColor(tokens.drawerText)
+    val textColor = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.drawer))
     val visible = remember(apps) { apps.take(24) }
     Column(
         Modifier.fillMaxSize().padding(16.dp).testTag("nexo-tema-preview-drawer-list")
@@ -577,7 +577,7 @@ private fun NexoTemaDrawerPreview(apps: List<AppItem>, tokens: NexoThemeTokens) 
         if (visible.isEmpty()) {
             Text(
                 localizedUiText("Las aplicaciones aparecerán acá."),
-                color = textColor.copy(alpha = 0.65f), fontSize = 13.sp,
+                color = textColor, fontSize = 13.sp,
                 modifier = Modifier.padding(top = 12.dp)
             )
         }

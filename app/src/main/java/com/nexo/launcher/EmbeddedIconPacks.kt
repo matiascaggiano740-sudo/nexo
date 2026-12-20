@@ -33,11 +33,11 @@ data class EmbeddedIconPack(
 
 object EmbeddedIconPackCatalog {
     val packs: List<EmbeddedIconPack> = listOf(
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Arte original sobre fondo transparente"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Fondo transparente; arte de marca original a escala del pack"),
         EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Contenedor claro; arte original sin modificar"),
-        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Arte original sobre gradiente azul"),
-        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Arte original sobre cristal oscuro; sin alterar logos"),
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Contenedor blanco; arte original sin modificar"),
+        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Degradado azul esmaltado, brillo superior y arte original sin recolorear"),
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Cristal oscuro con reflejo y borde; logos de marca intactos"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Vidrio blanco con sombra suave, borde y arte original sin modificar"),
         EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Arte original sobre fondo geométrico azul"),
     )
 
@@ -111,7 +111,14 @@ private fun renderOriginalOnPackTile(context: Context, original: Drawable, style
         .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
     val canvas = Canvas(tile)
     val artwork = original.constantState?.newDrawable()?.mutate() ?: original
-    val inset = 24
+    val inset = when (style) {
+        EmbeddedIconStyle.WHITE_FLAT -> 34       // 65% glyph footprint on transparent tile
+        EmbeddedIconStyle.SOFT_SQUIRCLE -> 47    // ~25% side margin
+        EmbeddedIconStyle.ENAMEL_BLUE -> 44      // ~54% glyph scale
+        EmbeddedIconStyle.DARK_GLASS -> 38       // ~60% brand art, never recolored
+        EmbeddedIconStyle.WHITE_GLASS -> 47      // ~25% side margin
+        EmbeddedIconStyle.GEOMETRIC -> 30
+    }
     artwork.setBounds(inset, inset, size - inset, size - inset)
     artwork.draw(canvas)
     return tile.asImageBitmap()
@@ -134,8 +141,12 @@ private fun renderPackTile(
     when (style) {
         EmbeddedIconStyle.WHITE_FLAT -> bitmap.eraseColor(Color.TRANSPARENT)
         EmbeddedIconStyle.SOFT_SQUIRCLE -> {
-            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FAFC.toInt() })
-            canvas.drawRoundRect(RectF(8f, 8f, 184f, 184f), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x12000000; this.style = Paint.Style.STROKE; strokeWidth = 3f })
+            val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x245A78AA; setShadowLayer(9f, 0f, 5f, 0x405A78AA) }
+            canvas.drawRoundRect(RectF(5f, 6f, 187f, 189f), radius, radius, shadow)
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(12f, 0f, 180f, 192f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFF8FAFC.toInt(), 0xFFEAF0F7.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(3f, 3f, 189f, 189f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 2f })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -144,11 +155,17 @@ private fun renderPackTile(
             canvas.drawOval(RectF(28f, 12f, 164f, 58f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF })
         }
         EmbeddedIconStyle.DARK_GLASS -> {
-            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6161A22.toInt() })
-            canvas.drawRoundRect(RectF(2f, 2f, 190f, 190f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 2f })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), intArrayOf(0xE91B202A.toInt(), 0xE6161A22.toInt(), 0xE910141C.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(3f, 3f, 189f, 189f), 45f, 45f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 2f })
+            canvas.drawRoundRect(RectF(14f, 12f, 178f, 72f), 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.LinearGradient(0f, 12f, 0f, 72f, 0x26FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP) })
         }
         EmbeddedIconStyle.WHITE_GLASS -> {
-            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawRoundRect(RectF(5f, 6f, 187f, 189f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x225A78AA; setShadowLayer(5f, 0f, 3f, 0x335A78AA) })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(8f, 0f, 184f, 192f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFF8FAFC.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            })
             canvas.drawRoundRect(RectF(2f, 2f, 190f, 190f), 46f, 46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0D7E2.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2f })
         }
         EmbeddedIconStyle.GEOMETRIC -> {

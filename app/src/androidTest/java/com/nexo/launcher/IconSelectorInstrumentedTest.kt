@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -215,4 +216,60 @@ class IconSelectorInstrumentedTest {
         val missing = android.content.Intent(android.content.Intent.ACTION_MAIN).setComponent(android.content.ComponentName("example.unmapped", "example.unmapped.Launcher"))
         assertTrue("missing component falls back to original drawable", repository.resolveIcon(pack!!, missing, original) === original)
     }
+    @Test fun embeddedPackSurfacesMatchDistinctSixStylePaletteWhilePreservingBrandArtwork() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceColor = android.graphics.Color.rgb(31, 121, 201)
+        val samples = EmbeddedIconStyle.entries.associateWith { style ->
+            renderEmbeddedPackIcon(context, android.graphics.drawable.ColorDrawable(sourceColor), style, "example.thirdparty", "Example").asAndroidBitmap()
+        }
+        samples.forEach { (style, bitmap) ->
+            assertEquals("$style keeps the unmodified center artwork", sourceColor, bitmap.getPixel(96, 96))
+            assertEquals("$style keeps rounded corners transparent", 0, android.graphics.Color.alpha(bitmap.getPixel(0, 0)))
+        }
+        val whiteFlat = samples.getValue(EmbeddedIconStyle.WHITE_FLAT)
+        assertEquals("white-flat has no opaque surface behind the logo", 0, android.graphics.Color.alpha(whiteFlat.getPixel(96, 12)))
+        val soft = samples.getValue(EmbeddedIconStyle.SOFT_SQUIRCLE).getPixel(18, 96)
+        assertTrue("soft squircle uses a light neutral surface", android.graphics.Color.red(soft) > 220 && android.graphics.Color.green(soft) > 220 && android.graphics.Color.blue(soft) > 220)
+        val dark = samples.getValue(EmbeddedIconStyle.DARK_GLASS).getPixel(18, 96)
+        assertTrue("dark glass uses a dark surface", android.graphics.Color.red(dark) < 70 && android.graphics.Color.green(dark) < 80 && android.graphics.Color.blue(dark) < 100)
+        val enamel = samples.getValue(EmbeddedIconStyle.ENAMEL_BLUE).getPixel(18, 96)
+        assertTrue("enamel uses the specified blue family", android.graphics.Color.blue(enamel) > android.graphics.Color.red(enamel))
+        val geometric = samples.getValue(EmbeddedIconStyle.GEOMETRIC).getPixel(96, 18)
+        assertTrue("geometric pack includes its blue vector surface", android.graphics.Color.blue(geometric) > android.graphics.Color.red(geometric))
+    }
+
+    @Test fun applyingACompleteThemeResetsManualPackToItsAssociatedPack() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, 0)
+        val legacyPrefs = context.getSharedPreferences("nexo_icon_settings", 0)
+        val selectorPrefs = context.getSharedPreferences("nexo_icon_selector", 0)
+        val oldTheme = themePrefs.getString(NexoTemasStore.KEY_THEME, null)
+        val oldPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
+        val oldLegacy = legacyPrefs.getString("theme", null)
+        val oldEmbedded = selectorPrefs.getString("selected_embedded_style", null)
+        val oldAdw = selectorPrefs.getString("selected_adw_package", null)
+        try {
+            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.WHITE_FLAT, IconTheme.AZUL_MARINO))
+            assertEquals("white_flat", IconSelectorStore.selectedId(context))
+            assertTrue(NexoTemasStore.applyTheme(context, NexoTema.ESMALTE))
+            assertEquals(IconTheme.ENAMEL_BLUE, NexoTemasStore.selectedIconPack(context))
+            assertEquals("esmalte", NexoTemasStore.selectedThemeId(context))
+            assertEquals("enamel_blue_embedded", selectedIconSelectorId(context, IconTheme.ENAMEL_BLUE))
+            assertNull(IconSelectorStore.selectedId(context))
+            assertTrue(NexoTemasStore.applyIconPackOnly(context, IconTheme.GLASS_WHITE))
+            assertEquals("esmalte", NexoTemasStore.selectedThemeId(context))
+            assertEquals(IconTheme.GLASS_WHITE, NexoTemasStore.selectedIconPack(context))
+        } finally {
+            themePrefs.edit().apply {
+                if (oldTheme == null) remove(NexoTemasStore.KEY_THEME) else putString(NexoTemasStore.KEY_THEME, oldTheme)
+                if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack)
+            }.commit()
+            legacyPrefs.edit().apply { if (oldLegacy == null) remove("theme") else putString("theme", oldLegacy) }.commit()
+            selectorPrefs.edit().apply {
+                if (oldEmbedded == null) remove("selected_embedded_style") else putString("selected_embedded_style", oldEmbedded)
+                if (oldAdw == null) remove("selected_adw_package") else putString("selected_adw_package", oldAdw)
+            }.commit()
+        }
+    }
+
 }

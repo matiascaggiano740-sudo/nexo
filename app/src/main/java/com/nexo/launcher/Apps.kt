@@ -45,7 +45,7 @@ private fun originalLauncherDrawable(pm: PackageManager, info: android.content.p
     return best
 }
 
-fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem> {
+fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSelection: Boolean = true): List<AppItem> {
     val pm = ctx.packageManager
     val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(main, 0)
@@ -58,8 +58,8 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
             val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
             val originalDrawable = originalLauncherDrawable(pm, ri.activityInfo)
             val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
-            val external = resolveSelectedAdwIcon(ctx, launch, originalDrawable)
-            val embeddedStyle = selectedEmbeddedStyle(ctx, theme)
+            val external = if (honorManualSelection) resolveSelectedAdwIcon(ctx, launch, originalDrawable) else null to false
+            val embeddedStyle = if (honorManualSelection) selectedEmbeddedStyle(ctx, theme) else embeddedStyleForLegacyPack(theme)
             val themedIcon = if (external.second) external.first else embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, pkg, ri.loadLabel(pm).toString()) }
             val icon = themedIcon ?: originalBitmap.asImageBitmap()
             AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, theme != IconTheme.ORIGINAL)
@@ -73,7 +73,7 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem
 }
 
 /** Teléfono, Mensajes y Cámara: las apps predeterminadas del sistema. */
-fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<AppItem?> {
+fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSelection: Boolean = true): List<AppItem?> {
     val pm = ctx.packageManager
     val intents = listOf(
         Intent(Intent.ACTION_DIAL),
@@ -87,8 +87,8 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx)): List<A
         val originalDrawable = originalLauncherDrawable(pm, info)
         val label = info.loadLabel(pm).toString()
         val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
-        val external = resolveSelectedAdwIcon(ctx, intent, originalDrawable)
-        val embeddedStyle = selectedEmbeddedStyle(ctx, theme)
+        val external = if (honorManualSelection) resolveSelectedAdwIcon(ctx, intent, originalDrawable) else null to false
+        val embeddedStyle = if (honorManualSelection) selectedEmbeddedStyle(ctx, theme) else embeddedStyleForLegacyPack(theme)
         val themedIcon = if (external.second) external.first else embeddedStyle?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, info.packageName, label) }
         val icon = themedIcon ?: originalBitmap.asImageBitmap()
         AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = theme != IconTheme.ORIGINAL)
@@ -117,6 +117,9 @@ object IconSelectorStore {
     fun selectedId(context: Context, legacy: IconTheme): String = selectedId(context)
         ?: embeddedStyleForLegacyPack(legacy)?.id ?: "system"
     fun selectedAdwPackage(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ADW, null)
+    /** Applying a complete theme must restore its associated embedded pack, not a previous manual selector choice. */
+    fun clearManualSelection(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        .remove(KEY_EMBEDDED).remove(KEY_ADW).commit()
     fun activeAdwIcon(context: Context, intent: Intent, original: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable? {
         val packageName = selectedAdwPackage(context) ?: return null
         val repo = IconPackRepository(context.packageManager)

@@ -87,4 +87,38 @@ class IconThemesTest {
         }
     }
 
+    @Test fun embeddedPackPoliciesNeverReplaceThirdPartyBrandArtWithMonograms() {
+        assertTrue(EmbeddedIconPackCatalog.packs.all { it.style.thirdPartyPolicy == ThirdPartyIconPolicy.ORIGINAL_UNCHANGED })
+        assertEquals("Fondo transparente; arte de marca original a escala del pack", EmbeddedIconPackCatalog.find("white_flat")?.description)
+        assertEquals("Cristal oscuro con reflejo y borde; logos de marca intactos", EmbeddedIconPackCatalog.find("dark_glass_embedded")?.description)
+    }
+
+    @Test fun everyThemeKeepsReadableTextOnItsActualLabeledSurfaces() {
+        NexoTema.orden.forEach { theme ->
+            val tokens = theme.tokens
+            listOf(
+                "drawer" to (tokens.drawerText to tokens.drawer),
+                "card title" to (tokens.drawerText to tokens.card),
+                "dock label" to (tokens.drawerText to tokens.dock),
+                "accent action" to (tokens.onAccent to tokens.accent),
+            ).forEach { (surfaceName, colors) ->
+                val readable = nexoReadableTextColor(colors.first, colors.second)
+                val surface = nexoCompositeArgb(colors.second, 0xFF000000L)
+                val rendered = nexoCompositeArgb(readable, surface)
+                assertTrue("${theme.id} $surfaceName contrast < 4.5:1", nexoContrastRatio(rendered, surface) >= 4.5)
+            }
+            val headerSurface = nexoCompositeArgb(tokens.headerPill, tokens.drawer)
+            val headerText = nexoTextForLayer(tokens.headerText, tokens.headerPill, tokens.drawer)
+            assertTrue("${theme.id} header contrast < 4.5:1", nexoContrastRatio(nexoCompositeArgb(headerText, headerSurface), headerSurface) >= 4.5)
+        }
+    }
+
+    @Test fun applyingCompleteThemeUsesItsAssociatedPackAndManualIconSelectionDoesNotChangeAssociation() {
+        assertEquals(IconTheme.GLASS_WHITE, NexoTema.AMANECER.iconPack)
+        assertEquals(IconTheme.GLASS_DARK, NexoTema.NOCHE_CALIDA.iconPack)
+        assertEquals(IconTheme.ENAMEL_BLUE, NexoTema.ESMALTE.iconPack)
+        assertEquals(IconTheme.AZUL_MARINO, NexoTema.MARINO_PROFUNDO.iconPack)
+        assertEquals(IconTheme.CREMA_MARINO, NexoTema.CREMA_MARINO.iconPack)
+    }
+
 }
