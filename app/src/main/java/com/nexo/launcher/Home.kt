@@ -994,15 +994,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     )
                 }
             }
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = {
-                    runCatching {
-                        val dpm = ctx.getSystemService(android.app.admin.DevicePolicyManager::class.java)
-                        if (dpm.isAdminActive(android.content.ComponentName(ctx, NexoDeviceAdmin::class.java))) dpm.lockNow()
-                        else Toast.makeText(ctx, "Activá NEXO como admin para bloquear con doble toque", Toast.LENGTH_SHORT).show()
-                    }
-                })
-            }
             .pointerInput(drawer, editingHome, swipeUpAction, swipeDownAction) {
                 if (!drawer && !editingHome) {
                     var verticalDistance = 0f

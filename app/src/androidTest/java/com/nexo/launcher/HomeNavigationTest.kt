@@ -1533,6 +1533,8 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Doble toque para bloquear").assertCountEquals(0)
         composeRule.onAllNodesWithText("Abrir Accesibilidad").assertCountEquals(0)
+        assertTrue("A double tap must leave NEXO resumed after the screen-lock gesture is removed",
+            composeRule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
         val packageInfo = composeRule.activity.packageManager.getPackageInfo(
             composeRule.activity.packageName,
             PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS
