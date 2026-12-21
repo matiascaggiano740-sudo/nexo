@@ -1,6 +1,166 @@
-FAIL com.nexo.launcher.IconSelectorInstrumentedTest#enamelBlueHasProfessionalBlueGradientAndPreservesWhiteArtwork
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsOnlyFourApprovedThemes
 
-java.lang.AssertionError: white artwork remains bright
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.IconSelectorInstrumentedTest.enamelBlueHasProfessionalBlueGradientAndPreservesWhiteArtwork(IconSelectorInstrumentedTest.kt:264)
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'icon-theme-option-original')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsOnlyFourApprovedThemes(HomePersonalizationSmokeTest.kt:59)
+
+
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal
+
+java.lang.IllegalStateException: Esmalte Azul: com.google.android.apps.photos must sit directly on a porcelain tile, not a blue pill
+at com.nexo.launcher.HomePersonalizationSmokeTest.captureSelectedThemeScreenshot(HomePersonalizationSmokeTest.kt:174)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal(HomePersonalizationSmokeTest.kt:127)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueATest#temaAplicaPackAsociadoYPackManualConservaTema
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyIconPackOnly(NexoTemas.kt:207)
+at com.nexo.launcher.NexoTemasBloqueATest.temaAplicaPackAsociadoYPackManualConservaTema(NexoTemasBloqueATest.kt:106)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueATest#reparacionNoCambiaTemaNiPackValidos
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueATest.reparacionNoCambiaTemaNiPackValidos(NexoTemasBloqueATest.kt:137)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#marcaAplicadoYPackAsociadoSeActualizanAlAplicarTema
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyIconPackOnly(NexoTemas.kt:207)
+at com.nexo.launcher.NexoTemasBloqueBTest.marcaAplicadoYPackAsociadoSeActualizanAlAplicarTema(NexoTemasBloqueBTest.kt:69)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#preseleccionarTemaYCerrarXNoAplicaNiMueveLayout
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueBTest.preseleccionarTemaYCerrarXNoAplicaNiMueveLayout(NexoTemasBloqueBTest.kt:82)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#volverAtrasDescartaPreseleccionDeTema
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasDescartaPreseleccionDeTema(NexoTemasBloqueBTest.kt:95)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#aplicarTemaDesdeLaHojaActualizaTemaYPackAsociado
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyIconPackOnly(NexoTemas.kt:207)
+at com.nexo.launcher.NexoTemasBloqueBTest.aplicarTemaDesdeLaHojaActualizaTemaYPackAsociado(NexoTemasBloqueBTest.kt:125)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#cerrarHojaConXNoCambiaTemaPackLayoutNiWidgets
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueBTest.cerrarHojaConXNoCambiaTemaPackLayoutNiWidgets(NexoTemasBloqueBTest.kt:109)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#aplicarTemaCompletoActualizaTemaPackYHomeSinReiniciar
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.HomeKt.Home$applyPreviewTheme(Home.kt:376)
+at com.nexo.launcher.HomeKt.access$Home$applyPreviewTheme(Home.kt:1)
+at com.nexo.launcher.HomeKt$Home$23$21$1.invoke(Home.kt:1726)
+at com.nexo.launcher.HomeKt$Home$23$21$1.invoke(Home.kt:1726)
+at com.nexo.launcher.UpdateUiKt.NexoSettingsDialog$lambda$57$5$0(UpdateUi.kt:373)
+at com.nexo.launcher.UpdateUiKt.$r8$lambda$NjLZJbmBJ4R3I4gMPzqmkaIF6FE(Unknown Source:0)
+at com.nexo.launcher.UpdateUiKt$$ExternalSyntheticLambda35.invoke(D8$$SyntheticClass:0)
+at androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:699)
+at androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke(Clickable.kt:693)
+at androidx.compose.foundation.gestures.TapGestureDetect
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#volverOriginalEnUnToqueRestaurasTemaYPackSistema
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueCTest.volverOriginalEnUnToqueRestaurasTemaYPackSistema(NexoTemasBloqueCTest.kt:144)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueCTest.volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque(NexoTemasBloqueCTest.kt:131)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#temaYPackPersistenTrasRecreacionYRepararSinMoverLayoutNiWidgets
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.NexoTemasBloqueCTest.temaYPackPersistenTrasRecreacionYRepararSinMoverLayoutNiWidgets(NexoTemasBloqueCTest.kt:187)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#aplicarSoloIconosConservaTemaYTokensActuales
+
+java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent results!
+at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
+at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
+at androidx.collection.LruCache.evictAll(LruCache.kt:260)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
+at com.nexo.launcher.HomeKt.Home$applyPreviewTheme(Home.kt:376)
+at com.nexo.launcher.HomeKt.access$Home$applyPreviewTheme(Home.kt:1)
+at com.nexo.launcher.HomeKt$Home$23$21$1.invoke(Home.kt:1726)
+at com.nexo.launcher.HomeKt$Home$23$21$1.invoke(Home.kt:1726)
+at com.nexo.launcher.UpdateUiKt.NexoSettingsDialog$lambda$57$5$0(UpdateUi.kt:373)
+at com.nexo.launcher.UpdateUiKt.$r8$lambda$NjLZJbmBJ4R3I4gMPzqmkaIF6FE(Unknown Source:0)
+at com.nexo.launcher.UpdateUiKt$$ExternalSyntheticLambda35.invoke(D8$$SyntheticClass:0)
+at androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:699)
+at androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke(Clickable.kt:693)
+at androidx.compose.foundation.gestures.TapGestureDetect
