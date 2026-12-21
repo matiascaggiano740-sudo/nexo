@@ -519,6 +519,12 @@ class HomeGridTest {
 
 
     @Test
+    fun resizableProviderPreferredWidthClampsToFourColumnsIfResizeMinimumFits() {
+        assertEquals(4, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 174, cellWidthDp = 80f))
+        assertEquals(5, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 358, cellWidthDp = 80f))
+    }
+
+    @Test
     fun widgetRowsFollowMeasuredCellHeightInsteadOfFixedDpAssumptions() {
         assertEquals(1, widgetRowsForHeight(64, 64f))
         assertEquals(2, widgetRowsForHeight(65, 64f))
