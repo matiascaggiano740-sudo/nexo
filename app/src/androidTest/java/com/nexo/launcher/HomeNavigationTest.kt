@@ -2263,9 +2263,12 @@ class HomeNavigationTest {
             val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val toolbarBounds = composeRule.onNodeWithTag("widget-edit-toolbar-$id").fetchSemanticsNode().boundsInRoot
             assertTrue("Edit controls align above the provider surface", toolbarBounds.center.y <= widgetBounds.top + 8f)
-            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id", "widget-resize-handle-$id").forEach {
+            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach {
                 composeRule.onNodeWithTag(it).assertIsDisplayed()
             }
+            val resizeBounds = composeRule.onNodeWithTag("widget-resize-handle-$id").fetchSemanticsNode().boundsInRoot
+            assertTrue("The resize handle stays inside the selected widget", resizeBounds.right <= widgetBounds.right && resizeBounds.bottom <= widgetBounds.bottom)
+            composeRule.onNodeWithTag("widget-resize-handle-$id").assertIsDisplayed()
             val originalSpan = composeRule.activity.widgetColumnSpan(id)
             val originalHeight = composeRule.activity.widgetHeightDp(id)
             composeRule.onNodeWithTag("widget-change-page-$id").performClick()

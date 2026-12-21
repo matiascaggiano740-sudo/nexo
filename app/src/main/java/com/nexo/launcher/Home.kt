@@ -1295,11 +1295,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     }
                                 }
                                 Box(
-                                    Modifier.align(Alignment.BottomEnd).offset(7.dp, 7.dp).size(34.dp)
+                                    Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 7.dp).size(34.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(Color(0xF0251B16))
                                         .border(1.dp, LocalNexoAccent.current.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
                                         .testTag("widget-resize-handle-$widgetId")
+                                        .semantics { contentDescription = localizeUiText("Ajustar tamaño del widget", ctx) }
                                         .pointerInput(widgetId, placement.columnSpan, cellWidthPx, gapPx) {
                                             var totalDx = 0f
                                             var totalDy = 0f
