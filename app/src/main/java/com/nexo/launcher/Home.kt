@@ -1244,23 +1244,23 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     shape = RoundedCornerShape(18.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)),
                                     shadowElevation = 8.dp,
-                                    modifier = Modifier.align(Alignment.TopCenter).offset(y = (-54).dp).zIndex(30f)
+                                    modifier = Modifier.align(Alignment.TopCenter).offset(y = (-60).dp).zIndex(30f)
                                         .testTag("widget-edit-toolbar-$widgetId")
                                 ) {
                                     Row(
-                                        Modifier.height(48.dp).padding(horizontal = 6.dp),
+                                        Modifier.height(52.dp).padding(horizontal = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         TextButton(
                                             onClick = { launcherActivity?.reorderWidget(widgetId, -1) },
-                                            modifier = Modifier.sizeIn(minWidth = 42.dp, minHeight = 42.dp).testTag("widget-move-up-$widgetId"),
+                                            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 48.dp).testTag("widget-move-up-$widgetId"),
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                         ) { Text("↑", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
                                         Box {
                                             TextButton(
                                                 onClick = { showWidgetPageMenu = true },
-                                                modifier = Modifier.sizeIn(minWidth = 78.dp, minHeight = 42.dp).testTag("widget-change-page-$widgetId"),
+                                                modifier = Modifier.sizeIn(minWidth = 82.dp, minHeight = 48.dp).testTag("widget-change-page-$widgetId"),
                                                 contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
                                             ) { Text(localizedUiText("Página ${ (launcherActivity?.hostedWidgetPages?.get(widgetId) ?: currentPage) + 1 } ▾"), color = Cream, fontSize = 11.sp, maxLines = 1) }
                                             DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
@@ -1278,7 +1278,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         }
                                         TextButton(
                                             onClick = { launcherActivity?.reorderWidget(widgetId, 1) },
-                                            modifier = Modifier.sizeIn(minWidth = 42.dp, minHeight = 42.dp).testTag("widget-move-down-$widgetId"),
+                                            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 48.dp).testTag("widget-move-down-$widgetId"),
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                         ) { Text("↓", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
                                         Box(Modifier.width(1.dp).height(20.dp).background(LocalNexoAccent.current.copy(alpha = 0.35f)))
@@ -1289,9 +1289,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                 editingWidgetDragId = -1
                                                 editingHome = false
                                             },
-                                            modifier = Modifier.sizeIn(minWidth = 62.dp, minHeight = 42.dp).testTag("widget-remove-$widgetId"),
+                                            modifier = Modifier.sizeIn(minWidth = 82.dp, minHeight = 48.dp).testTag("widget-remove-$widgetId"),
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                        ) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                                        ) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                                     }
                                 }
                                 Box(
