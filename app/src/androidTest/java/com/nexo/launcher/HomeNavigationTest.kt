@@ -2250,7 +2250,7 @@ class HomeNavigationTest {
                     activity.hostedWidgetCells[id] = 12
                     activity.hostedWidgetSpans[id] = 2
                     activity.hostedWidgetHeights[id] = 132
-                    assertNotNull(activity.createWidgetHostView(id))
+                    assertTrue("NEXO creates the provider host view", activity.createWidgetHostView(id) != null)
                 }
             } finally { instrumentation.uiAutomation.dropShellPermissionIdentity() }
             val id = allocatedId.get()
@@ -2278,6 +2278,8 @@ class HomeNavigationTest {
             assertEquals(originalSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals(originalHeight, composeRule.activity.widgetHeightDp(id))
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("widget-remove-$id").performClick()
             composeRule.waitUntil(5_000) { id !in composeRule.activity.hostedWidgetIds }
