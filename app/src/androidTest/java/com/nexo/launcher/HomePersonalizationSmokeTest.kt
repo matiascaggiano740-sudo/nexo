@@ -51,20 +51,15 @@ class HomePersonalizationSmokeTest {
         }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
     }
 
-    @Test fun selectorShowsOnlyFourApprovedThemes() {
+    @Test fun selectorShowsPhoneOriginalAndSixApprovedNexoPacks() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithTag("configure-home-icons").performClick()
         composeRule.waitForIdle()
-        listOf("original", "glass_white", "glass_dark", "enamel_blue").forEach { key -> composeRule.onNodeWithTag("icon-theme-option-$key").assertExists() }
-        composeRule.onAllNodesWithTag("icon-theme-option-original").assertCountEquals(1)
-        composeRule.onAllNodesWithTag("icon-theme-option-glass_white").assertCountEquals(1)
-        composeRule.onAllNodesWithTag("icon-theme-option-glass_dark").assertCountEquals(1)
-        composeRule.onAllNodesWithTag("icon-theme-option-enamel_blue").assertCountEquals(1)
-        composeRule.onNodeWithText("Sistema").assertExists()
-        composeRule.onNodeWithText("Blanco Relieve").assertExists()
-        composeRule.onNodeWithText("Negro Neón").assertExists()
-        composeRule.onNodeWithText("Esmalte Azul").assertExists()
+        val ids = listOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric")
+        ids.forEach { id -> composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists() }
+        composeRule.onNodeWithText("Original del teléfono").assertExists()
+        listOf("Pack 1 · Blanco plano", "Pack 2 · Soft Squircle", "Pack 3 · Esmalte Azul", "Pack 4 · Color Original Noche", "Pack 5 · Vidrio Blanco", "Pack 6 · Vector Geométrico").forEach { composeRule.onNodeWithText(it).assertExists() }
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try {
             val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
@@ -171,7 +166,7 @@ class HomePersonalizationSmokeTest {
                     check(colored>6) { "${theme.title}: Chrome must retain its multicolor native logo" }
                 } else {
                     val corner=bitmap.getPixel(12,96)
-                    check(android.graphics.Color.red(corner)>235&&android.graphics.Color.green(corner)>235&&android.graphics.Color.blue(corner)>235) { "${theme.title}: $pkg must sit directly on a porcelain tile, not a blue pill" }
+                    check(android.graphics.Color.blue(corner)>android.graphics.Color.red(corner)*1.25f && android.graphics.Color.blue(corner)>android.graphics.Color.green(corner)*1.05f) { "${theme.title}: $pkg must use the deep-blue enamel tile" }
                     var blueTones=mutableSetOf<Int>()
                     for(y in center-55..center+55 step 2)for(x in center-55..center+55 step 2){
                         val c=bitmap.getPixel(x,y)
