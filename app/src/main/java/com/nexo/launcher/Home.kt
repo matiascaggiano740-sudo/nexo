@@ -1155,7 +1155,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         var widgetDragOffset by remember(widgetId) { mutableStateOf(ComposeOffset.Zero) }
                         var widgetDragging by remember(widgetId) { mutableStateOf(false) }
                         val widgetDragScale by animateFloatAsState(if (widgetDragging) 0.95f else 1f, tween(150), label = "widget-drag-scale-$widgetId")
+                        val widgetSelected = selectedWidgetId == widgetId
                         Box(Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
+                            .then(if (widgetSelected) Modifier.border(2.dp, LocalNexoAccent.current.copy(alpha = 0.92f), RoundedCornerShape(16.dp)) else Modifier)
                             .graphicsLayer {
                                 translationX = widgetDragOffset.x; translationY = widgetDragOffset.y
                                 scaleX = widgetDragScale; scaleY = widgetDragScale
@@ -1217,6 +1219,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         val endRoot = startCoords?.localToRoot(grabOffset + deltaTotal) ?: (grabOffset + deltaTotal)
                                         if (trashTargetBounds?.contains(endRoot) == true) {
                                             launcherActivity?.removeWidget(widgetId); selectedWidgetId = -1
+                                            editingHome = false
                                         } else if (startGrid != null) {
                                             val topLeft = startOrigin + deltaTotal
                                             val col = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
@@ -1224,6 +1227,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             val targetPage = widgetDropTargetPage.takeIf { it >= 0 } ?: currentPage
                                             if (targetPage != currentPage) {
                                                 launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
+                                                selectedWidgetId = widgetId
                                             }
                                             launcherActivity?.moveWidgetToCell(widgetId, row * HomeGrid.COLUMN_COUNT + col)
                                         }
@@ -1241,22 +1245,69 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
                                 Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                             }
-                            // X y tirador solo en el widget seleccionado, como en la captura.
-                            // La barra conserva ↑, Página y ↓, sin los botones + y - de tamaño.
-                            if (selectedWidgetId == widgetId) {
+                            if (widgetSelected) {
+                                // Selection is explicit; controls live just above the provider surface.
+                                Surface(
+                                    color = Color(0xF0251B16),
+                                    contentColor = Cream,
+                                    shape = RoundedCornerShape(18.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)),
+                                    shadowElevation = 8.dp,
+                                    modifier = Modifier.align(Alignment.TopCenter).offset(y = (-46).dp).zIndex(30f)
+                                        .testTag("widget-edit-toolbar-$widgetId")
+                                ) {
+                                    Row(
+                                        Modifier.height(38.dp).padding(horizontal = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = { launcherActivity?.reorderWidget(widgetId, -1) },
+                                            modifier = Modifier.sizeIn(minWidth = 38.dp, minHeight = 34.dp).testTag("widget-move-up-$widgetId"),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
+                                        ) { Text("↑", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                                        Box {
+                                            TextButton(
+                                                onClick = { showWidgetPageMenu = true },
+                                                modifier = Modifier.sizeIn(minWidth = 72.dp, minHeight = 34.dp).testTag("widget-change-page-$widgetId"),
+                                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp)
+                                            ) { Text(localizedUiText("Página ${ (launcherActivity?.hostedWidgetPages?.get(widgetId) ?: currentPage) + 1 } ▾"), color = Cream, fontSize = 11.sp, maxLines = 1) }
+                                            DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
+                                                homePages.indices.forEach { destination ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(localizedUiText("Página ${destination + 1}")) },
+                                                        modifier = Modifier.testTag("widget-page-option-$widgetId-$destination"),
+                                                        onClick = {
+                                                            launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount)
+                                                            showWidgetPageMenu = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        TextButton(
+                                            onClick = { launcherActivity?.reorderWidget(widgetId, 1) },
+                                            modifier = Modifier.sizeIn(minWidth = 38.dp, minHeight = 34.dp).testTag("widget-move-down-$widgetId"),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
+                                        ) { Text("↓", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                                        Box(Modifier.width(1.dp).height(20.dp).background(LocalNexoAccent.current.copy(alpha = 0.35f)))
+                                        TextButton(
+                                            onClick = {
+                                                launcherActivity?.removeWidget(widgetId)
+                                                selectedWidgetId = -1
+                                                editingWidgetDragId = -1
+                                                editingHome = false
+                                            },
+                                            modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 34.dp).testTag("widget-remove-$widgetId"),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp)
+                                        ) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                                    }
+                                }
                                 Box(
-                                    Modifier.align(Alignment.TopStart).offset((-10).dp, (-10).dp).size(28.dp)
-                                        .clip(RoundedCornerShape(50)).background(Color(0xFF8A8A8E))
-                                        .testTag("widget-delete-$widgetId")
-                                        .clickable {
-                                            launcherActivity?.removeWidget(widgetId)
-                                            selectedWidgetId = -1
-                                            editingWidgetDragId = -1
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) { Text(localizedUiText("×"), color = Color.White, fontSize = 18.sp, lineHeight = 18.sp) }
-                                Box(
-                                    Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(32.dp)
+                                    Modifier.align(Alignment.BottomEnd).offset(7.dp, 7.dp).size(34.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xF0251B16))
+                                        .border(1.dp, LocalNexoAccent.current.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
                                         .testTag("widget-resize-handle-$widgetId")
                                         .pointerInput(widgetId, placement.columnSpan, cellWidthPx, gapPx) {
                                             var totalDx = 0f
@@ -1282,24 +1333,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC212226)),
-                                        contentAlignment = Alignment.Center
-                                    ) { Text(localizedUiText("⤢"), color = Color.White, fontSize = 14.sp) }
-                                }
-                                Surface(color = Color(0xD9212226), shape = RoundedCornerShape(22.dp), shadowElevation = 8.dp,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                                    Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, -1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↑"), color = Color.White) }
-                                        Box {
-                                            TextButton(onClick = { showWidgetPageMenu = true }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("Página"), color = Color.White, fontSize = 11.sp) }
-                                            DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
-                                                homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text(localizedUiText("Página ${destination + 1}")) },
-                                                    onClick = { launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount); showWidgetPageMenu = false }) }
-                                            }
-                                        }
-                                        TextButton(onClick = { launcherActivity?.reorderWidget(widgetId, 1) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) { Text(localizedUiText("↓"), color = Color.White) }
-                                    }
+                                    Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }

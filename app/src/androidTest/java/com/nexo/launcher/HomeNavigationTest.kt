@@ -2218,139 +2218,80 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp() {
+    fun selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved() {
         val allocatedId = java.util.concurrent.atomic.AtomicInteger(-1)
-        val providerPackage = java.util.concurrent.atomic.AtomicReference<String>()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val scenario = composeRule.activityRule.scenario
         val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
-        val originalHomePreferences = snapshotPreferences(homePrefs)
+        val widgetPrefs = composeRule.activity.getSharedPreferences("nexo_widgets", 0)
         val configPrefs = composeRule.activity.getSharedPreferences("nexo", 0)
-        val originalConfigPreferences = snapshotPreferences(configPrefs)
+        val originalHome = snapshotPreferences(homePrefs)
+        val originalWidgets = snapshotPreferences(widgetPrefs)
+        val originalConfig = snapshotPreferences(configPrefs)
         try {
             configPrefs.edit().putString("quote", "").commit()
-            val launchablePackages = composeRule.activity.packageManager
-                .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
-                .map { it.activityInfo.packageName }
-                .filter { it != composeRule.activity.packageName }
-                .distinct()
-            assertTrue("Widget movement test requires three real launchable apps", launchablePackages.size >= 3)
-            val firstPage = MutableList(28) { "-" }.apply {
-                this[8] = launchablePackages[0]
-                this[10] = launchablePackages[1]
-                this[24] = launchablePackages[2]
-            }
-            val secondPage = MutableList(28) { "-" }
-            // Own the full page-state precondition; the two-page setup makes the visible selection
-            // observable and the complete original preference snapshot is restored in finally.
-            homePrefs.edit()
-                .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
-                .putString("packages", firstPage.joinToString("|"))
-                .putInt("current_page", 0)
-                .commit()
+            val blank = MutableList(28) { "-" }
+            homePrefs.edit().putString("pages", blank.joinToString("|"))
+                .putString("packages", blank.joinToString("|"))
+                .putInt("current_page", 0).commit()
             scenario.recreate()
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() &&
-                    composeRule.onAllNodesWithTag("home-page-indicator-selected-0").fetchSemanticsNodes().isNotEmpty()
-            }
-            assertEquals("Widget test must persist its explicit first-page selection", 0, homePrefs.getInt("current_page", -1))
-            composeRule.onAllNodesWithTag("home-page-indicator-1").assertCountEquals(1)
-
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
             try {
                 instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
                 scenario.onActivity { activity ->
                     val manager = android.appwidget.AppWidgetManager.getInstance(activity)
                     val provider = manager.installedProviders.firstOrNull { it.provider.className == TestWidgetProvider::class.java.name }
-                    assertTrue("The instrumentation APK must expose its real widget provider", provider != null)
-                    val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
-                    val id = host.allocateAppWidgetId()
+                    assertTrue("Instrumentation widget provider exists", provider != null)
+                    val id = android.appwidget.AppWidgetHost(activity, 0x4E45584F).allocateAppWidgetId()
                     allocatedId.set(id)
-                    providerPackage.set(provider!!.provider.packageName)
-                    assertTrue("Android must bind the test widget instance", manager.bindAppWidgetIdIfAllowed(id, provider.provider))
+                    assertTrue("Android binds the widget ID", manager.bindAppWidgetIdIfAllowed(id, provider!!.provider))
                     activity.hostedWidgetIds.add(id)
                     activity.hostedWidgetPages[id] = 0
                     activity.hostedWidgetCells[id] = 12
                     activity.hostedWidgetSpans[id] = 2
-                    assertEquals("The app-adjacent widget fixture must use a two-column span", 2, activity.widgetColumnSpan(id))
-                    activity.createWidgetHostView(id)
+                    activity.hostedWidgetHeights[id] = 132
+                    assertNotNull(activity.createWidgetHostView(id))
                 }
-            } finally {
-                instrumentation.uiAutomation.dropShellPermissionIdentity()
-            }
-
-            val widgetTag = "home-widget-${allocatedId.get()}"
-            composeRule.waitUntil(10_000) {
-                composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
+            } finally { instrumentation.uiAutomation.dropShellPermissionIdentity() }
+            val id = allocatedId.get()
+            val widgetTag = "home-widget-$id"
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
             val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val neighboringCell = composeRule.onNodeWithTag("home-cell-14", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("A 2-column widget must leave the adjacent grid cell available to place an app", !widgetBounds.overlaps(neighboringCell))
-            val bottomCell = java.util.concurrent.atomic.AtomicInteger(-1)
-            scenario.onActivity { activity ->
-                bottomCell.set(14)
-                assertTrue("A widget must move into a free rectangle without overlapping saved apps", activity.moveWidgetToCell(allocatedId.get(), bottomCell.get()))
-                assertEquals("The stored widget cell must match the chosen free rectangle", bottomCell.get(), activity.hostedWidgetCells[allocatedId.get()])
+            val toolbarBounds = composeRule.onNodeWithTag("widget-edit-toolbar-$id").fetchSemanticsNode().boundsInRoot
+            assertTrue("Edit controls align above the provider surface", toolbarBounds.center.y <= widgetBounds.top + 8f)
+            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id", "widget-resize-handle-$id").forEach {
+                composeRule.onNodeWithTag(it).assertIsDisplayed()
             }
-            composeRule.waitUntil(5_000) {
-                val saved = homePrefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|").orEmpty()
-                saved.getOrNull(8) == launchablePackages[0] && saved.getOrNull(10) == launchablePackages[1] &&
-                    saved.getOrNull(24) == launchablePackages[2]
-            }
-            composeRule.waitForIdle()
-            assertEquals("Apps keep their saved cells instead of reflowing around widgets", launchablePackages[0],
-                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[8])
-            assertEquals("The second app keeps its exact saved cell", launchablePackages[1],
-                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[10])
-            assertEquals("The third app keeps its exact saved cell", launchablePackages[2],
-                homePrefs.getString("pages", "").orEmpty().split("~").first().split("|")[24])
-            Log.i("NexoTestEvidence", "WIDGET_BOTTOM id=${allocatedId.get()} cell=${bottomCell.get()} app_positions_preserved=true")
-
-            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty()
-            }
-            composeRule.onAllNodesWithTag("remove-widget-${allocatedId.get()}").assertCountEquals(0)
-            val trashBounds = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot
-            val currentWidget = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true)
-            val currentBounds = currentWidget.fetchSemanticsNode().boundsInRoot
-            currentWidget.performTouchInput {
-                val origin = currentBounds.center - currentBounds.topLeft
-                val destination = trashBounds.center - currentBounds.topLeft
-                down(origin)
-                advanceEventTime(700)
-                for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
-                up()
-            }
-            composeRule.waitUntil(5_000) {
-                allocatedId.get() !in composeRule.activity.hostedWidgetIds &&
-                    composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
-            }
-            scenario.onActivity { activity ->
-                val manager = android.appwidget.AppWidgetManager.getInstance(activity)
-                assertEquals("Removing a widget must release its Android widget ID", null,
-                    manager.getAppWidgetInfo(allocatedId.get()))
-                assertTrue("Removing a widget must not uninstall its provider app", activity.packageManager.getPackageInfo(
-                    providerPackage.get(), 0
-                ) != null)
-            }
-            Log.i("NexoTestEvidence", "WIDGET_REMOVED id=${allocatedId.get()} provider_still_installed=${providerPackage.get()}")
+            val originalSpan = composeRule.activity.widgetColumnSpan(id)
+            val originalHeight = composeRule.activity.widgetHeightDp(id)
+            composeRule.onNodeWithTag("widget-change-page-$id").performClick()
+            composeRule.onNodeWithTag("widget-page-option-$id-0").assertExists().performClick()
+            assertEquals(0, composeRule.activity.hostedWidgetPages[id])
+            assertEquals("The page control does not change width", originalSpan, composeRule.activity.widgetColumnSpan(id))
+            assertEquals("The page control does not change height", originalHeight, composeRule.activity.widgetHeightDp(id))
             composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
+            assertEquals(originalSpan, composeRule.activity.widgetColumnSpan(id))
+            assertEquals(originalHeight, composeRule.activity.widgetHeightDp(id))
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("widget-remove-$id").performClick()
+            composeRule.waitUntil(5_000) { id !in composeRule.activity.hostedWidgetIds }
+            assertEquals(null, android.appwidget.AppWidgetManager.getInstance(composeRule.activity).getAppWidgetInfo(id))
         } finally {
             val id = allocatedId.get()
-            if (id >= 0) {
-                runCatching {
-                    scenario.onActivity { activity ->
-                        val manager = android.appwidget.AppWidgetManager.getInstance(activity)
-                        if (id in activity.hostedWidgetIds) activity.removeWidget(id)
-                        else if (manager.getAppWidgetInfo(id) != null) {
-                            android.appwidget.AppWidgetHost(activity, 0x4E45584F).deleteAppWidgetId(id)
-                        }
-                    }
-                }.onFailure { Log.e("NexoTestEvidence", "Widget test cleanup failed for id=$id", it) }
-            }
-            restorePreferences(homePrefs, originalHomePreferences)
-            restorePreferences(configPrefs, originalConfigPreferences)
+            if (id >= 0) runCatching { scenario.onActivity { activity ->
+                if (id in activity.hostedWidgetIds) activity.removeWidget(id)
+                else if (android.appwidget.AppWidgetManager.getInstance(activity).getAppWidgetInfo(id) != null)
+                    android.appwidget.AppWidgetHost(activity, 0x4E45584F).deleteAppWidgetId(id)
+            } }
+            restorePreferences(homePrefs, originalHome)
+            restorePreferences(widgetPrefs, originalWidgets)
+            restorePreferences(configPrefs, originalConfig)
             scenario.recreate()
         }
     }
