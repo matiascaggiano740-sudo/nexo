@@ -42,7 +42,7 @@ enum class EmbeddedIconStyle(
     SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     DARK_GLASS("dark_glass_embedded", "Pack 4 · Negro NEXO", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
-    WHITE_GLASS("white_glass_embedded", "Pack 5 · Vidrio Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    WHITE_GLASS("white_glass", "Pack 5 · Vidrio Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     COLOR_ORIGINAL("color_original", "Pack 7 · Color Original", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
     COLOR_PORCELANA("color_porcelana", "Pack 8 · Color Porcelana", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
@@ -81,7 +81,7 @@ internal fun canonicalNexoPackStyle(id: String?): EmbeddedIconStyle? = when (id)
     EmbeddedIconStyle.COLOR_PORCELANA.id, EmbeddedIconStyle.COLOR_HIELO.id, EmbeddedIconStyle.COLOR_FONDO.id -> EmbeddedIconStyle.SOFT_SQUIRCLE
     EmbeddedIconStyle.ENAMEL_BLUE.id -> EmbeddedIconStyle.ENAMEL_BLUE
     EmbeddedIconStyle.DARK_GLASS.id -> EmbeddedIconStyle.DARK_GLASS
-    EmbeddedIconStyle.WHITE_GLASS.id, EmbeddedIconStyle.COLOR_CREMA.id, EmbeddedIconStyle.COLOR_VIDRIO.id -> EmbeddedIconStyle.WHITE_GLASS
+    EmbeddedIconStyle.WHITE_GLASS.id, "white_glass_embedded", EmbeddedIconStyle.COLOR_CREMA.id, EmbeddedIconStyle.COLOR_VIDRIO.id -> EmbeddedIconStyle.WHITE_GLASS
     EmbeddedIconStyle.GEOMETRIC.id -> EmbeddedIconStyle.GEOMETRIC
     else -> null
 }
@@ -364,19 +364,25 @@ private fun diamondPath(cx: Float, cy: Float, d: Float): Path = Path().apply {
 private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, boxFraction: Float, tintWhite: Boolean) {
     val size = TILE_SIZE.toFloat()
     val box = size * boxFraction
-    val pixels = IntArray(glyph.width * glyph.height)
-    glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
-    var left = glyph.width; var top = glyph.height; var right = -1; var bottom = -1
-    for (index in pixels.indices) if (Color.alpha(pixels[index]) > 8) {
-        val x = index % glyph.width; val y = index / glyph.width
-        if (x < left) left = x
-        if (x > right) right = x
-        if (y < top) top = y
-        if (y > bottom) bottom = y
+    val source = when (style) {
+        // Preserve authored geometry and pixel contract for Esmalte Azul.
+        EmbeddedIconStyle.ENAMEL_BLUE -> android.graphics.Rect(0, 0, glyph.width, glyph.height)
+        else -> {
+            val pixels = IntArray(glyph.width * glyph.height)
+            glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+            var left = glyph.width; var top = glyph.height; var right = -1; var bottom = -1
+            for (index in pixels.indices) if (Color.alpha(pixels[index]) > 8) {
+                val x = index % glyph.width; val y = index / glyph.width
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+            if (right < left || bottom < top) return
+            android.graphics.Rect(left, top, right + 1, bottom + 1)
+        }
     }
-    if (right < left || bottom < top) return
-    val source = android.graphics.Rect(left, top, right + 1, bottom + 1)
-    val sourceWidth = (right - left + 1).toFloat(); val sourceHeight = (bottom - top + 1).toFloat()
+    val sourceWidth = source.width().toFloat(); val sourceHeight = source.height().toFloat()
     val scale = minOf(box / sourceWidth, box / sourceHeight)
     val fittedWidth = sourceWidth * scale; val fittedHeight = sourceHeight * scale
     val dx = (size - fittedWidth) / 2f; val dy = (size - fittedHeight) / 2f

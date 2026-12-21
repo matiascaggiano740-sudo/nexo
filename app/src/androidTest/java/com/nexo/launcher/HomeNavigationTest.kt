@@ -1836,9 +1836,13 @@ class HomeNavigationTest {
 
     @Test
     fun emptyPageCanBeDeletedFromLiveEditMode() {
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        homePrefs.edit().putString("pages", List(28) { "-" }.joinToString("|")).putString("packages", List(28) { "-" }.joinToString("|")).putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("add-home-page").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
+        composeRule.onNodeWithTag("edit-select-page-1").performClick()
         composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
@@ -2038,6 +2042,7 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("edit-select-page-1").performClick()
         composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
@@ -2401,6 +2406,7 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("edit-select-page-1").performClick()
         composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()

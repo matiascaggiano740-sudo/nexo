@@ -40,7 +40,7 @@ class IconThemesTest {
     @Test fun sixApprovedEmbeddedPacksComeFromOpenLicensedRealIconCollections() {
         assertEquals(6, EmbeddedIconPackCatalog.packs.size)
         assertEquals(
-            listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric"),
+            listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric"),
             EmbeddedIconPackCatalog.packs.map { it.style.id }
         )
         assertEquals(6, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
