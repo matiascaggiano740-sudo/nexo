@@ -12,6 +12,9 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.waitUntil
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -55,11 +58,25 @@ class HomePersonalizationSmokeTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithTag("configure-home-icons").performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("unified-icon-entry-system", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val list = composeRule.onNodeWithTag("icon-pack-settings")
         val ids = listOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric")
-        ids.forEach { id -> composeRule.onNodeWithTag("unified-icon-entry-$id").assertExists() }
+        ids.forEach { id ->
+            list.performScrollToNode(hasTestTag("unified-icon-entry-$id"))
+            composeRule.onNodeWithTag("unified-icon-entry-$id", useUnmergedTree = true).assertExists()
+        }
+        list.performScrollToNode(hasTestTag("unified-icon-entry-system"))
         composeRule.onNodeWithText("Original del teléfono").assertExists()
-        listOf("Pack 1 · Blanco plano", "Pack 2 · Soft Squircle", "Pack 3 · Esmalte Azul", "Pack 4 · Color Original Noche", "Pack 5 · Vidrio Blanco", "Pack 6 · Vector Geométrico").forEach { composeRule.onNodeWithText(it).assertExists() }
+        listOf(
+            "white_flat" to "Pack 1 · Blanco plano", "soft_squircle" to "Pack 2 · Soft Squircle",
+            "enamel_blue_embedded" to "Pack 3 · Esmalte Azul", "dark_glass_embedded" to "Pack 4 · Color Original Noche",
+            "white_glass" to "Pack 5 · Vidrio Blanco", "vector_geometric" to "Pack 6 · Vector Geométrico"
+        ).forEach { (id, title) ->
+            list.performScrollToNode(hasTestTag("icon-entry-title-$id"))
+            composeRule.onNodeWithText(title).assertExists()
+        }
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try {
             val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
