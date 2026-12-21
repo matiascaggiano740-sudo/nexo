@@ -1,1 +1,14 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
+
+java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-white_glass' in scrollable container
+Semantics of the node:
+Node #6509 at (l=0.0, t=676.0, r=1080.0, b=2157.0)px, Tag: 'icon-pack-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@b041636'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=5389.0, maxValue=5389.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 4 children, 7 siblings
+Selector used: (TestTag = 'icon-pack-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:66)
