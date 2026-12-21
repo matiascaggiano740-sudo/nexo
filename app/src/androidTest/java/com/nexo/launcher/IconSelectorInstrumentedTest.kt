@@ -243,6 +243,30 @@ class IconSelectorInstrumentedTest {
             }.commit()
         }
     }
+    @Test fun enamelBlueHasProfessionalBlueGradientAndPreservesWhiteArtwork() {
+        val glyph = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(glyph).drawLine(
+            60f, 130f, 132f, 130f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                strokeWidth = 8f
+            },
+        )
+        try {
+            val rendered = renderMappedBitmap(EmbeddedIconStyle.ENAMEL_BLUE, glyph, tintWhite = false).asAndroidBitmap()
+            val upper = rendered.getPixel(96, 25)
+            val lower = rendered.getPixel(96, 170)
+            val upperLightness = android.graphics.Color.red(upper) + android.graphics.Color.green(upper) + android.graphics.Color.blue(upper)
+            val lowerLightness = android.graphics.Color.red(lower) + android.graphics.Color.green(lower) + android.graphics.Color.blue(lower)
+            assertTrue("enamel has a visible, smooth light-to-deep-blue gradient", upperLightness > lowerLightness + 35)
+            assertTrue("enamel remains blue rather than gray", android.graphics.Color.blue(lower) > android.graphics.Color.red(lower))
+            val glyphPixel = rendered.getPixel(96, 130)
+            assertTrue("white artwork remains bright", android.graphics.Color.red(glyphPixel) > 240 && android.graphics.Color.green(glyphPixel) > 240 && android.graphics.Color.blue(glyphPixel) > 240)
+        } finally {
+            glyph.recycle()
+        }
+    }
+
     @Test fun whiteFlatKeepsArtworkVisibleWithTranslucentContrastBacking() {
         val glyph = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(glyph).drawLine(

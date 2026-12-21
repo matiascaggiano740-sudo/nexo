@@ -276,13 +276,30 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
+            // Deep, dimensional enamel: a rich blue base, a soft crown of light, and a restrained polished rim.
             canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x590A1B35 })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 0f, 0f, size, 0xFF245C9F.toInt(), 0xFF1B437C.toInt(), Shader.TileMode.CLAMP)
+                shader = LinearGradient(
+                    0f, 0f, size * 0.18f, size,
+                    intArrayOf(0xFF3D78C2.toInt(), 0xFF2C61A8.toInt(), 0xFF193E78.toInt()),
+                    floatArrayOf(0f, 0.44f, 1f), Shader.TileMode.CLAMP,
+                )
             })
-            canvas.drawOval(RectF(30f, 19f, 162f, 61f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x24FFFFFF })
-            canvas.drawRoundRect(RectF(1.5f, 1.5f, 190.5f, 190.5f), radius * 0.96f, radius * 0.96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x38FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            val enamelClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = canvas.save()
+            canvas.clipPath(enamelClip)
+            canvas.drawRect(RectF(0f, 0f, size, size * 0.68f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, size * 0.68f,
+                    intArrayOf(0x2EFFFFFF, 0x12FFFFFF, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+                )
+            })
+            // A compact reflected highlight reads as polished enamel without the oversized flat oval.
+            canvas.drawOval(RectF(42f, 18f, 151f, 43f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF })
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(RectF(2.2f, 2.2f, 189.8f, 189.8f), radius * 0.96f, radius * 0.96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x52C9E1FF; this.style = Paint.Style.STROKE; strokeWidth = 1.8f
             })
         }
         EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.COLOR_VIDRIO -> {
