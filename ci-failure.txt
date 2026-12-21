@@ -1,10 +1,1 @@
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
-
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'unified-icon-entry-system')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:60)
+sin xml de fallos
