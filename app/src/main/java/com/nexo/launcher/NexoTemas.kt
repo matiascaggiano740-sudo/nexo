@@ -91,7 +91,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     COLOR_ORIGINAL(
-        "color_original", "Color Original", IconTheme.COLOR_ORIGINAL,
+        "color_original", "Color Original", IconTheme.GLASS_WHITE,
         NexoThemeTokens(
             accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
             dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
@@ -100,7 +100,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     COLOR_PORCELANA(
-        "color_porcelana", "Color Porcelana", IconTheme.COLOR_PORCELANA,
+        "color_porcelana", "Color Porcelana", IconTheme.GLASS_WHITE,
         NexoThemeTokens(
             accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
             dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
@@ -109,7 +109,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     COLOR_CREMA(
-        "color_crema", "Color Crema", IconTheme.COLOR_CREMA,
+        "color_crema", "Color Crema", IconTheme.CREMA_MARINO,
         NexoThemeTokens(
             accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
             dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
@@ -119,7 +119,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     COLOR_HIELO(
-        "color_hielo", "Color Hielo", IconTheme.COLOR_HIELO,
+        "color_hielo", "Color Hielo", IconTheme.GLASS_WHITE,
         NexoThemeTokens(
             accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
             dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
@@ -128,7 +128,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     COLOR_VIDRIO(
-        "color_vidrio", "Color Vidrio", IconTheme.COLOR_VIDRIO,
+        "color_vidrio", "Color Vidrio", IconTheme.CREMA_MARINO,
         NexoThemeTokens(
             accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
             dock = 0xE6FFFFFF, headerPill = 0xE6FFFFFF, headerText = 0xFF22365A,
@@ -137,7 +137,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     COLOR_FONDO(
-        "color_fondo", "Color sin Placa", IconTheme.COLOR_FONDO,
+        "color_fondo", "Color sin Placa", IconTheme.GLASS_WHITE,
         NexoThemeTokens(
             accent = 0xFFD6AE70, onAccent = 0xFF2B2118, drawer = 0xFF14110F, drawerText = 0xFFF7EBD7,
             dock = 0xCC0E0C0A, headerPill = 0xB314110F, headerText = 0xFFF7EBD7,
@@ -147,9 +147,13 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
     );
 
     companion object {
-        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO, VECTOR_GEOMETRIC,
-            COLOR_ORIGINAL, COLOR_PORCELANA, COLOR_CREMA, COLOR_HIELO, COLOR_VIDRIO, COLOR_FONDO)
-        fun porId(id: String?): NexoTema = orden.firstOrNull { it.id == id } ?: ORIGINAL
+        // Los temas retirados siguen siendo parseables, pero no aparecen como nuevas opciones.
+        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO, VECTOR_GEOMETRIC)
+        fun porId(id: String?): NexoTema = when (id) {
+            "color_original", "color_porcelana", "color_hielo", "color_fondo" -> AMANECER
+            "color_crema", "color_vidrio" -> CREMA_MARINO
+            else -> entries.firstOrNull { it.id == id } ?: ORIGINAL
+        }
     }
 }
 
@@ -167,7 +171,11 @@ object NexoTemasStore {
         if (!prefs.contains(KEY_PACK)) {
             val legacyPack = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).getString("theme", null)
             if (legacyPack != null) {
-                val migrated = NexoTema.orden.firstOrNull { it.iconPack.key == legacyPack }?.id
+                val migrated = NexoTema.orden.firstOrNull { it.iconPack.key == legacyPack }?.id ?: when (legacyPack) {
+                    "color_original", "color_porcelana", "color_hielo", "color_fondo" -> NexoTema.AMANECER.id
+                    "color_crema", "color_vidrio" -> NexoTema.CREMA_MARINO.id
+                    else -> null
+                }
                 return NexoTema.porId(migrated)
             }
         }

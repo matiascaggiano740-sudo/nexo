@@ -1839,7 +1839,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("add-home-page").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
-        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.onNodeWithTag("delete-home-page-1").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitUntil(5_000) {
             !composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().contains("~")
         }
@@ -2036,10 +2038,10 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
-        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitForIdle()
@@ -2399,7 +2401,7 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("edit-delete-page").performClick()
+        composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitForIdle()

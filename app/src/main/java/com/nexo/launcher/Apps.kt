@@ -117,12 +117,13 @@ object IconSelectorStore {
     fun selectedId(context: Context): String? {
         selectedAdwPackage(context)?.let { return "adw:$it" }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains(KEY_EMBEDDED)) return prefs.getString(KEY_EMBEDDED, "system")
+        if (prefs.contains(KEY_EMBEDDED)) return canonicalNexoPackStyle(prefs.getString(KEY_EMBEDDED, null))?.id ?: "system"
         return null
     }
     fun selectedId(context: Context, legacy: IconTheme): String = selectedId(context) ?: embeddedStyleForLegacyPack(legacy)?.id ?: "system"
-    fun selectedEmbeddedId(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .getString(KEY_EMBEDDED, null)?.takeIf { id -> EmbeddedIconStyle.entries.any { it.id == id } }
+    fun selectedEmbeddedId(context: Context): String? = canonicalNexoPackStyle(
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_EMBEDDED, null)
+    )?.id
     fun hasManualSelection(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY_EMBEDDED) || selectedAdwPackage(context) != null
     fun selectedAdwPackage(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ADW, null)
     /** Applying a complete theme must restore its associated embedded pack, not a previous manual selector choice. */
@@ -256,12 +257,8 @@ fun legacyThemeForEmbeddedStyle(style: EmbeddedIconStyle): IconTheme = when (sty
     EmbeddedIconStyle.DARK_GLASS -> IconTheme.GLASS_DARK
     EmbeddedIconStyle.WHITE_GLASS -> IconTheme.CREMA_MARINO
     EmbeddedIconStyle.GEOMETRIC -> IconTheme.GEOMETRIC
-    EmbeddedIconStyle.COLOR_ORIGINAL -> IconTheme.COLOR_ORIGINAL
-    EmbeddedIconStyle.COLOR_PORCELANA -> IconTheme.COLOR_PORCELANA
-    EmbeddedIconStyle.COLOR_CREMA -> IconTheme.COLOR_CREMA
-    EmbeddedIconStyle.COLOR_HIELO -> IconTheme.COLOR_HIELO
-    EmbeddedIconStyle.COLOR_VIDRIO -> IconTheme.COLOR_VIDRIO
-    EmbeddedIconStyle.COLOR_FONDO -> IconTheme.COLOR_FONDO
+    EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA, EmbeddedIconStyle.COLOR_HIELO, EmbeddedIconStyle.COLOR_FONDO -> IconTheme.GLASS_WHITE
+    EmbeddedIconStyle.COLOR_CREMA, EmbeddedIconStyle.COLOR_VIDRIO -> IconTheme.CREMA_MARINO
 }
 
 
@@ -273,7 +270,7 @@ private fun selectedEmbeddedStyle(context: Context, legacy: IconTheme): Embedded
     }
     if (IconSelectorStore.hasManualSelection(context)) {
         val selected = IconSelectorStore.selectedEmbeddedId(context)
-        return selected?.let { id -> EmbeddedIconStyle.entries.firstOrNull { it.id == id } }
+        return canonicalNexoPackStyle(selected)
     }
     return embeddedStyleForLegacyPack(legacy)
 }

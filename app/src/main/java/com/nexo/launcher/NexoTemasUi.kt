@@ -70,7 +70,7 @@ internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardMode
         val packTitulo = when (tema.iconPack) {
             IconTheme.ORIGINAL -> "Original del teléfono"
             IconTheme.GLASS_WHITE -> "Soft Squircle · Simple Icons"
-            IconTheme.GLASS_DARK -> "Color Original Noche · SVG Logos"
+            IconTheme.GLASS_DARK -> "Negro NEXO · Arcticons"
             IconTheme.ENAMEL_BLUE -> "Esmalte Azul · Arcticons"
             IconTheme.AZUL_MARINO -> "Blanco plano · Arcticons"
             IconTheme.CREMA_MARINO -> "Vidrio Blanco · Simple Icons"

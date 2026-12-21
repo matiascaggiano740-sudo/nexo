@@ -6,12 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IconThemesTest {
-    @Test fun themesAreSelectableInRequiredStableOrder() {
-        assertEquals(
-            listOf("original", "glass_white", "glass_dark", "enamel_blue", "azul_marino", "crema_marino", "vector_geometric",
-                "color_original", "color_porcelana", "color_crema", "color_hielo", "color_vidrio", "color_fondo"),
-            IconTheme.entries.map { it.key }
-        )
+    @Test fun retiredThemeIdsRemainReadableButOnlySevenThemeChoicesAreOffered() {
+        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric"), NexoTema.orden.map { it.id })
+        assertEquals(IconTheme.COLOR_ORIGINAL, IconTheme.fromKey("color_original"))
         assertEquals("Azul Marino", IconTheme.AZUL_MARINO.title)
         assertEquals("Crema Marino", IconTheme.CREMA_MARINO.title)
         assertEquals("Vector Geométrico", IconTheme.GEOMETRIC.title)
@@ -22,6 +19,8 @@ class IconThemesTest {
         assertEquals("Sistema", IconTheme.ORIGINAL.title)
         assertEquals("Blanco Relieve", IconTheme.GLASS_WHITE.title)
         assertEquals("Negro Neón", IconTheme.GLASS_DARK.title)
+        assertEquals(NexoTema.AMANECER, NexoTema.porId("color_original"))
+        assertEquals(NexoTema.CREMA_MARINO, NexoTema.porId("color_vidrio"))
         assertEquals("Esmalte Azul", IconTheme.ENAMEL_BLUE.title)
         assertEquals(IconTheme.ENAMEL_BLUE, IconTheme.fromKey("enamel_blue"))
         assertEquals(IconTheme.COLOR_ORIGINAL, IconTheme.fromKey("color_original"))
@@ -38,29 +37,25 @@ class IconThemesTest {
         assertNull(themedIconResource(IconTheme.ORIGINAL, "com.whatsapp"))
     }
 
-    @Test fun twelveEmbeddedPacksComeFromOpenLicensedRealIconCollections() {
-        assertEquals(12, EmbeddedIconPackCatalog.packs.size)
+    @Test fun sixApprovedEmbeddedPacksComeFromOpenLicensedRealIconCollections() {
+        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
         assertEquals(
-            listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric",
-                "color_original", "color_porcelana", "color_crema", "color_hielo", "color_vidrio", "color_fondo"),
+            listOf("white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass_embedded", "vector_geometric"),
             EmbeddedIconPackCatalog.packs.map { it.style.id }
         )
-        assertEquals(12, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
+        assertEquals(6, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
         assertEquals(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconPackCatalog.find("white_flat")?.style)
-        assertEquals(EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconPackCatalog.find("color_original")?.style)
+        assertNull(EmbeddedIconPackCatalog.find("color_original"))
         assertNull(EmbeddedIconPackCatalog.find("not-a-pack"))
+        assertEquals(EmbeddedIconStyle.SOFT_SQUIRCLE, canonicalNexoPackStyle("color_original"))
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.WHITE_FLAT.source)
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.ENAMEL_BLUE.source)
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.GEOMETRIC.source)
+        assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.DARK_GLASS.source)
         assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.SOFT_SQUIRCLE.source)
         assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.WHITE_GLASS.source)
-        listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA,
-            EmbeddedIconStyle.COLOR_CREMA, EmbeddedIconStyle.COLOR_HIELO, EmbeddedIconStyle.COLOR_VIDRIO,
-            EmbeddedIconStyle.COLOR_FONDO).forEach { assertEquals(IconPackSource.SVG_LOGOS, it.source) }
         assertTrue(EmbeddedIconPackCatalog.packs.all { it.license.contains("CC0") || it.license.contains("CC BY-SA 4.0") })
-        assertEquals("Línea blanca de Arcticons sobre fondo transparente", EmbeddedIconPackCatalog.find("white_flat")?.description)
-        assertEquals("Logo a todo color de SVG Logos sobre squircle claro", EmbeddedIconPackCatalog.find("color_original")?.description)
-        assertEquals("Logo a todo color de SVG Logos directamente sobre el fondo, sin placa", EmbeddedIconPackCatalog.find("color_fondo")?.description)
+        assertEquals("Logo propio en blanco sobre base NEXO oscura", EmbeddedIconPackCatalog.find("white_flat")?.description)
         assertEquals(IconTheme.GLASS_WHITE, IconTheme.fromKey("glass_white"))
     }
 
@@ -82,12 +77,12 @@ class IconThemesTest {
         assertTrue(bundledIconAssets(IconTheme.CREMA_MARINO).isEmpty())
     }
 
-    @Test fun originalAndAllTwelveEmbeddedPacksHaveOneAssociatedTheme() {
+    @Test fun originalAndSixEmbeddedPacksHaveOneAssociatedTheme() {
         val models = nexoTemaCardModels(null)
-        assertEquals(13, models.size)
+        assertEquals(7, NexoTema.orden.size)
         assertEquals(IconTheme.ORIGINAL, models.first().tema.iconPack)
         val packThemes = EmbeddedIconPackCatalog.packs.map { legacyThemeForEmbeddedStyle(it.style) }
-        assertEquals("every embedded pack maps to a distinct IconTheme", 12, packThemes.distinct().size)
+        assertEquals("every embedded pack maps to a distinct IconTheme", 6, packThemes.distinct().size)
         EmbeddedIconPackCatalog.packs.forEach { pack ->
             assertEquals("${pack.style} has exactly one theme", 1, models.count { it.tema.iconPack == legacyThemeForEmbeddedStyle(pack.style) })
             assertEquals(pack.style, embeddedStyleForLegacyPack(legacyThemeForEmbeddedStyle(pack.style)))
@@ -123,8 +118,6 @@ class IconThemesTest {
         assertEquals(IconTheme.CREMA_MARINO, NexoTema.CREMA_MARINO.iconPack)
         assertEquals(IconTheme.GEOMETRIC, NexoTema.VECTOR_GEOMETRIC.iconPack)
         assertEquals("vector_geometric", NexoTema.VECTOR_GEOMETRIC.id)
-        assertEquals(IconTheme.COLOR_ORIGINAL, NexoTema.COLOR_ORIGINAL.iconPack)
-        assertEquals(IconTheme.COLOR_FONDO, NexoTema.COLOR_FONDO.iconPack)
-        assertEquals(13, NexoTema.orden.size)
+        assertEquals(7, NexoTema.orden.size)
     }
 }

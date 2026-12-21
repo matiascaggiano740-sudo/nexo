@@ -315,10 +315,10 @@ class IconThemesInstrumentedTest {
 
 @RunWith(AndroidJUnit4::class)
 class EmbeddedIconPacksInstrumentedTest {
-    @Test fun twelveEmbeddedStylesRenderDistinctTilesForSystemApps() {
+    @Test fun sixNexoPacksRenderDistinctTilesForSystemApps() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        assertEquals(12, EmbeddedIconPackCatalog.packs.size)
+        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
         val renders = EmbeddedIconPackCatalog.packs.map { pack ->
             renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).also { icon ->
                 assertEquals("${pack.style} produces a 192x192 drawable", 192, icon.width)
@@ -326,7 +326,7 @@ class EmbeddedIconPacksInstrumentedTest {
                 assertTrue("${pack.style} has visible pixels", visiblePixelCount(icon) > 400)
             }
         }
-        assertEquals("every embedded pack renders a distinct tile", 12, renders.map { pixelSignature(it) }.distinct().size)
+        assertEquals("every NEXO pack renders a distinct tile", 6, renders.map { pixelSignature(it) }.distinct().size)
         renders.forEach { it.recycle() }
     }
 
@@ -336,6 +336,16 @@ class EmbeddedIconPacksInstrumentedTest {
             val text = context.assets.open("licenses/$file").bufferedReader().use { it.readText() }
             assertTrue("$file mentions a license", text.contains("License") || text.contains("CC"))
         }
+    }
+
+    @Test fun blackNexoPackUsesWhiteMarkOnDarkGlass() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val icon = renderEmbeddedPackIcon(context, context.getDrawable(R.drawable.nexo_launcher_foreground)!!,
+            EmbeddedIconStyle.DARK_GLASS, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        val edge = icon.getPixel(40, 96)
+        assertTrue("black NEXO tile is dark", android.graphics.Color.red(edge) < 80 && android.graphics.Color.green(edge) < 80 && android.graphics.Color.blue(edge) < 90)
+        assertTrue("black NEXO tile keeps a substantial white logo", whitePixelCount(icon) > 700)
+        icon.recycle()
     }
 
     @Test fun monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette() {
@@ -400,6 +410,15 @@ class EmbeddedIconPacksInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.COLOR_ORIGINAL, "com.whatsapp"))
         assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.SOFT_SQUIRCLE, "com.whatsapp"))
+    }
+
+    private fun whitePixelCount(bitmap: android.graphics.Bitmap): Int {
+        var count = 0
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+            val c = bitmap.getPixel(x, y)
+            if (android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 225 && android.graphics.Color.green(c) > 225 && android.graphics.Color.blue(c) > 225) count++
+        }
+        return count
     }
 
     private fun visiblePixelCount(bitmap: android.graphics.Bitmap): Int {

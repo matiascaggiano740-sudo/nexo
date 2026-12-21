@@ -31,7 +31,7 @@ enum class IconPackSource(val collection: String, val license: String) {
 
 enum class ThirdPartyIconPolicy { ARCTICONS_LINE, SIMPLE_ICONS_COLOR, SVG_LOGOS_FULL_COLOR }
 
-/** Twelve NEXO icon styles built from real, mapped app icons. */
+/** Six selectable NEXO styles plus legacy IDs kept for saved preference migration. */
 enum class EmbeddedIconStyle(
     val id: String,
     val title: String,
@@ -41,7 +41,7 @@ enum class EmbeddedIconStyle(
     WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
-    DARK_GLASS("dark_glass_embedded", "Pack 4 · Color Original Noche", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    DARK_GLASS("dark_glass_embedded", "Pack 4 · Negro NEXO", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
     WHITE_GLASS("white_glass_embedded", "Pack 5 · Vidrio Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     COLOR_ORIGINAL("color_original", "Pack 7 · Color Original", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
@@ -59,23 +59,31 @@ data class EmbeddedIconPack(
 )
 
 object EmbeddedIconPackCatalog {
+    // Seis estilos NEXO; el Original del teléfono se lista aparte y no se transforma.
+    // Los IDs antiguos se conservan en el enum para leer preferencias ya guardadas.
     val packs: List<EmbeddedIconPack> = listOf(
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Línea blanca de Arcticons sobre fondo transparente"),
-        EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Glifo de Simple Icons en el color de la marca sobre squircle claro"),
-        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Línea blanca de Arcticons sobre placa azul esmaltada"),
-        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Logo a todo color de SVG Logos sobre squircle claro para el tema oscuro"),
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Glifo de Simple Icons en el color de la marca sobre vidrio blanco"),
-        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Línea blanca de Arcticons sobre rombo geométrico azul"),
-        EmbeddedIconPack(EmbeddedIconStyle.COLOR_ORIGINAL, "Logo a todo color de SVG Logos sobre squircle claro"),
-        EmbeddedIconPack(EmbeddedIconStyle.COLOR_PORCELANA, "Logo a todo color de SVG Logos sobre placa blanca lisa"),
-        EmbeddedIconPack(EmbeddedIconStyle.COLOR_CREMA, "Logo a todo color de SVG Logos sobre placa crema"),
-        EmbeddedIconPack(EmbeddedIconStyle.COLOR_HIELO, "Logo a todo color de SVG Logos sobre placa azul hielo"),
-        EmbeddedIconPack(EmbeddedIconStyle.COLOR_VIDRIO, "Logo a todo color de SVG Logos sobre vidrio blanco con borde"),
-        EmbeddedIconPack(EmbeddedIconStyle.COLOR_FONDO, "Logo a todo color de SVG Logos directamente sobre el fondo, sin placa"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Logo propio en blanco sobre base NEXO oscura"),
+        EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Logos originales a color sobre placa clara suave"),
+        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Logo blanco sobre esmalte azul profundo"),
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Logo propio blanco sobre vidrio negro NEXO"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Logo original a color sobre vidrio blanco"),
+        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Logo blanco sobre forma geométrica azul"),
     )
 
     fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
     fun find(id: String?): EmbeddedIconPack? = packs.firstOrNull { it.style.id == id }
+}
+
+/** Conserva selecciones antiguas al plegar las variantes retiradas dentro de los seis packs vigentes. */
+internal fun canonicalNexoPackStyle(id: String?): EmbeddedIconStyle? = when (id) {
+    EmbeddedIconStyle.WHITE_FLAT.id -> EmbeddedIconStyle.WHITE_FLAT
+    EmbeddedIconStyle.SOFT_SQUIRCLE.id, EmbeddedIconStyle.COLOR_ORIGINAL.id,
+    EmbeddedIconStyle.COLOR_PORCELANA.id, EmbeddedIconStyle.COLOR_HIELO.id, EmbeddedIconStyle.COLOR_FONDO.id -> EmbeddedIconStyle.SOFT_SQUIRCLE
+    EmbeddedIconStyle.ENAMEL_BLUE.id -> EmbeddedIconStyle.ENAMEL_BLUE
+    EmbeddedIconStyle.DARK_GLASS.id -> EmbeddedIconStyle.DARK_GLASS
+    EmbeddedIconStyle.WHITE_GLASS.id, EmbeddedIconStyle.COLOR_CREMA.id, EmbeddedIconStyle.COLOR_VIDRIO.id -> EmbeddedIconStyle.WHITE_GLASS
+    EmbeddedIconStyle.GEOMETRIC.id -> EmbeddedIconStyle.GEOMETRIC
+    else -> null
 }
 
 /** Legacy six-pack setting mapping; ORIGINAL remains the system icon and is intentionally not transformed. */
@@ -87,12 +95,8 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.AZUL_MARINO -> EmbeddedIconStyle.WHITE_FLAT
     IconTheme.CREMA_MARINO -> EmbeddedIconStyle.WHITE_GLASS
     IconTheme.GEOMETRIC -> EmbeddedIconStyle.GEOMETRIC
-    IconTheme.COLOR_ORIGINAL -> EmbeddedIconStyle.COLOR_ORIGINAL
-    IconTheme.COLOR_PORCELANA -> EmbeddedIconStyle.COLOR_PORCELANA
-    IconTheme.COLOR_CREMA -> EmbeddedIconStyle.COLOR_CREMA
-    IconTheme.COLOR_HIELO -> EmbeddedIconStyle.COLOR_HIELO
-    IconTheme.COLOR_VIDRIO -> EmbeddedIconStyle.COLOR_VIDRIO
-    IconTheme.COLOR_FONDO -> EmbeddedIconStyle.COLOR_FONDO
+    IconTheme.COLOR_ORIGINAL, IconTheme.COLOR_PORCELANA, IconTheme.COLOR_HIELO, IconTheme.COLOR_FONDO -> EmbeddedIconStyle.SOFT_SQUIRCLE
+    IconTheme.COLOR_CREMA, IconTheme.COLOR_VIDRIO -> EmbeddedIconStyle.WHITE_GLASS
 }
 
 internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
@@ -171,6 +175,7 @@ internal object IconPackAssets {
 private val MONOCHROME_PACKS = setOf(
     EmbeddedIconStyle.WHITE_FLAT,
     EmbeddedIconStyle.ENAMEL_BLUE,
+    EmbeddedIconStyle.DARK_GLASS,
     EmbeddedIconStyle.GEOMETRIC,
 )
 
@@ -180,7 +185,6 @@ private val SIMPLE_COLOR_PACKS = setOf(
 )
 
 private val FULL_COLOR_PACKS = setOf(
-    EmbeddedIconStyle.DARK_GLASS,
     EmbeddedIconStyle.COLOR_ORIGINAL,
     EmbeddedIconStyle.COLOR_PORCELANA,
     EmbeddedIconStyle.COLOR_CREMA,
@@ -205,8 +209,7 @@ fun renderEmbeddedPackIcon(
 ): ImageBitmap {
     val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
     val chosenKey: String? = when {
-        style in MONOCHROME_PACKS -> mapping?.arc?.let { "arc/$it" } ?: mapping?.simple?.let { "si/$it" }
-        style in SIMPLE_COLOR_PACKS -> mapping?.simple?.let { "si/$it" } ?: mapping?.logo?.let { "logo/$it" }
+        // Keep each app's real brand mark; NEXO changes its treatment, not its identity.
         else -> mapping?.logo?.let { "logo/$it" } ?: mapping?.simple?.let { "si/$it" }
     }
     val cacheKey = if (chosenKey != null) "${style.id}:$chosenKey" else null
@@ -216,7 +219,7 @@ fun renderEmbeddedPackIcon(
         runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
     } else null
     val result = if (mappedBitmap != null) {
-        renderMappedBitmap(style, mappedBitmap, tintWhite = style in MONOCHROME_PACKS && chosenKey!!.startsWith("si/"))
+        renderMappedBitmap(style, mappedBitmap, tintWhite = style in MONOCHROME_PACKS)
     } else {
         runCatching { renderFallbackOwnArtwork(context, original, style) }.getOrNull()
             ?: original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
@@ -231,12 +234,13 @@ internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhi
     val canvas = Canvas(out)
     drawTile(canvas, style)
     val boxFraction = when (style) {
-        EmbeddedIconStyle.WHITE_FLAT -> 0.62f
-        EmbeddedIconStyle.GEOMETRIC -> 0.50f
+        EmbeddedIconStyle.WHITE_FLAT -> 0.70f
+        EmbeddedIconStyle.GEOMETRIC -> 0.60f
+        EmbeddedIconStyle.DARK_GLASS -> 0.70f
         EmbeddedIconStyle.COLOR_FONDO -> 0.78f
-        EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS -> 0.58f
-        EmbeddedIconStyle.ENAMEL_BLUE -> 0.62f
-        else -> 0.62f
+        EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS -> 0.66f
+        EmbeddedIconStyle.ENAMEL_BLUE -> 0.68f
+        else -> 0.66f
     }
     drawGlyph(canvas, style, glyph, boxFraction, tintWhite)
     return out.asImageBitmap()
@@ -267,12 +271,18 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             })
         }
         EmbeddedIconStyle.DARK_GLASS -> {
-            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x405A78AA })
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x70000000 })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 0f, size, size, 0xFFF8FAFF.toInt(), 0xFFE4ECF8.toInt(), Shader.TileMode.CLAMP)
+                shader = LinearGradient(0f, 0f, size, size, intArrayOf(0xFF252B35.toInt(), 0xFF171B22.toInt(), 0xFF0D1015.toInt()), floatArrayOf(0f, 0.58f, 1f), Shader.TileMode.CLAMP)
             })
-            canvas.drawRoundRect(RectF(1.4f, 1.4f, 190.6f, 190.6f), radius * 0.97f, radius * 0.97f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x552F4672.toInt(); this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = canvas.save(); canvas.clipPath(clip)
+            canvas.drawRect(RectF(0f, 0f, size, size * 0.42f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, 0f, size * 0.42f, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            })
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(RectF(1.6f, 1.6f, 190.4f, 190.4f), radius * 0.97f, radius * 0.97f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x553C4A5D; this.style = Paint.Style.STROKE; strokeWidth = stroke2
             })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
@@ -354,24 +364,29 @@ private fun diamondPath(cx: Float, cy: Float, d: Float): Path = Path().apply {
 private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, boxFraction: Float, tintWhite: Boolean) {
     val size = TILE_SIZE.toFloat()
     val box = size * boxFraction
-    val left = (size - box) / 2f
-    val top = (size - box) / 2f
-    val dst = RectF(left, top, left + box, top + box)
-    val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    if (tintWhite) basePaint.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
-    when (style) {
-        EmbeddedIconStyle.WHITE_FLAT -> {
-            canvas.drawBitmap(glyph, null, RectF(left, top + size * 0.022f, left + box, top + box + size * 0.022f),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(0x55000000, PorterDuff.Mode.SRC_IN) })
-            canvas.drawBitmap(glyph, null, dst, basePaint)
-        }
-        EmbeddedIconStyle.COLOR_FONDO -> {
-            canvas.drawBitmap(glyph, null, RectF(left, top + size * 0.02f, left + box, top + box + size * 0.02f),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(0x55000000, PorterDuff.Mode.SRC_IN) })
-            canvas.drawBitmap(glyph, null, dst, basePaint)
-        }
-        else -> canvas.drawBitmap(glyph, null, dst, basePaint)
+    val pixels = IntArray(glyph.width * glyph.height)
+    glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+    var left = glyph.width; var top = glyph.height; var right = -1; var bottom = -1
+    for (index in pixels.indices) if (Color.alpha(pixels[index]) > 8) {
+        val x = index % glyph.width; val y = index / glyph.width
+        if (x < left) left = x
+        if (x > right) right = x
+        if (y < top) top = y
+        if (y > bottom) bottom = y
     }
+    if (right < left || bottom < top) return
+    val source = android.graphics.Rect(left, top, right + 1, bottom + 1)
+    val sourceWidth = (right - left + 1).toFloat(); val sourceHeight = (bottom - top + 1).toFloat()
+    val scale = minOf(box / sourceWidth, box / sourceHeight)
+    val fittedWidth = sourceWidth * scale; val fittedHeight = sourceHeight * scale
+    val dx = (size - fittedWidth) / 2f; val dy = (size - fittedHeight) / 2f
+    val dst = RectF(dx, dy, dx + fittedWidth, dy + fittedHeight)
+    val shadow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    if (tintWhite) shadow.colorFilter = PorterDuffColorFilter(0x70000000, PorterDuff.Mode.SRC_IN)
+    if (style == EmbeddedIconStyle.WHITE_FLAT) canvas.drawBitmap(glyph, source, RectF(dst.left, dst.top + size * 0.018f, dst.right, dst.bottom + size * 0.018f), shadow)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    if (tintWhite) paint.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    canvas.drawBitmap(glyph, source, dst, paint)
 }
 
 /** Fallback for packages without a bundled icon: keep the app's own installed artwork restyled, never a generic glyph. */
