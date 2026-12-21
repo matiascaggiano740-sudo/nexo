@@ -46,6 +46,14 @@ at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidCompo
 at com.nexo.launcher.HomeNavigationTest.folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem(HomeNavigationTest.kt:1367)
 
 
+FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2186)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
