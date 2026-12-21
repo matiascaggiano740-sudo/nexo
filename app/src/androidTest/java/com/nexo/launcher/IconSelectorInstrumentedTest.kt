@@ -260,7 +260,7 @@ class IconSelectorInstrumentedTest {
             val lowerLightness = android.graphics.Color.red(lower) + android.graphics.Color.green(lower) + android.graphics.Color.blue(lower)
             assertTrue("enamel has a visible, smooth light-to-deep-blue gradient", upperLightness > lowerLightness + 35)
             assertTrue("enamel remains blue rather than gray", android.graphics.Color.blue(lower) > android.graphics.Color.red(lower))
-            val glyphPixel = rendered.getPixel(96, 130)
+            val glyphPixel = rendered.getPixel(96, 117)
             assertTrue("white artwork remains bright", android.graphics.Color.red(glyphPixel) > 240 && android.graphics.Color.green(glyphPixel) > 240 && android.graphics.Color.blue(glyphPixel) > 240)
         } finally {
             glyph.recycle()
