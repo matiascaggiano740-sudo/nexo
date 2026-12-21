@@ -46,14 +46,6 @@ at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidCompo
 at com.nexo.launcher.HomeNavigationTest.folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem(HomeNavigationTest.kt:1367)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2186)
-
-
 FAIL com.nexo.launcher.HomeNavigationTest#appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
@@ -64,10 +56,14 @@ at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithou
 
 FAIL com.nexo.launcher.HomeNavigationTest#selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved
 
-java.lang.AssertionError: widget-remove-7 is composed inside the edit toolbar
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2271)
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'widget-page-option-7-0')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2279)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData
