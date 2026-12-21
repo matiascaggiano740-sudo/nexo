@@ -1,3 +1,12 @@
+FAIL com.nexo.launcher.IconThemesInstrumentedTest#marinoPacksUseExactFlatTilesLargeGlyphsAndThreeConsistentCremaBlues
+
+java.lang.AssertionError: azul_marino/com.google.android.apps.photos final bitmap is cached expected same:<android.graphics.Bitmap@f8661a> was not:<android.graphics.Bitmap@8fbccc5>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotSame(Assert.java:829)
+at org.junit.Assert.assertSame(Assert.java:772)
+at com.nexo.launcher.IconThemesInstrumentedTest.marinoPacksUseExactFlatTilesLargeGlyphsAndThreeConsistentCremaBlues(IconThemesInstrumentedTest.kt:142)
+
+
 FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsOnlyFourApprovedThemes
 
 java.lang.AssertionError: Failed: assertExists.
@@ -23,7 +32,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyIconPackOnly(NexoTemas.kt:207)
 at com.nexo.launcher.NexoTemasBloqueATest.temaAplicaPackAsociadoYPackManualConservaTema(NexoTemasBloqueATest.kt:106)
 
@@ -34,7 +43,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueATest.reparacionNoCambiaTemaNiPackValidos(NexoTemasBloqueATest.kt:137)
 
@@ -45,7 +54,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyIconPackOnly(NexoTemas.kt:207)
 at com.nexo.launcher.NexoTemasBloqueBTest.marcaAplicadoYPackAsociadoSeActualizanAlAplicarTema(NexoTemasBloqueBTest.kt:69)
 
@@ -56,7 +65,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueBTest.preseleccionarTemaYCerrarXNoAplicaNiMueveLayout(NexoTemasBloqueBTest.kt:82)
 
@@ -67,7 +76,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasDescartaPreseleccionDeTema(NexoTemasBloqueBTest.kt:95)
 
@@ -78,7 +87,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyIconPackOnly(NexoTemas.kt:207)
 at com.nexo.launcher.NexoTemasBloqueBTest.aplicarTemaDesdeLaHojaActualizaTemaYPackAsociado(NexoTemasBloqueBTest.kt:125)
 
@@ -89,7 +98,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueBTest.cerrarHojaConXNoCambiaTemaPackLayoutNiWidgets(NexoTemasBloqueBTest.kt:109)
 
@@ -100,7 +109,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.HomeKt.Home$applyPreviewTheme(Home.kt:376)
 at com.nexo.launcher.HomeKt.access$Home$applyPreviewTheme(Home.kt:1)
@@ -119,7 +128,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueCTest.volverOriginalEnUnToqueRestaurasTemaYPackSistema(NexoTemasBloqueCTest.kt:144)
 
@@ -130,7 +139,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueCTest.volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque(NexoTemasBloqueCTest.kt:131)
 
@@ -141,7 +150,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.NexoTemasBloqueCTest.temaYPackPersistenTrasRecreacionYRepararSinMoverLayoutNiWidgets(NexoTemasBloqueCTest.kt:187)
 
@@ -152,7 +161,7 @@ java.lang.IllegalStateException: LruCache.sizeOf() is reporting inconsistent res
 at androidx.collection.internal.RuntimeHelpersKt.throwIllegalStateException(RuntimeHelpers.kt:26)
 at androidx.collection.LruCache.trimToSize(LruCache.kt:384)
 at androidx.collection.LruCache.evictAll(LruCache.kt:260)
-at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:46)
+at com.nexo.launcher.IconThemesKt.clearIconThemeCaches(IconThemes.kt:47)
 at com.nexo.launcher.NexoTemasStore.applyTheme(NexoTemas.kt:193)
 at com.nexo.launcher.HomeKt.Home$applyPreviewTheme(Home.kt:376)
 at com.nexo.launcher.HomeKt.access$Home$applyPreviewTheme(Home.kt:1)
