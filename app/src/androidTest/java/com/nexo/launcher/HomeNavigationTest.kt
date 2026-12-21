@@ -2263,12 +2263,16 @@ class HomeNavigationTest {
             val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val toolbarBounds = composeRule.onNodeWithTag("widget-edit-toolbar-$id").fetchSemanticsNode().boundsInRoot
             assertTrue("Edit controls align above the provider surface", toolbarBounds.center.y <= widgetBounds.top + 8f)
-            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach {
-                composeRule.onNodeWithTag(it).assertIsDisplayed()
+            val deviceBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach { tag ->
+                composeRule.onNodeWithTag(tag).assertExists()
+                val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue("$tag remains inside the visible screen", bounds.left >= deviceBounds.left && bounds.right <= deviceBounds.right && bounds.top >= deviceBounds.top && bounds.bottom <= deviceBounds.bottom)
+                assertTrue("$tag is composed inside the edit toolbar", bounds.center.y in (toolbarBounds.top..toolbarBounds.bottom))
             }
             val resizeBounds = composeRule.onNodeWithTag("widget-resize-handle-$id").fetchSemanticsNode().boundsInRoot
             assertTrue("The resize handle stays inside the selected widget", resizeBounds.right <= widgetBounds.right && resizeBounds.bottom <= widgetBounds.bottom)
-            composeRule.onNodeWithTag("widget-resize-handle-$id").assertIsDisplayed()
+            assertTrue("The resize handle remains inside the visible screen", resizeBounds.left >= deviceBounds.left && resizeBounds.right <= deviceBounds.right && resizeBounds.top >= deviceBounds.top && resizeBounds.bottom <= deviceBounds.bottom)
             val originalSpan = composeRule.activity.widgetColumnSpan(id)
             val originalHeight = composeRule.activity.widgetHeightDp(id)
             composeRule.onNodeWithTag("widget-change-page-$id").performClick()
