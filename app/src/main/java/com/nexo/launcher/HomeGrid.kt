@@ -70,15 +70,13 @@ internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, 
     return ((safeHeight - safeGap * visibleGaps) / HomeGrid.ROW_COUNT).coerceIn(1f, 1_000f)
 }
 
-internal fun widgetColumnsForProvider(info: android.appwidget.AppWidgetProviderInfo, cellWidthDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
-    val targetWidth = runCatching { info.targetCellWidth }.getOrDefault(0)
-    return widgetColumnsForProviderWidths(
-        preferredWidthDp = targetWidth.takeIf { it > 0 } ?: info.minWidth,
+internal fun widgetColumnsForProvider(info: android.appwidget.AppWidgetProviderInfo, cellWidthDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int =
+    widgetColumnsForProviderWidths(
+        preferredWidthDp = info.minWidth,
         minimumResizeWidthDp = info.minResizeWidth,
         cellWidthDp = cellWidthDp,
         gapDp = gapDp,
     )
-}
 
 /** A provider's natural/preferred width is not a hard minimum when it advertises resizing. */
 internal fun widgetColumnsForProviderWidths(

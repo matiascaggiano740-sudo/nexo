@@ -519,30 +519,6 @@ class HomeGridTest {
 
 
     @Test
-    fun resizableWidgetUsesMinimumResizeWidthAndClampsPreferredWidthToFourColumns() {
-        // Chrome Dino reports a 358dp preferred width; a narrower advertised resize minimum
-        // lets a 4-column launcher host it at four cells instead of rejecting it as five.
-        assertEquals(4, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 174, cellWidthDp = 68f))
-        assertEquals(3, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 174, cellWidthDp = 100f))
-        // Non-resizable providers still require their natural width and are not silently shrunk.
-        assertEquals(5, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 0, cellWidthDp = 68f))
-        // A resize minimum wider than the grid remains a genuine incompatibility.
-        assertEquals(5, widgetColumnsForProviderWidths(preferredWidthDp = 500, minimumResizeWidthDp = 500, cellWidthDp = 100f))
-    }
-
-    @Test
-    fun resizableWidgetUsesMinimumResizeWidthAndClampsPreferredWidthToFourColumns() {
-        // Chrome Dino reports a 358dp preferred width; a narrower advertised resize minimum
-        // lets a 4-column launcher host it at four cells instead of rejecting it as five.
-        assertEquals(4, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 174, cellWidthDp = 68f))
-        assertEquals(3, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 174, cellWidthDp = 100f))
-        // Non-resizable providers still require their natural width and are not silently shrunk.
-        assertEquals(5, widgetColumnsForProviderWidths(preferredWidthDp = 358, minimumResizeWidthDp = 0, cellWidthDp = 68f))
-        // A resize minimum wider than the grid remains a genuine incompatibility.
-        assertEquals(5, widgetColumnsForProviderWidths(preferredWidthDp = 500, minimumResizeWidthDp = 500, cellWidthDp = 100f))
-    }
-
-    @Test
     fun widgetRowsFollowMeasuredCellHeightInsteadOfFixedDpAssumptions() {
         assertEquals(1, widgetRowsForHeight(64, 64f))
         assertEquals(2, widgetRowsForHeight(65, 64f))

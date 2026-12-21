@@ -508,6 +508,27 @@ class MainActivity : ComponentActivity() {
         persistWidgetState()
     }
 
+    fun deleteWidgetsOnPageAndRemap(page: Int) {
+        if (page < 0) return
+        val toDelete = hostedWidgetIds.filter { hostedWidgetPages[it] == page }.toList()
+        toDelete.forEach { id ->
+            hostedWidgetIds.remove(id)
+            hostedWidgetPages.remove(id)
+            hostedWidgetHeights.remove(id)
+            hostedWidgetSpans.remove(id)
+            hostedWidgetCells.remove(id)
+            hostedWidgetViews.remove(id)
+            widgetHost.deleteAppWidgetId(id)
+            getSharedPreferences("nexo_widgets", MODE_PRIVATE).edit().remove("height_$id").remove("span_$id").remove("cell_$id").apply()
+        }
+        hostedWidgetPages.keys.toList().forEach { id ->
+            val old = hostedWidgetPages[id] ?: return@forEach
+            if (old > page) hostedWidgetPages[id] = old - 1
+        }
+        persistWidgetState()
+        widgetLayoutGeneration.intValue++
+    }
+
     fun moveWidgetPages(from: Int, to: Int) {
         hostedWidgetPages.keys.toList().forEach { id ->
             val page = hostedWidgetPages[id] ?: return@forEach
