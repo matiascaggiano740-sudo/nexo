@@ -1,121 +1,57 @@
-FAIL com.nexo.launcher.HomeNavigationTest#appsCanBeRemovedFromCreatedPageWithoutChangingHome
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#dockCentersActualContentsAndAcceptsFifthDraggedApp
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 8000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appsCanBeRemovedFromCreatedPageWithoutChangingHome(HomeNavigationTest.kt:1688)
+at com.nexo.launcher.HomePersonalizationSmokeTest.dockCentersActualContentsAndAcceptsFifthDraggedApp(HomePersonalizationSmokeTest.kt:528)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:1895)
+java.lang.AssertionError: Failed to inject touch input.
+Reason: Expected exactly '1' node but found '4' nodes that satisfy: (Text + InputText + EditableText contains 'Aplicar' (ignoreCase: false))
+Nodes found:
+1) Node #2377 at (l=550.0, t=619.0, r=1001.0, b=735.0)px, Tag: 'icon-entry-select-home-dark_glass_embedded'
+Focused = 'false'
+Role = 'Button'
+Text = '[Aplicar]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 6 siblings
+2) Node #2396 at (l=550.0, t=1098.0, r=1001.0, b=1214.0)px, Tag: 'icon-entry-select-home-white_glass'
+Focused = 'false'
+Role = 'Button'
+Text = '[Aplicar]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 6 siblings
+3) Node #2415 at (l=550.0, t=1577.0, r=1001.0, b=1693.0)px, Tag: 'icon-entry-select-home-vector_geometric'
+Focused = 'false'
+Role = 'Button'
+Text = '[Aplicar]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 6 siblings
+4) Node #2428 at (l=79.0, t=
 
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal
 
-FAIL com.nexo.launcher.HomeNavigationTest#draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps(HomeNavigationTest.kt:1264)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#savedHomeQuoteCanBeRemovedWithoutReturningAsDefault
-
-org.junit.ComparisonFailure: expected:<[]> but was:<[Mi frase personal]>
-at org.junit.Assert.assertEquals(Assert.java:117)
-at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.HomeNavigationTest.savedHomeQuoteCanBeRemovedWithoutReturningAsDefault(HomeNavigationTest.kt:1515)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem(HomeNavigationTest.kt:1781)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem(HomeNavigationTest.kt:1367)
+java.lang.IllegalStateException: Esmalte Azul: Chrome must retain its multicolor native logo
+at com.nexo.launcher.HomePersonalizationSmokeTest.captureSelectedThemeScreenshot(HomePersonalizationSmokeTest.kt:179)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal(HomePersonalizationSmokeTest.kt:135)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+FAIL com.nexo.launcher.EmbeddedIconPacksInstrumentedTest#fullColorPacksKeepWhatsAppGreenOnTheirTile
 
-java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{24981b8 u0 com.nexo.launcher/.MainActivity t72}
+java.lang.AssertionError: DARK_GLASS paints the original WhatsApp artwork on its tile
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:948)
+at com.nexo.launcher.EmbeddedIconPacksInstrumentedTest.fullColorPacksKeepWhatsAppGreenOnTheirTile(IconThemesInstrumentedTest.kt:383)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt
+FAIL com.nexo.launcher.EmbeddedIconPacksInstrumentedTest#blackNexoPackUsesWhiteMarkOnDarkGlass
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt(HomeNavigationTest.kt:1721)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp
-
-java.lang.AssertionError: A widget must move into a free rectangle without overlapping saved apps
+java.lang.AssertionError: black NEXO tile is dark
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp$lambda$9(HomeNavigationTest.kt:2292)
-at com.nexo.launcher.HomeNavigationTest.$r8$lambda$KCY7YFzc4zj0IKEZNKTohaWpYDw(Unknown Source:0)
-at com.nexo.launcher.HomeNavigationTest$$ExternalSyntheticLambda193.perform(D8$$SyntheticClass:0)
-at androidx.test.core.app.ActivityScenario.lambda$onActivity$2$androidx-test-core-app-ActivityScenario(ActivityScenario.java:794)
-at androidx.test.core.app.ActivityScenario$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
-at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
-at java.util.concurrent.FutureTask.run(FutureTask.java:264)
-at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
-at android.os.Handler.handleCallback(Handler.java:959)
-at android.os.Handler.dispatchMessage(Handler.java:100)
-at android.os.Looper.loopOnce(Looper.java:232)
-at android.os.Looper.loop(Looper.java:317)
-at android.app.ActivityThread.main(ActivityThr
-
-FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:751)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2695)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppAcrossPagesAndPersistsSelection(HomeNavigationTest.kt:1938)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#appCanBeRemovedFromHomeWithoutUninstallingIt
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appCanBeRemovedFromHomeWithoutUninstallingIt(HomeNavigationTest.kt:1744)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2016)
+at com.nexo.launcher.EmbeddedIconPacksInstrumentedTest.blackNexoPackUsesWhiteMarkOnDarkGlass(IconThemesInstrumentedTest.kt:346)
