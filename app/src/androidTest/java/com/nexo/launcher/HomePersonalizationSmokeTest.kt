@@ -98,7 +98,7 @@ class HomePersonalizationSmokeTest {
                 val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
                 check(pixels.any{android.graphics.Color.alpha(it)>20}) { "$pkg own glyph is empty" }
                 check(IconGlyphLibrary.glyph(glyphSource,pkg)===glyph) { "$pkg glyph cache is not reused" }
-                val themed=fallbackThemedIcon(glyphSource,IconTheme.GLASS_WHITE,pkg.hashCode().toLong())!!.asAndroidBitmap()
+                val themed=fallbackThemedIcon(glyphSource,IconTheme.GLASS_WHITE,pkg.hashCode().toLong())!!.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
                 check(themed.width==192&&themed.height==192) { "$pkg Blanco Relieve output dimensions are invalid" }
                 val nonTransparent=IntArray(themed.width*themed.height);themed.getPixels(nonTransparent,0,themed.width,0,0,themed.width,themed.height)
                 check(nonTransparent.count{android.graphics.Color.alpha(it)>0}>2_000) { "$pkg Blanco Relieve logo rendering is missing" }
@@ -129,11 +129,11 @@ class HomePersonalizationSmokeTest {
             captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK", unknownPackages)
             val neonSample="com.google.android.gm"
             val neonSource=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888).apply{android.graphics.Canvas(this).drawCircle(32f,32f,23f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})}
-            val neonBitmap=fallbackThemedIcon(neonSource,IconTheme.GLASS_DARK,neonSample.hashCode().toLong())!!.asAndroidBitmap()
+            val neonBitmap=fallbackThemedIcon(neonSource,IconTheme.GLASS_DARK,neonSample.hashCode().toLong())!!.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
             val neonMetrics=neonPixelDiagnostics(neonBitmap)
             Log.i("NexoNeonPixelContract",neonMetrics)
             check(neonPixelContract(neonBitmap)) { "Negro Neón pixel contract failed: $neonMetrics" }
-            val enamelBitmap=fallbackThemedIcon(neonSource,IconTheme.ENAMEL_BLUE,"com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap()
+            val enamelBitmap=fallbackThemedIcon(neonSource,IconTheme.ENAMEL_BLUE,"com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
             val enamelMetrics=enamelBluePixelDiagnostics(enamelBitmap)
             Log.i("NexoEnamelPixelContract",enamelMetrics)
             check(enamelBluePixelContract(enamelBitmap)) { "Esmalte Azul pixel contract failed: $enamelMetrics" }

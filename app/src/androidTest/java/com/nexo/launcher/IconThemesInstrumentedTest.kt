@@ -122,7 +122,7 @@ class IconThemesInstrumentedTest {
         val packages = listOf("com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.google.android.apps.maps", "com.google.android.youtube")
         listOf(IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO).forEach { theme ->
             packages.forEach { pkg ->
-                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
                 assertEquals(192, icon.width); assertEquals(192, icon.height)
                 assertTrue("${theme.key}/$pkg pixel contract", marinoPixelContract(icon, theme))
                 val tile = if (theme == IconTheme.AZUL_MARINO) 0xFF2F4672.toInt() else 0xFFFDFAF3.toInt()
