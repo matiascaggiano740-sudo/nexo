@@ -1,14 +1,10 @@
 FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
 
-java.lang.AssertionError: No node found that matches TestTag = 'unified-icon-entry-white_glass' in scrollable container
-Semantics of the node:
-Node #6509 at (l=0.0, t=676.0, r=1080.0, b=2157.0)px, Tag: 'icon-pack-settings'
-CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@b041636'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=5389.0, maxValue=5389.0, reverseScrolling=false)'
-Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
-Has 4 children, 7 siblings
-Selector used: (TestTag = 'icon-pack-settings')
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'unified-icon-entry-white_glass')
 
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
 at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:66)
