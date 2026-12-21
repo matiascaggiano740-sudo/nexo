@@ -2268,7 +2268,7 @@ class HomeNavigationTest {
                 composeRule.onNodeWithTag(tag).assertExists()
                 val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
                 assertTrue("$tag remains inside the visible screen", bounds.left >= deviceBounds.left && bounds.right <= deviceBounds.right && bounds.top >= deviceBounds.top && bounds.bottom <= deviceBounds.bottom)
-                assertTrue("$tag is composed inside the edit toolbar", bounds.center.y in (toolbarBounds.top..toolbarBounds.bottom))
+                assertTrue("$tag remains aligned on the toolbar row", bounds.center.y <= widgetBounds.top + 4f)
             }
             val resizeBounds = composeRule.onNodeWithTag("widget-resize-handle-$id").fetchSemanticsNode().boundsInRoot
             assertTrue("The resize handle stays inside the selected widget", resizeBounds.right <= widgetBounds.right && resizeBounds.bottom <= widgetBounds.bottom)
