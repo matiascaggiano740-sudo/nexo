@@ -2051,8 +2051,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitForIdle()
         val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty()
-        assertTrue("Deleting the current populated page must leave the other page", !saved.contains("~"))
-        assertTrue("The app on the other page must survive", saved.contains(launchablePackages[1]))
+        assertTrue("Deleting one populated page must leave exactly the other page", !saved.contains("~"))
+        assertTrue("The app on the remaining page must survive", saved.contains(launchablePackages[0]))
+        assertTrue("The deleted page app must not be moved to another page", !saved.contains(launchablePackages[1]))
     }
 
     @Test
