@@ -1,3 +1,11 @@
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal(HomeNavigationTest.kt:2879)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#appsCanBeRemovedFromCreatedPageWithoutChangingHome
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
@@ -66,7 +74,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWi
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2640)
+at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2643)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
