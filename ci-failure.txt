@@ -1,1 +1,93 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#appsCanBeRemovedFromCreatedPageWithoutChangingHome
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appsCanBeRemovedFromCreatedPageWithoutChangingHome(HomeNavigationTest.kt:1690)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:1897)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps(HomeNavigationTest.kt:1264)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#savedHomeQuoteCanBeRemovedWithoutReturningAsDefault
+
+org.junit.ComparisonFailure: expected:<[]> but was:<[Mi frase personal]>
+at org.junit.Assert.assertEquals(Assert.java:117)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.HomeNavigationTest.savedHomeQuoteCanBeRemovedWithoutReturningAsDefault(HomeNavigationTest.kt:1515)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem(HomeNavigationTest.kt:1783)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem(HomeNavigationTest.kt:1367)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt(HomeNavigationTest.kt:1723)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved
+
+java.lang.AssertionError: Assert failed: The component is not displayed!
+at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2267)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2640)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppAcrossPagesAndPersistsSelection(HomeNavigationTest.kt:1940)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#appCanBeRemovedFromHomeWithoutUninstallingIt
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.appCanBeRemovedFromHomeWithoutUninstallingIt(HomeNavigationTest.kt:1746)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2018)
