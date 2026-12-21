@@ -1,1 +1,12 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#pageAdminAddAndDeleteConfirmCancelPreserveOtherPagesAndDeleteContentsOnlyOnConfirm
+
+java.lang.AssertionError: Failed to inject touch input.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'cancel-delete-home-page')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:389)
+at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+at com.nexo.launcher.HomePersonalizationSmokeTest.pageAdminAddAndDeleteConfirmCancelPreserveOtherPagesAndDeleteContentsOnlyOnConfirm(HomePersonalizationSmokeTest.kt:597)
