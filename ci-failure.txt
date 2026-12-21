@@ -1,11 +1,3 @@
-FAIL com.nexo.launcher.HomeNavigationTest#appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal(HomeNavigationTest.kt:2879)
-
-
 FAIL com.nexo.launcher.HomeNavigationTest#appsCanBeRemovedFromCreatedPageWithoutChangingHome
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
@@ -64,9 +56,10 @@ at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithou
 
 FAIL com.nexo.launcher.HomeNavigationTest#selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved
 
-java.lang.AssertionError: Assert failed: The component is not displayed!
-at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
-at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2267)
+java.lang.AssertionError: widget-remove-7 is composed inside the edit toolbar
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2271)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData
@@ -74,7 +67,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWi
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2643)
+at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2647)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
