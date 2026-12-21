@@ -71,12 +71,30 @@ internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, 
 }
 
 internal fun widgetColumnsForProvider(info: android.appwidget.AppWidgetProviderInfo, cellWidthDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
+    val targetWidth = runCatching { info.targetCellWidth }.getOrDefault(0)
+    return widgetColumnsForProviderWidths(
+        preferredWidthDp = targetWidth.takeIf { it > 0 } ?: info.minWidth,
+        minimumResizeWidthDp = info.minResizeWidth,
+        cellWidthDp = cellWidthDp,
+        gapDp = gapDp,
+    )
+}
+
+/** A provider's natural/preferred width is not a hard minimum when it advertises resizing. */
+internal fun widgetColumnsForProviderWidths(
+    preferredWidthDp: Int,
+    minimumResizeWidthDp: Int,
+    cellWidthDp: Float,
+    gapDp: Float = HOME_GRID_GAP_DP,
+): Int {
     val cell = if (cellWidthDp.isFinite()) cellWidthDp.coerceIn(1f, 1_000f) else 1f
-    fun columns(widthDp: Int): Int = kotlin.math.ceil((widthDp.coerceAtLeast(1) + gapDp) / (cell + gapDp)).toInt().coerceAtLeast(1)
-    val providerMinimum = columns(info.minWidth.takeIf { it > 0 } ?: info.minResizeWidth.coerceAtLeast(1))
-    val resizeMinimum = info.minResizeWidth.takeIf { it > 0 }?.let(::columns) ?: providerMinimum
-    val target = runCatching { info.targetCellWidth }.getOrDefault(0).takeIf { it > 0 } ?: providerMinimum
-    return maxOf(providerMinimum, resizeMinimum, target)
+    val gap = if (gapDp.isFinite()) gapDp.coerceIn(0f, 100f) else HOME_GRID_GAP_DP
+    fun columns(widthDp: Int): Int = kotlin.math.ceil((widthDp.coerceAtLeast(1) + gap) / (cell + gap)).toInt().coerceAtLeast(1)
+    val minimumColumns = columns(minimumResizeWidthDp.takeIf { it > 0 } ?: preferredWidthDp)
+    val preferredColumns = columns(preferredWidthDp)
+    // The normal 4x7 grid cannot ever provide five columns; choose the largest permitted
+    // preferred span while respecting the provider's true resize minimum.
+    return maxOf(minimumColumns, preferredColumns.coerceAtMost(HomeGrid.COLUMN_COUNT))
 }
 
 internal fun widgetRowsForHeight(heightDp: Int, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
