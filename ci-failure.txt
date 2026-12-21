@@ -46,6 +46,14 @@ at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidCompo
 at com.nexo.launcher.HomeNavigationTest.folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem(HomeNavigationTest.kt:1367)
 
 
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome
+
+java.lang.AssertionError: Selected app com.android.camera2 never became the resumed activity; top=    topResumedActivity=ActivityRecord{24981b8 u0 com.nexo.launcher/.MainActivity t72}
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(HomeNavigationTest.kt:948)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
@@ -54,20 +62,12 @@ at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidCompo
 at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt(HomeNavigationTest.kt:1721)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#populatedPageDeletionRequiresConfirmation
-
-java.lang.AssertionError: The app on the other page must survive
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.populatedPageDeletionRequiresConfirmation(HomeNavigationTest.kt:2055)
-
-
 FAIL com.nexo.launcher.HomeNavigationTest#widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp
 
 java.lang.AssertionError: A widget must move into a free rectangle without overlapping saved apps
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp$lambda$9(HomeNavigationTest.kt:2291)
+at com.nexo.launcher.HomeNavigationTest.widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp$lambda$9(HomeNavigationTest.kt:2292)
 at com.nexo.launcher.HomeNavigationTest.$r8$lambda$KCY7YFzc4zj0IKEZNKTohaWpYDw(Unknown Source:0)
 at com.nexo.launcher.HomeNavigationTest$$ExternalSyntheticLambda193.perform(D8$$SyntheticClass:0)
 at androidx.test.core.app.ActivityScenario.lambda$onActivity$2$androidx-test-core-app-ActivityScenario(ActivityScenario.java:794)
@@ -81,12 +81,20 @@ at android.os.Looper.loopOnce(Looper.java:232)
 at android.os.Looper.loop(Looper.java:317)
 at android.app.ActivityThread.main(ActivityThr
 
+FAIL com.nexo.launcher.HomeNavigationTest#drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 20000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer(HomeNavigationTest.kt:751)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2694)
+at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2695)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
