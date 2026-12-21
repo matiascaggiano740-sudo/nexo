@@ -1,17 +1,10 @@
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsOnlyFourApprovedThemes
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
 
 java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'icon-theme-option-original')
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'unified-icon-entry-system')
 
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
 at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
 at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsOnlyFourApprovedThemes(HomePersonalizationSmokeTest.kt:59)
-
-
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal
-
-java.lang.IllegalStateException: Esmalte Azul: com.google.android.apps.photos must sit directly on a porcelain tile, not a blue pill
-at com.nexo.launcher.HomePersonalizationSmokeTest.captureSelectedThemeScreenshot(HomePersonalizationSmokeTest.kt:174)
-at com.nexo.launcher.HomePersonalizationSmokeTest.selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal(HomePersonalizationSmokeTest.kt:127)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:60)
