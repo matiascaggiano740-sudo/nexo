@@ -1,13 +1,1 @@
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#dockCentersActualContentsAndAcceptsFifthDraggedApp
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 8000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomePersonalizationSmokeTest.dockCentersActualContentsAndAcceptsFifthDraggedApp(HomePersonalizationSmokeTest.kt:528)
-
-
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal
-
-java.lang.IllegalStateException: Esmalte Azul: Chrome must retain its multicolor native logo
-at com.nexo.launcher.HomePersonalizationSmokeTest.captureSelectedThemeScreenshot(HomePersonalizationSmokeTest.kt:179)
-at com.nexo.launcher.HomePersonalizationSmokeTest.selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal(HomePersonalizationSmokeTest.kt:135)
+sin xml de fallos
