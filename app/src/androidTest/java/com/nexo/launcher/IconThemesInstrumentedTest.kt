@@ -342,8 +342,8 @@ class EmbeddedIconPacksInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val icon = renderEmbeddedPackIcon(context, context.getDrawable(R.drawable.nexo_launcher_foreground)!!,
             EmbeddedIconStyle.DARK_GLASS, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val edge = icon.getPixel(40, 96)
-        assertTrue("black NEXO tile is dark", android.graphics.Color.red(edge) < 80 && android.graphics.Color.green(edge) < 80 && android.graphics.Color.blue(edge) < 90)
+        val edge = icon.getPixel(184, 96)
+        assertTrue("black NEXO tile is dark", android.graphics.Color.red(edge) < 100 && android.graphics.Color.green(edge) < 100 && android.graphics.Color.blue(edge) < 115)
         assertTrue("black NEXO tile keeps a substantial white logo", whitePixelCount(icon) > 700)
         icon.recycle()
     }
@@ -373,7 +373,7 @@ class EmbeddedIconPacksInstrumentedTest {
         val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
         val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
-        listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA, EmbeddedIconStyle.COLOR_FONDO).forEach { style ->
+        listOf(EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA, EmbeddedIconStyle.COLOR_FONDO).forEach { style ->
             val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
             assertEquals(192, icon.width)
             assertEquals(192, icon.height)

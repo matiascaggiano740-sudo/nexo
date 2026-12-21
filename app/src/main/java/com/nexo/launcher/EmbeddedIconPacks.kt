@@ -207,11 +207,13 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap {
-    val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
-    val chosenKey: String? = when {
-        // Keep each app's real brand mark; NEXO changes its treatment, not its identity.
-        else -> mapping?.logo?.let { "logo/$it" } ?: mapping?.simple?.let { "si/$it" }
+    // Chrome's four-color mark is an intentional exception in the Esmalte Azul reference.
+    if (style == EmbeddedIconStyle.ENAMEL_BLUE && packageName in setOf("com.android.chrome", "com.google.android.chrome")) {
+        return original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
+    val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
+    // Keep the app's own brand mark while changing only its treatment.
+    val chosenKey: String? = mapping?.logo?.let { "logo/$it" } ?: mapping?.simple?.let { "si/$it" }
     val cacheKey = if (chosenKey != null) "${style.id}:$chosenKey" else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val mappedBitmap = if (chosenKey != null) {

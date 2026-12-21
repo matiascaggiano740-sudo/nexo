@@ -78,7 +78,7 @@ class HomePersonalizationSmokeTest {
             val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
             Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part -> Log.i("NexoIconSelectorCapture", "SELECTOR_$index:$part") }
         } finally { bitmap.recycle() }
-        composeRule.onNodeWithText("Aplicar").performClick()
+        composeRule.onNodeWithTag("icon-entry-select-home-vector_geometric").performClick()
     }
 
     @Test fun selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {
