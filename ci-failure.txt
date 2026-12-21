@@ -11,7 +11,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHome
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:1891)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:1895)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps
@@ -56,18 +56,10 @@ at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithou
 
 FAIL com.nexo.launcher.HomeNavigationTest#populatedPageDeletionRequiresConfirmation
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.populatedPageDeletionRequiresConfirmation(HomeNavigationTest.kt:2042)
-
-
-FAIL com.nexo.launcher.HomeNavigationTest#emptyPageCanBeDeletedFromLiveEditMode
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.emptyPageCanBeDeletedFromLiveEditMode(HomeNavigationTest.kt:1845)
+java.lang.AssertionError: The app on the other page must survive
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.populatedPageDeletionRequiresConfirmation(HomeNavigationTest.kt:2055)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp
@@ -75,7 +67,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#widgetCanBeRemovedFromLiveEditWithoutR
 java.lang.AssertionError: A widget must move into a free rectangle without overlapping saved apps
 at org.junit.Assert.fail(Assert.java:89)
 at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.HomeNavigationTest.widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp$lambda$9(HomeNavigationTest.kt:2286)
+at com.nexo.launcher.HomeNavigationTest.widgetCanBeRemovedFromLiveEditWithoutRemovingItsProviderApp$lambda$9(HomeNavigationTest.kt:2291)
 at com.nexo.launcher.HomeNavigationTest.$r8$lambda$KCY7YFzc4zj0IKEZNKTohaWpYDw(Unknown Source:0)
 at com.nexo.launcher.HomeNavigationTest$$ExternalSyntheticLambda193.perform(D8$$SyntheticClass:0)
 at androidx.test.core.app.ActivityScenario.lambda$onActivity$2$androidx-test-core-app-ActivityScenario(ActivityScenario.java:794)
@@ -94,7 +86,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWi
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2688)
+at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2694)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
@@ -102,7 +94,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndP
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppAcrossPagesAndPersistsSelection(HomeNavigationTest.kt:1934)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppAcrossPagesAndPersistsSelection(HomeNavigationTest.kt:1938)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#appCanBeRemovedFromHomeWithoutUninstallingIt
@@ -118,22 +110,4 @@ FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockA
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2012)
-
-
-FAIL com.nexo.launcher.IconSelectorInstrumentedTest#onlySixApprovedNexoPacksAreListedAndOldIdsNormalize
-
-java.lang.AssertionError: expected:<[system, white_flat, soft_squircle, enamel_blue_embedded, dark_glass_embedded, white_glass, vector_geometric]> but was:<[system, white_flat, soft_squircle, enamel_blue_embedded, dark_glass_embedded, white_glass_embedded, vector_geometric]>
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.failNotEquals(Assert.java:835)
-at org.junit.Assert.assertEquals(Assert.java:120)
-at org.junit.Assert.assertEquals(Assert.java:146)
-at com.nexo.launcher.IconSelectorInstrumentedTest.onlySixApprovedNexoPacksAreListedAndOldIdsNormalize(IconSelectorInstrumentedTest.kt:55)
-
-
-FAIL com.nexo.launcher.IconSelectorInstrumentedTest#enamelBlueHasProfessionalBlueGradientAndPreservesWhiteArtwork
-
-java.lang.AssertionError: white artwork remains bright
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.IconSelectorInstrumentedTest.enamelBlueHasProfessionalBlueGradientAndPreservesWhiteArtwork(IconSelectorInstrumentedTest.kt:271)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2016)
