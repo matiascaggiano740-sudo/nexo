@@ -2276,8 +2276,8 @@ class HomeNavigationTest {
             val originalSpan = composeRule.activity.widgetColumnSpan(id)
             val originalHeight = composeRule.activity.widgetHeightDp(id)
             composeRule.onNodeWithTag("widget-change-page-$id").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-page-option-$id-0").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("widget-page-option-$id-0").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Página 1", substring = false).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithText("Página 1", substring = false).performClick()
             assertEquals(0, composeRule.activity.hostedWidgetPages[id])
             assertEquals("The page control does not change width", originalSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals("The page control does not change height", originalHeight, composeRule.activity.widgetHeightDp(id))
