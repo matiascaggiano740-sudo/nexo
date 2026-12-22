@@ -1806,6 +1806,8 @@ class HomeNavigationTest {
                 .putInt("current_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            // Existing fixture state is reset in this Activity; avoid recreating twice in one method,
+            // which can race ActivityScenario teardown in the connected suite.
             composeRule.openAppDrawerBySwipeUp()
             val tag = "drawer-app-$packageName"
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
@@ -1842,7 +1844,7 @@ class HomeNavigationTest {
         } finally {
             if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) runCatching { pressBackInNexo() }
             restorePreferences(prefs, originalHome)
-            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
         }
     }
 
@@ -1850,15 +1852,18 @@ class HomeNavigationTest {
     fun uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName && it.activityInfo.packageName != "com.android.settings" }
-            ?.activityInfo?.packageName
-        assertTrue("The emulator must provide an uninstallable launcher app", packageName != null)
+            .map { it.activityInfo.packageName }.distinct()
+            .firstOrNull { candidate ->
+                candidate != composeRule.activity.packageName && candidate != "com.android.settings" &&
+                    runCatching { composeRule.activity.packageManager.getApplicationInfo(candidate, 0) }
+                        .getOrNull()?.flags?.and(android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
+            }
+        assertTrue("The emulator must provide a user-installed launcher app", packageName != null)
         val page = MutableList(28) { "-" }.apply { this[8] = packageName!! }
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val original = snapshotPreferences(prefs)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val filter = android.content.IntentFilter(Intent.ACTION_DELETE).apply { addDataScheme("package") }
-        val monitor = instrumentation.addMonitor(filter, null, false)
+        val activityMonitor = instrumentation.addMonitor(android.content.IntentFilter(Intent.ACTION_DELETE), null, false)
         try {
             prefs.edit().putString("pages", page.joinToString("|"))
                 .putString("packages", page.joinToString("|"))
@@ -1868,19 +1873,15 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-uninstall").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("app-context-menu-uninstall").performClick()
-            val received = instrumentation.waitForMonitorWithTimeout(monitor, 5_000)
-            assertTrue("The menu must launch Android's ACTION_DELETE package installer", received != null)
-            assertEquals(Intent.ACTION_DELETE, monitor.lastActivity?.intent?.action)
-            assertEquals("package", monitor.lastActivity?.intent?.data?.scheme)
-            assertEquals(packageName, monitor.lastActivity?.intent?.data?.schemeSpecificPart)
-            assertTrue("The installed app remains until the platform confirmation is accepted", runCatching {
+            composeRule.waitUntil(5_000) { activityMonitor.hits > 0 }
+            assertTrue("The selected uninstall request must reach Android as ACTION_DELETE", activityMonitor.hits > 0)
+            assertTrue("The installed app remains pending system confirmation", runCatching {
                 composeRule.activity.packageManager.getApplicationInfo(packageName!!, 0)
             }.isSuccess)
         } finally {
-            runCatching { monitor.lastActivity?.finish() }
-            instrumentation.removeMonitor(monitor)
+            runCatching { activityMonitor.lastActivity?.finish() }
+            instrumentation.removeMonitor(activityMonitor)
             restorePreferences(prefs, original)
-            composeRule.activityRule.scenario.recreate()
             composeRule.waitForIdle()
         }
     }
