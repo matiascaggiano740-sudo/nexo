@@ -484,7 +484,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editResetGeneration by remember { mutableIntStateOf(0) }
     var editOverlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var editOverlayBoundsInRoot by remember { mutableStateOf<ComposeRect?>(null) }
-    var editControlsReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    var trashReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
@@ -1439,7 +1439,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
-            if (trashTargetEnabled) Spacer(Modifier.fillMaxWidth().height(44.dp).testTag("home-trash-reserved-region"))
+            if (trashTargetEnabled) Spacer(Modifier.fillMaxWidth().height(50.dp)
+                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }.testTag("home-trash-reserved-region"))
+            else SideEffect { trashReservedBounds = null }
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
             val visibleDockEntries = dockPackages.mapIndexedNotNull { slot, pkg ->
@@ -1644,16 +1646,21 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         })
                     }, contentAlignment = Alignment.Center) { Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
                 val screen = editOverlayBoundsInRoot
-                val screenWidthDp = with(density) { (screen?.width ?: bounds.width).toDp() }
-                val toolbarWidth = minOf(260.dp, (screenWidthDp - 120.dp).coerceAtLeast(210.dp))
-                val toolbarWidthPx = with(density) { toolbarWidth.toPx() }
-                val reserved = editControlsReservedBounds
-                val rowTop = reserved?.top ?: (screen?.top ?: 0f)
+                val toolbarHeightPx = with(density) { 52.dp.toPx() }
+                val toolbarWidthPx = minOf(with(density) { 260.dp.toPx() },
+                    ((screen?.width ?: bounds.width) - with(density) { 120.dp.toPx() }).coerceAtLeast(with(density) { 210.dp.toPx() }))
+                val toolbarWidth = with(density) { toolbarWidthPx.toDp() }
+                val rowTop = screen?.top ?: 0f
                 val leftLimit = (screen?.left ?: 0f) + with(density) { 8.dp.toPx() }
                 val rightLimit = (screen?.right ?: bounds.right) - toolbarWidthPx - with(density) { 100.dp.toPx() }
                 val desiredX = bounds.left + (bounds.width - toolbarWidthPx) / 2f
                 val xRoot = desiredX.coerceIn(leftLimit, rightLimit.coerceAtLeast(leftLimit))
-                val yRoot = rowTop + with(density) { 4.dp.toPx() }
+                val topInsetPx = with(density) { 32.dp.toPx() }
+                val yRoot = if (bounds.top - toolbarHeightPx >= rowTop + topInsetPx) {
+                    bounds.top - toolbarHeightPx - with(density) { 6.dp.toPx() }
+                } else {
+                    (bounds.bottom + with(density) { 6.dp.toPx() }).coerceAtMost((screen?.bottom ?: bounds.bottom + toolbarHeightPx) - toolbarHeightPx)
+                }
                 val toolbarLocal = overlayCoords.rootToLocal(ComposeOffset(xRoot, yRoot))
                 Surface(color = Color(0xF0251B16), contentColor = Cream, shape = RoundedCornerShape(18.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)), shadowElevation = 8.dp,
@@ -1674,12 +1681,22 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
-            if (trashTargetEnabled) Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (personalization.dockVisible) 90.dp else 28.dp)
+            val trashRegion = trashReservedBounds
+            val overlayCoords = editOverlayCoordinates
+            if (trashTargetEnabled && trashRegion != null && overlayCoords != null) {
+                val trashRegionOrigin = overlayCoords.rootToLocal(trashRegion.topLeft)
+                val trashHeightPx = with(density) { 38.dp.toPx() }
+                val trashWidthPx = minOf(with(density) { 230.dp.toPx() }, trashRegion.width - with(density) { 16.dp.toPx() })
+                Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
+                modifier = Modifier.offset { IntOffset(
+                    (trashRegionOrigin.x + (trashRegion.width - trashWidthPx) / 2f).roundToInt(),
+                    (trashRegionOrigin.y + (trashRegion.height - trashHeightPx) / 2f).roundToInt()
+                ) }.width(with(density) { trashWidthPx.toDp() }).height(with(density) { trashHeightPx.toDp() })
                     .onGloballyPositioned { trashTargetBounds = it.boundsInRoot() }.testTag("home-trash-target")) {
                 Row(Modifier.heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp); Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
                 }
+            }
             }
         }
         dragPreview?.let { (item, position) ->
