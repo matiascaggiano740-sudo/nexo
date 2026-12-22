@@ -2060,6 +2060,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             dismissButton = { TextButton(modifier = Modifier.testTag("cancel-delete-home-page"), onClick = { pagePendingDelete = null }) { Text(localizedUiText("Cancelar")) } }
         )
     }
+    }
 }
 @Composable
 private fun UserFolderDialog(
