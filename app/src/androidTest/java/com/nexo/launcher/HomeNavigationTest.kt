@@ -2300,6 +2300,18 @@ class HomeNavigationTest {
             assertTrue("Resize handle remains visible even though it is a sibling overlay", resizeBounds.left >= deviceBounds.left && resizeBounds.right <= deviceBounds.right && resizeBounds.top >= deviceBounds.top && resizeBounds.bottom <= deviceBounds.bottom)
             val originalSpan = composeRule.activity.widgetColumnSpan(id)
             val originalHeight = composeRule.activity.widgetHeightDp(id)
+            val originalCell = composeRule.activity.hostedWidgetCells[id]
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput {
+                down(center)
+                advanceEventTime(350)
+                moveBy(androidx.compose.ui.geometry.Offset(2f, 2f), 100)
+                up()
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
+            assertEquals("Small widget drag leaves it in the same cell", originalCell, composeRule.activity.hostedWidgetCells[id])
+            assertEquals("Widget drag does not mutate provider width", originalSpan, composeRule.activity.widgetColumnSpan(id))
+            assertEquals("Widget drag does not mutate provider height", originalHeight, composeRule.activity.widgetHeightDp(id))
             composeRule.onNodeWithTag("widget-change-page-$id").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Página 1", substring = false).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithText("Página 1", substring = false).performClick()
