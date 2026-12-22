@@ -1,25 +1,6 @@
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#pageAdminShowsPortraitThumbnailsAndBottomToolbar
+FAIL com.nexo.launcher.RepairMaintenanceTest#repairButtonInSettingsRunsDeepRepairAndPreservesData
 
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'add-home-page-card')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomePersonalizationSmokeTest.pageAdminShowsPortraitThumbnailsAndBottomToolbar(HomePersonalizationSmokeTest.kt:579)
-
-
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#pageAdminAddAndDeleteConfirmCancelPreserveOtherPagesAndDeleteContentsOnlyOnConfirm
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomePersonalizationSmokeTest.pageAdminAddAndDeleteConfirmCancelPreserveOtherPagesAndDeleteContentsOnlyOnConfirm(HomePersonalizationSmokeTest.kt:610)
-
-
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal
-
-java.lang.IllegalStateException: Negro Neón: com.google.android.apps.photos multicolor filled exception lost its distinct original brand colors
-at com.nexo.launcher.HomePersonalizationSmokeTest.captureSelectedThemeScreenshot(HomePersonalizationSmokeTest.kt:210)
-at com.nexo.launcher.HomePersonalizationSmokeTest.selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal(HomePersonalizationSmokeTest.kt:141)
+java.lang.AssertionError: Resultado humano esperado, fue: Verificando datos…
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.RepairMaintenanceTest.repairButtonInSettingsRunsDeepRepairAndPreservesData(RepairMaintenanceTest.kt:298)
