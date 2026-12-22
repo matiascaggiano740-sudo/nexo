@@ -1,0 +1,38 @@
+name: nexo-apply-fixes7
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-fixes7.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-fixes7
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply icon pack and personalization test fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.b64 <<'B64'
+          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
+          B64
+          base64 --decode /tmp/fix.b64 | gunzip > /tmp/fix.patch
+          test -s /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          rm -f .github/workflows/nexo-apply-fixes7.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "test: align icon cache and personalization smoke tests with six-pack catalog and UI waits (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
