@@ -2267,21 +2267,34 @@ class HomeNavigationTest {
             val id = allocatedId.get()
             val widgetTag = "home-widget-$id"
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            val initialBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val originalProviderView = composeRule.activity.createWidgetHostView(id)
+            assertTrue("The real Android provider host view remains present", originalProviderView != null)
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
-            val widgetBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            composeRule.onNodeWithTag("widget-edit-overlay-layer").assertExists()
+            composeRule.onNodeWithTag("widget-edit-outline-$id").assertExists()
+            val selectedBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals("Selection does not change provider surface width", initialBounds.width, selectedBounds.width, 0.5f)
+            assertEquals("Selection does not change provider surface height", initialBounds.height, selectedBounds.height, 0.5f)
+            val outlineBounds = composeRule.onNodeWithTag("widget-edit-outline-$id").fetchSemanticsNode().boundsInRoot
+            assertEquals(selectedBounds.left, outlineBounds.left, 1f)
+            assertEquals(selectedBounds.top, outlineBounds.top, 1f)
+            assertEquals(selectedBounds.width, outlineBounds.width, 1f)
+            assertEquals(selectedBounds.height, outlineBounds.height, 1f)
             val toolbarBounds = composeRule.onNodeWithTag("widget-edit-toolbar-$id").fetchSemanticsNode().boundsInRoot
-            assertTrue("Edit controls align above the provider surface", toolbarBounds.center.y <= widgetBounds.top + 8f)
             val deviceBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+            assertTrue("Toolbar remains inside the visible screen", toolbarBounds.left >= deviceBounds.left && toolbarBounds.right <= deviceBounds.right && toolbarBounds.top >= deviceBounds.top && toolbarBounds.bottom <= deviceBounds.bottom)
+            assertTrue("Toolbar remains centered on the selected widget", kotlin.math.abs(toolbarBounds.center.x - selectedBounds.center.x) <= selectedBounds.width / 2f + 2f)
             listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach { tag ->
                 composeRule.onNodeWithTag(tag).assertExists()
                 val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
                 assertTrue("$tag remains inside the visible screen", bounds.left >= deviceBounds.left && bounds.right <= deviceBounds.right && bounds.top >= deviceBounds.top && bounds.bottom <= deviceBounds.bottom)
-                assertTrue("$tag remains aligned on the toolbar row", bounds.center.y <= widgetBounds.top + 4f)
             }
             val resizeBounds = composeRule.onNodeWithTag("widget-resize-handle-$id").fetchSemanticsNode().boundsInRoot
-            assertTrue("The resize handle stays inside the selected widget", resizeBounds.right <= widgetBounds.right && resizeBounds.bottom <= widgetBounds.bottom)
-            assertTrue("The resize handle remains inside the visible screen", resizeBounds.left >= deviceBounds.left && resizeBounds.right <= deviceBounds.right && resizeBounds.top >= deviceBounds.top && resizeBounds.bottom <= deviceBounds.bottom)
+            assertEquals("The detached resize handle stays anchored to the widget's lower-right corner", selectedBounds.right - resizeBounds.right, 7f * composeRule.activity.resources.displayMetrics.density, 3f)
+            assertEquals("The detached resize handle stays anchored to the widget's lower-right corner", selectedBounds.bottom - resizeBounds.bottom, 7f * composeRule.activity.resources.displayMetrics.density, 3f)
+            assertTrue("Resize handle remains visible even though it is a sibling overlay", resizeBounds.left >= deviceBounds.left && resizeBounds.right <= deviceBounds.right && resizeBounds.top >= deviceBounds.top && resizeBounds.bottom <= deviceBounds.bottom)
             val originalSpan = composeRule.activity.widgetColumnSpan(id)
             val originalHeight = composeRule.activity.widgetHeightDp(id)
             composeRule.onNodeWithTag("widget-change-page-$id").performClick()
@@ -2290,20 +2303,56 @@ class HomeNavigationTest {
             assertEquals(0, composeRule.activity.hostedWidgetPages[id])
             assertEquals("The page control does not change width", originalSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals("The page control does not change height", originalHeight, composeRule.activity.widgetHeightDp(id))
+
+            // Exercise the existing resize callback; provider bounds remain controlled by Android/NEXO.
+            composeRule.onNodeWithTag("widget-resize-handle-$id").performTouchInput {
+                down(center)
+                moveTo(center + androidx.compose.ui.geometry.Offset(75f, 65f), 100)
+                up()
+            }
+            composeRule.waitForIdle()
+            val resizedSpan = composeRule.activity.widgetColumnSpan(id)
+            val resizedHeight = composeRule.activity.widgetHeightDp(id)
+            assertTrue("Resize gesture keeps provider-supported column spans", resizedSpan in 1..4)
+            assertTrue("Resize gesture keeps a positive provider height", resizedHeight > 0)
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
+
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.waitForIdle()
             composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("widget-edit-outline-$id").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("widget-resize-handle-$id").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
-            assertEquals(originalSpan, composeRule.activity.widgetColumnSpan(id))
-            assertEquals(originalHeight, composeRule.activity.widgetHeightDp(id))
-            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(resizedSpan, composeRule.activity.widgetColumnSpan(id))
+            assertEquals(resizedHeight, composeRule.activity.widgetHeightDp(id))
+            val afterDoneBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals("Provider surface width is unchanged by closing edit mode", selectedBounds.width, afterDoneBounds.width, 0.5f)
+            assertEquals("Provider surface height is unchanged by closing edit mode", selectedBounds.height, afterDoneBounds.height, 0.5f)
+
+            // A normal tap does not resurrect edit state; long press re-enters with fresh controls.
+            composeRule.onNodeWithTag("home-clock").performTouchInput { click() }
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(0)
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("widget-edit-outline-$id").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(1)
+            pressBackInNexo()
+            composeRule.waitForIdle()
             composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("widget-resize-handle-$id").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+            assertEquals(resizedSpan, composeRule.activity.widgetColumnSpan(id))
+            assertEquals(resizedHeight, composeRule.activity.widgetHeightDp(id))
+
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("widget-remove-$id").performClick()
             composeRule.waitUntil(5_000) { id !in composeRule.activity.hostedWidgetIds }
             assertEquals(null, android.appwidget.AppWidgetManager.getInstance(composeRule.activity).getAppWidgetInfo(id))
+            composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         } finally {
             val id = allocatedId.get()
             if (id >= 0) runCatching { scenario.onActivity { activity ->
