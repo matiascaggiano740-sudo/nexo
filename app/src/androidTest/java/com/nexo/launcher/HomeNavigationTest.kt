@@ -1791,6 +1791,43 @@ class HomeNavigationTest {
 
 
     @Test
+    fun uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager
+            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName &&
+                it.activityInfo.packageName != "com.android.settings" }
+            ?.activityInfo?.packageName
+        assertTrue("The emulator must provide an uninstallable launcher app", packageName != null)
+        val page = MutableList(28) { "-" }
+        page[8] = packageName!!
+        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+            .putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .apply()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        val appNode = composeRule.onAllNodesWithTag("home-page-app").get(0)
+        appNode.performTouchInput { longClick(durationMillis = 1_100L) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-uninstall").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("app-context-menu-uninstall").performClick()
+        composeRule.waitForIdle()
+        assertTrue("Uninstall request must not remove the installed app before Android's confirmation", runCatching {
+            composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
+        }.isSuccess)
+        composeRule.onAllNodesWithTag("app-context-menu-uninstall").assertCountEquals(0)
+        val installerUiAppeared = runCatching {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+            root?.toString()?.contains("uninstall", ignoreCase = true) == true ||
+                root?.toString()?.contains(packageName, ignoreCase = true) == true
+        }.getOrDefault(false)
+        assertTrue("Uninstall must hand off to Android's package uninstall confirmation", installerUiAppeared)
+        pressSystemBack()
+        composeRule.waitForIdle()
+    }
+
+    @Test
     fun longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val appPackage = composeRule.activity.packageManager
