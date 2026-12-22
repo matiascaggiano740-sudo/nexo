@@ -497,7 +497,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     val trashTargetEnabled = !drawer && openFolder == null && !showPageManager &&
-        (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || (editingHome && selectedWidgetId < 0))
+        (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || editingHome)
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect { if (!trashTargetEnabled) trashTargetBounds = null }
     fun exitHomeEditMode() {
