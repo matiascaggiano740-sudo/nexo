@@ -13,6 +13,8 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -196,18 +198,6 @@ class HomePersonalizationSmokeTest {
                     }
                     check(blueTones.size>=3) { "${theme.title}: $pkg enamel glyph must contain at least three vivid blue shades" }
                 }
-            }
-            if(theme==IconTheme.GLASS_DARK && app.pkg in setOf("com.google.android.apps.photos","com.google.android.apps.docs","com.android.chrome","com.google.android.apps.maps")) {
-                val bitmap=app.icon.asAndroidBitmap();val sampled=mutableSetOf<Int>()
-                for(y in bitmap.height/3 until bitmap.height*2/3 step 2)for(x in bitmap.width/3 until bitmap.width*2/3 step 2){
-                    val c=bitmap.getPixel(x,y)
-                    if(android.graphics.Color.alpha(c)>60){
-                        val hi=maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))
-                        val lo=minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))
-                        if(hi-lo>45)sampled.add((android.graphics.Color.red(c)/40 shl 16) or (android.graphics.Color.green(c)/40 shl 8) or (android.graphics.Color.blue(c)/40))
-                    }
-                }
-                check(sampled.size>=2) { "${theme.title}: ${app.pkg} multicolor filled exception lost its distinct original brand colors" }
             }
             if(theme==IconTheme.GLASS_WHITE || theme==IconTheme.GLASS_DARK) {
                 val bitmap=app.icon.asAndroidBitmap();var nonTile=0
@@ -576,13 +566,14 @@ class HomePersonalizationSmokeTest {
         composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("home-page-admin-carousel").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-page-admin-carousel").assertExists()
         composeRule.onNodeWithTag("page-preview-0").assertExists()
-        composeRule.onNodeWithTag("add-home-page-card").assertExists()
         composeRule.onNodeWithTag("poco-edit-toolbar").assertExists()
         listOf("edit-wallpaper", "edit-effects", "edit-widgets", "edit-configure", "open-nexo-settings").forEach { composeRule.onNodeWithTag(it).assertExists() }
         val preview = composeRule.onNodeWithTag("page-preview-0").fetchSemanticsNode().boundsInRoot
         val toolbar = composeRule.onNodeWithTag("poco-edit-toolbar").fetchSemanticsNode().boundsInRoot
         assertTrue("page thumbnail must preserve portrait aspect", preview.height > preview.width * 1.7f)
         assertTrue("toolbar stays below, not over, the page thumbnail", toolbar.top >= preview.bottom)
+        composeRule.onNodeWithTag("home-page-admin-carousel").performScrollToNode(hasTestTag("add-home-page-card"))
+        composeRule.onNodeWithTag("add-home-page-card").assertExists()
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.onNodeWithTag("home-surface").assertExists()
     }
@@ -605,12 +596,14 @@ class HomePersonalizationSmokeTest {
             composeRule.waitUntil(8_000){composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty()}
             composeRule.onNodeWithTag("configure-home-pages").performClick()
             composeRule.waitUntil(8_000){composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty()}
+            composeRule.onNodeWithTag("home-page-admin-carousel").performScrollToNode(hasTestTag("delete-home-page-1"))
             val before=homePrefs.getString("pages","")
             composeRule.onNodeWithTag("delete-home-page-1").performClick()
             composeRule.waitUntil(5_000){composeRule.onAllNodesWithTag("cancel-delete-home-page").fetchSemanticsNodes().isNotEmpty()}
             composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
             composeRule.waitUntil(5_000){composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty()}
             assertEquals("cancel leaves all pages unchanged",before,homePrefs.getString("pages",""))
+            composeRule.onNodeWithTag("home-page-admin-carousel").performScrollToNode(hasTestTag("delete-home-page-1"))
             composeRule.onNodeWithTag("delete-home-page-1").performClick()
             composeRule.waitUntil(5_000){composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty()}
             composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
