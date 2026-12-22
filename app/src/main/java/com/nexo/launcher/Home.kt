@@ -1419,7 +1419,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            Spacer(Modifier.fillMaxWidth().height(0.dp))
+            Spacer(Modifier.fillMaxWidth().height(50.dp)
+                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }.testTag("home-trash-reserved-region"))
             // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
@@ -1439,8 +1440,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
-            Spacer(Modifier.fillMaxWidth().height(50.dp)
-                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }.testTag("home-trash-reserved-region"))
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
             val visibleDockEntries = dockPackages.mapIndexedNotNull { slot, pkg ->
@@ -1509,7 +1508,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         ) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                 Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.55f))) {
-                    Drawer(apps) { drawer = false }
+                    Drawer(
+                        apps = apps,
+                        close = { drawer = false },
+                        onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
+                    )
                 }
             }
         }
@@ -1545,7 +1548,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 app = menuApp, anchor = menuBounds, locked = menuApp.pkg in lockedPackages,
                 onDismiss = { appContextMenu = null },
                 onToggleLock = { toggleAppLock(menuApp) },
-                onSelect = { appContextMenu = null; editingHome = true }
+                onSelect = { appContextMenu = null; drawer = false; editingHome = true }
             )
         }
         if (editingHome && !drawer && openFolder == null) {
@@ -3950,7 +3953,11 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Drawer(apps: List<AppItem>, close: () -> Unit) {
+fun Drawer(
+    apps: List<AppItem>,
+    close: () -> Unit,
+    onAppContextMenu: (AppItem, ComposeRect) -> Unit = { _, _ -> }
+) {
     var q by remember { mutableStateOf("") }
     val drawerListState = rememberLazyListState()
     var showOrganizer by remember { mutableStateOf(false) }
@@ -4084,7 +4091,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                     }
                 } else {
                     items(visibleRecentApps.chunked(4), key = { row -> "recent-${row.joinToString { it.pkg }}" }) { row ->
-                        DrawerAppRow(row, "drawer-recent-app", textColor = drawerText, onLaunch = {
+                        DrawerAppRow(row, "drawer-recent-app", textColor = drawerText, close = close,
+                            onContextMenu = onAppContextMenu, onLaunch = {
                             recentPackages = decodeRecentAppPackages(
                                 ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                             )
@@ -4097,7 +4105,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                         DrawerCategoryTitle(category, Modifier.testTag("drawer-category-$category"))
                     }
                     items(members.chunked(4), key = { row -> "$category-${row.joinToString { it.pkg }}" }) { row ->
-                        DrawerAppRow(row, "drawer-app", textColor = drawerText, onLaunch = {
+                        DrawerAppRow(row, "drawer-app", textColor = drawerText, close = close,
+                            onContextMenu = onAppContextMenu, onLaunch = {
                             recentPackages = decodeRecentAppPackages(
                                 ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                             )
@@ -4123,7 +4132,8 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
                     DrawerCategoryTitle("Resultados", Modifier.testTag("drawer-search-results-heading"))
                 }
                 items(searchResultApps.chunked(4), key = { row -> "all-${row.joinToString { it.pkg }}" }) { row ->
-                    DrawerAppRow(row, "drawer-app", textColor = drawerText, onLaunch = {
+                    DrawerAppRow(row, "drawer-app", textColor = drawerText, close = close,
+                        onContextMenu = onAppContextMenu, onLaunch = {
                         recentPackages = decodeRecentAppPackages(
                             ctx.getSharedPreferences("nexo_home", 0).getString(RECENT_APPS_PREFERENCE, null)
                         )
@@ -4233,26 +4243,66 @@ fun Drawer(apps: List<AppItem>, close: () -> Unit) {
 
 @Composable
 private fun DrawerAppRow(
-    apps: List<AppItem>,
-    tagPrefix: String,
-    textColor: Color,
+    apps: List<AppItem>, tagPrefix: String, textColor: Color,
+    close: () -> Unit,
+    onContextMenu: (AppItem, ComposeRect) -> Unit,
     onLaunch: () -> Unit,
     categoryName: String? = null
 ) {
+    val context = LocalContext.current
+    val dragView = LocalView.current
+    val density = LocalDensity.current
+    val viewConfiguration = androidx.compose.ui.platform.LocalViewConfiguration.current
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
         repeat(4) { column ->
             val app = apps.getOrNull(column)
-            val categoryTag = if (app != null && categoryName != null) {
-                Modifier.testTag("drawer-category-app-$categoryName-${app.pkg}")
-            } else Modifier
+            val categoryTag = if (app != null && categoryName != null) Modifier.testTag("drawer-category-app-$categoryName-${app.pkg}") else Modifier
             Box(Modifier.weight(1f).then(categoryTag), contentAlignment = Alignment.CenterStart) {
-                app?.let {
-                    AppIcon(
-                        it, 56.dp, textColor, onLaunch = onLaunch,
-                        onLongPress = onLaunch,
-                        dragPayload = it.pkg,
-                        testTag = "$tagPrefix-${it.pkg}"
-                    )
+                if (app != null) {
+                    var iconCoordinates by remember(app.pkg) { mutableStateOf<LayoutCoordinates?>(null) }
+                    Box(Modifier.fillMaxWidth().onGloballyPositioned { iconCoordinates = it }
+                        .pointerInput(app.pkg, onContextMenu, onLaunch) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                var change = down
+                                var cancelled = false
+                                var dragging = false
+                                var distance = 0f
+                                while (change.pressed) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val elapsed = change.uptimeMillis - down.uptimeMillis
+                                    distance = (change.position - down.position).getDistance()
+                                    if (distance > viewConfiguration.touchSlop) {
+                                        if (elapsed < viewConfiguration.longPressTimeoutMillis) {
+                                            cancelled = true // ordinary vertical scroll remains with LazyColumn
+                                            break
+                                        }
+                                        dragging = true
+                                        change.consume()
+                                        val clip = ClipData.newPlainText("nexo-app", app.pkg)
+                                        val shadowSize = with(density) { 56.dp.toPx() }.roundToInt().coerceAtLeast(48)
+                                        val started = runCatching {
+                                            dragView.startDragAndDrop(clip,
+                                                AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), shadowSize),
+                                                app.pkg, View.DRAG_FLAG_GLOBAL)
+                                        }.getOrDefault(false)
+                                        if (started) close()
+                                        break
+                                    }
+                                    if (!change.pressed) break
+                                }
+                                val elapsed = change.uptimeMillis - down.uptimeMillis
+                                if (!cancelled && !dragging && !change.pressed && distance <= viewConfiguration.touchSlop) {
+                                    if (elapsed >= viewConfiguration.longPressTimeoutMillis) {
+                                        iconCoordinates?.boundsInRoot()?.let { onContextMenu(app, it) }
+                                    } else if (launchAppFromNexo(context, app)) onLaunch()
+                                }
+                            }
+                        }) {
+                        AppIcon(app, 56.dp, textColor, longPressEnabled = false, dragPayload = null,
+                            testTag = "$tagPrefix-${app.pkg}")
+                    }
                 }
             }
         }
