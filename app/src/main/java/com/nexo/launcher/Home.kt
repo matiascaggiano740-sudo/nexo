@@ -3256,10 +3256,27 @@ private fun AppContextMenu(
                         onClick = {
                             val appInfo = runCatching { ctx.packageManager.getApplicationInfo(app.pkg, 0) }.getOrNull()
                             val isSystem = (appInfo?.flags ?: 0) and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
-                            onDismiss()
-                            if (isSystem) Toast.makeText(ctx, localizedUiText("No se puede desinstalar, es app del sistema", ctx), Toast.LENGTH_SHORT).show()
-                            else runCatching {
-                                ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            if (isSystem) {
+                                onDismiss()
+                                Toast.makeText(ctx, localizedUiText("No se puede desinstalar, es app del sistema", ctx), Toast.LENGTH_SHORT).show()
+                            } else {
+                                val uninstallIntent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.pkg, null))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                val resolver = runCatching {
+                                    ctx.packageManager.resolveActivity(uninstallIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                                }.getOrNull()
+                                if (appInfo == null || resolver == null) {
+                                    onDismiss()
+                                    Toast.makeText(ctx, localizedUiText("No se pudo abrir la confirmación de desinstalación", ctx), Toast.LENGTH_LONG).show()
+                                } else {
+                                    runCatching { ctx.startActivity(uninstallIntent) }
+                                        .onSuccess { onDismiss() }
+                                        .onFailure { error ->
+                                            android.util.Log.e("NEXO_UNINSTALL", "ACTION_DELETE rejected for ${app.pkg}", error)
+                                            onDismiss()
+                                            Toast.makeText(ctx, localizedUiText("No se pudo abrir la confirmación de desinstalación", ctx), Toast.LENGTH_LONG).show()
+                                        }
+                                }
                             }
                         }
                     )
