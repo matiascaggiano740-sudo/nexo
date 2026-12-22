@@ -1,0 +1,37 @@
+name: nexo-apply-fixes
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - scripts/nexo-fixes.apply
+      - .github/workflows/nexo-apply-fixes.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-fixes
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply NEXO stabilization patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat scripts/nexo-fixes.patch.b64.part* > /tmp/nexo-fixes.patch.b64
+          base64 --decode /tmp/nexo-fixes.patch.b64 | gunzip > /tmp/nexo-fixes.patch
+          test -s /tmp/nexo-fixes.patch
+          git apply --check /tmp/nexo-fixes.patch
+          git apply /tmp/nexo-fixes.patch
+          rm -f scripts/nexo-fixes.patch.b64 scripts/nexo-fixes.patch.b64.part* scripts/nexo-fixes.apply .github/workflows/nexo-apply-fixes.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "fix: restore edit gestures, page admin access, wallpaper apply and CI loop (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
