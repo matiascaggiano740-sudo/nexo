@@ -128,6 +128,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -473,8 +475,19 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var widgetDropTargetPage by remember { mutableIntStateOf(-1) }
     var selectedWidgetId by remember { mutableIntStateOf(-1) }
     var trashTargetBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    val widgetBoundsInRoot = remember { mutableStateMapOf<Int, ComposeRect>() }
+    val widgetCellMetricsPx = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val widgetAppCellCounts = remember { mutableStateMapOf<Int, Int>() }
+    var widgetDragging by remember { mutableStateOf(false) }
+    var widgetDragOffset by remember { mutableStateOf(ComposeOffset.Zero) }
+    var widgetPageMenuForId by remember { mutableIntStateOf(-1) }
+    var editResetGeneration by remember { mutableIntStateOf(0) }
+    var editOverlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var editOverlayBoundsInRoot by remember { mutableStateOf<ComposeRect?>(null) }
+    var editControlsReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    var pageSwipeX by remember { mutableFloatStateOf(0f) }
+    val pageSwipeScope = rememberCoroutineScope()
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
-    val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     var city by remember { mutableStateOf(savedCity(ctx)) }
     var weather by remember { mutableStateOf<WeatherInfo?>(null) }
     var editCity by remember { mutableStateOf(false) }
@@ -482,6 +495,38 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var photo by remember { mutableStateOf<ImageBitmap?>(null) }
     var photoTick by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
+    val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
+    val trashTargetEnabled = !drawer && openFolder == null && !showPageManager &&
+        (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || (editingHome && selectedWidgetId < 0))
+    val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
+    SideEffect { if (!trashTargetEnabled) trashTargetBounds = null }
+    fun exitHomeEditMode() {
+        editingHome = false
+        selectedWidgetId = -1
+        editingWidgetDragId = -1
+        widgetDropCell = -1
+        widgetDropTargetPage = -1
+        trashTargetBounds = null
+        dragPreview = null
+        folderDragPreview = null
+        activeHomeDragPayload = null
+        homeDragPointerPosition = null
+        homeDragPageChanged = false
+        pageIndicatorBounds.clear()
+        appContextMenu = null
+        showPageManager = false
+        showNewFolder = false
+        folderEditor = null
+        editCity = false
+        editCard = false
+        widgetDragging = false
+        widgetDragOffset = ComposeOffset.Zero
+        widgetPageMenuForId = -1
+        pageSwipeX = 0f
+        edgeTracker.reset()
+        pageSwipeScope.coroutineContext.cancelChildren()
+        editResetGeneration++
+    }
     var wallpaperDim by remember { mutableFloatStateOf(ctx.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
     var activeWallpaperId by remember { mutableStateOf(NexoWallpaperCatalog.selected(ctx)) }
     var activeWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -513,7 +558,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         if (homeIntentGeneration > 0) {
             drawer = false
             openFolder = null
-            editingHome = false
+            exitHomeEditMode()
             showSettingsDialog = false
             showGestureDialog = false
             showDiagnosticsDialog = false
@@ -902,7 +947,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     }
     BackHandler(openFolder != null) { openFolder = null }
     BackHandler(showPageManager && editingHome) { showPageManager = false }
-    BackHandler(editingHome && !drawer && openFolder == null) { editingHome = false; showPageManager = false; selectedWidgetId = -1; editingWidgetDragId = -1 }
+    BackHandler(editingHome && !drawer && openFolder == null) { exitHomeEditMode() }
 
     val priority = if (homePackages.isEmpty() && currentPage == 0) {
         defaultHomeApps
@@ -931,8 +976,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val latestCreateEmptyPage = rememberUpdatedState<() -> Boolean> { createAndSelectEmptyHomePage() }
     val latestDropDraggedToken = rememberUpdatedState<(String, ComposeOffset) -> Unit> { payload, pos -> dropDraggedTokenOnCell(payload, pos) }
     val latestRemoveHomeItem = rememberUpdatedState<(String) -> Unit> { removeHomeItem(it) }
-    var pageSwipeX by remember { mutableFloatStateOf(0f) }
-    val pageSwipeScope = rememberCoroutineScope()
     // Switch pages by distance (25% of screen width) or a fast flick; never leave the
     // launcher stranded halfway across the page after a short, quick swipe.
     Box(
@@ -1038,7 +1081,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     val payload = latestDragPayload.value
                                     if (payload != null) {
                                         val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
-                                        if (latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
+                                        if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
                                         } else latestDropDraggedToken.value(payload, rootPosition)
@@ -1134,216 +1177,124 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                     widgetPlacements.forEach { placement ->
                         key(placement.id) {
-                        val widgetId = placement.id
-                        val widgetHostView = remember(widgetId) { launcherActivity?.createWidgetHostView(widgetId) }
-                        var showWidgetPageMenu by remember(widgetId) { mutableStateOf(false) }
-                        var widgetCoordinates by remember(widgetId) { mutableStateOf<LayoutCoordinates?>(null) }
-                        val row = placement.firstCell / HomeGrid.COLUMN_COUNT
-                        val column = placement.firstCell % HomeGrid.COLUMN_COUNT
-                        val x = (cellWidth + gridGap) * column
-                        val y = cellHeight * row + gridGap * (row - 1)
-                        val widgetWidth = cellWidth * placement.columnSpan + gridGap * (placement.columnSpan - 1)
-                        val widgetHeight = widgetSpanHeightDp(placement.rows, cellHeight.value, gridGap.value).dp
-                        var widgetDragOffset by remember(widgetId) { mutableStateOf(ComposeOffset.Zero) }
-                        var widgetDragging by remember(widgetId) { mutableStateOf(false) }
-                        val widgetDragScale by animateFloatAsState(if (widgetDragging) 0.95f else 1f, tween(150), label = "widget-drag-scale-$widgetId")
-                        val widgetSelected = selectedWidgetId == widgetId
-                        // Reserve the edit-toolbar strip above the provider inside one full-row item container, so the
-                        // toolbar is laid out, drawn and hit-tested above the app cells of the row above.
-                        val widgetToolbarLift = 60.dp
-                        val widgetToolbarWidth = 280.dp
-                        val widgetRowWidth = cellWidth * HomeGrid.COLUMN_COUNT + gridGap * (HomeGrid.COLUMN_COUNT - 1)
-                        val widgetToolbarX = (x + (widgetWidth - widgetToolbarWidth) / 2)
-                            .coerceIn(0.dp, (widgetRowWidth - widgetToolbarWidth).coerceAtLeast(0.dp))
-                        Box(
-                            Modifier.offset(x = 0.dp, y = y - widgetToolbarLift).width(widgetRowWidth).height(widgetHeight + widgetToolbarLift)
-                                .graphicsLayer {
-                                    translationX = widgetDragOffset.x; translationY = widgetDragOffset.y
-                                    scaleX = widgetDragScale; scaleY = widgetDragScale
-                                    shadowElevation = if (widgetDragging) 18.dp.toPx() else 0f
-                                }
-                                .zIndex(if (widgetDragging) 25f else if (widgetSelected) 24f else 0f)
-                        ) {
-                        Box(Modifier.offset(x = x, y = widgetToolbarLift).width(widgetWidth).height(widgetHeight)
-                            .then(if (widgetSelected) Modifier.border(2.dp, LocalNexoAccent.current.copy(alpha = 0.92f), RoundedCornerShape(16.dp)) else Modifier)
-                            .testTag("home-widget-$widgetId").onGloballyPositioned { widgetCoordinates = it }
-                            .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    val handlePx = with(density) { 36.dp.toPx() }
-                                    if (selectedWidgetId == widgetId && down.position.x > size.width - handlePx && down.position.y > size.height - handlePx) return@awaitEachGesture
-                                    val startCoords = widgetCoordinates
-                                    val startGrid = gridCoordinates.value
-                                    val startOrigin = if (startCoords != null && startGrid != null) startGrid.localPositionOf(startCoords, ComposeOffset.Zero) else ComposeOffset.Zero
-                                    val grabOffset = down.position
-                                    var change = down
-                                    var pressedFor = 0L
-                                    var dragging = false
-                                    var cancelled = false
-                                    var deltaTotal = ComposeOffset.Zero
-                                    var edgeSince = 0L
-                                    var edgePageDirection = 0
-                                    while (change.pressed) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        pressedFor = change.uptimeMillis - down.uptimeMillis
-                                        if (!dragging && pressedFor >= 300L) {
-                                            dragging = true; widgetDragging = true
-                                            editingHome = true; editingWidgetDragId = widgetId; selectedWidgetId = widgetId
-                                            change.consume()
-                                        }
-                                        if (dragging) {
-                                            val delta = change.position - change.previousPosition
-                                            deltaTotal += delta
-                                            widgetDragOffset = deltaTotal
-                                            val previewTopLeft = startOrigin + deltaTotal
-                                            val edgeZone = with(density) { 36.dp.toPx() }
-                                            val direction = when { change.position.x < edgeZone -> -1; change.position.x > size.width - edgeZone -> 1; else -> 0 }
-                                            if (direction == 0) { edgeSince = 0L; edgePageDirection = 0 }
-                                            else if (direction != edgePageDirection) { edgePageDirection = direction; edgeSince = change.uptimeMillis }
-                                            else if (edgeSince > 0L && change.uptimeMillis - edgeSince >= 500L) {
-                                                val nextPage = (currentPage + direction).coerceIn(0, homePages.lastIndex)
-                                                if (nextPage != currentPage) {
-                                                    currentPage = nextPage
-                                                    launcherActivity?.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)?.edit()?.putInt("current_page", nextPage)?.apply()
-                                                    widgetDropTargetPage = nextPage
-                                                }
-                                                edgeSince = change.uptimeMillis
-                                            }
-                                            val previewColumn = (previewTopLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
-                                            val previewRow = ((previewTopLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
-                                            widgetDropCell = previewRow * HomeGrid.COLUMN_COUNT + previewColumn
-                                            change.consume()
-                                        } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                            cancelled = true; break
-                                        }
-                                    }
-                                    if (dragging && !cancelled) {
-                                        val endRoot = startCoords?.localToRoot(grabOffset + deltaTotal) ?: (grabOffset + deltaTotal)
-                                        if (trashTargetBounds?.contains(endRoot) == true) {
-                                            launcherActivity?.removeWidget(widgetId); selectedWidgetId = -1
-                                            editingHome = false
-                                        } else if (startGrid != null) {
-                                            val topLeft = startOrigin + deltaTotal
-                                            val col = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
-                                            val row = ((topLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
-                                            val targetPage = widgetDropTargetPage.takeIf { it >= 0 } ?: currentPage
-                                            if (targetPage != currentPage) {
-                                                launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
-                                                selectedWidgetId = widgetId
-                                            }
-                                            launcherActivity?.moveWidgetToCell(widgetId, row * HomeGrid.COLUMN_COUNT + col)
-                                        }
-                                    }
-                                    widgetDragging = false
-                                    widgetDragOffset = ComposeOffset.Zero
-                                    widgetDropCell = -1
-                                    widgetDropTargetPage = -1
-                                    editingWidgetDragId = -1
-                                }
-                            }) {
-                            if (widgetHostView != null) {
-                                // Provider RemoteViews own all widget visuals, as in Android's system launcher.
-                                AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
-                            } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-                                Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
+                            val widgetId = placement.id
+                            val widgetHostView = remember(widgetId) { launcherActivity?.createWidgetHostView(widgetId) }
+                            val row = placement.firstCell / HomeGrid.COLUMN_COUNT
+                            val column = placement.firstCell % HomeGrid.COLUMN_COUNT
+                            val x = (cellWidth + gridGap) * column
+                            val y = cellHeight * row + gridGap * (row - 1)
+                            val widgetWidth = cellWidth * placement.columnSpan + gridGap * (placement.columnSpan - 1)
+                            val widgetHeight = widgetSpanHeightDp(placement.rows, cellHeight.value, gridGap.value).dp
+                            var widgetCoordinates by remember(widgetId) { mutableStateOf<LayoutCoordinates?>(null) }
+                            LaunchedEffect(editResetGeneration) {
+                                widgetDragging = false
+                                widgetDragOffset = ComposeOffset.Zero
+                                if (selectedWidgetId != widgetId) widgetPageMenuForId = -1
                             }
-                            if (widgetSelected) {
-                                Box(
-                                    Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 7.dp).size(34.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xF0251B16))
-                                        .border(1.dp, LocalNexoAccent.current.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
-                                        .testTag("widget-resize-handle-$widgetId")
-                                        .semantics { contentDescription = localizeUiText("Ajustar tamaño del widget", ctx) }
-                                        .pointerInput(widgetId, placement.columnSpan, cellWidthPx, gapPx) {
-                                            var totalDx = 0f
-                                            var totalDy = 0f
-                                            var startSpan = placement.columnSpan
-                                            var startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
-                                            detectDragGestures(
-                                                onDragStart = {
-                                                    startSpan = launcherActivity?.widgetColumnSpan(widgetId) ?: placement.columnSpan
-                                                    startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
-                                                    totalDx = 0f
-                                                    totalDy = 0f
-                                                },
-                                                onDrag = { change, dragAmount ->
+                            DisposableEffect(widgetId) {
+                                onDispose {
+                                    widgetBoundsInRoot.remove(widgetId)
+                                    widgetCellMetricsPx.remove(widgetId)
+                                    widgetAppCellCounts.remove(widgetId)
+                                }
+                            }
+                            SideEffect {
+                                widgetAppCellCounts[widgetId] = pageAppCellCount
+                                widgetCellMetricsPx[widgetId] = cellWidthPx to gapPx
+                            }
+                            Box(
+                                Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
+                                    .testTag("home-widget-$widgetId")
+                                    .onGloballyPositioned { coordinates ->
+                                        widgetCoordinates = coordinates
+                                        widgetBoundsInRoot[widgetId] = coordinates.boundsInRoot()
+                                    }
+                                    .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId, editResetGeneration) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                            val startCoords = widgetCoordinates
+                                            val startGrid = gridCoordinates.value
+                                            val startOrigin = if (startCoords != null && startGrid != null) startGrid.localPositionOf(startCoords, ComposeOffset.Zero) else ComposeOffset.Zero
+                                            val grabOffset = down.position
+                                            var change = down
+                                            var dragging = false
+                                            var cancelled = false
+                                            var deltaTotal = ComposeOffset.Zero
+                                            var edgeSince = 0L
+                                            var edgePageDirection = 0
+                                            while (change.pressed) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                val pressedFor = change.uptimeMillis - down.uptimeMillis
+                                                if (!dragging && pressedFor >= 300L) {
+                                                    dragging = true
+                                                    widgetDragging = true
+                                                    editingHome = true
+                                                    editingWidgetDragId = widgetId
+                                                    selectedWidgetId = widgetId
                                                     change.consume()
-                                                    totalDx += dragAmount.x
-                                                    totalDy += dragAmount.y
-                                                    val targetCols = (startSpan + (totalDx / (cellWidthPx + gapPx)).toInt()).coerceIn(1, 4)
-                                                    val targetHeight = startHeight + (totalDy / density.density).toInt()
-                                                    launcherActivity?.setWidgetSize(widgetId, targetCols, targetHeight, pageAppCellCount)
                                                 }
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                                if (dragging) {
+                                                    val delta = change.position - change.previousPosition
+                                                    deltaTotal += delta
+                                                    widgetDragOffset = deltaTotal
+                                                    val previewTopLeft = startOrigin + deltaTotal
+                                                    val edgeZone = with(density) { 36.dp.toPx() }
+                                                    val pointerInGrid = if (startCoords != null && startGrid != null) startGrid.localPositionOf(startCoords, change.position) else change.position
+                                                    val gridWidthPx = startGrid?.size?.width?.toFloat() ?: size.width.toFloat()
+                                                    val direction = when { pointerInGrid.x < edgeZone -> -1; pointerInGrid.x > gridWidthPx - edgeZone -> 1; else -> 0 }
+                                                    if (direction == 0) { edgeSince = 0L; edgePageDirection = 0 }
+                                                    else if (direction != edgePageDirection) { edgePageDirection = direction; edgeSince = change.uptimeMillis }
+                                                    else if (edgeSince > 0L && change.uptimeMillis - edgeSince >= 500L) {
+                                                        val nextPage = (currentPage + direction).coerceIn(0, homePages.lastIndex)
+                                                        if (nextPage != currentPage) {
+                                                            currentPage = nextPage
+                                                            launcherActivity?.getSharedPreferences("nexo_home", android.content.Context.MODE_PRIVATE)?.edit()?.putInt("current_page", nextPage)?.apply()
+                                                            widgetDropTargetPage = nextPage
+                                                        }
+                                                        edgeSince = change.uptimeMillis
+                                                    }
+                                                    val previewColumn = (previewTopLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
+                                                    val previewRow = ((previewTopLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                                    widgetDropCell = previewRow * HomeGrid.COLUMN_COUNT + previewColumn
+                                                    change.consume()
+                                                } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                                    cancelled = true
+                                                    break
+                                                }
+                                            }
+                                            if (dragging && !cancelled) {
+                                                val endRoot = startCoords?.localToRoot(grabOffset + deltaTotal) ?: (grabOffset + deltaTotal)
+                                                if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(endRoot) == true) {
+                                                    launcherActivity?.removeWidget(widgetId)
+                                                    exitHomeEditMode()
+                                                } else if (startGrid != null) {
+                                                    val topLeft = startOrigin + deltaTotal
+                                                    val col = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
+                                                    val targetRow = ((topLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                                    val targetPage = widgetDropTargetPage.takeIf { it >= 0 } ?: currentPage
+                                                    if (targetPage != currentPage) {
+                                                        launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
+                                                        selectedWidgetId = widgetId
+                                                    }
+                                                    launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col)
+                                                }
+                                            }
+                                            widgetDragging = false
+                                            widgetDragOffset = ComposeOffset.Zero
+                                            widgetDropCell = -1
+                                            widgetDropTargetPage = -1
+                                            editingWidgetDragId = -1
+                                        }
+                                    }
+                            ) {
+                                if (widgetHostView != null) {
+                                    AndroidView(factory = { widgetHostView }, modifier = Modifier.fillMaxSize())
+                                } else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+                                    Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                                 }
                             }
                         }
-                        if (widgetSelected) {
-                                Surface(
-                                    color = Color(0xF0251B16),
-                                    contentColor = Cream,
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)),
-                                    shadowElevation = 8.dp,
-                                    modifier = Modifier.align(Alignment.TopStart).offset(x = widgetToolbarX).width(widgetToolbarWidth).zIndex(30f)
-                                        .testTag("widget-edit-toolbar-$widgetId")
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        TextButton(
-                                            onClick = { launcherActivity?.reorderWidget(widgetId, -1) },
-                                            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 48.dp).testTag("widget-move-up-$widgetId"),
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                        ) { Text("↑", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                                        Box {
-                                            TextButton(
-                                                onClick = { showWidgetPageMenu = true },
-                                                modifier = Modifier.sizeIn(minWidth = 82.dp, minHeight = 48.dp).testTag("widget-change-page-$widgetId"),
-                                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
-                                            ) { Text(localizedUiText("Página ${ (launcherActivity?.hostedWidgetPages?.get(widgetId) ?: currentPage) + 1 } ▾"), color = Cream, fontSize = 11.sp, maxLines = 1) }
-                                            DropdownMenu(expanded = showWidgetPageMenu, onDismissRequest = { showWidgetPageMenu = false }) {
-                                                homePages.indices.forEach { destination ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(localizedUiText("Página ${destination + 1}")) },
-                                                        modifier = Modifier.testTag("widget-page-option-$widgetId-$destination"),
-                                                        onClick = {
-                                                            launcherActivity?.moveWidgetToPage(widgetId, destination, homePages.size, pageAppCellCount)
-                                                            showWidgetPageMenu = false
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        TextButton(
-                                            onClick = { launcherActivity?.reorderWidget(widgetId, 1) },
-                                            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 48.dp).testTag("widget-move-down-$widgetId"),
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                        ) { Text("↓", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                                        Box(Modifier.width(1.dp).height(20.dp).background(LocalNexoAccent.current.copy(alpha = 0.35f)))
-                                        TextButton(
-                                            onClick = {
-                                                launcherActivity?.removeWidget(widgetId)
-                                                selectedWidgetId = -1
-                                                editingWidgetDragId = -1
-                                                editingHome = false
-                                            },
-                                            modifier = Modifier.sizeIn(minWidth = 82.dp, minHeight = 48.dp).testTag("widget-remove-$widgetId"),
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                        ) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
-                                    }
-                                }
-                        }
-                    }
-                    }
                     }
                     appCellIndices.forEach { logicalIndex ->
                         val row = logicalIndex / HomeGrid.COLUMN_COUNT
@@ -1468,7 +1419,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            // Solo la grilla se desliza; el dock permanece fijo.
+            Spacer(Modifier.fillMaxWidth().height(0.dp))
+            // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
@@ -1487,6 +1439,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
+            if (trashTargetEnabled) Spacer(Modifier.fillMaxWidth().height(44.dp).testTag("home-trash-reserved-region"))
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
             val visibleDockEntries = dockPackages.mapIndexedNotNull { slot, pkg ->
@@ -1619,7 +1572,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 primaryPage = primaryPage,
                 onRemoveApp = { pageIndex, packageName -> removeAppFromHomePage(pageIndex, packageName) },
                 onSelectPage = { page -> selectHomePage(page) },
-                onClose = { editingHome = false; showPageManager = false; selectedWidgetId = -1; editingWidgetDragId = -1 },
+                onClose = { exitHomeEditMode() },
                 onWidget = {
                     val quoteArea = if (currentPage == 0 && quote.isNotBlank()) 8 else 0
                     val count = (if (homePages.getOrNull(currentPage).orEmpty().isEmpty() && currentPage == 0) defaultHomeApps.size else homePages.getOrNull(currentPage).orEmpty().count { it != "-" }) + 8 + quoteArea
@@ -1647,20 +1600,86 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     updatePersonalization(personalization.copy(wallpaperDim = value.coerceIn(0f, 0.6f)))
                 },
                 pageAdminMode = showPageManager,
-                showTrashTarget = editingHome || editingWidgetDragId >= 0 || dragPreview != null || folderDragPreview != null,
-                onTrashBoundsChanged = { trashTargetBounds = it }
             )
         }
-        if (!editingHome && !drawer && dragPreview != null) Surface(
-            color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp)
-                .onGloballyPositioned { trashTargetBounds = it.boundsInRoot() }
-                .testTag("home-trash-target")
-        ) {
-            Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
-                Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+        Box(Modifier.fillMaxSize().onGloballyPositioned {
+            editOverlayCoordinates = it
+            editOverlayBoundsInRoot = it.boundsInRoot()
+        }.testTag("widget-edit-overlay-layer")) {
+            val selectedId = selectedWidgetId
+            val bounds = widgetBoundsInRoot[selectedId]
+            val overlayCoords = editOverlayCoordinates
+            if (editingHome && selectedId >= 0 && !widgetDragging && bounds != null && overlayCoords != null && !showPageManager) {
+                val origin = overlayCoords.rootToLocal(bounds.topLeft)
+                val width = with(density) { bounds.width.toDp() }
+                val height = with(density) { bounds.height.toDp() }
+                Box(Modifier.offset { IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
+                    .size(width, height).border(2.dp, LocalNexoAccent.current.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
+                    .testTag("widget-edit-outline-$selectedId"))
+                if (widgetDragging) Box(Modifier.offset {
+                    IntOffset((origin.x + widgetDragOffset.x).roundToInt(), (origin.y + widgetDragOffset.y).roundToInt())
+                }.size(width, height).clip(RoundedCornerShape(16.dp)).background(LocalNexoAccent.current.copy(alpha = 0.12f))
+                    .border(2.dp, LocalNexoAccent.current.copy(alpha = 0.8f), RoundedCornerShape(16.dp)).testTag("widget-drag-ghost-$selectedId"))
+                val handle = 36.dp
+                val handlePx = with(density) { handle.toPx() }
+                Box(Modifier.offset { IntOffset((origin.x + bounds.width - handlePx - with(density) { 7.dp.toPx() }).roundToInt(), (origin.y + bounds.height - handlePx - with(density) { 7.dp.toPx() }).roundToInt()) }
+                    .size(handle).clip(RoundedCornerShape(12.dp)).background(Color(0xF0251B16))
+                    .border(1.dp, LocalNexoAccent.current.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                    .testTag("widget-resize-handle-$selectedId")
+                    .semantics { contentDescription = localizeUiText("Ajustar tamaño del widget", ctx) }
+                    .pointerInput(selectedId, widgetLayoutVersion, editResetGeneration) {
+                        var dx = 0f; var dy = 0f
+                        var startSpan = launcherActivity?.widgetColumnSpan(selectedId) ?: 1
+                        var startHeight = launcherActivity?.widgetHeightDp(selectedId) ?: 132
+                        detectDragGestures(onDragStart = {
+                            startSpan = launcherActivity?.widgetColumnSpan(selectedId) ?: 1
+                            startHeight = launcherActivity?.widgetHeightDp(selectedId) ?: 132
+                            dx = 0f; dy = 0f
+                        }, onDrag = { change, amount ->
+                            change.consume(); dx += amount.x; dy += amount.y
+                            val pitch = widgetCellMetricsPx[selectedId]?.let { it.first + it.second } ?: 1f
+                            val cols = (startSpan + (dx / pitch).toInt()).coerceIn(1, 4)
+                            val targetHeight = startHeight + (dy / density.density).toInt()
+                            launcherActivity?.setWidgetSize(selectedId, cols, targetHeight, widgetAppCellCounts[selectedId] ?: 0)
+                        })
+                    }, contentAlignment = Alignment.Center) { Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                val screen = editOverlayBoundsInRoot
+                val screenWidthDp = with(density) { (screen?.width ?: bounds.width).toDp() }
+                val toolbarWidth = minOf(260.dp, (screenWidthDp - 120.dp).coerceAtLeast(210.dp))
+                val toolbarWidthPx = with(density) { toolbarWidth.toPx() }
+                val reserved = editControlsReservedBounds
+                val rowTop = reserved?.top ?: (screen?.top ?: 0f)
+                val leftLimit = (screen?.left ?: 0f) + with(density) { 8.dp.toPx() }
+                val rightLimit = (screen?.right ?: bounds.right) - toolbarWidthPx - with(density) { 100.dp.toPx() }
+                val desiredX = bounds.left + (bounds.width - toolbarWidthPx) / 2f
+                val xRoot = desiredX.coerceIn(leftLimit, rightLimit.coerceAtLeast(leftLimit))
+                val yRoot = rowTop + with(density) { 4.dp.toPx() }
+                val toolbarLocal = overlayCoords.rootToLocal(ComposeOffset(xRoot, yRoot))
+                Surface(color = Color(0xF0251B16), contentColor = Cream, shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)), shadowElevation = 8.dp,
+                    modifier = Modifier.offset { IntOffset(toolbarLocal.x.roundToInt(), toolbarLocal.y.roundToInt()) }.width(toolbarWidth).height(52.dp).testTag("widget-edit-toolbar-$selectedId")) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                        TextButton(onClick = { launcherActivity?.reorderWidget(selectedId, -1) }, modifier = Modifier.sizeIn(minWidth = 38.dp, minHeight = 48.dp).testTag("widget-move-up-$selectedId"), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)) { Text("↑", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                        Box {
+                            TextButton(onClick = { widgetPageMenuForId = selectedId }, modifier = Modifier.sizeIn(minWidth = 72.dp, minHeight = 48.dp).testTag("widget-change-page-$selectedId"), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) { Text(localizedUiText("Página ${(launcherActivity?.hostedWidgetPages?.get(selectedId) ?: currentPage) + 1} ▾"), color = Cream, fontSize = 10.sp, maxLines = 1) }
+                            DropdownMenu(expanded = widgetPageMenuForId == selectedId, onDismissRequest = { widgetPageMenuForId = -1 }) {
+                                homePages.indices.forEach { destination -> DropdownMenuItem(text = { Text(localizedUiText("Página ${destination + 1}")) }, modifier = Modifier.testTag("widget-page-option-$selectedId-$destination"), onClick = {
+                                    launcherActivity?.moveWidgetToPage(selectedId, destination, homePages.size, widgetAppCellCounts[selectedId] ?: 0); widgetPageMenuForId = -1
+                                }) }
+                            }
+                        }
+                        TextButton(onClick = { launcherActivity?.reorderWidget(selectedId, 1) }, modifier = Modifier.sizeIn(minWidth = 38.dp, minHeight = 48.dp).testTag("widget-move-down-$selectedId"), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)) { Text("↓", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+                        Box(Modifier.width(1.dp).height(20.dp).background(LocalNexoAccent.current.copy(alpha = 0.35f)))
+                        TextButton(onClick = { launcherActivity?.removeWidget(selectedId); exitHomeEditMode() }, modifier = Modifier.sizeIn(minWidth = 66.dp, minHeight = 48.dp).testTag("widget-remove-$selectedId"), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+                    }
+                }
+            }
+            if (trashTargetEnabled) Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (personalization.dockVisible) 90.dp else 28.dp)
+                    .onGloballyPositioned { trashTargetBounds = it.boundsInRoot() }.testTag("home-trash-target")) {
+                Row(Modifier.heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp); Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+                }
             }
         }
         dragPreview?.let { (item, position) ->
@@ -2524,9 +2543,7 @@ private fun HomeEditOverview(
     onSettings: () -> Unit,
     onQuote: () -> Unit,
     onEffect: (Float) -> Unit,
-    pageAdminMode: Boolean,
-    showTrashTarget: Boolean,
-    onTrashBoundsChanged: (ComposeRect) -> Unit
+    pageAdminMode: Boolean
 ) {
     var showConfigure by remember { mutableStateOf(false) }
     var showEffects by remember { mutableStateOf(false) }
@@ -2558,16 +2575,6 @@ private fun HomeEditOverview(
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (showTrashTarget) Surface(
-                    color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp,
-                    modifier = Modifier.onGloballyPositioned { onTrashBoundsChanged(it.boundsInRoot()) }.testTag("home-trash-target")
-                ) {
-                    Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
-                        Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
-                    }
-                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pages.size > 1) pages.indices.forEach { page ->
                         Box(Modifier.size(if (page == currentPage) 9.dp else 7.dp)
@@ -2616,10 +2623,6 @@ private fun HomeEditOverview(
                     modifier = Modifier.padding(start = 3.dp).height(42.dp).testTag("finish-home-edit").clickable(onClick = onClose)) {
                     Box(Modifier.padding(horizontal = 17.dp), contentAlignment = Alignment.Center) { Text(localizedUiText("Listo"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
-            }
-            if (showTrashTarget) Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(18.dp), shadowElevation = 4.dp,
-                modifier = Modifier.align(Alignment.CenterHorizontally).onGloballyPositioned { onTrashBoundsChanged(it.boundsInRoot()) }.testTag("home-trash-target")) {
-                Text(localizedUiText("Soltá para quitar"), color = Cream, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp))
             }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 val cardWidth = minOf(maxWidth * 0.55f, (maxHeight - 12.dp).coerceAtLeast(120.dp) * 0.46f).coerceAtLeast(130.dp)
