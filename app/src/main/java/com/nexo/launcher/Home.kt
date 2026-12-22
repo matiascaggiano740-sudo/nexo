@@ -901,7 +901,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         if (drawer) drawer = false
     }
     BackHandler(openFolder != null) { openFolder = null }
-    BackHandler(editingHome && !drawer && openFolder == null) { editingHome = false; selectedWidgetId = -1; editingWidgetDragId = -1 }
+    BackHandler(showPageManager && editingHome) { showPageManager = false }
+    BackHandler(editingHome && !drawer && openFolder == null) { editingHome = false; showPageManager = false; selectedWidgetId = -1; editingWidgetDragId = -1 }
 
     val priority = if (homePackages.isEmpty() && currentPage == 0) {
         defaultHomeApps
@@ -1605,7 +1606,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 primaryPage = primaryPage,
                 onRemoveApp = { pageIndex, packageName -> removeAppFromHomePage(pageIndex, packageName) },
                 onSelectPage = { page -> selectHomePage(page) },
-                onClose = { editingHome = false; selectedWidgetId = -1; editingWidgetDragId = -1 },
+                onClose = { editingHome = false; showPageManager = false; selectedWidgetId = -1; editingWidgetDragId = -1 },
                 onWidget = {
                     val quoteArea = if (currentPage == 0 && quote.isNotBlank()) 8 else 0
                     val count = (if (homePages.getOrNull(currentPage).orEmpty().isEmpty() && currentPage == 0) defaultHomeApps.size else homePages.getOrNull(currentPage).orEmpty().count { it != "-" }) + 8 + quoteArea
@@ -1632,6 +1633,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     wallpaperDim = value
                     updatePersonalization(personalization.copy(wallpaperDim = value.coerceIn(0f, 0.6f)))
                 },
+                pageAdminMode = showPageManager,
                 showTrashTarget = editingHome || editingWidgetDragId >= 0 || dragPreview != null || folderDragPreview != null,
                 onTrashBoundsChanged = { trashTargetBounds = it }
             )
@@ -2057,28 +2059,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }) { Text(localizedUiText("Borrar página")) } },
             dismissButton = { TextButton(modifier = Modifier.testTag("cancel-delete-home-page"), onClick = { pagePendingDelete = null }) { Text(localizedUiText("Cancelar")) } }
         )
-    }
-    if (showPageManager) PageManagerDialog(homePages, currentPage, launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty(),
-        onDismiss = { showPageManager = false },
-        onSelect = { selectHomePage(it); showPageManager = false },
-        onMove = { from, to ->
-            if (from in homePages.indices && to in homePages.indices) {
-                val oldCurrent = currentPage
-                val mutable = homePages.toMutableList(); val item = mutable.removeAt(from); mutable.add(to, item)
-                currentPage = when {
-                    oldCurrent == from -> to
-                    from < to && oldCurrent in (from + 1)..to -> oldCurrent - 1
-                    from > to && oldCurrent in to until from -> oldCurrent + 1
-                    else -> oldCurrent
-                }
-                homePages = mutable; homePackages = mutable[currentPage]
-                launcherActivity?.moveWidgetPages(from, to)
-                val savedPages = mutable.joinToString("~") { it.joinToString("|") }
-                val committed = ctx.getSharedPreferences("nexo_home", 0).edit().putString("pages", savedPages).putString("packages", mutable.firstOrNull().orEmpty().joinToString("|")).commit()
-                if (committed) CrashRecovery.saveLastGoodSnapshot(ctx)
-            }
-        },
-        onDelete = { index -> showPageManager = false; requestDeleteHomePage(index) })
     }
 }
 @Composable
@@ -2530,6 +2510,7 @@ private fun HomeEditOverview(
     onSettings: () -> Unit,
     onQuote: () -> Unit,
     onEffect: (Float) -> Unit,
+    pageAdminMode: Boolean,
     showTrashTarget: Boolean,
     onTrashBoundsChanged: (ComposeRect) -> Unit
 ) {
@@ -2546,6 +2527,67 @@ private fun HomeEditOverview(
         scaleX = 0.98f + 0.02f * editMotion
         scaleY = 0.98f + 0.02f * editMotion
     }.testTag("home-edit-overlay")) {
+        if (!pageAdminMode) {
+            // Edit mode: keep the live wallpaper, icons, widgets and dock visible and interactive.
+            // Only a light tint is drawn, so drag, remove and widget controls keep receiving touches.
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.025f)))
+            Surface(
+                color = LocalNexoAccent.current,
+                shape = RoundedCornerShape(28.dp),
+                shadowElevation = 8.dp,
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 10.dp, end = 22.dp)
+                    .height(44.dp).testTag("finish-home-edit").clickable(onClick = onClose)
+            ) {
+                Box(Modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                    Text(localizedUiText("Listo"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (showTrashTarget) Surface(
+                    color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp,
+                    modifier = Modifier.onGloballyPositioned { onTrashBoundsChanged(it.boundsInRoot()) }.testTag("home-trash-target")
+                ) {
+                    Row(Modifier.padding(horizontal = 17.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
+                        Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pages.size > 1) pages.indices.forEach { page ->
+                        Box(Modifier.size(if (page == currentPage) 9.dp else 7.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (page == currentPage) Color.White else Color.White.copy(alpha = 0.55f))
+                            .testTag("edit-select-page-$page")
+                            .clickable { onSelectPage(page) })
+                    }
+                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.40f))
+                        .testTag("add-home-page").clickable(onClick = onAddPage), contentAlignment = Alignment.Center) {
+                        Text(localizedUiText("+"), color = Color.White, fontSize = 19.sp, lineHeight = 19.sp)
+                    }
+                    if (pages.size > 1) {
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
+                            .testTag("edit-delete-page").clickable { onDeletePage(currentPage) }, contentAlignment = Alignment.Center) {
+                            Text(localizedUiText("−"), color = Color(0xFF343943), fontSize = 18.sp, lineHeight = 18.sp)
+                        }
+                    }
+                    TextButton(onClick = onMarkPrimary, modifier = Modifier.testTag("mark-primary-page"), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                        Text(localizedUiText(if (primaryPage == currentPage) "Principal ✓" else "Principal"), color = if (primaryPage == currentPage) LocalNexoAccent.current else Color.White, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+                Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
+                    modifier = Modifier.fillMaxWidth().height(86.dp).testTag("poco-edit-toolbar")) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        EditToolbarAction("▧", "Fondo", "edit-wallpaper") { showNexoWallpapers = true }
+                        EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
+                        EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
+                        EditToolbarAction("✎", "Configurar", "edit-configure") { showConfigure = true }
+                        EditToolbarAction("⚙", "Ajustes", "open-nexo-settings", onSettings)
+                    }
+                }
+            }
+        } else {
         Box(Modifier.fillMaxSize().background(Color(0xF0110F0C)))
         Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2619,6 +2661,7 @@ private fun HomeEditOverview(
                     EditToolbarAction("⚙", "Ajustes", "open-nexo-settings", onSettings)
                 }
             }
+        }
         }
     }
     if (showNexoWallpapers) AlertDialog(

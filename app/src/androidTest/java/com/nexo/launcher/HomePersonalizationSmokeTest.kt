@@ -565,6 +565,10 @@ class HomePersonalizationSmokeTest {
     @Test fun pageAdminShowsPortraitThumbnailsAndBottomToolbar() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").performClick()
+        composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("home-page-admin-carousel").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-page-admin-carousel").assertExists()
         composeRule.onNodeWithTag("page-preview-0").assertExists()
         composeRule.onNodeWithTag("add-home-page-card").assertExists()
@@ -591,6 +595,10 @@ class HomePersonalizationSmokeTest {
         try {
             composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle()
             composeRule.onNodeWithTag("home-clock").performTouchInput{longClick()}
+            composeRule.waitUntil(8_000){composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty()}
+            composeRule.onNodeWithTag("edit-configure").performClick()
+            composeRule.waitUntil(8_000){composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty()}
+            composeRule.onNodeWithTag("configure-home-pages").performClick()
             composeRule.waitUntil(8_000){composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty()}
             val before=homePrefs.getString("pages","")
             composeRule.onNodeWithTag("delete-home-page-1").performClick()

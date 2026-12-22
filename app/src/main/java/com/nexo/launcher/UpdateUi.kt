@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -376,8 +377,14 @@ internal fun NexoSettingsDialog(
                             applied = ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", wallpaperPreselection).commit()
                         } else {
                             val normalized = NexoWallpaperCatalog.normalize(ctx, wallpaperPreselection)
-                            applied = normalized.startsWith("nexo:") && runCatching { NexoWallpaperCatalog.load(ctx, normalized) }.getOrNull() != null
+                            val bitmap = runCatching { NexoWallpaperCatalog.load(ctx, normalized)?.asAndroidBitmap() }.getOrNull()
+                            applied = normalized.startsWith("nexo:") && bitmap != null
                             if (applied) applied = ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", normalized).commit()
+                            if (applied && bitmap != null) {
+                                // Only an explicit user choice of an internal NEXO wallpaper changes the phone wallpaper.
+                                runCatching { WallpaperManager.getInstance(ctx).setBitmap(bitmap) }
+                                    .onFailure { Toast.makeText(ctx, localizedUiText("Se aplicó dentro de NEXO, pero Android no permitió cambiar el fondo del teléfono", ctx), Toast.LENGTH_SHORT).show() }
+                            }
                             if (!applied) Toast.makeText(ctx, localizedUiText("No se pudo aplicar el fondo; se mantiene el fondo del sistema", ctx), Toast.LENGTH_SHORT).show()
                         }
                         if (applied) onWallpaperApplied(NexoWallpaperCatalog.normalize(ctx, wallpaperPreselection))

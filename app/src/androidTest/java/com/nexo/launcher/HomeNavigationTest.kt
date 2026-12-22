@@ -1845,6 +1845,11 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("add-home-page").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
         composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        // Page administration lives behind Configurar > Paginas, so edit mode stays interactive.
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
@@ -2045,6 +2050,10 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
@@ -2310,9 +2319,13 @@ class HomeNavigationTest {
 
     @Test
     fun deletingPageWithWidgetConfirmsAndRemovesItsPlacement() {
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val widgetPrefs = composeRule.activity.getSharedPreferences("nexo_widgets", 0)
+        val originalHome = snapshotPreferences(homePrefs)
+        val originalWidgets = snapshotPreferences(widgetPrefs)
         val first = MutableList(28) { "-" }
         val second = MutableList(28) { "-" }
-        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+        homePrefs.edit()
             .putString("pages", listOf(first, second).joinToString("~") { it.joinToString("|") })
             .putString("packages", first.joinToString("|"))
             .apply()
@@ -2361,6 +2374,10 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("delete-home-page-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
@@ -2374,10 +2391,18 @@ class HomeNavigationTest {
         }
         } finally {
             val ids = listOf(allocatedWidgetId.get(), preservedWidgetId.get()).filter { it >= 0 }
-            if (ids.isNotEmpty()) composeRule.activityRule.scenario.onActivity { activity ->
-                val host = android.appwidget.AppWidgetHost(activity, 0x4E45584F)
-                ids.forEach(host::deleteAppWidgetId)
+            composeRule.activityRule.scenario.onActivity { activity ->
+                ids.forEach { id ->
+                    runCatching {
+                        if (id in activity.hostedWidgetIds) activity.removeWidget(id)
+                        else if (android.appwidget.AppWidgetManager.getInstance(activity).getAppWidgetInfo(id) != null)
+                            android.appwidget.AppWidgetHost(activity, 0x4E45584F).deleteAppWidgetId(id)
+                    }
+                }
             }
+            restorePreferences(homePrefs, originalHome)
+            restorePreferences(widgetPrefs, originalWidgets)
+            composeRule.activityRule.scenario.recreate()
         }
     }
 
