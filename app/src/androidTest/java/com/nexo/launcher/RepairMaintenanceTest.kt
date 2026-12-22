@@ -290,11 +290,13 @@ class RepairMaintenanceTest {
             composeRule.onNodeWithTag("settings-repair").performClick()
             composeRule.onNodeWithTag("repair-dialog").assertExists()
             composeRule.onNodeWithTag("repair-start").performClick()
+            fun repairSummaryText(): String = composeRule.onAllNodesWithTag("repair-summary").fetchSemanticsNodes()
+                .firstOrNull()?.config?.get(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
             composeRule.waitUntil(20_000) {
-                composeRule.onAllNodesWithTag("repair-summary").fetchSemanticsNodes().isNotEmpty()
+                val text = repairSummaryText()
+                text == "NEXO está bien" || text.startsWith("Se reparó ") || text.startsWith("Se repararon ")
             }
-            val summaryNode = composeRule.onNodeWithTag("repair-summary").fetchSemanticsNode()
-            val summary = summaryNode.config[SemanticsProperties.Text].joinToString(" ") { it.text }
+            val summary = repairSummaryText()
             assertTrue("Resultado humano esperado, fue: $summary", summary == "NEXO está bien" || summary.startsWith("Se reparó ") || summary.startsWith("Se repararon "))
             assertEquals("La distribución no se pierde tras revisar y reparar", seeded, homePrefs.getString("pages", ""))
             assertEquals("El dock se preserva", "$app|-|-|-", homePrefs.getString("dock_packages", ""))
