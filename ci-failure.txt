@@ -56,13 +56,9 @@ at com.nexo.launcher.HomeNavigationTest.appCanBeDraggedToTrashWhileEditingWithou
 
 FAIL com.nexo.launcher.HomeNavigationTest#selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved
 
-java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'widget-page-option-7-0')
-
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
-at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
 at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2279)
 
 
@@ -71,7 +67,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#recordedCrashShowsRecoveryAndRepairsWi
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2647)
+at com.nexo.launcher.HomeNavigationTest.recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(HomeNavigationTest.kt:2648)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppAcrossPagesAndPersistsSelection
