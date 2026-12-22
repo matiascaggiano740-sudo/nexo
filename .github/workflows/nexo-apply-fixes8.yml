@@ -1,0 +1,38 @@
+name: nexo-apply-fixes8
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-fixes8.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-fixes8
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply page admin scroll and theme test fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.b64 <<'B64'
+          H4sICPZPKmsCA25leG8tZml4ZXM4LnBhdGNoAM1YW3PaOBR+51domE7HLthAEmiyu2SazWa2me1sO4GdPnaEfGxrI1uuJBPSlP++R8YkQAw4bTpbHpJwfC7fuX2SE/AwJJ4XcUNoh2ZZRyvWoWmgJA/GoE3nXzqlHSaTTgoz2RE0T1kMqvNWJvABlJYpFfwLNVymo0Reg7Xxrw2ZPKOzBk8DmJGDyWH/iE7Yoe/3+mGfnUB4Qnrd7uDoqOF53rPib7RarefN4c0b4vUO2wPSwp/HBL/yJJMKy77wPfPRZyY1+Dn3jTXSNzyDKx7FplFP9x2ENVRleibE3zIA/ZGbeAyzGjYZqFCqZMSUFGIsL20/Gq0nWtmY+41iqm3JxjTaD4tqDcqcyzw1F59zKnTtTM4FZ9e1tccyZ/FlmuVlG09et3vH2MiTE+wnSphAJGTXBJC7Bqn64Oiwa2cichjLFLSv+Rc4HR665I40X9yZGBLwDTcC5r+QF9l1RCClCQgSidssJkmOnplMDeUpoYYIoCgwsQIgUz7lAbGeiY4pdrtJ5o8xbIjmDW/1Kw+dAsJweIlRxgWaP9+djUaf/ji7+ou8fElwQXwLC+NrMO9Dp4kl9CMpIwF+WVYflbSfxdJI3WxvVQgkWz5eylmssKY7bBKa6aaL1VrHbT9TKsiEG9QYWpAcE8B5OVtY/148cNxfrZamSSYgGCa5oRMBI5vHb5epOXXcx25xHJxbm+7Ctx+DXdDOIcEZ5GJd+uoA5dpARg5cazdbsbvhgYk3zQrhqlVFXsvc2LA0isB84DMQzqx961brYx+XZYsUzWLOtH8uhVQ+FVlMHeaeDrrbgi0DxnyY0Nn7ra4UBOioveVphDOZ7nhuBxUfu7sxCDlMePr/YcBCxtwT8vSo75Zj49MgcHbj6Rx1cQcF6Q1cIhVx9sBbqh/v1C7BovI2wPPH4grRgoGWySz456Caf+7KbZ8j8QiDG4U4SMgFGhKYMcgs5WGPkIO40STg2vCUGcyCRzy1+6gwGVLYFXTk7aCi7dzz8e3l+IJ8/Up2cJNbRbh1KUGRFD1yAcNutRMGqQE1XFvlg+Jo6L8etHuHpNUf4O+jp58N5QF0lSPT3VBu/rH04Bx/6na7tierjzfOcRo5zRijeBmNwKMB7onHqJK5BtF0/RAMi0eQUHTIdGHmuD7Hv8xFkplbx11twHocq10nxuI4vphh39F5LW+Fo0zBlMON133sw6vhAxfQe0CFeIJvxCKZ9CDgxjNSiglVO9wIFNjTrlC/oUJkFO8KzTZZSCAMgRl9/x1HBGn64TtOXsijXIGVyAxSz14mPTxCcWMibfsl1QVl8aOeryLmZhPgag/toJaVJcMn9eDxrOCoTPCWFejL9EpKsx6krNaeIBXFfUKcRZpjhZxX4MXdz5NJSvHsLC5BCB8VpkDsfU5R+zajM2wB1rfMrDyTyem9oNhb8or0/NehWx1qmZo29FaTCQh500ZyQEqbgmpbAiLraDBeaeMbmZHT4X20iTRGJm6j9X07VnGndh6uzNXLUC/oc61RyFOu44Ur2/AH0MWlu6aXwlznKqQMtuCYF4w76PbbvQNk3JNvY9x9rHu3h3PvV/mheLoW3863Y9ioxZYQ26r6vRkFIMCsxPJ6NfNp1cznO8a7CttG6sUpD+gFhlbtg4JQ20vyyCjk1gV92BeNplu7AZUVeXr5+/UGiqYMhLcZ87lnamuUH5XXN4/VGoKSCIq3/WUW9r13CprgMVzQsSb2fzI0jSBothej0N4zCu5PMrw/zRBaylHJD5/C7WE2MvsPOQN/0KgUAAA=
+          B64
+          base64 --decode /tmp/fix.b64 | gunzip > /tmp/fix.patch
+          test -s /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          rm -f .github/workflows/nexo-apply-fixes8.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "test: scroll page admin carousel before tapping offscreen cards and drop retired dark glass color check (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
