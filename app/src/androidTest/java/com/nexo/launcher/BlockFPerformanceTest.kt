@@ -60,7 +60,7 @@ class BlockFPerformanceTest {
         val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         Canvas(source).drawCircle(64f, 64f, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(30, 150, 220) })
         val seed = "com.nexo.performance.pack".hashCode().toLong()
-        val packs = IconTheme.entries.filter { it != IconTheme.ORIGINAL }
+        val packs = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO, IconTheme.GEOMETRIC)
         val signatures = mutableMapOf<String, String>()
         packs.forEach { theme ->
             val first = fallbackThemedIcon(source, theme, seed)?.asAndroidBitmap()

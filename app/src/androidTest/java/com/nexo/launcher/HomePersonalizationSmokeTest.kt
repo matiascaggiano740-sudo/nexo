@@ -88,6 +88,8 @@ class HomePersonalizationSmokeTest {
         val oldRecents=homePrefs.getString(RECENT_APPS_PREFERENCE,null)
         val personalPrefs=composeRule.activity.getSharedPreferences("nexo_personalization", android.content.Context.MODE_PRIVATE)
         val oldPrimary=personalPrefs.getInt("primary_page",0)
+        val selectorPrefs=composeRule.activity.getSharedPreferences("nexo_icon_selector", android.content.Context.MODE_PRIVATE)
+        val oldSelector=HashMap(selectorPrefs.all)
         try {
             val desired=listOf(
                 "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.apps.maps",
@@ -132,6 +134,8 @@ class HomePersonalizationSmokeTest {
                 .putString(RECENT_APPS_PREFERENCE,desired.joinToString("|"))
                 .putInt("current_page",0).commit()
             personalPrefs.edit().putInt("primary_page",0).commit()
+            // A manual icon choice left by another test must not override the theme pack under test.
+            IconSelectorStore.clearManualSelection(composeRule.activity)
             captureSelectedThemeScreenshot(IconTheme.ENAMEL_BLUE, "ENAMEL_BLUE", unknownPackages)
             captureSelectedThemeScreenshot(IconTheme.GLASS_WHITE, "GLASS_WHITE", unknownPackages)
             captureSelectedThemeScreenshot(IconTheme.GLASS_DARK, "GLASS_DARK", unknownPackages)
@@ -152,6 +156,7 @@ class HomePersonalizationSmokeTest {
             if(oldPackages==null)edit.remove("packages") else edit.putString("packages",oldPackages)
             if(oldDock==null)edit.remove("dock_packages") else edit.putString("dock_packages",oldDock)
             if(oldRecents==null)edit.remove(RECENT_APPS_PREFERENCE) else edit.putString(RECENT_APPS_PREFERENCE,oldRecents)
+            selectorPrefs.edit().clear().apply{oldSelector.forEach{(k,v)->when(v){is String->putString(k,v);is Set<*>->putStringSet(k,v.filterIsInstance<String>().toSet());is Int->putInt(k,v);is Long->putLong(k,v);is Boolean->putBoolean(k,v);is Float->putFloat(k,v)}}}.commit()
             edit.commit();personalPrefs.edit().putInt("primary_page",oldPrimary).commit();composeRule.activityRule.scenario.recreate();composeRule.waitForIdle()
         }
     }
@@ -602,9 +607,12 @@ class HomePersonalizationSmokeTest {
             composeRule.waitUntil(8_000){composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty()}
             val before=homePrefs.getString("pages","")
             composeRule.onNodeWithTag("delete-home-page-1").performClick()
+            composeRule.waitUntil(5_000){composeRule.onAllNodesWithTag("cancel-delete-home-page").fetchSemanticsNodes().isNotEmpty()}
             composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
+            composeRule.waitUntil(5_000){composeRule.onAllNodesWithTag("delete-home-page-1").fetchSemanticsNodes().isNotEmpty()}
             assertEquals("cancel leaves all pages unchanged",before,homePrefs.getString("pages",""))
             composeRule.onNodeWithTag("delete-home-page-1").performClick()
+            composeRule.waitUntil(5_000){composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty()}
             composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
             composeRule.waitUntil(5_000){homePrefs.getString("pages","")?.contains("~")==false}
             val remaining=homePrefs.getString("pages","").orEmpty()
