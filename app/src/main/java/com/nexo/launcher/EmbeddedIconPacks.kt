@@ -101,6 +101,13 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
 
 internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
 
+/** Selects the real glyph from the collection declared by this pack, never a different set's tile/logo artwork. */
+internal fun mappedIconAsset(style: EmbeddedIconStyle, mapping: PackMapping): String? = when (style.source) {
+    IconPackSource.ARCTICONS -> mapping.arc?.let { "arc/$it" }
+    IconPackSource.SIMPLE_ICONS -> mapping.simple?.let { "si/$it" }
+    IconPackSource.SVG_LOGOS -> mapping.logo?.let { "logo/$it" }
+}
+
 /** Reads the bundled package to icon mapping and decodes the mapped WebP artworks on demand. */
 internal object IconPackAssets {
     private val mappingCache = LruCache<String, PackMapping>(2048)
@@ -212,8 +219,10 @@ fun renderEmbeddedPackIcon(
         return original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
-    // Keep the app's own brand mark while changing only its treatment.
-    val chosenKey: String? = mapping?.logo?.let { "logo/$it" } ?: mapping?.simple?.let { "si/$it" }
+    // Keep the app's own brand mark while changing only its treatment. Each pack must use
+    // the collection selected in its specification (e.g. Arcticons for monochrome packs);
+    // a full-color SVG logo may include an opaque app tile that becomes a generic white blob.
+    val chosenKey: String? = mapping?.let { mappedIconAsset(style, it) }
     val cacheKey = if (chosenKey != null) "${style.id}:$chosenKey" else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val mappedBitmap = if (chosenKey != null) {

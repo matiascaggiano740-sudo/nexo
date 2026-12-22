@@ -28,6 +28,16 @@ import org.junit.runner.RunWith
 class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Test fun eachEmbeddedPackUsesOnlyItsDeclaredIconArtworkCollection() {
+        val mapping = PackMapping(arc = "real-line-glyph", simple = "real-color-glyph", logo = "brand-logo-with-tile", color = null)
+        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_FLAT, mapping))
+        assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, mapping))
+        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.ENAMEL_BLUE, mapping))
+        assertEquals("logo/brand-logo-with-tile", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
+        assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
+        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.GEOMETRIC, mapping))
+    }
+
     @Test fun originalAndSixBundledPacksHaveNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
