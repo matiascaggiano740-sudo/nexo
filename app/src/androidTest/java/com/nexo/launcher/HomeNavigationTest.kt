@@ -1791,40 +1791,98 @@ class HomeNavigationTest {
 
 
     @Test
+    fun drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalHome = snapshotPreferences(prefs)
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName && it.activityInfo.packageName != "com.android.settings" }
+            ?.activityInfo?.packageName
+        assertTrue("The emulator must provide a launchable app", packageName != null)
+        try {
+            val blank = MutableList(28) { "-" }
+            prefs.edit().putString("pages", blank.joinToString("|"))
+                .putString("packages", blank.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.openAppDrawerBySwipeUp()
+            val tag = "drawer-app-$packageName"
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag(tag).performTouchInput { longClick(durationMillis = 1_100L) }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("app-context-menu-uninstall").assertExists()
+            composeRule.onNodeWithTag("app-context-menu-info").assertExists()
+            composeRule.onNodeWithTag("app-context-menu-select").performClick()
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+            composeRule.onNodeWithTag("finish-home-edit").assertExists()
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+
+            // A hold followed by a move initiates Android's drag payload, not the action menu.
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            val source = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val target = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            composeRule.onNodeWithTag(tag).performTouchInput {
+                val origin = source.center - source.topLeft
+                val destination = target - source.topLeft
+                down(origin)
+                advanceEventTime(750)
+                for (step in 1..16) moveTo(origin + (destination - origin) * (step / 16f), 40)
+                up()
+            }
+            composeRule.waitUntil(10_000) {
+                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == packageName
+            }
+            composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+            assertTrue("Dragging a drawer app to Home must leave the package installed", runCatching {
+                composeRule.activity.packageManager.getApplicationInfo(packageName!!, 0)
+            }.isSuccess)
+        } finally {
+            if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) runCatching { pressBackInNexo() }
+            restorePreferences(prefs, originalHome)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val packageName = composeRule.activity.packageManager
-            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName &&
-                it.activityInfo.packageName != "com.android.settings" }
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName && it.activityInfo.packageName != "com.android.settings" }
             ?.activityInfo?.packageName
         assertTrue("The emulator must provide an uninstallable launcher app", packageName != null)
-        val page = MutableList(28) { "-" }
-        page[8] = packageName!!
-        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
-            .putString("pages", page.joinToString("|"))
-            .putString("packages", page.joinToString("|"))
-            .apply()
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-        val appNode = composeRule.onAllNodesWithTag("home-page-app").get(0)
-        appNode.performTouchInput { longClick(durationMillis = 1_100L) }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-uninstall").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("app-context-menu-uninstall").performClick()
-        composeRule.waitForIdle()
-        assertTrue("Uninstall request must not remove the installed app before Android's confirmation", runCatching {
-            composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
-        }.isSuccess)
-        composeRule.onAllNodesWithTag("app-context-menu-uninstall").assertCountEquals(0)
-        val installerUiAppeared = runCatching {
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-            root?.toString()?.contains("uninstall", ignoreCase = true) == true ||
-                root?.toString()?.contains(packageName, ignoreCase = true) == true
-        }.getOrDefault(false)
-        assertTrue("Uninstall must hand off to Android's package uninstall confirmation", installerUiAppeared)
-        pressSystemBack()
-        composeRule.waitForIdle()
+        val page = MutableList(28) { "-" }.apply { this[8] = packageName!! }
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val filter = android.content.IntentFilter(Intent.ACTION_DELETE).apply { addDataScheme("package") }
+        val monitor = instrumentation.addMonitor(filter, null, false)
+        try {
+            prefs.edit().putString("pages", page.joinToString("|"))
+                .putString("packages", page.joinToString("|"))
+                .apply()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-uninstall").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("app-context-menu-uninstall").performClick()
+            val received = instrumentation.waitForMonitorWithTimeout(monitor, 5_000)
+            assertTrue("The menu must launch Android's ACTION_DELETE package installer", received != null)
+            assertEquals(Intent.ACTION_DELETE, monitor.lastActivity?.intent?.action)
+            assertEquals("package", monitor.lastActivity?.intent?.data?.scheme)
+            assertEquals(packageName, monitor.lastActivity?.intent?.data?.schemeSpecificPart)
+            assertTrue("The installed app remains until the platform confirmation is accepted", runCatching {
+                composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
+            }.isSuccess)
+        } finally {
+            runCatching { monitor.lastActivity?.finish() }
+            instrumentation.removeMonitor(monitor)
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+        }
     }
 
     @Test
