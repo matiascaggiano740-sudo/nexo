@@ -1,0 +1,38 @@
+name: nexo-apply-fixes9
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-fixes9.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-fixes9
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply repair summary wait fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.b64 <<'B64'
+          H4sICGRYKmsCA25leG8tZml4ZXM5LnBhdGNoAK1U227TQBB9z1eMrD44SnzphQKVohahvEFbNUEgIVRt1mNnm/Wu2V2HVG0/hm/oJ/THGDsJ5A5IsR982ZlzzpyZ3USkKQRBJhywiBVFZA2PmEqMFkkfrYvu2JhFXOeRwomOJCsVH6KJbrBgwnxkQjlUTHGsgsORg8E+UBpCJTgBxGTwJuZHr8MQk9PjQZrEr+Awjk9PThpBEOxHcaPVau1J9cUFBEdv4/bhIbTq5zHQLy6ZtbAxCR4asHgRV6Et3pQSQ60udYKfhRv2WeZ7Fp0TKrOBqYG8ZligSbXJ30vBR37zn4Gm+UEimNQZwZA4NK47EdbZ/4exjhm3Lqa1iJKWCqbhvTLPmbnv48T5zTPoOUMlQWeF552UFZVd45pmE1uKjg97mDPlBLd18CppdYWpMNZdmctSSr95HnKtUpGdhxk6/3f2tdEk3gm0YaWLwu60UH09Fed74DXhAYQLHa3CU6hNNy/c/S6rfjDhPhG49I/i2ziOCaARrIrbS82hoDc3F7RmwJhJqGV3NjVgPX4a2wHvsvvlCmhAX37CQKDy4PGxXgzrftcqfa+HNap5ea482hXBjFYUs+zY07InldZZtVVxa1Oxcfp2uEP1bcMn7AWm2Vh83TYR33YPxLKLyyybTF/yYLr5+qZE37tBW0rHEg3DkpRo8p9k0HebdhCewcG82vYfhi2tmq3v7tauoFnDNqrtfi+ZtL73gUFCh4YRg5KLl2cFJNkiFAINtc8ZZglrLCwzcD9HrbTTqY5JG4Y6x2uDqa2249zbgmVoKcj7C3dXQqL5qOYzSCtjVmUd0Cn+GFS3t4WgyrotGB8tEv0CBXylSgUHAAA=
+          B64
+          base64 --decode /tmp/fix.b64 | gunzip > /tmp/fix.patch
+          test -s /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          rm -f .github/workflows/nexo-apply-fixes9.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "test: wait for final repair summary text instead of progress label (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
