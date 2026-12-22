@@ -1,0 +1,38 @@
+name: nexo-apply-brace-fix
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-brace-fix.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-brace-fix
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Restore Home.kt brace
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.b64 <<'B64'
+          H4sICIv+KWsCA25leG8tZml4ZXMzLnBhdGNoAJWPz27CMAzG730Ki1OrLrQwVtgBCQ007TINbfAAbuKWjPypkhSxTbz7SuHAFcuS7U/Ol5+FrCpgrJYBMMOmybzjmUZpsm88YMatzgwdbaawNXxHLnuzmob7AOU925E0go4wFSMhnificTh8mpUFzaZ8DKM8LyaTiDF2H0GUpumdFIsFsHFe5A8FpH2dQicd0IFCH9bI91jTJ1WO/A7KH3CkSZfk4A90G7BU9BUw0EcV5wmcIrgNIb2W3r+0IVgD8+7Jho7hMsbaClnJzmgO79d2GMiHDdbxgKPhpJggRYHYrmNlTccxSB7AmqWSfN/bnbU1GSFNvepXO9W0SsEpuX4WK8tRyV8SW9nPg2VvjW6QdLy3xMmlPUXppZxzsbS6sf58ZgSNk4fuVKhaA1tP7tUqQW4lUdk6jv4Bg9DsmzYCAAA=
+          B64
+          base64 --decode /tmp/fix.b64 | gunzip > /tmp/fix.patch
+          test -s /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          rm -f .github/workflows/nexo-apply-brace-fix.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "fix: restore Home.kt block brace after removing PageManagerDialog call (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
