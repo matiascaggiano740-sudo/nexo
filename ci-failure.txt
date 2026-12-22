@@ -1,6 +1,1 @@
-FAIL com.nexo.launcher.RepairMaintenanceTest#repairButtonInSettingsRunsDeepRepairAndPreservesData
-
-java.lang.AssertionError: Resultado humano esperado, fue: Verificando datos…
-at org.junit.Assert.fail(Assert.java:89)
-at org.junit.Assert.assertTrue(Assert.java:42)
-at com.nexo.launcher.RepairMaintenanceTest.repairButtonInSettingsRunsDeepRepairAndPreservesData(RepairMaintenanceTest.kt:298)
+sin xml de fallos
