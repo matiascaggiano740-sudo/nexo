@@ -1,1 +1,15 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome
+
+java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "DESTROYED")
+at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:454)
+at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:689)
+at androidx.test.core.app.ActivityScenario.recreate(ActivityScenario.java:718)
+at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1845)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller
+
+java.lang.AssertionError: The menu must launch Android's ACTION_DELETE package installer
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.assertTrue(Assert.java:42)
+at com.nexo.launcher.HomeNavigationTest.uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller(HomeNavigationTest.kt:1872)
