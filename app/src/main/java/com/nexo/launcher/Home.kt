@@ -1148,13 +1148,20 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         var widgetDragging by remember(widgetId) { mutableStateOf(false) }
                         val widgetDragScale by animateFloatAsState(if (widgetDragging) 0.95f else 1f, tween(150), label = "widget-drag-scale-$widgetId")
                         val widgetSelected = selectedWidgetId == widgetId
-                        Box(Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
+                        // Reserve the edit-toolbar strip above the provider inside one item container, so the
+                        // toolbar is laid out, drawn and hit-tested above the app cells of the row above.
+                        val widgetToolbarLift = 60.dp
+                        Box(
+                            Modifier.offset(x = x, y = y - widgetToolbarLift).width(widgetWidth).height(widgetHeight + widgetToolbarLift)
+                                .graphicsLayer {
+                                    translationX = widgetDragOffset.x; translationY = widgetDragOffset.y
+                                    scaleX = widgetDragScale; scaleY = widgetDragScale
+                                    shadowElevation = if (widgetDragging) 18.dp.toPx() else 0f
+                                }
+                                .zIndex(if (widgetDragging) 25f else if (widgetSelected) 24f else 0f)
+                        ) {
+                        Box(Modifier.offset(y = widgetToolbarLift).width(widgetWidth).height(widgetHeight)
                             .then(if (widgetSelected) Modifier.border(2.dp, LocalNexoAccent.current.copy(alpha = 0.92f), RoundedCornerShape(16.dp)) else Modifier)
-                            .graphicsLayer {
-                                translationX = widgetDragOffset.x; translationY = widgetDragOffset.y
-                                scaleX = widgetDragScale; scaleY = widgetDragScale
-                                shadowElevation = if (widgetDragging) 18.dp.toPx() else 0f
-                            }.zIndex(if (widgetDragging) 20f else 0f)
                             .testTag("home-widget-$widgetId").onGloballyPositioned { widgetCoordinates = it }
                             .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId) {
                                 awaitEachGesture {
@@ -1238,14 +1245,49 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 Text(localizedUiText("No se pudo mostrar este widget. Quitalo y volvé a agregarlo."), color = Color(0xFF4A433A), textAlign = TextAlign.Center)
                             }
                             if (widgetSelected) {
-                                // Selection is explicit; controls live just above the provider surface.
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 7.dp).size(34.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xF0251B16))
+                                        .border(1.dp, LocalNexoAccent.current.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                                        .testTag("widget-resize-handle-$widgetId")
+                                        .semantics { contentDescription = localizeUiText("Ajustar tamaño del widget", ctx) }
+                                        .pointerInput(widgetId, placement.columnSpan, cellWidthPx, gapPx) {
+                                            var totalDx = 0f
+                                            var totalDy = 0f
+                                            var startSpan = placement.columnSpan
+                                            var startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    startSpan = launcherActivity?.widgetColumnSpan(widgetId) ?: placement.columnSpan
+                                                    startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
+                                                    totalDx = 0f
+                                                    totalDy = 0f
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    totalDx += dragAmount.x
+                                                    totalDy += dragAmount.y
+                                                    val targetCols = (startSpan + (totalDx / (cellWidthPx + gapPx)).toInt()).coerceIn(1, 4)
+                                                    val targetHeight = startHeight + (totalDy / density.density).toInt()
+                                                    launcherActivity?.setWidgetSize(widgetId, targetCols, targetHeight, pageAppCellCount)
+                                                }
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        if (widgetSelected) {
                                 Surface(
                                     color = Color(0xF0251B16),
                                     contentColor = Cream,
                                     shape = RoundedCornerShape(18.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)),
                                     shadowElevation = 8.dp,
-                                    modifier = Modifier.align(Alignment.TopCenter).offset(y = (-60).dp).zIndex(30f)
+                                    modifier = Modifier.align(Alignment.TopCenter).zIndex(30f)
                                         .testTag("widget-edit-toolbar-$widgetId")
                                 ) {
                                     Row(
@@ -1295,41 +1337,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         ) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                                     }
                                 }
-                                Box(
-                                    Modifier.align(Alignment.BottomEnd).padding(end = 7.dp, bottom = 7.dp).size(34.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xF0251B16))
-                                        .border(1.dp, LocalNexoAccent.current.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
-                                        .testTag("widget-resize-handle-$widgetId")
-                                        .semantics { contentDescription = localizeUiText("Ajustar tamaño del widget", ctx) }
-                                        .pointerInput(widgetId, placement.columnSpan, cellWidthPx, gapPx) {
-                                            var totalDx = 0f
-                                            var totalDy = 0f
-                                            var startSpan = placement.columnSpan
-                                            var startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
-                                            detectDragGestures(
-                                                onDragStart = {
-                                                    startSpan = launcherActivity?.widgetColumnSpan(widgetId) ?: placement.columnSpan
-                                                    startHeight = launcherActivity?.widgetHeightDp(widgetId) ?: 132
-                                                    totalDx = 0f
-                                                    totalDy = 0f
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    totalDx += dragAmount.x
-                                                    totalDy += dragAmount.y
-                                                    val targetCols = (startSpan + (totalDx / (cellWidthPx + gapPx)).toInt()).coerceIn(1, 4)
-                                                    val targetHeight = startHeight + (totalDy / density.density).toInt()
-                                                    launcherActivity?.setWidgetSize(widgetId, targetCols, targetHeight, pageAppCellCount)
-                                                }
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
                         }
+                    }
                     }
                     }
                     appCellIndices.forEach { logicalIndex ->

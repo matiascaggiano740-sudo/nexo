@@ -48,9 +48,9 @@ class NexoTemasBloqueBTest {
 
     @Test fun ordenYCorrespondenciaTemaPackDeLasSeisTarjetas() {
         val models = nexoTemaCardModels("original")
-        assertEquals(13, models.size)
-        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric", "color_original", "color_porcelana", "color_crema", "color_hielo", "color_vidrio", "color_fondo"), models.map { it.tema.id })
-        assertEquals(listOf("Original del teléfono", "Soft Squircle · Simple Icons", "Color Original Noche · SVG Logos", "Esmalte Azul · Arcticons", "Blanco plano · Arcticons", "Vidrio Blanco · Simple Icons", "Vector Geométrico · Arcticons", "Color Original · SVG Logos", "Color Porcelana · SVG Logos", "Color Crema · SVG Logos", "Color Hielo · SVG Logos", "Color Vidrio · SVG Logos", "Color sin Placa · SVG Logos"), models.map { it.packTitulo })
+        assertEquals(7, models.size)
+        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric"), models.map { it.tema.id })
+        assertEquals(listOf("Original del teléfono", "Soft Squircle · Simple Icons", "Negro NEXO · Arcticons", "Esmalte Azul · Arcticons", "Blanco plano · Arcticons", "Vidrio Blanco · Simple Icons", "Vector Geométrico · Arcticons"), models.map { it.packTitulo })
         openSettingsTemas()
         NexoTema.orden.forEach { tema ->
             composeRule.onNodeWithTag("appearance-grid-themes").performScrollToNode(hasTestTag("nexo-tema-card-${tema.id}"))
