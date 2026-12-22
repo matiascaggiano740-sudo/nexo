@@ -1439,9 +1439,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
             }
-            if (trashTargetEnabled) Spacer(Modifier.fillMaxWidth().height(50.dp)
+            Spacer(Modifier.fillMaxWidth().height(50.dp)
                 .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }.testTag("home-trash-reserved-region"))
-            else SideEffect { trashReservedBounds = null }
             if (personalization.dockVisible) {
             Spacer(Modifier.height(7.dp))
             val visibleDockEntries = dockPackages.mapIndexedNotNull { slot, pkg ->
