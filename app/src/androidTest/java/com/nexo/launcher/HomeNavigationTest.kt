@@ -2275,15 +2275,18 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("widget-edit-overlay-layer").assertExists()
             composeRule.onNodeWithTag("widget-edit-outline-$id").assertExists()
             val selectedBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertEquals("Selection does not change provider surface width", initialBounds.width, selectedBounds.width, 0.5f)
-            assertEquals("Selection does not change provider surface height", initialBounds.height, selectedBounds.height, 0.5f)
+            assertTrue("Selection does not change provider surface width", kotlin.math.abs(initialBounds.width - selectedBounds.width) <= 0.5f)
+            assertTrue("Selection does not change provider surface height", kotlin.math.abs(initialBounds.height - selectedBounds.height) <= 0.5f)
             val outlineBounds = composeRule.onNodeWithTag("widget-edit-outline-$id").fetchSemanticsNode().boundsInRoot
-            assertEquals(selectedBounds.left, outlineBounds.left, 1f)
-            assertEquals(selectedBounds.top, outlineBounds.top, 1f)
-            assertEquals(selectedBounds.width, outlineBounds.width, 1f)
-            assertEquals(selectedBounds.height, outlineBounds.height, 1f)
+            assertTrue(kotlin.math.abs(selectedBounds.left - outlineBounds.left) <= 1f)
+            assertTrue(kotlin.math.abs(selectedBounds.top - outlineBounds.top) <= 1f)
+            assertTrue(kotlin.math.abs(selectedBounds.width - outlineBounds.width) <= 1f)
+            assertTrue(kotlin.math.abs(selectedBounds.height - outlineBounds.height) <= 1f)
             val toolbarBounds = composeRule.onNodeWithTag("widget-edit-toolbar-$id").fetchSemanticsNode().boundsInRoot
             val deviceBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+            val gridBounds = composeRule.onNodeWithTag("home-cell-grid").fetchSemanticsNode().boundsInRoot
+            val trashBounds = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot
+            assertTrue("Removal target is outside the page grid viewport", trashBounds.bottom <= gridBounds.top || trashBounds.top >= gridBounds.bottom)
             assertTrue("Toolbar remains inside the visible screen", toolbarBounds.left >= deviceBounds.left && toolbarBounds.right <= deviceBounds.right && toolbarBounds.top >= deviceBounds.top && toolbarBounds.bottom <= deviceBounds.bottom)
             assertTrue("Toolbar remains centered on the selected widget", kotlin.math.abs(toolbarBounds.center.x - selectedBounds.center.x) <= selectedBounds.width / 2f + 2f)
             listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach { tag ->
@@ -2292,8 +2295,8 @@ class HomeNavigationTest {
                 assertTrue("$tag remains inside the visible screen", bounds.left >= deviceBounds.left && bounds.right <= deviceBounds.right && bounds.top >= deviceBounds.top && bounds.bottom <= deviceBounds.bottom)
             }
             val resizeBounds = composeRule.onNodeWithTag("widget-resize-handle-$id").fetchSemanticsNode().boundsInRoot
-            assertEquals("The detached resize handle stays anchored to the widget's lower-right corner", selectedBounds.right - resizeBounds.right, 7f * composeRule.activity.resources.displayMetrics.density, 3f)
-            assertEquals("The detached resize handle stays anchored to the widget's lower-right corner", selectedBounds.bottom - resizeBounds.bottom, 7f * composeRule.activity.resources.displayMetrics.density, 3f)
+            assertTrue("The detached resize handle remains anchored near the widget's lower-right corner", kotlin.math.abs(selectedBounds.right - resizeBounds.right - 7f * composeRule.activity.resources.displayMetrics.density) <= 3f)
+            assertTrue("The detached resize handle remains anchored near the widget's lower-right corner", kotlin.math.abs(selectedBounds.bottom - resizeBounds.bottom - 7f * composeRule.activity.resources.displayMetrics.density) <= 3f)
             assertTrue("Resize handle remains visible even though it is a sibling overlay", resizeBounds.left >= deviceBounds.left && resizeBounds.right <= deviceBounds.right && resizeBounds.top >= deviceBounds.top && resizeBounds.bottom <= deviceBounds.bottom)
             val originalSpan = composeRule.activity.widgetColumnSpan(id)
             val originalHeight = composeRule.activity.widgetHeightDp(id)
@@ -2327,8 +2330,8 @@ class HomeNavigationTest {
             assertEquals(resizedSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals(resizedHeight, composeRule.activity.widgetHeightDp(id))
             val afterDoneBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertEquals("Provider surface width is unchanged by closing edit mode", selectedBounds.width, afterDoneBounds.width, 0.5f)
-            assertEquals("Provider surface height is unchanged by closing edit mode", selectedBounds.height, afterDoneBounds.height, 0.5f)
+            assertTrue("Provider surface width is unchanged by closing edit mode", kotlin.math.abs(selectedBounds.width - afterDoneBounds.width) <= 0.5f)
+            assertTrue("Provider surface height is unchanged by closing edit mode", kotlin.math.abs(selectedBounds.height - afterDoneBounds.height) <= 0.5f)
 
             // A normal tap does not resurrect edit state; long press re-enters with fresh controls.
             composeRule.onNodeWithTag("home-clock").performTouchInput { click() }
