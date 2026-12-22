@@ -1,0 +1,38 @@
+name: nexo-apply-fixes4
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-fixes4.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-fixes4
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply widget toolbar and theme test patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.b64 <<'B64'
+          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
+          B64
+          base64 --decode /tmp/fix.b64 | gunzip > /tmp/fix.patch
+          test -s /tmp/fix.patch
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          rm -f .github/workflows/nexo-apply-fixes4.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "fix: layer widget edit toolbar above cells and align theme card expectations (nexo-block-c-ci)"
+          git push origin HEAD:zapia/launcher-refresh
