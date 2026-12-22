@@ -1,1 +1,16 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomeNavigationTest#selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved(HomeNavigationTest.kt:2288)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#ordenYCorrespondenciaTemaPackDeLasSeisTarjetas
+
+java.lang.AssertionError: expected:<13> but was:<7>
+at org.junit.Assert.fail(Assert.java:89)
+at org.junit.Assert.failNotEquals(Assert.java:835)
+at org.junit.Assert.assertEquals(Assert.java:120)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.NexoTemasBloqueBTest.ordenYCorrespondenciaTemaPackDeLasSeisTarjetas(NexoTemasBloqueBTest.kt:51)
