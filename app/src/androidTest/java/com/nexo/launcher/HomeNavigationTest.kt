@@ -2297,7 +2297,8 @@ class HomeNavigationTest {
             assertEquals(originalSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals(originalHeight, composeRule.activity.widgetHeightDp(id))
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("widget-remove-$id").performClick()
@@ -2907,9 +2908,11 @@ class HomeNavigationTest {
             assertEquals("Imported wallpaper remains only preselected until Apply", oldId, prefs.getString("wallpaper_id", null))
             composeRule.onNodeWithTag("appearance-apply-wallpapers").performClick()
             composeRule.waitUntil(5_000) { prefs.getString("wallpaper_id", null) == "nexo:$chosenId" }
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isEmpty() }
-            composeRule.onNodeWithTag("close-nexo-settings").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-nexo-wallpaper-$chosenId").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitForIdle()
+            // Setting the real phone wallpaper makes Android refresh the dynamic-color overlay,
+            // which can recreate the Activity and close the settings dialog by itself.
+            runCatching { composeRule.onNodeWithTag("close-nexo-settings").performClick() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-nexo-wallpaper-$chosenId").fetchSemanticsNodes().isNotEmpty() }
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-nexo-wallpaper-$chosenId").fetchSemanticsNodes().isNotEmpty() }
             assertEquals("NEXO background persists when Activity is recreated", "nexo:$chosenId", NexoWallpaperCatalog.selected(context))
