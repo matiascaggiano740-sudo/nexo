@@ -1874,7 +1874,7 @@ class HomeNavigationTest {
             assertEquals("package", monitor.lastActivity?.intent?.data?.scheme)
             assertEquals(packageName, monitor.lastActivity?.intent?.data?.schemeSpecificPart)
             assertTrue("The installed app remains until the platform confirmation is accepted", runCatching {
-                composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
+                composeRule.activity.packageManager.getApplicationInfo(packageName!!, 0)
             }.isSuccess)
         } finally {
             runCatching { monitor.lastActivity?.finish() }
