@@ -6,6 +6,7 @@ on:
       - zapia/launcher-refresh
     paths-ignore:
       - NEXO_STATE.md
+      - ci-failure.txt
   workflow_dispatch:
     inputs:
       home_test_filter:
