@@ -1609,9 +1609,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }.testTag("widget-edit-overlay-layer")) {
             val selectedId = selectedWidgetId
             val bounds = widgetBoundsInRoot[selectedId]
-            val overlayCoords = editOverlayCoordinates
-            if (editingHome && selectedId >= 0 && !widgetDragging && bounds != null && overlayCoords != null && !showPageManager) {
-                val origin = overlayCoords.rootToLocal(bounds.topLeft)
+            if (editingHome && selectedId >= 0 && bounds != null && !showPageManager) {
+                val overlayOriginInRoot = editOverlayBoundsInRoot?.topLeft ?: ComposeOffset.Zero
+                val origin = bounds.topLeft - overlayOriginInRoot
                 val width = with(density) { bounds.width.toDp() }
                 val height = with(density) { bounds.height.toDp() }
                 Box(Modifier.offset { IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
@@ -1621,6 +1621,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     IntOffset((origin.x + widgetDragOffset.x).roundToInt(), (origin.y + widgetDragOffset.y).roundToInt())
                 }.size(width, height).clip(RoundedCornerShape(16.dp)).background(LocalNexoAccent.current.copy(alpha = 0.12f))
                     .border(2.dp, LocalNexoAccent.current.copy(alpha = 0.8f), RoundedCornerShape(16.dp)).testTag("widget-drag-ghost-$selectedId"))
+                if (!widgetDragging) {
                 val handle = 36.dp
                 val handlePx = with(density) { handle.toPx() }
                 Box(Modifier.offset { IntOffset((origin.x + bounds.width - handlePx - with(density) { 7.dp.toPx() }).roundToInt(), (origin.y + bounds.height - handlePx - with(density) { 7.dp.toPx() }).roundToInt()) }
@@ -1646,12 +1647,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }, contentAlignment = Alignment.Center) { Text("⤢", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
                 val screen = editOverlayBoundsInRoot
                 val toolbarHeightPx = with(density) { 52.dp.toPx() }
-                val toolbarWidthPx = minOf(with(density) { 260.dp.toPx() },
-                    ((screen?.width ?: bounds.width) - with(density) { 120.dp.toPx() }).coerceAtLeast(with(density) { 210.dp.toPx() }))
+                val toolbarWidthPx = minOf(
+                    with(density) { 260.dp.toPx() },
+                    (screen?.width ?: bounds.width) - with(density) { 16.dp.toPx() },
+                    maxOf(with(density) { 215.dp.toPx() }, bounds.width)
+                )
                 val toolbarWidth = with(density) { toolbarWidthPx.toDp() }
                 val rowTop = screen?.top ?: 0f
                 val leftLimit = (screen?.left ?: 0f) + with(density) { 8.dp.toPx() }
-                val rightLimit = (screen?.right ?: bounds.right) - toolbarWidthPx - with(density) { 100.dp.toPx() }
+                val rightLimit = (screen?.right ?: bounds.right) - toolbarWidthPx - with(density) { 8.dp.toPx() }
                 val desiredX = bounds.left + (bounds.width - toolbarWidthPx) / 2f
                 val xRoot = desiredX.coerceIn(leftLimit, rightLimit.coerceAtLeast(leftLimit))
                 val topInsetPx = with(density) { 32.dp.toPx() }
@@ -1660,7 +1664,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 } else {
                     (bounds.bottom + with(density) { 6.dp.toPx() }).coerceAtMost((screen?.bottom ?: bounds.bottom + toolbarHeightPx) - toolbarHeightPx)
                 }
-                val toolbarLocal = overlayCoords.rootToLocal(ComposeOffset(xRoot, yRoot))
+                val toolbarLocal = ComposeOffset(xRoot, yRoot) - overlayOriginInRoot
                 Surface(color = Color(0xF0251B16), contentColor = Cream, shape = RoundedCornerShape(18.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)), shadowElevation = 8.dp,
                     modifier = Modifier.offset { IntOffset(toolbarLocal.x.roundToInt(), toolbarLocal.y.roundToInt()) }.width(toolbarWidth).height(52.dp).testTag("widget-edit-toolbar-$selectedId")) {
@@ -1679,11 +1683,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         TextButton(onClick = { launcherActivity?.removeWidget(selectedId); exitHomeEditMode() }, modifier = Modifier.sizeIn(minWidth = 66.dp, minHeight = 48.dp).testTag("widget-remove-$selectedId"), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                     }
                 }
+                }
             }
             val trashRegion = trashReservedBounds
-            val overlayCoords = editOverlayCoordinates
-            if (trashTargetEnabled && trashRegion != null && overlayCoords != null) {
-                val trashRegionOrigin = overlayCoords.rootToLocal(trashRegion.topLeft)
+            if (trashTargetEnabled && trashRegion != null) {
+                val trashRegionOrigin = trashRegion.topLeft
                 val trashHeightPx = with(density) { 38.dp.toPx() }
                 val trashWidthPx = minOf(with(density) { 230.dp.toPx() }, trashRegion.width - with(density) { 16.dp.toPx() })
                 Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
