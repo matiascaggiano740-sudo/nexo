@@ -1,0 +1,48 @@
+name: nexo-fix-ci-paths
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - scripts/nexo-fixci.apply
+      - .github/workflows/nexo-fix-ci-paths.yml
+permissions:
+  contents: write
+concurrency:
+  group: nexo-fix-ci-paths
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Stage build.yml with ci-failure.txt in paths-ignore
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .github/workflows/build.yml scripts/build_yml_next.txt
+          python3 - <<'PY'
+          p = 'scripts/build_yml_next.txt'
+          lines = open(p, encoding='utf-8').read().split('\n')
+          out = []
+          done = False
+          for l in lines:
+              out.append(l)
+              if not done and l == '      - NEXO_STATE.md':
+                  out.append('      - ci-failure.txt')
+                  done = True
+          assert done, 'paths-ignore anchor not found'
+          assert out.count('      - ci-failure.txt') == 1, 'ci-failure.txt must appear once'
+          open(p, 'w', encoding='utf-8').write('\n'.join(out))
+          PY
+          grep -n -A4 'paths-ignore' scripts/build_yml_next.txt
+          rm -f scripts/nexo-fixci.apply .github/workflows/nexo-fix-ci-paths.yml
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add -A
+          git commit -m "chore: stage build.yml ci-failure paths-ignore update"
+          git push origin HEAD:zapia/launcher-refresh
