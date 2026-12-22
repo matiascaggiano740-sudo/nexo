@@ -1148,11 +1148,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         var widgetDragging by remember(widgetId) { mutableStateOf(false) }
                         val widgetDragScale by animateFloatAsState(if (widgetDragging) 0.95f else 1f, tween(150), label = "widget-drag-scale-$widgetId")
                         val widgetSelected = selectedWidgetId == widgetId
-                        // Reserve the edit-toolbar strip above the provider inside one item container, so the
+                        // Reserve the edit-toolbar strip above the provider inside one full-row item container, so the
                         // toolbar is laid out, drawn and hit-tested above the app cells of the row above.
                         val widgetToolbarLift = 60.dp
+                        val widgetToolbarWidth = 280.dp
+                        val widgetRowWidth = cellWidth * HomeGrid.COLUMN_COUNT + gridGap * (HomeGrid.COLUMN_COUNT - 1)
+                        val widgetToolbarX = (x + (widgetWidth - widgetToolbarWidth) / 2)
+                            .coerceIn(0.dp, (widgetRowWidth - widgetToolbarWidth).coerceAtLeast(0.dp))
                         Box(
-                            Modifier.offset(x = x, y = y - widgetToolbarLift).width(widgetWidth).height(widgetHeight + widgetToolbarLift)
+                            Modifier.offset(x = 0.dp, y = y - widgetToolbarLift).width(widgetRowWidth).height(widgetHeight + widgetToolbarLift)
                                 .graphicsLayer {
                                     translationX = widgetDragOffset.x; translationY = widgetDragOffset.y
                                     scaleX = widgetDragScale; scaleY = widgetDragScale
@@ -1160,7 +1164,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 }
                                 .zIndex(if (widgetDragging) 25f else if (widgetSelected) 24f else 0f)
                         ) {
-                        Box(Modifier.offset(y = widgetToolbarLift).width(widgetWidth).height(widgetHeight)
+                        Box(Modifier.offset(x = x, y = widgetToolbarLift).width(widgetWidth).height(widgetHeight)
                             .then(if (widgetSelected) Modifier.border(2.dp, LocalNexoAccent.current.copy(alpha = 0.92f), RoundedCornerShape(16.dp)) else Modifier)
                             .testTag("home-widget-$widgetId").onGloballyPositioned { widgetCoordinates = it }
                             .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId) {
@@ -1287,11 +1291,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     shape = RoundedCornerShape(18.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.55f)),
                                     shadowElevation = 8.dp,
-                                    modifier = Modifier.align(Alignment.TopCenter).zIndex(30f)
+                                    modifier = Modifier.align(Alignment.TopStart).offset(x = widgetToolbarX).width(widgetToolbarWidth).zIndex(30f)
                                         .testTag("widget-edit-toolbar-$widgetId")
                                 ) {
                                     Row(
-                                        Modifier.height(52.dp).padding(horizontal = 6.dp),
+                                        Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
