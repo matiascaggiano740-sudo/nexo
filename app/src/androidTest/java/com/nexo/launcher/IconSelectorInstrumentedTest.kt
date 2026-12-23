@@ -153,7 +153,8 @@ class IconSelectorInstrumentedTest {
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-subtitle-${entry.id}"))
                 composeRule.onNodeWithTag("icon-entry-subtitle-${entry.id}").assertExists().assertTextContains(entry.subtitle)
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag(actionTag))
-                composeRule.onNodeWithTag(actionTag).assertTextContains("Aplicar")
+                composeRule.onNodeWithTag(actionTag).assertTextContains("Elegir")
+                composeRule.onNodeWithTag("icon-selector-apply-test").assertExists().assertTextContains("Aplicar")
             }
         } finally {
             composeRule.activityRule.scenario.onActivity { (host.parent as? ViewGroup)?.removeView(host) }
