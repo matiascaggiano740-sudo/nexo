@@ -1,0 +1,31 @@
+name: nexo-apply-fix4
+on:
+  push:
+    paths:
+      - scripts/nexo-fix4.part3
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: nexo-apply-fix4
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply fix
+        run: |
+          set -euo pipefail
+          cat scripts/nexo-fix4.part1 scripts/nexo-fix4.part2 scripts/nexo-fix4.part3 > /tmp/nexo-fix4.patch
+          git apply --unidiff-zero --check /tmp/nexo-fix4.patch
+          git apply --unidiff-zero /tmp/nexo-fix4.patch
+          git rm -q .github/workflows/nexo-apply-fix4.yml scripts/nexo-fix4.part1 scripts/nexo-fix4.part2 scripts/nexo-fix4.part3
+          git config user.name "matiascaggiano740-sudo"
+          git config user.email "matiascaggiano740@gmail.com"
+          git add app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git commit -m "test: wait for IME resize before measuring drawer drop target"
+          git push origin HEAD:zapia/launcher-refresh
