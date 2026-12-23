@@ -1100,7 +1100,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
     ) {
         CompositionLocalProvider(
-            LocalNexoAccent provides nexoTemaColor(personalization.accent.color),
+            LocalNexoAccent provides personalization.accent.color,
             LocalNexoThemeTokens provides activeNexoTheme.tokens
         ) {
         val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)

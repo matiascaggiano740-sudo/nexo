@@ -135,7 +135,7 @@ internal fun NexoSettingsDialog(
     temaPreviewCity: String = "",
     temaPreviewHeaderMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER
 ) {
-    val accentColor = nexoTemaColor(personalization.accent.color)
+    val accentColor = personalization.accent.color
     val ctx = LocalContext.current
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
