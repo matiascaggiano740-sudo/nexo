@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat scripts/auditfix.chunk.* | sed 's/^AUDITFIX://' | tr -d '\n' | base64 -d | gunzip > /tmp/auditfix.patch
+          cat scripts/auditfix.chunk.* | sed 's/AUDITFIX://g' | tr -d '\n' | base64 -d | gunzip > /tmp/auditfix.patch
           git apply --whitespace=nowarn /tmp/auditfix.patch
           curl -fsSL https://raw.githubusercontent.com/LawnchairLauncher/lawnicons/6caee04a1f45fbe7950bc1b98f966c48141a55ef/LICENSE -o app/src/main/assets/licenses/Lawnicons-Apache-2.0.txt
           cd tools/iconpacks
