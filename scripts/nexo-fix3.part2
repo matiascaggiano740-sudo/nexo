@@ -1,0 +1,14 @@
++                    "Drop did not persist at cell 9: drop=${LauncherBitmapAudit.lastDrop} source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
++                    timeout
++                )
+diff --git a/app/src/main/java/com/nexo/launcher/Apps.kt b/app/src/main/java/com/nexo/launcher/Apps.kt
+index e3079eced..aa06d7d42 100644
+--- a/app/src/main/java/com/nexo/launcher/Apps.kt
++++ b/app/src/main/java/com/nexo/launcher/Apps.kt
+@@ -17,0 +18 @@ internal object LauncherBitmapAudit {
++    @Volatile var lastDrop: String = "none"
+diff --git a/app/src/main/java/com/nexo/launcher/Home.kt b/app/src/main/java/com/nexo/launcher/Home.kt
+index 7de85cc4b..f7c1ab12f 100644
+--- a/app/src/main/java/com/nexo/launcher/Home.kt
++++ b/app/src/main/java/com/nexo/launcher/Home.kt
+@@ -1345,0 +1346 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
