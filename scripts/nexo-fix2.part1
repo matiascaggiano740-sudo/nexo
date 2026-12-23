@@ -1,0 +1,27 @@
+diff --git a/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt b/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+index 5a52b232e..cd5b2736b 100644
+--- a/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
++++ b/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+@@ -1855,8 +1855,15 @@ class HomeNavigationTest {
+                 SystemClock.sleep(35)
+             }
+            injectTouch(MotionEvent.ACTION_UP, target, SystemClock.uptimeMillis())
+-            composeRule.waitUntil(10_000) {
+-                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
++            try {
++                composeRule.waitUntil(10_000) {
++                    prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
++                }
++            } catch (timeout: Throwable) {
++                throw AssertionError(
++                    "Drop did not persist at cell 9: drop=${LauncherBitmapAudit.lastDrop} source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
++                    timeout
++                )
+             }
+             assertEquals("Successful drop dismisses the drawer", 0, composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().size)
+         } finally {
+diff --git a/app/src/main/java/com/nexo/launcher/Apps.kt b/app/src/main/java/com/nexo/launcher/Apps.kt
+index e3079eced..aa06d7d42 100644
+--- a/app/src/main/java/com/nexo/launcher/Apps.kt
++++ b/app/src/main/java/com/nexo/launcher/Apps.kt
+@@ -15,6 +15,7 @@ data class AppItem(val label: String, val pkg: String, val icon: ImageBitmap, val
