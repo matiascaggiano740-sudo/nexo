@@ -1,6 +1,10 @@
 FAIL com.nexo.launcher.HomeNavigationTest#drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+java.lang.AssertionError: Drop did not persist at cell 9: drop=cell:17 pkg:com.android.camera2 editing:false x:418.0 y:775.0 allowed=true inCells=true page=0 can=true source=Offset(142.5, 475.0) destination=Offset(418.5, 775.5) root=[0, 128] pages=-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|-|com.android.camera2|-|-|-|-|-|-|-|-|-|-
+at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1863)
+... 53 trimmed
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1858)
+at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1859)
+... 54 more
