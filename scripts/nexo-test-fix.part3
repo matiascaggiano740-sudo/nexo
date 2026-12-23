@@ -1,0 +1,19 @@
+  candidate != composeRule.activity.packageName && candidate != "com.android.settings" &&
+-                    runCatching { composeRule.activity.packageManager.getApplicationInfo(candidate, 0) }
+-                        .getOrNull()?.flags?.and(android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
+-            }
+-        org.junit.Assume.assumeTrue("No user-installed launcher app exists to uninstall in this emulator image", packageName != null)
+-        val targetPackage = packageName!!
++        val instrumentation = InstrumentationRegistry.getInstrumentation()
++        // The test APK declares IconPackFixtureActivity as a launcher activity, so NEXO sees it as
++        // an installed user app and the uninstall handoff can be verified on any emulator image.
++        val targetPackage = instrumentation.context.packageName
++        val listed = composeRule.activity.packageManager.queryIntentActivities(launchIntent, 0)
++            .any { it.activityInfo.packageName == targetPackage }
++        assertTrue("The test APK launcher fixture must be queryable as an installed app", listed)
+         val originalHome = snapshotPreferences(composeRule.activity.getSharedPreferences("nexo_home", 0))
+         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+-        val instrumentation = InstrumentationRegistry.getInstrumentation()
+         val monitor = instrumentation.addMonitor(
+             android.content.IntentFilter(Intent.ACTION_DELETE).apply { addDataScheme("package") },
+             android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null), true
