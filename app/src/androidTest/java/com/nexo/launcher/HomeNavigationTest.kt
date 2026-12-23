@@ -1794,22 +1794,22 @@ class HomeNavigationTest {
     fun drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome() {
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val original = snapshotPreferences(prefs)
-        val packageName = "com.android.camera2"
-        val appInfo = runCatching { composeRule.activity.packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
+        val appPackage = "com.android.camera2"
+        val appInfo = runCatching { composeRule.activity.packageManager.getApplicationInfo(appPackage, 0) }.getOrNull()
         assertTrue("The emulator must include Camera2", appInfo != null)
         val label = composeRule.activity.packageManager.getApplicationLabel(appInfo!!).toString()
-        val hidden = readHiddenAppPackages(composeRule.activity)
+        val oldHidden = readHiddenAppPackages(composeRule.activity)
         try {
-            val page = MutableList(28) { "-" }.apply { this[8] = packageName }
-            prefs.edit().putString("pages", page.joinToString("|"))
-                .putString("packages", page.joinToString("|"))
-                .putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(packageName)))
-                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, hidden - packageName)
+            val homePage = MutableList(28) { "-" }.apply { this[8] = appPackage }
+            prefs.edit().putString("pages", homePage.joinToString("|"))
+                .putString("packages", homePage.joinToString("|"))
+                .putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(appPackage)))
+                .putStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, oldHidden - appPackage)
                 .putInt("current_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
             composeRule.openAppDrawerBySwipeUp()
-            val recentTag = "drawer-recent-app-$packageName"
+            val recentTag = "drawer-recent-app-$appPackage"
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(recentTag).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag(recentTag).performTouchInput { longClick(durationMillis = 1_100L) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
@@ -1823,19 +1823,21 @@ class HomeNavigationTest {
             composeRule.openAppDrawerBySwipeUp()
             composeRule.onNodeWithTag("drawer-search-field").performClick()
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(label)
-            val searchTag = "drawer-app-$packageName"
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(searchTag).fetchSemanticsNodes().isNotEmpty() }
-            val source = composeRule.onNodeWithTag(searchTag).fetchSemanticsNode().boundsInRoot
-            val target = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
-            composeRule.onNodeWithTag(searchTag).performTouchInput {
+            val tag = "drawer-app-$appPackage"
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            val source = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            composeRule.onNodeWithTag(tag).performTouchInput {
                 val origin = source.center - source.topLeft
-                val destination = target - source.topLeft
+                val target = destination - source.topLeft
                 down(origin); advanceEventTime(750)
-                for (step in 1..16) moveTo(origin + (destination - origin) * (step / 16f), 40)
+                for (step in 1..16) moveTo(origin + (target - origin) * (step / 16f), 40)
                 up()
             }
-            composeRule.waitUntil(10_000) { prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == packageName }
-            composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+            composeRule.waitUntil(10_000) {
+                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
+            }
+            assertEquals("Successful drop dismisses the drawer", 0, composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().size)
         } finally {
             if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) runCatching { pressBackInNexo() }
             restorePreferences(prefs, original)
@@ -1845,33 +1847,41 @@ class HomeNavigationTest {
 
     @Test
     fun uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller() {
-        val packageName = "com.android.camera2"
-        val info = runCatching { composeRule.activity.packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
-        org.junit.Assume.assumeTrue("Camera2 test app is absent from this emulator image", info != null)
-        val packageNameSafe = packageName
-        val page = MutableList(28) { "-" }.apply { this[8] = packageNameSafe }
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.distinct()
+            .firstOrNull { candidate ->
+                candidate != composeRule.activity.packageName && candidate != "com.android.settings" &&
+                    runCatching { composeRule.activity.packageManager.getApplicationInfo(candidate, 0) }
+                        .getOrNull()?.flags?.and(android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
+            }
+        org.junit.Assume.assumeTrue("No user-installed launcher app exists to uninstall in this emulator image", packageName != null)
+        val targetPackage = packageName!!
+        val originalHome = snapshotPreferences(composeRule.activity.getSharedPreferences("nexo_home", 0))
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
-        val original = snapshotPreferences(prefs)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val activityMonitor = instrumentation.addMonitor(android.content.IntentFilter(Intent.ACTION_DELETE), null, false)
+        val monitor = instrumentation.addMonitor(
+            android.content.IntentFilter(Intent.ACTION_DELETE).apply { addDataScheme("package") },
+            android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true
+        )
         try {
+            val page = MutableList(28) { "-" }.apply { this[8] = targetPackage }
             prefs.edit().putString("pages", page.joinToString("|"))
                 .putString("packages", page.joinToString("|"))
-                .apply()
+                .putInt("current_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-uninstall").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("app-context-menu-uninstall").performClick()
-            composeRule.waitUntil(5_000) { activityMonitor.hits > 0 }
-            assertTrue("The selected uninstall request must reach Android as ACTION_DELETE", activityMonitor.hits > 0)
-            assertTrue("The installed app remains pending system confirmation", runCatching {
-                composeRule.activity.packageManager.getApplicationInfo(packageNameSafe, 0)
+            composeRule.waitUntil(5_000) { monitor.hits > 0 }
+            assertTrue("ACTION_DELETE was sent to Android for the selected user app", monitor.hits > 0)
+            assertTrue("The monitor cancels uninstall; target remains installed", runCatching {
+                composeRule.activity.packageManager.getApplicationInfo(targetPackage, 0)
             }.isSuccess)
         } finally {
-            runCatching { activityMonitor.lastActivity?.finish() }
-            instrumentation.removeMonitor(activityMonitor)
-            restorePreferences(prefs, original)
+            instrumentation.removeMonitor(monitor)
+            restorePreferences(prefs, originalHome)
             composeRule.waitForIdle()
         }
     }
