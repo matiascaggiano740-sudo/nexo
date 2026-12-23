@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.swipeDown
@@ -49,7 +50,7 @@ class IconSelectorInstrumentedTest {
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
         entries.forEach { entry ->
             if (entry.adwPack != null) assertTrue("${entry.id} is an installed ADW pack", entry.adwPack != null)
-            assertTrue("${entry.id} has preview", entry.thumbnails.isNotEmpty())
+            assertEquals("${entry.id} exposes five previews", 5, entry.thumbnails.size)
             entry.thumbnails.forEach { image ->
                 val bitmap = image.asAndroidBitmap()
                 assertTrue("${entry.id} thumbnail has size", bitmap.width > 0 && bitmap.height > 0)
@@ -84,6 +85,40 @@ class IconSelectorInstrumentedTest {
         }
         assertEquals(IconTheme.ORIGINAL, NexoTema.ORIGINAL.iconPack)
         assertEquals(IconTheme.GEOMETRIC, NexoTema.VECTOR_GEOMETRIC.iconPack)
+    }
+
+    @Test fun selectorStagesSelectionUntilApplyAndCancelDoesNotPersist() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = loadIconSelectorEntries(context)
+        val target = entries.first { it.embeddedStyle != null }
+        var applied: IconSelectorEntry? = null
+        var dismissals = 0
+        lateinit var host: ComposeView
+        composeRule.activityRule.scenario.onActivity { activity ->
+            host = ComposeView(activity).apply {
+                setContent {
+                    IconSelectorDialog(
+                        entries, selectedId = null, onSelect = { applied = it },
+                        onDismiss = { dismissals++ }, routeTag = "staging"
+                    )
+                }
+            }
+            activity.addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        try {
+            composeRule.onNodeWithTag("unified-icon-selector-list-staging").performScrollToNode(hasTestTag("icon-entry-select-staging-${target.id}"))
+            composeRule.onNodeWithTag("icon-entry-select-staging-${target.id}").assertExists().performClick()
+            composeRule.waitForIdle()
+            assertNull("Tapping a pack must not persist before Aplicar", applied)
+            composeRule.onNodeWithTag("icon-selector-cancel-staging").assertExists().performClick()
+            assertNull("Cancelar must not persist the staged pack", applied)
+            assertEquals("Cancelar invokes onDismiss once", 1, dismissals)
+            composeRule.onNodeWithTag("icon-entry-select-staging-${target.id}").performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-staging").assertExists().assertIsEnabled().performClick()
+            assertEquals("Aplicar persists the staged pack", target.id, applied?.id)
+        } finally {
+            composeRule.activityRule.scenario.onActivity { activity -> (host.parent as? ViewGroup)?.removeView(host) }
+        }
     }
 
     @Test fun sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog() {

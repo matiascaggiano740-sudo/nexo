@@ -877,6 +877,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             assertEquals("ADW pack selection persists", adwFixture, IconSelectorStore.selectedAdwPackage(composeRule.activity))
             assertEquals("ADW pack ID persists before the selector closes", adwEntry, IconSelectorStore.selectedId(composeRule.activity))
@@ -2766,6 +2767,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
         composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
         composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
         assertEquals("ADW fixture selection persists", adwFixture, IconSelectorStore.selectedAdwPackage(composeRule.activity))
@@ -2969,6 +2971,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
         composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
         composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
         assertEquals("Immediate selection persists the ADW fixture", adwEntry, IconSelectorStore.selectedId(ctx))
@@ -3048,6 +3051,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
             composeRule.waitForIdle()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             assertEquals("ADW selection persists", adwEntry, IconSelectorStore.selectedId(ctx))

@@ -248,6 +248,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
+internal const val ICON_RENDERER_VERSION = 2
 
 /**
  * Renders the selected pack for any launcher icon.
@@ -301,9 +302,10 @@ fun renderEmbeddedPackIcon(
         else -> Color.WHITE
     }
     val tintWhite = style in MONOCHROME_PACKS
+    // Version the render key so a renderer change never reuses a stale cached bitmap.
     val cacheKey = if (chosenKey != null) {
-        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "${style.id}:$chosenKey"
-        else "${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
+        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
+        else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
     } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val mappedBitmap = if (chosenKey != null) {

@@ -116,6 +116,7 @@ class NexoTemasBloqueCTest {
             val adwEntry = "adw:$fixture"
             scrollToIconEntry(adwEntry, "icon-entry-select-settings-$adwEntry")
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { IconSelectorStore.selectedAdwPackage(ctx) == fixture }
             assertEquals("No cambia tema aplicado", "esmalte", NexoTemasStore.selectedThemeId(ctx))
@@ -173,6 +174,7 @@ class NexoTemasBloqueCTest {
             assertTrue(composeRule.onAllNodesWithTag("icon-entry-title-$adwEntry").fetchSemanticsNodes().isNotEmpty())
             scrollToIconEntry(adwEntry, "icon-entry-select-settings-$adwEntry")
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { IconSelectorStore.selectedAdwPackage(ctx) == fixture }
             assertEquals("Aplicar pack no cambia el tema", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))

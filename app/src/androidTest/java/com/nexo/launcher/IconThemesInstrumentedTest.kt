@@ -332,10 +332,34 @@ class EmbeddedIconPacksInstrumentedTest {
 
     @Test fun licenseNoticesAreBundledInTheAppAssets() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        listOf("Material-Design-Icons-Apache-2.0.txt", "Arcticons-CC-BY-SA-4.0.txt", "Simple-Icons-CC0-1.0.txt", "SVG-Logos-CC0-1.0.txt").forEach { file ->
+        listOf("Material-Design-Icons-Apache-2.0.txt", "Arcticons-CC-BY-SA-4.0.txt", "Simple-Icons-CC0-1.0.txt", "SVG-Logos-CC0-1.0.txt", "Lawnicons-Apache-2.0.txt").forEach { file ->
             val text = context.assets.open("licenses/$file").bufferedReader().use { it.readText() }
             assertTrue("$file mentions a license", text.contains("License") || text.contains("CC"))
         }
+    }
+
+    @Test fun iconAssetManifestMapsEveryWebpToSourceCommitLicenseAndRendererVersion() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manifest = context.assets.open("iconpacks/manifest.json").bufferedReader().use { org.json.JSONObject(it.readText()) }
+        assertEquals(ICON_RENDERER_VERSION, manifest.getInt("rendererVersion"))
+        val collections = manifest.getJSONObject("collections")
+        var mappedFiles = 0
+        val assetFiles = listOf("arc", "si", "logo").flatMap { collection ->
+            context.assets.list("iconpacks/$collection").orEmpty().map { "$collection/$it" }
+        }.toSet()
+        collections.keys().forEach { collection ->
+            val meta = collections.getJSONObject(collection)
+            listOf("source", "repo", "commit", "package", "license", "notice").forEach { field ->
+                assertTrue("$collection manifest has $field", meta.optString(field).isNotBlank())
+            }
+            val files = meta.getJSONArray("files")
+            for (index in 0 until files.length()) {
+                val file = "$collection/${files.getString(index)}"
+                assertTrue("Manifest file exists as asset: $file", file in assetFiles)
+                mappedFiles++
+            }
+        }
+        assertEquals("Manifest covers every bundled WebP", assetFiles.size, mappedFiles)
     }
 
     @Test fun blackNexoPackUsesWhiteMarkOnDarkGlass() {

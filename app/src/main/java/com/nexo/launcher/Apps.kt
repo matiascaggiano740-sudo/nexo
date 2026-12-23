@@ -185,17 +185,20 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         val systemIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         listOf(SelectorSample("android", "Android", systemIntent, fallbackOriginal))
     }
+    // Every pack always exposes five preview icons, as required by the selector contract.
+    val previewSamples = baseSamples.take(5).let { samples ->
+        if (samples.size >= 5) samples else List(5) { index -> samples[index % samples.size] }
+    }
     val systemEntry = IconSelectorEntry(
         id = "system", title = "Original del teléfono", subtitle = "Iconos originales de Android y tus aplicaciones",
         legacyTheme = IconTheme.ORIGINAL, themeTitle = NexoTema.ORIGINAL.titulo,
-        thumbnails = baseSamples.take(3).map { it.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
-            .ifEmpty { listOf(fallbackOriginal.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap()) }
+        thumbnails = previewSamples.map { it.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
     )
     val bundled = EmbeddedIconPackCatalog.packs.map { pack ->
         val theme = legacyThemeForEmbeddedStyle(pack.style)
         val matchingTheme = nexoThemeForEmbeddedStyle(pack.style)
         val themeTitle = matchingTheme?.titulo ?: theme.title
-        val thumbnails = baseSamples.take(3).map { app ->
+        val thumbnails = previewSamples.map { app ->
             renderEmbeddedPackIcon(context, app.original, pack.style, app.packageName, app.label)
         }
         IconSelectorEntry(
@@ -206,7 +209,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         )
     }
     val external = installedAdw.mapNotNull { pack ->
-        val images = baseSamples.take(3).map { app ->
+        val images = previewSamples.map { app ->
             val resolved = adwRepository.resolveIcon(pack, app.intent, app.original)
             runCatching { resolved.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
                 .getOrElse { app.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }

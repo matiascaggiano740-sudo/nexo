@@ -135,7 +135,7 @@ internal fun NexoSettingsDialog(
     temaPreviewCity: String = "",
     temaPreviewHeaderMode: NexoHeaderMode = NexoHeaderMode.CLOCK_WEATHER
 ) {
-    val accentColor = nexoTemaColor(NexoTema.porId(selectedThemeId).tokens.accent)
+    val accentColor = nexoTemaColor(personalization.accent.color)
     val ctx = LocalContext.current
     var visible by remember { mutableStateOf(false) }
     var languagePickerVisible by remember { mutableStateOf(false) }
@@ -168,8 +168,8 @@ internal fun NexoSettingsDialog(
     val scope = rememberCoroutineScope()
     val wallpaperPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
+            // Stage the photo choice; it is persisted only when the user presses Aplicar.
             wallpaperPreselection = "photo"
-            ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", "photo").apply()
         }
     }
     LaunchedEffect(Unit) { visible = true }
@@ -314,12 +314,6 @@ internal fun NexoSettingsDialog(
             showUnifiedIconSelector = false
         },
         onDismiss = { showUnifiedIconSelector = false },
-        onPreview = { entry -> if (entry.legacyTheme != null) {
-            showUnifiedIconSelector = false
-            appearanceSheet = null
-            iconPreselection = entry.legacyTheme
-            scope.launch { delay(250); onApplyPreviewIconPack(entry.legacyTheme) }
-        } },
         onSelect = { entry ->
             val applied = when {
                 entry.adwPack != null -> IconSelectorStore.selectAdw(ctx, entry.adwPack.packageName)

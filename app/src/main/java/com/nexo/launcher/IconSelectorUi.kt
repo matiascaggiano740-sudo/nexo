@@ -3,6 +3,7 @@ package com.nexo.launcher
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,15 +21,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,12 +43,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** Shared selector body for both Settings and Home Edit > Configure > Icons. */
+/**
+ * Shared selector body for both Settings and Home Edit > Configure > Icons.
+ *
+ * Selection is staged: tapping a pack only marks it as pending. Nothing is persisted until the
+ * user presses "Aplicar". "Cancelar", the close button, back and outside taps dismiss without
+ * changing the applied icon pack.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IconSelectorDialog(
@@ -55,12 +68,14 @@ fun IconSelectorDialog(
     onLicensesClick: () -> Unit = {},
     onRestoreSystem: () -> Unit = {},
     onRestoreLegacyOriginal: (() -> Unit)? = null,
-    onPreview: (IconSelectorEntry) -> Unit = {},
     restoreTag: String = "restore-nexo-original",
     listTag: String? = null,
     showRestore: Boolean = false,
 ) {
     val accent = LocalNexoAccent.current
+    var pendingId by remember(selectedId, entries) { mutableStateOf(selectedId) }
+    val pendingEntry = entries.firstOrNull { it.id == pendingId }
+    val canApply = pendingEntry != null
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
@@ -95,7 +110,10 @@ fun IconSelectorDialog(
                         color = Color(0xFFF3EEE4), fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f).testTag("unified-icon-selector-title-$routeTag")
                     )
-                    TextButton(onClick = onDismiss) { Text("Cerrar", color = accent, fontWeight = FontWeight.SemiBold) }
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("icon-selector-close-$routeTag")
+                    ) { Text("Cerrar", color = accent, fontWeight = FontWeight.SemiBold) }
                 }
                 Text(
                     "Las marcas y logos pertenecen a sus respectivos dueños. NEXO no está afiliado ni patrocinado por ellos.",
@@ -150,24 +168,54 @@ fun IconSelectorDialog(
                     }
                 } else {
                     Spacer(Modifier.size(1.dp).testTag("icon-selector-loaded-$routeTag"))
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
                         modifier = Modifier.fillMaxWidth().weight(1f)
                             .testTag(listTag ?: if (routeTag == "home") "icon-pack-settings" else "unified-icon-selector-list-$routeTag")
                             .then(if (routeTag == "settings") Modifier.testTag("appearance-sheet-icons") else Modifier),
-                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(entries, key = { it.id }) { entry ->
-                            IconSelectorEntryCard(entry, selectedId, routeTag, onPreview, onSelect)
+                        items(
+                            items = entries,
+                            key = { it.id },
+                            span = { entry ->
+                                if (entry.id == "system" || entry.adwPack != null) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+                            }
+                        ) { entry ->
+                            IconSelectorEntryCard(
+                                entry = entry,
+                                pendingId = pendingId,
+                                appliedId = selectedId,
+                                routeTag = routeTag,
+                                onChoose = { pendingId = entry.id }
+                            )
                         }
                     }
                 }
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 12.dp).height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF241C12))
-                ) { Text("Listo", fontWeight = FontWeight.SemiBold) }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.height(52.dp).testTag("icon-selector-cancel-$routeTag")
+                    ) { Text("Cancelar", color = Color(0xFFBDB4A7), fontWeight = FontWeight.SemiBold) }
+                    Button(
+                        onClick = { pendingEntry?.let(onSelect) },
+                        enabled = canApply,
+                        modifier = Modifier.weight(1f).height(52.dp).testTag("icon-selector-apply-$routeTag"),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = Color(0xFF241C12),
+                            disabledContainerColor = Color(0xFF2A251F),
+                            disabledContentColor = Color(0xFF8E8578)
+                        )
+                    ) { Text("Aplicar", fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     }
@@ -176,91 +224,119 @@ fun IconSelectorDialog(
 @Composable
 private fun IconSelectorEntryCard(
     entry: IconSelectorEntry,
-    selectedId: String?,
+    pendingId: String?,
+    appliedId: String?,
     routeTag: String,
-    onPreview: (IconSelectorEntry) -> Unit,
-    onSelect: (IconSelectorEntry) -> Unit
+    onChoose: () -> Unit
 ) {
-    val chosen = selectedId == entry.id || (selectedId == "system" && entry.id == "system")
+    val selected = pendingId == entry.id
+    val applied = appliedId == entry.id
     val accent = LocalNexoAccent.current
+    val wide = entry.id == "system" || entry.adwPack != null
+    val thumbSize = if (wide) 38.dp else 26.dp
+    val previewColumns = if (wide) 5 else 3
+    val previews = entry.thumbnails.take(5).withIndex().toList()
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(if (chosen) Color(0xFF2A2118) else Color(0xFF211C17))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(if (wide) 20.dp else 16.dp))
+            .background(if (selected) Color(0xFF2A2118) else Color(0xFF211C17))
             .border(
-                if (chosen) 1.5.dp else 1.dp,
-                if (chosen) accent else Color.White.copy(alpha = 0.08f),
-                RoundedCornerShape(20.dp)
+                if (selected) 2.dp else 1.dp,
+                if (selected) accent else Color.White.copy(alpha = 0.08f),
+                RoundedCornerShape(if (wide) 20.dp else 16.dp)
             )
-            .testTag("unified-icon-entry-${entry.id}").padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .clickable(onClick = onChoose)
+            .testTag("unified-icon-entry-${entry.id}")
+            .padding(if (wide) 12.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.testTag("icon-entry-thumbnails-${entry.id}")
-            ) {
-                entry.thumbnails.forEachIndexed { index, image ->
-                    Image(
-                        image, "${entry.title}: vista previa ${index + 1}",
-                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).testTag("icon-entry-thumbnail-${entry.id}-$index"),
-                        contentScale = ContentScale.Fit
-                    )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (wide) 5.dp else 3.dp),
+            modifier = Modifier.testTag("icon-entry-thumbnails-${entry.id}")
+        ) {
+            previews.chunked(previewColumns).forEach { rowItems ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(if (wide) 6.dp else 3.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rowItems.forEach { indexed ->
+                        Image(
+                            indexed.value, "${entry.title}: vista previa ${indexed.index + 1}",
+                            Modifier.size(thumbSize).clip(RoundedCornerShape(if (wide) 10.dp else 7.dp))
+                                .testTag("icon-entry-thumbnail-${entry.id}-${indexed.index}"),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    entry.title, color = Color(0xFFF3EEE4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, softWrap = true,
-                    modifier = Modifier.testTag("icon-entry-title-${entry.id}")
-                )
-                Text(
-                    entry.subtitle, color = Color(0xFFBDB4A7), fontSize = 11.sp, lineHeight = 15.sp,
-                    softWrap = true,
-                    modifier = Modifier.testTag("icon-entry-subtitle-${entry.id}")
-                )
-            }
+        }
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                entry.title, color = Color(0xFFF3EEE4),
+                fontSize = if (wide) 15.sp else 12.sp, lineHeight = if (wide) 19.sp else 15.sp,
+                fontWeight = FontWeight.SemiBold, softWrap = true,
+                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag("icon-entry-title-${entry.id}")
+            )
+            Text(
+                entry.subtitle, color = Color(0xFFBDB4A7),
+                fontSize = if (wide) 11.sp else 9.sp, lineHeight = if (wide) 15.sp else 12.sp,
+                softWrap = true,
+                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag("icon-entry-subtitle-${entry.id}")
+            )
         }
         if (entry.legacyTheme != null) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    entry.themeTitle ?: entry.legacyTheme.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                    entry.themeTitle ?: entry.legacyTheme.title, color = accent,
+                    fontSize = if (wide) 11.sp else 9.sp, lineHeight = if (wide) 14.sp else 11.sp,
+                    fontWeight = FontWeight.Medium, softWrap = true, textAlign = TextAlign.Center,
                     modifier = Modifier.testTag("icon-pack-match-${entry.legacyTheme.key}")
                 )
                 Text(
-                    "Tema e iconos a juego", color = Color(0xFF9E9589), fontSize = 11.sp,
-                    modifier = Modifier.weight(1f).testTag("icon-pack-compat-${entry.legacyTheme.key}")
+                    "Tema e iconos a juego", color = Color(0xFF9E9589),
+                    fontSize = if (wide) 11.sp else 8.sp, lineHeight = if (wide) 14.sp else 10.sp,
+                    softWrap = true, textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("icon-pack-compat-${entry.legacyTheme.key}")
                 )
-                if (chosen) {
+                if (applied) {
                     Box(
                         Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.16f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            "En uso", color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            "En uso", color = accent, fontSize = if (wide) 11.sp else 9.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.testTag("appearance-applied-appearance-icon-${entry.legacyTheme.key}")
                         )
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (entry.legacyTheme != null) OutlinedButton(
-                onClick = { onPreview(entry) },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                    .testTag("icon-entry-preview-$routeTag-${entry.id}"),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-            ) { Text("Vista previa", softWrap = true, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            Button(
-                onClick = { onSelect(entry) },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                    .testTag("icon-entry-select-$routeTag-${entry.id}"),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF241C12))
-            ) { Text(if (chosen) "Aplicado" else "Aplicar", softWrap = true, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+        Button(
+            onClick = onChoose,
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (wide) 44.dp else 34.dp)
+                .testTag("icon-entry-select-$routeTag-${entry.id}"),
+            shape = RoundedCornerShape(if (wide) 14.dp else 10.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (applied || selected) accent else Color(0xFF3A3229),
+                contentColor = if (applied || selected) Color(0xFF241C12) else Color(0xFFF3EEE4)
+            )
+        ) {
+            Text(
+                if (applied) "En uso" else if (selected) "Elegido" else "Elegir",
+                softWrap = true, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

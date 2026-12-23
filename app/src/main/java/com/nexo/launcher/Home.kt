@@ -1100,7 +1100,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
     ) {
         CompositionLocalProvider(
-            LocalNexoAccent provides nexoTemaColor(activeNexoTheme.tokens.accent),
+            LocalNexoAccent provides nexoTemaColor(personalization.accent.color),
             LocalNexoThemeTokens provides activeNexoTheme.tokens
         ) {
         val baseDim = personalization.wallpaperDim.coerceIn(0f, 0.60f)
@@ -1836,14 +1836,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 showIconPackChoices = false
             }
         },
-        onPreview = { entry ->
-            entry.legacyTheme?.let { pack ->
-                showIconPackChoices = false
-                largePreviewTema = NexoTema.porId(selectedThemeId)
-                previewApplyPack = pack
-                largePreviewData = readNexoTemaPreviewData(ctx, launcherActivity, currentPage, quote.isNotBlank(), launcherActivity?.homeCellHeightDp?.floatValue?.takeIf { it > 0f } ?: 80f)
-            }
-        },
         onDismiss = { showIconPackChoices = false },
         onSelect = { entry ->
             val applied = when {
@@ -1863,14 +1855,23 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     )
     if (showMaterialLicense) {
         val licenseText = remember(ctx) {
-            runCatching { ctx.assets.open("licenses/Material-Design-Icons-Apache-2.0.txt").bufferedReader().use { it.readText() } }
-                .getOrDefault("Material Design Icons se distribuye bajo Apache License 2.0. La copia íntegra del aviso debe estar incluida en la aplicación.")
+            listOf(
+                "Material-Design-Icons-Apache-2.0.txt" to "Google Material Design Icons · Apache License 2.0",
+                "Arcticons-CC-BY-SA-4.0.txt" to "Arcticons · CC BY-SA 4.0",
+                "Lawnicons-Apache-2.0.txt" to "Lawnicons · Apache License 2.0",
+                "Simple-Icons-CC0-1.0.txt" to "Simple Icons · CC0 1.0",
+                "SVG-Logos-CC0-1.0.txt" to "SVG Logos · CC0 1.0"
+            ).joinToString("\n\n") { (file, title) ->
+                val body = runCatching { ctx.assets.open("licenses/$file").bufferedReader().use { it.readText() } }
+                    .getOrDefault("Aviso de licencia incluido en la aplicación.")
+                "$title\n$body"
+            }
         }
         AlertDialog(
             onDismissRequest = { showMaterialLicense = false },
             title = { Text(localizedUiText("Licencias de iconos")) },
             text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-                Text(localizedUiText("Google Material Design Icons · Apache License 2.0"), fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Licencias de iconos incluidos en NEXO"), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(licenseText, style = MaterialTheme.typography.bodySmall)
             } },
@@ -2577,6 +2578,7 @@ private fun HomeEditOverview(
     var showConfigure by remember { mutableStateOf(false) }
     var showEffects by remember { mutableStateOf(false) }
     var showNexoWallpapers by remember { mutableStateOf(false) }
+    var nexoWallpaperPick by remember { mutableStateOf<Int?>(null) }
     var overlayEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { overlayEntered = true }
     val editMotion by animateFloatAsState(if (overlayEntered) 1f else 0.94f, tween(150), label = "poco-edit-entry")
@@ -2629,7 +2631,7 @@ private fun HomeEditOverview(
                 Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
                     modifier = Modifier.fillMaxWidth().height(86.dp).testTag("poco-edit-toolbar")) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        EditToolbarAction("▧", "Fondo", "edit-wallpaper") { showNexoWallpapers = true }
+                        EditToolbarAction("▧", "Fondo", "edit-wallpaper") { nexoWallpaperPick = null; showNexoWallpapers = true }
                         EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
                         EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
                         EditToolbarAction("✎", "Configurar", "edit-configure") { showConfigure = true }
@@ -2700,7 +2702,7 @@ private fun HomeEditOverview(
             Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(25.dp), shadowElevation = 12.dp,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 78.dp, max = 88.dp).testTag("poco-edit-toolbar")) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    EditToolbarAction("▧", "Fondo", "edit-wallpaper") { showNexoWallpapers = true }
+                    EditToolbarAction("▧", "Fondo", "edit-wallpaper") { nexoWallpaperPick = null; showNexoWallpapers = true }
                     EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
                     EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
                     EditToolbarAction("✎", "Configurar", "edit-configure") { showConfigure = true }
@@ -2711,24 +2713,35 @@ private fun HomeEditOverview(
         }
     }
     if (showNexoWallpapers) AlertDialog(
-        onDismissRequest = { showNexoWallpapers = false },
+        onDismissRequest = { showNexoWallpapers = false; nexoWallpaperPick = null },
         title = { Text(localizedUiText("Fondos NEXO")) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (1..6).chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { index ->
                     val resourceId = when(index) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 }
                     val resource = androidx.compose.ui.res.painterResource(resourceId)
-                    Image(resource, contentDescription = "NEXO $index", Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(18.dp)).clickable {
-                        runCatching {
-                            val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources, resourceId)
-                            android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
-                        }.onFailure { Toast.makeText(context, localizedUiText("No se pudo aplicar el fondo", context), Toast.LENGTH_SHORT).show() }
-                        showNexoWallpapers = false
-                    })
+                    val chosen = nexoWallpaperPick == index
+                    Image(resource, contentDescription = "NEXO $index", Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(18.dp))
+                        .border(if (chosen) 2.dp else 1.dp, if (chosen) LocalNexoAccent.current else Color.White.copy(alpha = 0.15f), RoundedCornerShape(18.dp))
+                        .clickable { nexoWallpaperPick = index }.testTag("nexo-wallpaper-choice-$index"))
                 }
             } }
         } },
-        confirmButton = { TextButton(onClick = { showNexoWallpapers = false }) { Text(localizedUiText("Cerrar")) } }
+        confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { showNexoWallpapers = false; nexoWallpaperPick = null },
+                modifier = Modifier.testTag("nexo-wallpaper-cancel")) { Text(localizedUiText("Cancelar")) }
+            TextButton(enabled = nexoWallpaperPick != null, onClick = {
+                val choice = nexoWallpaperPick
+                if (choice != null) {
+                    val resourceId = when(choice) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 }
+                    runCatching {
+                        val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources, resourceId)
+                        android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
+                    }.onFailure { Toast.makeText(context, localizedUiText("No se pudo aplicar el fondo", context), Toast.LENGTH_SHORT).show() }
+                }
+                showNexoWallpapers = false; nexoWallpaperPick = null
+            }, modifier = Modifier.testTag("nexo-wallpaper-apply")) { Text(localizedUiText("Aplicar")) }
+        } }
     )
     if (showEffects) AlertDialog(
         onDismissRequest = { showEffects = false },
