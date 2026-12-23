@@ -1825,8 +1825,23 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("drawer-search-field").performTextInput(label)
             val tag = "drawer-app-$appPackage"
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            // The search field opens the IME, which resizes the window and moves the home grid.
+            // Wait for the IME and for the target cell bounds to stabilize before measuring.
+            runCatching {
+                composeRule.waitUntil(5_000) {
+                    composeRule.activity.window.decorView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+                }
+            }
+            var destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            var stableReads = 0
+            var settleAttempts = 0
+            while (stableReads < 2 && settleAttempts < 20) {
+                SystemClock.sleep(250)
+                settleAttempts++
+                val next = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+                if (next == destination) stableReads++ else { destination = next; stableReads = 0 }
+            }
             val source = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-            val destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
             val rootLocation = IntArray(2)
             composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootLocation)
             val rootOffset = Offset(rootLocation[0].toFloat(), rootLocation[1].toFloat())
@@ -1861,7 +1876,7 @@ class HomeNavigationTest {
                 }
             } catch (timeout: Throwable) {
                 throw AssertionError(
-                    "Drop did not persist at cell 9: drop=${LauncherBitmapAudit.lastDrop} source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
+                    "Drop did not persist at cell 9: source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
                     timeout
                 )
             }

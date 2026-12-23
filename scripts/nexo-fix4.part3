@@ -1,2 +1,0 @@
--                    "Drop did not persist at cell 9: drop=${LauncherBitmapAudit.lastDrop} source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
-+                    "Drop did not persist at cell 9: source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
