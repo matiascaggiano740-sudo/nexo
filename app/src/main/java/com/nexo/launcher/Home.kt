@@ -1551,6 +1551,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 app = menuApp, anchor = menuBounds, locked = menuApp.pkg in lockedPackages,
                 onDismiss = { appContextMenu = null },
                 onToggleLock = { toggleAppLock(menuApp) },
+                onRemoveFromHome = if (homePages.any { it.contains(menuApp.pkg) }) {
+                    { removeHomeItem(menuApp.pkg) }
+                } else null,
                 onSelect = { appContextMenu = null; drawer = false; editingHome = true }
             )
         }
@@ -3190,7 +3193,8 @@ private fun DockCell(
 @Composable
 private fun AppContextMenu(
     app: AppItem, anchor: ComposeRect, locked: Boolean,
-    onDismiss: () -> Unit, onToggleLock: () -> Unit, onSelect: () -> Unit
+    onDismiss: () -> Unit, onToggleLock: () -> Unit, onSelect: () -> Unit,
+    onRemoveFromHome: (() -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
@@ -3255,6 +3259,11 @@ private fun AppContextMenu(
                     }
                     AppContextMenuRow(icon = localizedUiText("✓"), title = localizedUiText("Seleccionar"),
                         testTag = "app-context-menu-select", onClick = onSelect)
+                    if (onRemoveFromHome != null) {
+                        AppContextMenuRow(icon = localizedUiText("⊖"), title = localizedUiText("Quitar de inicio"),
+                            testTag = "app-context-menu-remove-home",
+                            onClick = { onRemoveFromHome(); onDismiss() })
+                    }
                     AppContextMenuRow(
                         icon = localizedUiText("🗑"), title = localizedUiText("Desinstalar"),
                         titleColor = Color(0xFFFF6B6B), testTag = "app-context-menu-uninstall",
