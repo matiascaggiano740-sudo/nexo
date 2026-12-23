@@ -1,0 +1,240 @@
+== log art/diagnostics/home-suite/logcat-all.txt
+== total 123256 first --------- beginning of kernel last capture=ok
+== window 41240 45079
+== span lines 3839
+12-23 05:07:46.378  4309  4323 I TestRunner: finished: appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(com.nexo.launcher.HomeNavigationTest)
+12-23 05:07:46.383  4309  4323 I TestRunner: started: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(com.nexo.launcher.HomeNavigationTest)
+12-23 05:07:46.427   900  4650 V WindowManagerShell: onTransitionReady(transaction=2388001821811)
+12-23 05:07:46.431   900   941 V WindowManagerShell: onTransitionReady (#139) android.os.BinderProxy@1109736: {id=139 t=CLOSE f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@aca852f}
+12-23 05:07:46.434   900   941 V WindowManagerShell: Playing animation for (#139) android.os.BinderProxy@1109736@0
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.DefaultMixedHandler@49100c4
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.keyguard.KeyguardTransitionHandler@b913bad
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.pip.PipTransition@1d34ee2
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.activityembedding.ActivityEmbeddingController@dcda273
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.recents.RecentsTransitionHandler@fff6530
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.splitscreen.StageCoordinator@3b2e5a9
+12-23 05:07:46.434   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.RemoteTransitionHandler@edb772e
+12-23 05:07:46.434   900   941 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=139 t=CLOSE f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$P
+12-23 05:07:46.434   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x0 checks=[{atype=undefined independent=true modes=[OPEN,TO_FRONT] flags=IN_TASK_WITH_EMBEDDED_ACTIVITY mustBeTask=false order=ANY topActivity=ComponentIn
+12-23 05:07:46.434   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x0 checks=[{atype=dream independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=ANY topActivity=null launchCookie=null},{atype=home indep
+12-23 05:07:46.434   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x100 checks=[{atype=home independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=TOP topActivity=ComponentInfo{com.google.android.apps.ne
+12-23 05:07:46.434   900   941 V WindowManagerShell:  Delegate animation for (#139) to RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@1135452, appThread = android.app.IApplicationThread$Stub$Proxy@2581323, debugName = Quickst
+12-23 05:07:46.471   556   580 V WindowManager: Sent Transition (#139) createdAt=12-23 05:07:46.235 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=86 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.a
+12-23 05:07:46.471   556   580 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-23 05:07:46.471   556   580 V WindowManager:     info={id=139 t=CLOSE f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[
+12-23 05:07:46.471   556   580 V WindowManager:         {WCT{RemoteToken{6cdb28 Task{2aeffe3 #1 type=home}}} m=TO_FRONT f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xca2ecb1 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 taskParent=-1},
+12-23 05:07:46.471   556   580 V WindowManager:         {WCT{RemoteToken{dbfd7a9 Task{84f2494 #86 type=standard A=10210:com.nexo.launcher.test}}} m=CLOSE f=NONE leash=Surface(name=Task=86)/@0xcedac4 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 tas
+12-23 05:07:46.471   556   580 V WindowManager:         {null m=TO_FRONT f=IS_WALLPAPER leash=Surface(name=WallpaperWindowToken{7e360d1 token=android.os.Binder@815b3f8})/@0x1cdea0d sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}
+12-23 05:07:46.471   556   580 V WindowManager:     ]}
+12-23 05:07:46.511   556  2099 W ActivityTaskManager: Request to remove task ignored for non-existent task 85
+12-23 05:07:46.518   556   998 I dvm_lock_sample: [system_server,1,binder:556_9,91,ActivityTaskManagerService.java,1998,android.app.ActivityTaskManager$RootTaskInfo com.android.server.wm.ActivityTaskManagerService.getFocusedRootTaskInfo(),,0,null,18]
+12-23 05:07:46.519   900   941 V WindowManagerShell:  animated by com.android.wm.shell.transition.RemoteTransitionHandler@edb772e
+12-23 05:07:46.519   556  1634 W ActivityTaskManager: Finishing task with all activities already finished
+12-23 05:07:46.540   556  1634 W ActivityTaskManager: Duplicate finish request for r=ActivityRecord{138f0e7 u0 com.nexo.launcher.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity t86 f}}
+12-23 05:07:46.552   556   673 I input_focus: [Focus entering 350b12 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-23 05:07:46.562   556  1164 I wm_task_created: 87
+12-23 05:07:46.568   556  1164 I wm_task_moved: [87,87,0,1,3]
+12-23 05:07:46.568   556  1164 I wm_task_to_front: [0,87,0]
+12-23 05:07:46.585   556  1164 I wm_task_moved: [87,87,0,1,3]
+12-23 05:07:46.596   556  1164 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10008000 cmp=com.nexo.launcher/.MainActivity} with LAUNCH_SINGLE_TASK from uid 10209 (BAL_ALLOW_PERMISSION) result code=
+12-23 05:07:46.667   556   679 I ImeTracker: com.google.android.apps.nexuslauncher:77b073b3: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-23 05:07:46.667   556   679 I ImeTracker: com.google.android.apps.nexuslauncher:77b073b3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-23 05:07:46.748   900   941 V WindowManagerShell: Transition requested (#140): android.os.BinderProxy@5c1a041 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=87 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.ac
+12-23 05:07:46.928  1154  1154 I wm_on_top_resumed_lost_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,topStateChangedWhenResumed]
+12-23 05:07:46.929  1154  1154 I wm_on_paused_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,performPause,0]
+12-23 05:07:46.930   900   941 D WindowManagerShell: setLauncherKeepClearAreaHeight: visible=false, height=527
+12-23 05:07:46.952   556   584 I input_focus: [Requesting to set focus to null window,reason=UpdateInputWindows]
+12-23 05:07:47.021   556   673 I input_focus: [Focus leaving 350b12 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server),reason=Waiting for window because NO_WINDOW]
+12-23 05:07:47.149  4309  4309 I wm_on_create_called: [98455209,com.nexo.launcher.MainActivity,performCreate,22]
+12-23 05:07:47.162  4309  4309 I wm_on_start_called: [98455209,com.nexo.launcher.MainActivity,handleStartActivity,12]
+12-23 05:07:47.200   900   941 V WindowManagerShell: Transition animation finished (aborted=false), notifying core (#139) android.os.BinderProxy@1109736@0
+12-23 05:07:47.201   556   580 V WindowManager: Finish Transition (#139): created at 12-23 05:07:46.235 collect-started=0.027ms request-sent=0.101ms started=5.053ms ready=47.383ms sent=184.524ms finished=966.486ms
+12-23 05:07:47.205   900   941 V WindowManagerShell: Track 0 became idle
+12-23 05:07:47.212  4309  4309 I wm_on_resume_called: [98455209,com.nexo.launcher.MainActivity,RESUME_ACTIVITY,48]
+12-23 05:07:47.262  4309  4309 I wm_on_top_resumed_gained_called: [98455209,com.nexo.launcher.MainActivity,topStateChangedWhenResumed]
+12-23 05:07:47.305   556   584 I input_focus: [Focus request 6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity,reason=UpdateInputWindows]
+12-23 05:07:47.464   900  1028 V WindowManagerShell: onTransitionReady(transaction=2388001821841)
+12-23 05:07:47.464   900   941 V WindowManagerShell: onTransitionReady (#140) android.os.BinderProxy@5c1a041: {id=140 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@49d2af4} m=OPEN f=SHOW_WALLPAPER leash=Surface(na
+12-23 05:07:47.465   900   941 V WindowManagerShell: Playing animation for (#140) android.os.BinderProxy@5c1a041@1
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.DefaultMixedHandler@49100c4
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.keyguard.KeyguardTransitionHandler@b913bad
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.pip.PipTransition@1d34ee2
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.activityembedding.ActivityEmbeddingController@dcda273
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.recents.RecentsTransitionHandler@fff6530
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.splitscreen.StageCoordinator@3b2e5a9
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.RemoteTransitionHandler@edb772e
+12-23 05:07:47.465   900   941 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=140 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@49d2af4} m=OPEN f=SHOW_WALLPAPER lea
+12-23 05:07:47.465   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x0 checks=[{atype=undefined independent=true modes=[OPEN,TO_FRONT] flags=IN_TASK_WITH_EMBEDDED_ACTIVITY mustBeTask=false order=ANY topActivity=ComponentIn
+12-23 05:07:47.465   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x0 checks=[{atype=dream independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=ANY topActivity=null launchCookie=null},{atype=home indep
+12-23 05:07:47.465   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x100 checks=[{atype=home independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=TOP topActivity=ComponentInfo{com.google.android.apps.ne
+12-23 05:07:47.465   900   941 V WindowManagerShell:  Delegate animation for (#140) to null
+12-23 05:07:47.465   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.DefaultTransitionHandler@d55f2cf
+12-23 05:07:47.465   900   941 V WindowManagerShell: start default transition animation, info = {id=140 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@49d2af4} m=OPEN f=SHOW_WALLPAPER leash=Surface(name=Task=87)/@0
+12-23 05:07:47.465   900   941 V WindowManagerShell: loadAnimation: anim=android.view.animation.AnimationSet@6dc0260 animAttr=0x15 type=OPEN isEntrance=false
+12-23 05:07:47.466   900   941 V WindowManagerShell: loadAnimation: anim=android.view.animation.AnimationSet@e46cfde animAttr=0x14 type=OPEN isEntrance=true
+12-23 05:07:47.466   900   941 V WindowManagerShell:  animated by com.android.wm.shell.transition.DefaultTransitionHandler@d55f2cf
+12-23 05:07:47.466   556   580 I ActivityTaskManager: Displayed com.nexo.launcher/.MainActivity for user 0: +907ms
+12-23 05:07:47.467   556   580 V WindowManager: Sent Transition (#140) createdAt=12-23 05:07:46.562 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=87 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.act
+12-23 05:07:47.467   556   580 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-23 05:07:47.467   556   580 V WindowManager:     info={id=140 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[
+12-23 05:07:47.467   556   580 V WindowManager:         {WCT{RemoteToken{ada809a Task{b552c2e #87 type=standard A=10209:com.nexo.launcher}}} m=OPEN f=SHOW_WALLPAPER leash=Surface(name=Task=87)/@0x7f995af sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=
+12-23 05:07:47.467   556   580 V WindowManager:         {WCT{RemoteToken{6cdb28 Task{2aeffe3 #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xca2ecb1 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 taskParent=-1}
+12-23 05:07:47.467   556   580 V WindowManager:     ]}
+12-23 05:07:47.469   900   941 V WindowManagerShell: Transition animation finished (aborted=false), notifying core (#140) android.os.BinderProxy@5c1a041@1
+12-23 05:07:47.504  4309  4660 I NEXO_MEMORY_AUDIT: app_icons theme=ORIGINAL count=19 retained_bitmap_bytes=2801664
+12-23 05:07:47.512   556   673 I input_focus: [Focus entering 6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-23 05:07:47.534   556   580 V WindowManager: Finish Transition (#140): created at 12-23 05:07:46.562 collect-started=0.024ms request-sent=34.054ms started=187.114ms ready=484.926ms sent=891.68ms finished=970.123ms
+12-23 05:07:47.535   900   941 V WindowManagerShell: Track 1 became idle
+12-23 05:07:47.535   900   941 V WindowManagerShell: All active transition animations finished
+12-23 05:07:47.545   556   679 I ImeTracker: com.nexo.launcher:732ef7ad: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-23 05:07:47.547  4352  4352 I wm_on_stop_called: [20508903,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,LIFECYCLER_STOP_ACTIVITY,0]
+12-23 05:07:47.548   556   679 I ImeTracker: com.nexo.launcher:732ef7ad: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-23 05:07:47.551  4352  4352 I wm_on_destroy_called: [20508903,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,performDestroy,3]
+12-23 05:07:47.551  4352  4352 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda11@c63fb65
+12-23 05:07:47.585   556  1164 W InputManager-JNI: Input channel object '7221e92 com.nexo.launcher.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-23 05:07:47.597   556   998 I wm_task_removed: [86,86,0,removeChild, last child = ActivityRecord{138f0e7 u0 com.nexo.launcher.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity t-1 f}} in Task{84f2494 #86 type=standard A=10210:com.nexo
+12-23 05:07:47.685  1154  1154 I wm_on_stop_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,STOP_ACTIVITY_ITEM,12]
+12-23 05:07:47.763  4309  4309 I wm_on_top_resumed_lost_called: [98455209,com.nexo.launcher.MainActivity,pausing]
+12-23 05:07:47.767  4309  4309 I wm_on_paused_called: [98455209,com.nexo.launcher.MainActivity,performPause,2]
+12-23 05:07:47.782  4309  4309 I wm_on_stop_called: [98455209,com.nexo.launcher.MainActivity,handleRelaunchActivity,15]
+12-23 05:07:47.787  4309  4309 I wm_on_destroy_called: [98455209,com.nexo.launcher.MainActivity,performDestroy,1]
+12-23 05:07:47.792  4309  4309 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda11@1779a09
+12-23 05:07:47.831  4309  4309 I wm_on_create_called: [98455209,com.nexo.launcher.MainActivity,performCreate,35]
+12-23 05:07:47.899  4309  4309 I wm_on_start_called: [98455209,com.nexo.launcher.MainActivity,handleStartActivity,1]
+12-23 05:07:47.902  4309  4309 I wm_on_resume_called: [98455209,com.nexo.launcher.MainActivity,RESUME_ACTIVITY,1]
+12-23 05:07:47.902  4309  4309 I wm_on_top_resumed_gained_called: [98455209,com.nexo.launcher.MainActivity,topWhenResuming]
+12-23 05:07:48.141   556  1630 I WindowManager: finishDrawing of relaunch: Window{6f68278 u0 com.nexo.launcher/com.nexo.launcher.MainActivity} 366ms
+12-23 05:07:48.364  4309  4660 I NEXO_MEMORY_AUDIT: app_icons theme=ORIGINAL count=19 retained_bitmap_bytes=2801664
+12-23 05:07:48.559   556   584 I input_focus: [Focus request 18a1fe5 com.nexo.launcher/com.nexo.launcher.MainActivity,reason=UpdateInputWindows]
+12-23 05:07:48.640   556   673 I input_focus: [Focus leaving 6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity (server),reason=Waiting for window because NOT_VISIBLE]
+12-23 05:07:48.794   556   673 I input_focus: [Focus entering 18a1fe5 com.nexo.launcher/com.nexo.launcher.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-23 05:07:48.801   556   679 I ImeTracker: com.nexo.launcher:6b7a2144: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-23 05:07:48.802   556   679 I ImeTracker: com.nexo.launcher:6b7a2144: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-23 05:07:49.057  4309  4309 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda11@24036a7
+12-23 05:07:49.069   556   576 W InputManager-JNI: Input channel object '18a1fe5 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 05:07:49.123   556   584 I input_focus: [Focus request 6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity,reason=UpdateInputWindows]
+12-23 05:07:49.165   556   998 I dvm_lock_sample: [system_server,0,binder:556_9,82,Session.java,1019,void com.android.server.wm.Session.setOnBackInvokedCallbackInfo(android.view.IWindow, android.window.OnBackInvokedCallbackInfo),WindowManagerService.java,2061,
+12-23 05:07:49.165   556   998 W WindowManager: Failed looking up window session=Session{613e799 4309:u0a10209} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:6311 com.android.server.wm.Session.setOnBackInvokedCallbackInfo:1020 androi
+12-23 05:07:49.165   556   998 I WindowManager: setOnBackInvokedCallback(): No window state for package:com.nexo.launcher
+12-23 05:07:49.244   556   673 I input_focus: [Focus entering 6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity (server),reason=setFocusedWindow]
+12-23 05:07:49.246   556   679 I ImeTracker: com.nexo.launcher:1d7def6e: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-23 05:07:49.247   556   679 I ImeTracker: com.nexo.launcher:1d7def6e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-23 05:07:49.458   556   583 V WindowManager: Unknown focus tokens, dropping reportFocusChanged
+12-23 05:07:49.680  4309  4309 I ImeTracker: com.nexo.launcher:db298f29: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false
+12-23 05:07:49.718  4309  4309 I ImeTracker: com.nexo.launcher:c0e6a089: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+12-23 05:07:49.949  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.cancelShutdown():102 cancelShutdown()
+12-23 05:07:49.949  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.syncLanguagePacks():114 syncLanguagePacks()
+12-23 05:07:50.113  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.shutdown():124 shutdown()
+12-23 05:07:50.121   556   998 I ImeTracker: com.nexo.launcher:db298f29: onCancelled at PHASE_WM_SHOW_IME_RUNNER
+12-23 05:07:50.148  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.cancelShutdown():102 cancelShutdown()
+12-23 05:07:50.148  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.syncLanguagePacks():114 syncLanguagePacks()
+12-23 05:07:50.198  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.shutdown():124 shutdown()
+12-23 05:07:50.258  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.cancelShutdown():102 cancelShutdown()
+12-23 05:07:50.258  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.syncLanguagePacks():114 syncLanguagePacks()
+12-23 05:07:50.381   900   941 D WindowManagerShell: onKeepClearAreasChanged: restricted={}, unrestricted={Rect(0, 1517 - 1080, 2400)}
+12-23 05:07:50.496  4309  4309 I ImeTracker: com.nexo.launcher:c0e6a089: onShown
+12-23 05:07:50.890   556   998 D WindowManager: perform drag: win=android.view.IWindow$Stub$Proxy@de2c0b surface=Surface(name=drag surface)/@0xb864ae8 flags=100 data=ClipData { text/plain hasLabel(8) {T(19)} } touch(159.0,621.0) thumb center(73.0,73.0)
+12-23 05:07:50.890   556   998 D WindowManager: Registering drag input channel
+12-23 05:07:50.918   556   998 D WindowManager: Broadcasting DRAG_STARTED at (159.0, 621.0)
+12-23 05:07:50.918   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{8470c2 u0 com.android.systemui.wallpapers.ImageWallpaper}
+12-23 05:07:50.919   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{6f68278 u0 com.nexo.launcher/com.nexo.launcher.MainActivity}
+12-23 05:07:50.919   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{5c6dbfc u0 InputMethod}
+12-23 05:07:50.919   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{f43e0e6 u0 ShellDropTarget}
+12-23 05:07:50.919   556   583 W WindowManager: Unexpected ACTION_DOWN in drag layer
+12-23 05:07:50.921   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{183d969 u0 StatusBar}
+12-23 05:07:50.921   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{ee77f4f u0 Taskbar}
+12-23 05:07:50.921   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{8507bb0 u0 ScreenDecorOverlay}
+12-23 05:07:50.921   556   998 D WindowManager: Sending DRAG_STARTED to new window Window{739a2dc u0 ScreenDecorOverlayBottom}
+12-23 05:07:50.925   900   941 V ShellDragAndDrop: Drag event: action=ACTION_DRAG_STARTED x=159.0 y=621.0 xOffset=0.0 yOffset=0.0
+12-23 05:07:50.931   900   941 V ShellDragAndDrop: Clip description: handlingDrag=false itemCount=1 mimeTypes=text/plain
+12-23 05:07:50.974   556   673 I input_interaction: Interaction with: [Gesture Monitor] swipe-up (server), [Gesture Monitor] edge-swipe (server), drag (server), PointerEventDispatcher0 (server), 
+12-23 05:07:50.977   556  1634 D WindowManager: Drag into new candidate view @ android.os.BinderProxy@e3547db
+12-23 05:07:51.628   556   583 D WindowManager: Got UP on move channel; dropping at 418.5,903.5
+12-23 05:07:51.629   556   583 D WindowManager: Sending DROP to Window{6f68278 u0 com.nexo.launcher/com.nexo.launcher.MainActivity}
+12-23 05:07:51.727   556   576 D WindowManager: Drop result=true reported by android.os.BinderProxy@e3547db
+12-23 05:07:51.727   556   576 D WindowManager: Unregistering drag input channel
+12-23 05:07:51.727   556   576 D WindowManager: Broadcasting DRAG_ENDED
+12-23 05:07:51.727   556   576 D WindowManager: Sending DRAG_ENDED to Window{8470c2 u0 com.android.systemui.wallpapers.ImageWallpaper}
+12-23 05:07:51.727   556   576 D WindowManager: Sending DRAG_ENDED to Window{6f68278 u0 com.nexo.launcher/com.nexo.launcher.MainActivity}
+12-23 05:07:51.727   556   576 D WindowManager: Sending DRAG_ENDED to Window{5c6dbfc u0 InputMethod}
+12-23 05:07:51.727   556   576 D WindowManager: Sending DRAG_ENDED to Window{f43e0e6 u0 ShellDropTarget}
+12-23 05:07:51.727   556   576 D WindowManager: Sending DRAG_ENDED to Window{183d969 u0 StatusBar}
+12-23 05:07:51.727   556   576 D WindowManager: Sending DRAG_ENDED to Window{ee77f4f u0 Taskbar}
+12-23 05:07:51.728   556   576 D WindowManager: Sending DRAG_ENDED to Window{8507bb0 u0 ScreenDecorOverlay}
+12-23 05:07:51.728   556   576 D WindowManager: Sending DRAG_ENDED to Window{739a2dc u0 ScreenDecorOverlayBottom}
+12-23 05:07:51.731   556   583 D WindowManager: Drag ending; tearing down input channel
+12-23 05:07:51.731   556   583 W InputManager-JNI: Input channel object 'drag (client)' was disposed without first being removed with the input manager!
+12-23 05:07:52.489  4309  4309 I ImeTracker: com.nexo.launcher:3521e3b3: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_BY_INSETS_API fromUser false
+12-23 05:07:52.489  4309  4309 I ImeTracker: com.nexo.launcher:db148d87: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_REQUEST_HIDE_WITH_CONTROL fromUser false
+12-23 05:07:52.511   900   941 D WindowManagerShell: onKeepClearAreasChanged: restricted={}, unrestricted={}
+12-23 05:07:52.622  4309  4309 I ImeTracker: com.nexo.launcher:db148d87: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-23 05:07:52.624  4309  4309 I ImeTracker: com.nexo.launcher:84417a1d: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_ON_ANIMATION_STATE_CHANGED fromUser false
+12-23 05:07:52.624   556   679 I ImeTracker: com.nexo.launcher:84417a1d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-23 05:07:52.626  1349  1349 I VoiceInputManagerWrapper: VoiceInputManagerWrapper.shutdown():124 shutdown()
+12-23 05:07:52.627  4309  4309 I ImeTracker: com.nexo.launcher:3521e3b3: onHidden
+12-23 05:08:01.753  4309  4309 I ImeTracker: com.nexo.launcher:27e847e2: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+12-23 05:08:01.753   556   679 I ImeTracker: com.nexo.launcher:27e847e2: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-23 05:08:01.924   556  1630 I wm_task_created: 88
+12-23 05:08:01.925   556  1630 I wm_task_moved: [88,88,0,1,3]
+12-23 05:08:01.925   556  1630 I wm_task_to_front: [0,88,0]
+12-23 05:08:01.925   556  1630 I wm_task_moved: [88,88,0,1,3]
+12-23 05:08:01.926   556  1630 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.nexo.launcher.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity} with LAUNCH_MUL
+12-23 05:08:01.927   900   941 V WindowManagerShell: Transition requested (#141): android.os.BinderProxy@e91b1ad TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=88 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.ac
+12-23 05:08:01.927  4309  4309 I wm_on_top_resumed_lost_called: [98455209,com.nexo.launcher.MainActivity,topStateChangedWhenResumed]
+12-23 05:08:01.930  4309  4309 I wm_on_paused_called: [98455209,com.nexo.launcher.MainActivity,performPause,0]
+12-23 05:08:01.951   556   584 I input_focus: [Requesting to set focus to null window,reason=UpdateInputWindows]
+12-23 05:08:01.961   556   673 I input_focus: [Focus leaving 6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity (server),reason=Waiting for window because NO_WINDOW]
+12-23 05:08:01.972  4352  4352 I wm_on_create_called: [262684394,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,performCreate,1]
+12-23 05:08:01.975  4352  4352 I wm_on_start_called: [262684394,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,handleStartActivity,0]
+12-23 05:08:01.976  4352  4352 I wm_on_resume_called: [262684394,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,RESUME_ACTIVITY,1]
+12-23 05:08:01.984   900   990 V WindowManagerShell: onTransitionReady(transaction=2388001821941)
+12-23 05:08:01.985   900   941 V WindowManagerShell: onTransitionReady (#141) android.os.BinderProxy@e91b1ad: {id=141 t=OPEN f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@6d830f4} 
+12-23 05:08:01.985   900   941 V WindowManagerShell: Playing animation for (#141) android.os.BinderProxy@e91b1ad@0
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.DefaultMixedHandler@49100c4
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.keyguard.KeyguardTransitionHandler@b913bad
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.pip.PipTransition@1d34ee2
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.activityembedding.ActivityEmbeddingController@dcda273
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.recents.RecentsTransitionHandler@fff6530
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.splitscreen.StageCoordinator@3b2e5a9
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.RemoteTransitionHandler@edb772e
+12-23 05:08:01.985   900   941 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=141 t=OPEN f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Pr
+12-23 05:08:01.985   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x0 checks=[{atype=undefined independent=true modes=[OPEN,TO_FRONT] flags=IN_TASK_WITH_EMBEDDED_ACTIVITY mustBeTask=false order=ANY topActivity=ComponentIn
+12-23 05:08:01.985   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x0 checks=[{atype=dream independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=ANY topActivity=null launchCookie=null},{atype=home indep
+12-23 05:08:01.985   900   941 V WindowManagerShell:  Checking filter Pair{{types=[] flags=0x0] notFlags=0x100 checks=[{atype=home independent=true modes=[OPEN,TO_FRONT] flags=NONE mustBeTask=false order=TOP topActivity=ComponentInfo{com.google.android.apps.ne
+12-23 05:08:01.985   900   941 V WindowManagerShell:  Delegate animation for (#141) to null
+12-23 05:08:01.985   900   941 V WindowManagerShell:  try handler com.android.wm.shell.transition.DefaultTransitionHandler@d55f2cf
+12-23 05:08:01.985   900   941 V WindowManagerShell: start default transition animation, info = {id=141 t=OPEN f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@6d830f4} m=OPEN f=NONE 
+12-23 05:08:01.985   900   941 V WindowManagerShell: loadAnimation: anim=android.view.animation.AnimationSet@8f5f463 animAttr=0x13 type=OPEN isEntrance=false
+12-23 05:08:02.005   900   941 V WindowManagerShell: loadAnimation: anim=android.view.animation.AnimationSet@d7b75d5 animAttr=0x12 type=OPEN isEntrance=true
+12-23 05:08:02.006   556   580 V WindowManager: Sent Transition (#141) createdAt=12-23 05:08:01.923 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=88 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.act
+12-23 05:08:02.006   556   580 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-23 05:08:02.006   556   580 V WindowManager:     info={id=141 t=OPEN f=0x0 trk=0 opt={t=CUSTOM enterResId=0 exitResId=0} r=[0@Point(0, 0)] c=[
+12-23 05:08:02.006   556   580 V WindowManager:         {WCT{RemoteToken{2412266 Task{ca45db #88 type=standard A=10210:com.nexo.launcher.test}}} m=OPEN f=NONE leash=Surface(name=Task=88)/@0x6c6369a sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 task
+12-23 05:08:02.006   556   580 V WindowManager:         {WCT{RemoteToken{ada809a Task{b552c2e #87 type=standard A=10209:com.nexo.launcher}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=87)/@0x7f995af sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400)
+12-23 05:08:02.006   556   580 V WindowManager:     ]}
+12-23 05:08:02.019   900   941 V WindowManagerShell:  animated by com.android.wm.shell.transition.DefaultTransitionHandler@d55f2cf
+12-23 05:08:02.022  4352  4352 I wm_on_top_resumed_gained_called: [262684394,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,topStateChangedWhenResumed]
+12-23 05:08:02.023   556   576 I wm_task_moved: [1,1,0,1,3]
+12-23 05:08:02.023   556   576 I wm_task_moved: [7,1,0,1,2147483647]
+12-23 05:08:02.023   556   576 I wm_task_to_front: [0,7,0]
+12-23 05:08:02.024   900   941 V WindowManagerShell: Transition requested (#142): android.os.BinderProxy@2d7e378 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=88 displayId=0 isRunning=false baseIntent=Intent { act=android.intent.
+12-23 05:08:02.031   900   941 V WindowManagerShell: Transition animation finished (aborted=false), notifying core (#141) android.os.BinderProxy@e91b1ad@0
+12-23 05:08:02.032   900   941 V WindowManagerShell: Track 0 became idle
+12-23 05:08:02.033   556   580 V WindowManager: Finish Transition (#141): created at 12-23 05:08:01.923 collect-started=0.09ms request-sent=2.861ms started=4.26ms ready=26.551ms sent=59.094ms finished=108.152ms
+12-23 05:08:02.237  4352  4352 I wm_on_top_resumed_lost_called: [262684394,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,topStateChangedWhenResumed]
+12-23 05:08:02.237  4352  4352 I wm_on_paused_called: [262684394,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity,performPause,0]
+12-23 05:08:02.240  1154  1154 I wm_on_restart_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,performRestart,0]
+12-23 05:08:02.240  1154  1154 I wm_on_start_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,handleStartActivity,1]
+12-23 05:08:02.242   900   941 D WindowManagerShell: setLauncherKeepClearAreaHeight: visible=true, height=527
+12-23 05:08:02.242  1154  1154 I wm_on_resume_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,RESUME_ACTIVITY,2]
+12-23 05:08:02.243  1154  1154 I wm_on_top_resumed_gained_called: [63502978,com.google.android.apps.nexuslauncher.NexusLauncherActivity,topWhenResuming]
+12-23 05:08:02.264   556   584 I input_focus: [Focus request 350b12 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity,reason=UpdateInputWindows]
+12-23 05:08:02.278  4309  4309 I wm_on_stop_called: [98455209,com.nexo.launcher.MainActivity,LIFECYCLER_STOP_ACTIVITY,26]
+12-23 05:08:02.299  4309  4309 I wm_on_destroy_called: [98455209,com.nexo.launcher.MainActivity,performDestroy,0]
+12-23 05:08:02.316   556  1630 W InputManager-JNI: Input channel object '6f68278 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 05:08:02.322   556  1630 I wm_task_removed: [87,87,0,removeChild, last child = ActivityRecord{5de4ea9 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{b552c2e #87 type=standard A=10209:com.nexo.launcher}]
+12-23 05:08:02.325  4309  4323 E TestRunner: failed: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(com.nexo.launcher.HomeNavigationTest)
+12-23 05:08:02.327  4309  4323 E TestRunner: ----- begin exception -----
+12-23 05:08:02.327  4309  4323 E TestRunner: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+12-23 05:08:02.327  4309  4323 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+== shown 235
