@@ -105,6 +105,7 @@ data class IconSelectorEntry(
     val subtitle: String,
     val embeddedStyle: EmbeddedIconStyle? = null,
     val legacyTheme: IconTheme? = null,
+    val themeTitle: String? = null,
     val adwPack: InstalledAdwIconPack? = null,
     val thumbnails: List<ImageBitmap>,
 )
@@ -186,19 +187,21 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
     }
     val systemEntry = IconSelectorEntry(
         id = "system", title = "Original del teléfono", subtitle = "Iconos originales de Android y tus aplicaciones",
-        legacyTheme = IconTheme.ORIGINAL,
+        legacyTheme = IconTheme.ORIGINAL, themeTitle = NexoTema.ORIGINAL.titulo,
         thumbnails = baseSamples.take(3).map { it.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
             .ifEmpty { listOf(fallbackOriginal.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap()) }
     )
     val bundled = EmbeddedIconPackCatalog.packs.map { pack ->
         val theme = legacyThemeForEmbeddedStyle(pack.style)
+        val matchingTheme = nexoThemeForEmbeddedStyle(pack.style)
+        val themeTitle = matchingTheme?.titulo ?: theme.title
         val thumbnails = baseSamples.take(3).map { app ->
             renderEmbeddedPackIcon(context, app.original, pack.style, app.packageName, app.label)
         }
         IconSelectorEntry(
             id = pack.style.id, title = pack.style.title,
-            subtitle = "Integrado en NEXO · tema asociado: ${theme.title}",
-            embeddedStyle = pack.style, legacyTheme = theme,
+            subtitle = "Integrado en NEXO · tema asociado: $themeTitle",
+            embeddedStyle = pack.style, legacyTheme = theme, themeTitle = themeTitle,
             thumbnails = thumbnails.ifEmpty { systemEntry.thumbnails }
         )
     }

@@ -41,7 +41,7 @@ enum class EmbeddedIconStyle(
     WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
-    DARK_GLASS("dark_glass_embedded", "Pack 4 · Negro NEXO", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    DARK_GLASS("dark_glass_embedded", "Pack 4 · Negro NEXO", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     WHITE_GLASS("white_glass", "Pack 5 · Vidrio Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     COLOR_ORIGINAL("color_original", "Pack 7 · Color Original", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
@@ -99,7 +99,17 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.COLOR_CREMA, IconTheme.COLOR_VIDRIO -> EmbeddedIconStyle.WHITE_GLASS
 }
 
+/** Each visible embedded pack belongs to one visible NEXO theme; the selector shows that theme name. */
+fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? =
+    NexoTema.orden.firstOrNull { embeddedStyleForLegacyPack(it.iconPack) == style }
+
 internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
+
+/** Corrections for packages whose filter entry points at a blank or missing glyph. */
+private val PACKAGE_MAPPING_OVERRIDES = mapOf(
+    "com.facebook.stella" to PackMapping(arc = null, simple = "metaai", logo = "meta-ai", color = 0xFF9844FF.toInt()),
+    "com.meta.ai" to PackMapping(arc = null, simple = "metaai", logo = "meta-ai", color = 0xFF9844FF.toInt()),
+)
 
 /** Selects the real glyph from the collection declared by this pack, never a different set's tile/logo artwork. */
 internal fun mappedIconAsset(style: EmbeddedIconStyle, mapping: PackMapping): String? = when (style.source) {
@@ -142,9 +152,46 @@ internal object IconPackAssets {
     fun mappingFor(context: Context, packageName: String): PackMapping? {
         mappingCache.get(packageName)?.let { return it }
         ensureMap(context)
-        val found = mapping[packageName] ?: return null
+        val found = PACKAGE_MAPPING_OVERRIDES[packageName] ?: mapping[packageName] ?: return null
         mappingCache.put(packageName, found)
         return found
+    }
+
+    private val labelIndexes = HashMap<String, Map<String, String>>()
+
+    private fun normalizeAssetName(value: String): String =
+        java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").lowercase().filter { it.isLetterOrDigit() }
+
+    @Synchronized
+    private fun labelIndex(context: Context, collection: String): Map<String, String> {
+        labelIndexes[collection]?.let { return it }
+        val files = runCatching { context.assets.list("iconpacks/$collection")?.toList().orEmpty() }.getOrDefault(emptyList())
+        val index = HashMap<String, String>(files.size)
+        for (file in files) if (file.endsWith(".webp")) {
+            val name = file.removeSuffix(".webp")
+            val key = normalizeAssetName(name)
+            if (key.isNotEmpty()) index.putIfAbsent(key, name)
+        }
+        labelIndexes[collection] = index
+        return index
+    }
+
+    /** Finds a bundled glyph by app label when the Android package filter has no entry. */
+    fun labelMappedName(context: Context, collection: String, label: String): String? {
+        val target = normalizeAssetName(label)
+        if (target.length < 3) return null
+        val index = labelIndex(context, collection)
+        index[target]?.let { return it }
+        for (suffix in listOf("hd", "pro", "lite", "free", "app", "game")) {
+            if (target.endsWith(suffix) && target.length - suffix.length >= 4) {
+                index[target.removeSuffix(suffix)]?.let { return it }
+            }
+        }
+        if (target.length >= 6) {
+            index.entries.firstOrNull { (key, _) -> key.length >= 6 && (target.startsWith(key) || key.startsWith(target)) }?.let { return it.value }
+        }
+        return null
     }
 
     fun mappedName(context: Context, style: EmbeddedIconStyle, packageName: String): String? {
@@ -207,6 +254,33 @@ private const val TILE_SIZE = 192
  * Uses the bundled real icon mapped for the package (Arcticons, Simple Icons or SVG Logos).
  * Apps without a bundled icon keep their own installed artwork restyled for the pack; no generic symbol is used.
  */
+/** Picks the best bundled glyph for a pack: declared collection first, then compatible licensed fallbacks. */
+private fun resolveGlyphCandidate(context: Context, style: EmbeddedIconStyle, packageName: String, appLabel: String): Pair<String, PackMapping?>? {
+    val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
+    mapping?.let { mappedIconAsset(style, it) }?.let { return it to mapping }
+    when (style.source) {
+        IconPackSource.ARCTICONS -> {
+            // Monochrome packs can safely tint any single-color glyph white.
+            mapping?.simple?.let { return "si/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "arc", appLabel)?.let { return "arc/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "si", appLabel)?.let { return "si/$it" to mapping }
+        }
+        IconPackSource.SIMPLE_ICONS -> {
+            // Color packs keep brand colors: use a full-color logo or a tinted line glyph before own artwork.
+            mapping?.logo?.let { return "logo/$it" to mapping }
+            mapping?.arc?.let { return "arc/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "si", appLabel)?.let { return "si/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "logo", appLabel)?.let { return "logo/$it" to mapping }
+        }
+        IconPackSource.SVG_LOGOS -> {
+            mapping?.simple?.let { return "si/$it" to mapping }
+            mapping?.arc?.let { return "arc/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "logo", appLabel)?.let { return "logo/$it" to mapping }
+        }
+    }
+    return null
+}
+
 fun renderEmbeddedPackIcon(
     context: Context,
     original: Drawable,
@@ -218,19 +292,26 @@ fun renderEmbeddedPackIcon(
     if (style == EmbeddedIconStyle.ENAMEL_BLUE && packageName in setOf("com.android.chrome", "com.google.android.chrome")) {
         return original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
-    // Keep the app's own brand mark while changing only its treatment. Each pack must use
-    // the collection selected in its specification (e.g. Arcticons for monochrome packs);
-    // a full-color SVG logo may include an opaque app tile that becomes a generic white blob.
-    val chosenKey: String? = mapping?.let { mappedIconAsset(style, it) }
-    val cacheKey = if (chosenKey != null) "${style.id}:$chosenKey" else null
+    val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
+    val chosenKey = candidate?.first
+    val mapping = candidate?.second
+    val tintColor = when {
+        style in MONOCHROME_PACKS -> Color.WHITE
+        chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
+        else -> Color.WHITE
+    }
+    val tintWhite = style in MONOCHROME_PACKS
+    val cacheKey = if (chosenKey != null) {
+        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "${style.id}:$chosenKey"
+        else "${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
+    } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val mappedBitmap = if (chosenKey != null) {
         val slash = chosenKey.indexOf('/')
         runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
     } else null
     val result = if (mappedBitmap != null) {
-        renderMappedBitmap(style, mappedBitmap, tintWhite = style in MONOCHROME_PACKS)
+        renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
         runCatching { renderFallbackOwnArtwork(context, original, style) }.getOrNull()
             ?: original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
@@ -240,7 +321,7 @@ fun renderEmbeddedPackIcon(
 }
 
 /** Draws the pack tile and the mapped glyph (192x192 ARGB bitmap). */
-internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean): ImageBitmap {
+internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean, tintColor: Int = Color.WHITE): ImageBitmap {
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, style)
@@ -253,7 +334,7 @@ internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhi
         EmbeddedIconStyle.ENAMEL_BLUE -> 0.68f
         else -> 0.66f
     }
-    drawGlyph(canvas, style, glyph, boxFraction, tintWhite)
+    drawGlyph(canvas, style, glyph, boxFraction, tintWhite, tintColor)
     return out.asImageBitmap()
 }
 
@@ -372,7 +453,7 @@ private fun diamondPath(cx: Float, cy: Float, d: Float): Path = Path().apply {
     moveTo(cx, cy - d); lineTo(cx + d, cy); lineTo(cx, cy + d); lineTo(cx - d, cy); close()
 }
 
-private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, boxFraction: Float, tintWhite: Boolean) {
+private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, boxFraction: Float, tintWhite: Boolean, tintColor: Int = Color.WHITE) {
     val size = TILE_SIZE.toFloat()
     val box = size * boxFraction
     val source = when (style) {
@@ -402,30 +483,117 @@ private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, b
     if (tintWhite) shadow.colorFilter = PorterDuffColorFilter(0x70000000, PorterDuff.Mode.SRC_IN)
     if (style == EmbeddedIconStyle.WHITE_FLAT) canvas.drawBitmap(glyph, source, RectF(dst.left, dst.top + size * 0.018f, dst.right, dst.bottom + size * 0.018f), shadow)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    if (tintWhite) paint.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    if (tintWhite) paint.colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
     canvas.drawBitmap(glyph, source, dst, paint)
 }
 
-/** Fallback for packages without a bundled icon: keep the app's own installed artwork restyled, never a generic glyph. */
+/** Fallback for packages without a bundled icon: restyle the app's own artwork inside the pack, never mixing a raw color tile into a monochrome pack. */
 private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
     val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
         BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
     } else original
-    val artwork = iconArtworkBitmap(source, IconTheme.GLASS_WHITE)
+    val rawArtwork = iconArtworkBitmap(source, IconTheme.GLASS_WHITE)
+    val artwork = stripFlatEdgeBackground(rawArtwork)
+    if (rawArtwork !== artwork) rawArtwork.recycle()
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, style)
     if (style in MONOCHROME_PACKS) {
-        val silhouette = monochromeSilhouette(artwork, Color.WHITE)
-        if (silhouette != null) {
-            drawGlyph(canvas, style, silhouette, if (style == EmbeddedIconStyle.WHITE_FLAT) 0.62f else if (style == EmbeddedIconStyle.GEOMETRIC) 0.5f else 0.62f, tintWhite = false)
-            silhouette.recycle(); artwork.recycle()
-            return out.asImageBitmap()
+        val glyph = extractMonochromeGlyph(artwork)
+        if (glyph != null) {
+            val box = if (style == EmbeddedIconStyle.WHITE_FLAT) 0.62f else if (style == EmbeddedIconStyle.GEOMETRIC) 0.5f else 0.62f
+            drawGlyph(canvas, style, glyph, box, tintWhite = false)
+            glyph.recycle()
         }
+        artwork.recycle()
+        return out.asImageBitmap()
     }
-    drawGlyph(canvas, style, artwork, if (style == EmbeddedIconStyle.COLOR_FONDO) 0.78f else if (style == EmbeddedIconStyle.WHITE_FLAT) 0.62f else 0.58f, tintWhite = false)
+    if (isFullBleedArtwork(artwork)) {
+        // A photo or edge-to-edge logo fills the pack tile itself instead of becoming a small square inside another tile.
+        val clip = Path().apply { addRoundRect(RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), TILE_SIZE * 0.25f, TILE_SIZE * 0.25f, Path.Direction.CW) }
+        val save = canvas.save(); canvas.clipPath(clip)
+        canvas.drawBitmap(artwork, null, RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restoreToCount(save)
+    } else {
+        drawGlyph(canvas, style, artwork, if (style == EmbeddedIconStyle.COLOR_FONDO) 0.78f else 0.58f, tintWhite = false)
+    }
     artwork.recycle()
     return out.asImageBitmap()
+}
+
+/** Removes a flat or gradient tile background connected to the outer edge, keeping enclosed logo details. */
+private fun stripFlatEdgeBackground(source: Bitmap): Bitmap {
+    val w = source.width; val h = source.height
+    if (w <= 0 || h <= 0) return source
+    val copy = source.copy(Bitmap.Config.ARGB_8888, true) ?: return source
+    val pixels = IntArray(w * h)
+    copy.getPixels(pixels, 0, w, 0, 0, w, h)
+    val corners = listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1)
+        .map { (x, y) -> pixels[y * w + x] }.filter { Color.alpha(it) > 100 }
+    if (corners.isEmpty()) return copy
+    fun near(a: Int, b: Int): Boolean = Color.alpha(a) > 80 &&
+        kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b)) <= 72
+    val visited = BooleanArray(pixels.size)
+    val queue = ArrayDeque<Int>()
+    fun seed(i: Int) {
+        if (visited[i]) return
+        if (corners.any { near(pixels[i], it) }) { visited[i] = true; queue.add(i) }
+    }
+    for (x in 0 until w) { seed(x); seed((h - 1) * w + x) }
+    for (y in 1 until h - 1) { seed(y * w); seed(y * w + w - 1) }
+    while (queue.isNotEmpty()) {
+        val i = queue.removeFirst()
+        pixels[i] = Color.TRANSPARENT
+        val x = i % w; val y = i / w
+        fun visit(n: Int) {
+            if (visited[n]) return
+            if (corners.any { near(pixels[n], it) }) { visited[n] = true; queue.add(n) }
+        }
+        if (x > 0) visit(i - 1); if (x < w - 1) visit(i + 1)
+        if (y > 0) visit(i - w); if (y < h - 1) visit(i + w)
+    }
+    copy.setPixels(pixels, 0, w, 0, 0, w, h)
+    return copy
+}
+
+private fun extractMonochromeGlyph(artwork: Bitmap): Bitmap? =
+    monochromeSilhouette(artwork, Color.WHITE) ?: monochromeDetail(artwork, Color.WHITE)
+
+private fun isFullBleedArtwork(bitmap: Bitmap): Boolean {
+    val w = bitmap.width; val h = bitmap.height
+    if (w <= 0 || h <= 0) return false
+    val pixels = IntArray(w * h); bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+    val opaque = pixels.count { Color.alpha(it) > 200 }
+    if (opaque < pixels.size * 0.82f) return false
+    var border = 0; var borderOpaque = 0
+    fun count(x: Int, y: Int) { border++; if (Color.alpha(pixels[y * w + x]) > 200) borderOpaque++ }
+    for (x in 0 until w) { count(x, 0); count(x, h - 1) }
+    for (y in 1 until h - 1) { count(0, y); count(w - 1, y) }
+    return borderOpaque > border * 0.5f
+}
+
+/** For photos or gradients that cannot be cut out: white edge lines of the app's own artwork. */
+private fun monochromeDetail(source: Bitmap, color: Int): Bitmap? {
+    val w = source.width; val h = source.height
+    if (w < 3 || h < 3) return null
+    val pixels = IntArray(w * h); source.getPixels(pixels, 0, w, 0, 0, w, h)
+    val lum = FloatArray(w * h)
+    for (i in pixels.indices) {
+        val c = pixels[i]; val a = Color.alpha(c) / 255f
+        lum[i] = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) * a
+    }
+    val out = IntArray(w * h)
+    var count = 0
+    for (y in 1 until h - 1) for (x in 1 until w - 1) {
+        val i = y * w + x
+        val gx = lum[i + 1] - lum[i - 1]
+        val gy = lum[i + w] - lum[i - w]
+        if (kotlin.math.sqrt(gx * gx + gy * gy) > 42f) { out[i] = color; count++ }
+    }
+    if (count < 24) return null
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    bitmap.setPixels(out, 0, w, 0, 0, w, h)
+    return bitmap
 }
 
 /** Converts the app's own artwork into a single-color silhouette, preserving its alpha shape. */

@@ -225,11 +225,11 @@ private fun IconSelectorEntryCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    entry.legacyTheme.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                    entry.themeTitle ?: entry.legacyTheme.title, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.testTag("icon-pack-match-${entry.legacyTheme.key}")
                 )
                 Text(
-                    "Compatible con esta app", color = Color(0xFF9E9589), fontSize = 11.sp,
+                    "Tema e iconos a juego", color = Color(0xFF9E9589), fontSize = 11.sp,
                     modifier = Modifier.weight(1f).testTag("icon-pack-compat-${entry.legacyTheme.key}")
                 )
                 if (chosen) {

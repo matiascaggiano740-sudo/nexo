@@ -51,7 +51,7 @@ class IconThemesTest {
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.WHITE_FLAT.source)
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.ENAMEL_BLUE.source)
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.GEOMETRIC.source)
-        assertEquals(IconPackSource.SVG_LOGOS, EmbeddedIconStyle.DARK_GLASS.source)
+        assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.DARK_GLASS.source)
         assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.SOFT_SQUIRCLE.source)
         assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.WHITE_GLASS.source)
         assertTrue(EmbeddedIconPackCatalog.packs.all { it.license.contains("CC0") || it.license.contains("CC BY-SA 4.0") })
@@ -88,6 +88,16 @@ class IconThemesTest {
             assertEquals(pack.style, embeddedStyleForLegacyPack(legacyThemeForEmbeddedStyle(pack.style)))
         }
         assertNull(embeddedStyleForLegacyPack(IconTheme.ORIGINAL))
+    }
+
+    @Test fun everyEmbeddedPackShowsItsMatchingVisibleTheme() {
+        assertEquals(NexoTema.MARINO_PROFUNDO, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.WHITE_FLAT))
+        assertEquals(NexoTema.AMANECER, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.SOFT_SQUIRCLE))
+        assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
+        assertEquals(NexoTema.NOCHE_CALIDA, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.DARK_GLASS))
+        assertEquals(NexoTema.CREMA_MARINO, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.WHITE_GLASS))
+        assertEquals(NexoTema.VECTOR_GEOMETRIC, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.GEOMETRIC))
+        assertEquals(6, EmbeddedIconPackCatalog.packs.mapNotNull { nexoThemeForEmbeddedStyle(it.style) }.distinct().size)
     }
 
     @Test fun everyThemeKeepsReadableTextOnItsActualLabeledSurfaces() {

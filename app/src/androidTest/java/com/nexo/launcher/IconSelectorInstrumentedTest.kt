@@ -33,7 +33,7 @@ class IconSelectorInstrumentedTest {
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_FLAT, mapping))
         assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, mapping))
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.ENAMEL_BLUE, mapping))
-        assertEquals("logo/brand-logo-with-tile", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
+        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
         assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.GEOMETRIC, mapping))
     }
@@ -76,7 +76,10 @@ class IconSelectorInstrumentedTest {
         bundled.forEach { entry ->
             val style = entry.embeddedStyle!!
             val associatedTheme = legacyThemeForEmbeddedStyle(style)
-            assertEquals("Integrado en NEXO · tema asociado: ${associatedTheme.title}", entry.subtitle)
+            val matchingTheme = nexoThemeForEmbeddedStyle(style)
+            assertNotNull("$style has a visible matching theme", matchingTheme)
+            assertEquals("Integrado en NEXO · tema asociado: ${matchingTheme!!.titulo}", entry.subtitle)
+            assertEquals(matchingTheme.titulo, entry.themeTitle)
             assertEquals(associatedTheme, entry.legacyTheme)
         }
         assertEquals(IconTheme.ORIGINAL, NexoTema.ORIGINAL.iconPack)
@@ -303,6 +306,59 @@ class IconSelectorInstrumentedTest {
         } finally {
             glyph.recycle()
         }
+    }
+
+    @Test fun metaAiAndThreadsUseConsistentBundledGlyphsInMonochromePacks() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val meta = IconPackAssets.mappingFor(context, "com.facebook.stella")
+        assertNotNull(meta)
+        assertNull("Meta AI no longer maps to the blank circle glyph", meta?.arc)
+        assertEquals("metaai", meta?.simple)
+        assertEquals("meta-ai", meta?.logo)
+        assertNotNull(IconPackAssets.glyph(context, "si", "metaai"))
+        assertEquals("threads", IconPackAssets.mappingFor(context, "com.instagram.barcelona")?.simple)
+        assertNotNull(IconPackAssets.glyph(context, "si", "threads"))
+        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
+        listOf("com.facebook.stella", "com.instagram.barcelona").forEach { pkg ->
+            val rendered = renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.WHITE_FLAT, pkg, pkg).asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            assertEquals(192, rendered.width); assertEquals(192, rendered.height)
+            var white = 0
+            for (y in 0 until rendered.height) for (x in 0 until rendered.width) {
+                val c = rendered.getPixel(x, y)
+                if (android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230) white++
+            }
+            assertTrue("$pkg draws a visible white bundled glyph", white > 250)
+            rendered.recycle()
+        }
+    }
+
+    @Test fun unmappedAppLabelFindsBundledArcticonsGlyph() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertEquals("brick-blast", IconPackAssets.labelMappedName(context, "arc", "Brick Blast"))
+        assertEquals("clash-royale", IconPackAssets.labelMappedName(context, "arc", "Clash Royale"))
+        assertEquals("pizza-ready", IconPackAssets.labelMappedName(context, "arc", "Pizza Ready"))
+    }
+
+    @Test fun monochromeFallbackNeverKeepsColorFromFlatFullBleedAppTile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val tile = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        tile.eraseColor(android.graphics.Color.RED)
+        android.graphics.Canvas(tile).drawCircle(64f, 64f, 34f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+        val original = android.graphics.drawable.BitmapDrawable(context.resources, tile)
+        try {
+            listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
+                val rendered = renderEmbeddedPackIcon(context, original, style, "org.example.unmapped.playfetish", "PlayFetish").asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                var red = 0; var white = 0
+                for (y in 0 until rendered.height) for (x in 0 until rendered.width) {
+                    val c = rendered.getPixel(x, y)
+                    if (android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) > 150 && android.graphics.Color.green(c) < 90) red++
+                    if (android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230) white++
+                }
+                assertEquals("$style removes the red app tile background", 0, red)
+                assertTrue("$style draws the app mark in white", white > 500)
+                rendered.recycle()
+            }
+        } finally { tile.recycle() }
     }
 
 }
