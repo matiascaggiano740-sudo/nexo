@@ -5,6 +5,7 @@ Each file is listed under its collection. The collection entry carries the sourc
 project, pinned commit, npm package version, license, notice asset and renderer
 version, so every WebP maps to source/commit/license/renderer version.
 """
+import hashlib
 import json
 import pathlib
 import sys
@@ -60,16 +61,19 @@ def main() -> int:
     collections = {}
     for name, meta in COLLECTIONS.items():
         folder = out / name
-        files = sorted(p.name for p in folder.glob("*.webp")) if folder.is_dir() else []
+        files = sorted(folder.glob("*.webp")) if folder.is_dir() else []
         entry = dict(meta)
         entry["rendererVersion"] = renderer
-        entry["files"] = files
+        entry["files"] = [
+            {"name": asset.name, "sha256": hashlib.sha256(asset.read_bytes()).hexdigest().upper()}
+            for asset in files
+        ]
         collections[name] = entry
     manifest = {
-        "schema": 1,
+        "schema": 2,
         "generatedBy": "tools/iconpacks/generate_manifest.py",
         "rendererVersion": renderer,
-        "note": "Every WebP in collections.<id>.files inherits that collection's source, repo, commit, package, license, notice and rendererVersion.",
+        "note": "Every file entry inherits source, repo, commit, package, license, notice and rendererVersion from its collection; sha256 identifies the exact packaged WebP bytes.",
         "mappingInputs": MAPPING_INPUTS,
         "collections": collections,
     }
