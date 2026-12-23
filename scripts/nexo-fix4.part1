@@ -1,0 +1,12 @@
+diff --git a/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt b/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+index cd5b2736b..7f5f26ef6 100644
+--- a/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
++++ b/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+@@ -1827,0 +1828,16 @@ class HomeNavigationTest {
++            // The search field opens the IME, which resizes the window and moves the home grid.
++            // Wait for the IME and for the target cell bounds to stabilize before measuring.
++            runCatching {
++                composeRule.waitUntil(5_000) {
++                    composeRule.activity.window.decorView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
++                }
++            }
