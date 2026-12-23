@@ -1,0 +1,22 @@
+val pkg: String, val icon: ImageBitmap, va
+ 
+ /** Volatile diagnostics for instrumentation; does not retain additional bitmap references. */
+ internal object LauncherBitmapAudit {
++    @Volatile var lastDrop: String = "none"
+     @Volatile var icons: String = "not-loaded"
+     @Volatile var photo: String = "not-loaded"
+     @Volatile var imageBitmapBytes: Long = 0L
+diff --git a/app/src/main/java/com/nexo/launcher/Home.kt b/app/src/main/java/com/nexo/launcher/Home.kt
+index 7de85cc4b..f7c1ab12f 100644
+--- a/app/src/main/java/com/nexo/launcher/Home.kt
++++ b/app/src/main/java/com/nexo/launcher/Home.kt
+@@ -1343,6 +1343,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
+                                 val draggedFolderName = draggedPkg.removePrefix("folder:").takeIf { draggedPkg.startsWith("folder:") }
+                                 val draggedFolder = draggedFolderName?.let { name -> userFolders.find { it.first == name } }
+                                 val draggedAllowed = if (draggedFolderName != null) draggedFolder != null else apps.any { it.pkg == draggedPkg }
++                                LauncherBitmapAudit.lastDrop += " allowed=$draggedAllowed inCells=${targetIndex in appCellIndices} page=$page"
+                                 if (draggedAllowed && targetIndex in appCellIndices) {
+                                     val pages = homePages.map { it.toMutableList() }.toMutableList()
+                                     if (pages.isNotEmpty() && pages[0].isEmpty()) pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
+@@ -1389,6 +1390,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
+                                         val sourceSlots = pages[source
