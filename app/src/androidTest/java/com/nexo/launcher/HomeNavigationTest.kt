@@ -1862,7 +1862,7 @@ class HomeNavigationTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val monitor = instrumentation.addMonitor(
             android.content.IntentFilter(Intent.ACTION_DELETE).apply { addDataScheme("package") },
-            android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true
+            android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null), true
         )
         try {
             val page = MutableList(28) { "-" }.apply { this[8] = targetPackage }
