@@ -2,7 +2,7 @@ name: nexo-apply-test-fix
 on:
   push:
     paths:
-      - scripts/nexo-test-fix.patch
+      - scripts/nexo-test-fix.part3
 permissions:
   contents: write
 concurrency:
@@ -19,9 +19,10 @@ jobs:
       - name: Apply test patch
         run: |
           set -euo pipefail
-          git apply --check scripts/nexo-test-fix.patch
-          git apply scripts/nexo-test-fix.patch
-          git rm -q scripts/nexo-test-fix.patch scripts/nexo-diag-trigger.txt
+          cat scripts/nexo-test-fix.part1 scripts/nexo-test-fix.part2 scripts/nexo-test-fix.part3 | base64 -d > /tmp/nexo-test-fix.patch
+          git apply --check /tmp/nexo-test-fix.patch
+          git apply /tmp/nexo-test-fix.patch
+          git rm -q scripts/nexo-test-fix.part1 scripts/nexo-test-fix.part2 scripts/nexo-test-fix.part3 scripts/nexo-diag-trigger.txt
           git config user.name "matiascaggiano740-sudo"
           git config user.email "matiascaggiano740@gmail.com"
           git add app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
