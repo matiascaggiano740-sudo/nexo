@@ -2,7 +2,7 @@ name: nexo-diag2
 on:
   push:
     paths:
-      - scripts/nexo-diag2-trigger.txt
+      - scripts/nexo-diag2-trigger2.txt
 permissions:
   actions: read
   contents: write
@@ -28,36 +28,29 @@ jobs:
           python3 - > diag2-report.txt <<'PY'
           import pathlib, re
           root = pathlib.Path('art')
-          print('== files')
-          for p in sorted(root.rglob('*')):
-              if p.is_file() and ('logcat' in p.name or 'junit' in p.name or 'device' in p.name):
-                  print(p)
-          for p in root.rglob('junit-summary.txt'):
-              print('== junit', p)
-              print(p.read_text(errors='replace'))
-          for p in root.rglob('*drawerLongPress*.txt'):
-              print('== per-test log', p)
-              print(p.read_text(errors='replace')[-20000:])
-          log = None
-          for p in root.rglob('logcat-all.txt'):
-              log = p
+          log = next(root.rglob('logcat-all.txt'), None)
           print('== log', log)
           if log:
               lines = log.read_text(errors='replace').splitlines()
-              pat = re.compile(r'NEXO_|perform drag|Unable to transfer|Touch transfer|Drag ending|Registering drag|drawerLongPress|InputDispatcher.*(drag|touch)|InputMonitor|input_focus', re.I)
-              hits = [i for i, l in enumerate(lines) if pat.search(l)]
-              print('== hits', len(hits))
-              shown = set()
-              for i in hits[-160:]:
-                  for j in range(max(0, i-3), min(len(lines), i+4)):
-                      if j not in shown:
-                          print(lines[j])
-                          shown.add(j)
+              print('== total', len(lines), 'first', lines[0][:40] if lines else '', 'last', lines[-1][:40] if lines else '')
+              start = next((i for i,l in enumerate(lines) if 'started: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome' in l), None)
+              end = next((i for i,l in enumerate(lines) if i > (start or 0) and 'failed: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome' in l), None)
+              print('== window', start, end)
+              if start is not None:
+                  stop = end if end is not None else start + 1500
+                  print('== span lines', stop - start)
+                  pat = re.compile(r'TestRunner|WindowManager|InputDispatcher|InputManager|NEXO_|Drag|drag|input_focus|MotionEvent|ViewRootImpl|ImeTracker|wm_on_|wm_task|ActivityTaskManager|TestRunner', re.I)
+                  shown = 0
+                  for l in lines[start-3:stop+4]:
+                      if pat.search(l):
+                          print(l[:260])
+                          shown += 1
+                  print('== shown', shown)
           PY
           wc -c diag2-report.txt
           git config user.name nexo-ci
           git config user.email nexo-ci@nexo.local
           git checkout -b nexo-diag2
           git add -f diag2-report.txt
-          git commit -m "diag: capture drawer drag failure run 1236" || true
+          git commit -m "diag: capture drawer drag window run 1236" || true
           git push origin HEAD:nexo-diag2
