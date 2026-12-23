@@ -1,6 +1,8 @@
 name: nexo-apply-home-remove
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - ci-failure.txt
 permissions:
   contents: write
 jobs:
