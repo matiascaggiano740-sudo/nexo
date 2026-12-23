@@ -121,8 +121,16 @@ internal fun mappedIconAsset(style: EmbeddedIconStyle, mapping: PackMapping): St
 /** Reads the bundled package to icon mapping and decodes the mapped WebP artworks on demand. */
 internal object IconPackAssets {
     private val mappingCache = LruCache<String, PackMapping>(2048)
-    private val glyphCache = LruCache<String, Bitmap>(6 * 1024)
-    private val renderedCache = LruCache<String, ImageBitmap>(10 * 1024)
+    // LruCache sizes are bytes, not item counts: keep decoded and rendered artwork within a
+    // predictable memory budget on devices with different icon densities and heap limits.
+    private val glyphCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount.takeIf { it > 0 } ?: value.byteCount).coerceAtLeast(1)
+    }
+    private val renderedCache = object : LruCache<String, ImageBitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.asAndroidBitmap().allocationByteCount.takeIf { it > 0 } ?: value.asAndroidBitmap().byteCount).coerceAtLeast(1)
+    }
     @Volatile private var mapLoaded = false
     private val mapping = HashMap<String, PackMapping>(38000)
 
