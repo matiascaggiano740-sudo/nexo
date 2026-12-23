@@ -1855,8 +1855,15 @@ class HomeNavigationTest {
                 SystemClock.sleep(35)
             }
             injectTouch(MotionEvent.ACTION_UP, target, SystemClock.uptimeMillis())
-            composeRule.waitUntil(10_000) {
-                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
+            try {
+                composeRule.waitUntil(10_000) {
+                    prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
+                }
+            } catch (timeout: Throwable) {
+                throw AssertionError(
+                    "Drop did not persist at cell 9: drop=${LauncherBitmapAudit.lastDrop} source=${source.center} destination=$destination root=${rootLocation.contentToString()} pages=${prefs.getString("pages", "").orEmpty()}",
+                    timeout
+                )
             }
             assertEquals("Successful drop dismisses the drawer", 0, composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().size)
         } finally {

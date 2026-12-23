@@ -1343,6 +1343,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 val draggedFolderName = draggedPkg.removePrefix("folder:").takeIf { draggedPkg.startsWith("folder:") }
                                 val draggedFolder = draggedFolderName?.let { name -> userFolders.find { it.first == name } }
                                 val draggedAllowed = if (draggedFolderName != null) draggedFolder != null else apps.any { it.pkg == draggedPkg }
+                                LauncherBitmapAudit.lastDrop += " allowed=$draggedAllowed inCells=${targetIndex in appCellIndices} page=$page"
                                 if (draggedAllowed && targetIndex in appCellIndices) {
                                     val pages = homePages.map { it.toMutableList() }.toMutableList()
                                     if (pages.isNotEmpty() && pages[0].isEmpty()) pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
@@ -1389,6 +1390,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         val sourceSlots = pages[sourcePage]; val sourceIndex = sourceSlots.indexOf(draggedPkg)
                                         val displaced = dest[targetIndex]; sourceSlots[sourceIndex] = displaced ?: "-"; dest[targetIndex] = draggedPkg
                                     } else dest[targetIndex] = draggedPkg
+                                    LauncherBitmapAudit.lastDrop += " can=$canApplyDrop"
                                     if (canApplyDrop) {
                                         val updatedPages: List<List<String>> = pages.map { it.toList() }
                                         val updatedDock = if (fromDock) dockPackages.map { if (it == draggedPkg) "-" else it } else null
@@ -1456,6 +1458,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         val clip = event.toAndroidDragEvent().clipData ?: return false
                         if (clip.itemCount == 0) return false
                         val payload = clip.getItemAt(0).text?.toString() ?: return false
+                        LauncherBitmapAudit.lastDrop = "dockContainer payload:$payload"
                         return dropAppOnDock(-1, payload)
                     }
                 }
@@ -3132,6 +3135,7 @@ private fun HomePageIndicator(
                 val clip = event.toAndroidDragEvent().clipData ?: return false
                 if (clip.itemCount == 0) return false
                 val payload = clip.getItemAt(0).text?.toString() ?: return false
+                LauncherBitmapAudit.lastDrop = "pageIndicator:$page payload:$payload"
                 onDrop(payload)
                 return true
             }
@@ -3164,6 +3168,7 @@ private fun DockCell(
                 val clip = event.toAndroidDragEvent().clipData ?: return false
                 if (clip.itemCount == 0) return false
                 val pkg = clip.getItemAt(0).text?.toString() ?: return false
+                LauncherBitmapAudit.lastDrop = "dockCell:$index pkg:$pkg"
                 return onDrop(pkg)
             }
         }
@@ -3337,6 +3342,8 @@ private fun HomeAppCell(
                 if (clip.itemCount == 0) return false
 
                 val pkg = clip.getItemAt(0).text?.toString() ?: return false
+                val dragEvent = event.toAndroidDragEvent()
+                LauncherBitmapAudit.lastDrop = "cell:$index pkg:$pkg editing:$editingHome x:${dragEvent.x} y:${dragEvent.y}"
                 onDrop(pkg, index)
                 return true
             }

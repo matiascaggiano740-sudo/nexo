@@ -15,6 +15,7 @@ data class AppItem(val label: String, val pkg: String, val icon: ImageBitmap, va
 
 /** Volatile diagnostics for instrumentation; does not retain additional bitmap references. */
 internal object LauncherBitmapAudit {
+    @Volatile var lastDrop: String = "none"
     @Volatile var icons: String = "not-loaded"
     @Volatile var photo: String = "not-loaded"
     @Volatile var imageBitmapBytes: Long = 0L
