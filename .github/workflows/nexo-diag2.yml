@@ -1,0 +1,63 @@
+name: nexo-diag2
+on:
+  push:
+    paths:
+      - scripts/nexo-diag2-trigger.txt
+permissions:
+  actions: read
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Download artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github+json" /repos/${{ github.repository }}/actions/artifacts/17629092292/zip > art.zip
+          mkdir -p art
+          unzip -q art.zip -d art
+      - name: Extract logs
+        run: |
+          set -euo pipefail
+          python3 - > diag2-report.txt <<'PY'
+          import pathlib, re
+          root = pathlib.Path('art')
+          print('== files')
+          for p in sorted(root.rglob('*')):
+              if p.is_file() and ('logcat' in p.name or 'junit' in p.name or 'device' in p.name):
+                  print(p)
+          for p in root.rglob('junit-summary.txt'):
+              print('== junit', p)
+              print(p.read_text(errors='replace'))
+          for p in root.rglob('*drawerLongPress*.txt'):
+              print('== per-test log', p)
+              print(p.read_text(errors='replace')[-20000:])
+          log = None
+          for p in root.rglob('logcat-all.txt'):
+              log = p
+          print('== log', log)
+          if log:
+              lines = log.read_text(errors='replace').splitlines()
+              pat = re.compile(r'NEXO_|perform drag|Unable to transfer|Touch transfer|Drag ending|Registering drag|drawerLongPress|InputDispatcher.*(drag|touch)|InputMonitor|input_focus', re.I)
+              hits = [i for i, l in enumerate(lines) if pat.search(l)]
+              print('== hits', len(hits))
+              shown = set()
+              for i in hits[-160:]:
+                  for j in range(max(0, i-3), min(len(lines), i+4)):
+                      if j not in shown:
+                          print(lines[j])
+                          shown.add(j)
+          PY
+          wc -c diag2-report.txt
+          git config user.name nexo-ci
+          git config user.email nexo-ci@nexo.local
+          git checkout -b nexo-diag2
+          git add -f diag2-report.txt
+          git commit -m "diag: capture drawer drag failure run 1236" || true
+          git push origin HEAD:nexo-diag2
