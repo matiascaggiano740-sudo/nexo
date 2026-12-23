@@ -1,1 +1,1 @@
-uninstall helper pending
+icon fix helper trigger
