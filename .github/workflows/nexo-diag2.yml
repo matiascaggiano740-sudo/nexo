@@ -2,7 +2,7 @@ name: nexo-diag2
 on:
   push:
     paths:
-      - scripts/nexo-diag2-trigger2.txt
+      - scripts/nexo-diag2-trigger3.txt
 permissions:
   actions: read
   contents: write
@@ -39,7 +39,7 @@ jobs:
               if start is not None:
                   stop = end if end is not None else start + 1500
                   print('== span lines', stop - start)
-                  pat = re.compile(r'TestRunner|WindowManager|InputDispatcher|InputManager|NEXO_|Drag|drag|input_focus|MotionEvent|ViewRootImpl|ImeTracker|wm_on_|wm_task|ActivityTaskManager|TestRunner', re.I)
+                  pat = re.compile(r'TestRunner|WindowManager|InputDispatcher|InputManager|NEXO_|Drag|drag|input_focus|MotionEvent|ViewRootImpl|ImeTracker|wm_on_|wm_task|ActivityTaskManager', re.I)
                   shown = 0
                   for l in lines[start-3:stop+4]:
                       if pat.search(l):
@@ -53,4 +53,4 @@ jobs:
           git checkout -b nexo-diag2
           git add -f diag2-report.txt
           git commit -m "diag: capture drawer drag window run 1236" || true
-          git push origin HEAD:nexo-diag2
+          git push --force origin HEAD:nexo-diag2
