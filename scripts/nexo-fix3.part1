@@ -1,0 +1,13 @@
+diff --git a/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt b/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+index 5a52b232e..cd5b2736b 100644
+--- a/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
++++ b/app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+@@ -1858,2 +1858,9 @@ class HomeNavigationTest {
+-            composeRule.waitUntil(10_000) {
+-                prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
++            try {
++                composeRule.waitUntil(10_000) {
++                    prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
++                }
++            } catch (timeout: Throwable) {
++                throw AssertionError(
