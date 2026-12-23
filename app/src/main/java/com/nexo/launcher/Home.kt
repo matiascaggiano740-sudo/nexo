@@ -1588,9 +1588,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     val count = (if (homePages.getOrNull(currentPage).orEmpty().isEmpty() && currentPage == 0) defaultHomeApps.size else homePages.getOrNull(currentPage).orEmpty().count { it != "-" }) + 8 + quoteArea
                     launcherActivity?.launchWidgetPicker(currentPage, count, appCellsForPage(currentPage))
                 },
-                onWallpaper = {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
-                        .onFailure { Toast.makeText(ctx, localizedUiText("No se pudo abrir la selección de fondo", ctx), Toast.LENGTH_SHORT).show() }
+                onWallpaper = { activeWallpaperId },
+                onWallpaperApplied = { wallpaperId ->
+                    val normalized = NexoWallpaperCatalog.normalize(ctx, wallpaperId)
+                    val available = normalized == NexoWallpaperCatalog.SYSTEM_ID || runCatching {
+                        NexoWallpaperCatalog.load(ctx, normalized) != null
+                    }.getOrDefault(false)
+                    val safeId = if (available) normalized else NexoWallpaperCatalog.SYSTEM_ID
+                    if (ctx.getSharedPreferences("nexo_appearance", 0).edit().putString("wallpaper_id", safeId).commit()) {
+                        activeWallpaperId = safeId
+                    }
                 },
                 onAddPage = {
                     val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
@@ -2565,7 +2572,8 @@ private fun HomeEditOverview(
     onSelectPage: (Int) -> Unit,
     onClose: () -> Unit,
     onWidget: () -> Unit,
-    onWallpaper: () -> Unit,
+    onWallpaper: () -> String,
+    onWallpaperApplied: (String) -> Unit,
     onAddPage: () -> Unit,
     onFolder: () -> Unit,
     onIcons: () -> Unit,
@@ -2575,14 +2583,23 @@ private fun HomeEditOverview(
     onEffect: (Float) -> Unit,
     pageAdminMode: Boolean
 ) {
+    val context = LocalContext.current
     var showConfigure by remember { mutableStateOf(false) }
     var showEffects by remember { mutableStateOf(false) }
     var showNexoWallpapers by remember { mutableStateOf(false) }
-    var nexoWallpaperPick by remember { mutableStateOf<Int?>(null) }
+    var nexoWallpaperPick by remember { mutableStateOf<String?>(null) }
+    var nexoWallpaperChoices by remember { mutableStateOf<List<Pair<NexoWallpaper, ImageBitmap?>>>(emptyList()) }
+    LaunchedEffect(showNexoWallpapers) {
+        if (showNexoWallpapers) {
+            nexoWallpaperChoices = withContext(Dispatchers.IO) {
+                NexoWallpaperCatalog.all(context).map { it to runCatching { NexoWallpaperCatalog.load(context, it.id) }.getOrNull() }
+            }
+            nexoWallpaperPick = onWallpaper()
+        }
+    }
     var overlayEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { overlayEntered = true }
     val editMotion by animateFloatAsState(if (overlayEntered) 1f else 0.94f, tween(150), label = "poco-edit-entry")
-    val context = LocalContext.current
     var dim by remember(context) { mutableFloatStateOf(context.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", 0.04f).coerceIn(0f, 0.30f)) }
     Box(Modifier.fillMaxSize().graphicsLayer {
         alpha = editMotion
@@ -2714,33 +2731,62 @@ private fun HomeEditOverview(
     }
     if (showNexoWallpapers) AlertDialog(
         onDismissRequest = { showNexoWallpapers = false; nexoWallpaperPick = null },
-        title = { Text(localizedUiText("Fondos NEXO")) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            (1..6).chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { index ->
-                    val resourceId = when(index) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 }
-                    val resource = androidx.compose.ui.res.painterResource(resourceId)
-                    val chosen = nexoWallpaperPick == index
-                    Image(resource, contentDescription = "NEXO $index", Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(18.dp))
-                        .border(if (chosen) 2.dp else 1.dp, if (chosen) LocalNexoAccent.current else Color.White.copy(alpha = 0.15f), RoundedCornerShape(18.dp))
-                        .clickable { nexoWallpaperPick = index }.testTag("nexo-wallpaper-choice-$index"))
+        title = { Text(localizedUiText("Fondos de pantalla")) },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (nexoWallpaperPick == NexoWallpaperCatalog.SYSTEM_ID) LocalNexoAccent.current.copy(alpha = 0.20f) else Color(0xFF2C251E))
+                        .clickable { nexoWallpaperPick = NexoWallpaperCatalog.SYSTEM_ID }
+                        .testTag("nexo-wallpaper-system"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("◌", color = LocalNexoAccent.current, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
+                    Text("Fondo del sistema", color = Color(0xFFF3EEE4), modifier = Modifier.weight(1f))
                 }
-            } }
-        } },
+                if (nexoWallpaperChoices.isEmpty()) {
+                    Text("Cargando fondos…", color = Color(0xFFBDB4A7), modifier = Modifier.padding(12.dp))
+                } else {
+                    nexoWallpaperChoices.chunked(2).forEachIndexed { rowIndex, row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (wallpaper, bitmap) ->
+                                Column(
+                                    Modifier.weight(1f).padding(bottom = 8.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFF2C251E))
+                                        .border(
+                                            if (nexoWallpaperPick == NexoWallpaperCatalog.persistedId(wallpaper.id)) 2.dp else 1.dp,
+                                            if (nexoWallpaperPick == NexoWallpaperCatalog.persistedId(wallpaper.id)) LocalNexoAccent.current else Color.White.copy(alpha = 0.12f),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable(enabled = bitmap != null) { nexoWallpaperPick = NexoWallpaperCatalog.persistedId(wallpaper.id) }
+                                        .testTag("nexo-wallpaper-choice-${wallpaper.id}")
+                                        .padding(6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (bitmap != null) Image(bitmap, wallpaper.title, Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                    else Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF171411)), contentAlignment = Alignment.Center) { Text("Fondo no disponible", color = Color(0xFFBDB4A7), fontSize = 10.sp) }
+                                    Text(wallpaper.title, color = Color(0xFFF3EEE4), fontSize = 11.sp, lineHeight = 14.sp, softWrap = true, modifier = Modifier.padding(top = 5.dp))
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        },
         confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { showNexoWallpapers = false; nexoWallpaperPick = null },
-                modifier = Modifier.testTag("nexo-wallpaper-cancel")) { Text(localizedUiText("Cancelar")) }
-            TextButton(enabled = nexoWallpaperPick != null, onClick = {
-                val choice = nexoWallpaperPick
-                if (choice != null) {
-                    val resourceId = when(choice) { 1 -> R.drawable.nexo_wall_1; 2 -> R.drawable.nexo_wall_2; 3 -> R.drawable.nexo_wall_3; 4 -> R.drawable.nexo_wall_4; 5 -> R.drawable.nexo_wall_5; else -> R.drawable.nexo_wall_6 }
-                    runCatching {
-                        val bitmap = android.graphics.BitmapFactory.decodeResource(context.resources, resourceId)
-                        android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
-                    }.onFailure { Toast.makeText(context, localizedUiText("No se pudo aplicar el fondo", context), Toast.LENGTH_SHORT).show() }
-                }
-                showNexoWallpapers = false; nexoWallpaperPick = null
-            }, modifier = Modifier.testTag("nexo-wallpaper-apply")) { Text(localizedUiText("Aplicar")) }
+            TextButton(onClick = { showNexoWallpapers = false; nexoWallpaperPick = null }, modifier = Modifier.testTag("nexo-wallpaper-cancel")) { Text(localizedUiText("Cancelar")) }
+            TextButton(
+                enabled = nexoWallpaperPick != null,
+                onClick = {
+                    nexoWallpaperPick?.let(onWallpaperApplied)
+                    showNexoWallpapers = false
+                    nexoWallpaperPick = null
+                },
+                modifier = Modifier.testTag("nexo-wallpaper-apply")
+            ) { Text(localizedUiText("Aplicar")) }
         } }
     )
     if (showEffects) AlertDialog(
