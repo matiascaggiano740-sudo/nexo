@@ -12,7 +12,3 @@ Has 5 siblings
 Selector used: (TestTag = 'icon-entry-select-test-system')
 
 at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:260)
-at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
-at androidx.compose.ui.test.AssertionsKt.assertTextContains(Assertions.kt:204)
-at androidx.compose.ui.test.AssertionsKt.assertTextContains$default(Assertions.kt:200)
-at com.nexo.launcher.IconSelectorInstrumentedTest.sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog(IconSelectorInstrumentedTest.kt:156)
