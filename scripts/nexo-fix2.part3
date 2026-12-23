@@ -1,0 +1,25 @@
+Page]; val sourceIndex = sourceSlots.indexOf(draggedPkg)
+                                         val displaced = dest[targetIndex]; sourceSlots[sourceIndex] = displaced ?: "-"; dest[targetIndex] = draggedPkg
+                                     } else dest[targetIndex] = draggedPkg
++                                    LauncherBitmapAudit.lastDrop += " can=$canApplyDrop"
+                                    if (canApplyDrop) {
+                                         val updatedPages: List<List<String>> = pages.map { it.toList() }
+                                         val updatedDock = if (fromDock) dockPackages.map { if (it == draggedPkg) "-" else it } else null
+@@ -1456,6 +1458,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
+                         val clip = event.toAndroidDragEvent().clipData ?: return false
+                         if (clip.itemCount == 0) return false
+                         val payload = clip.getItemAt(0).text?.toString() ?: return false
++                        LauncherBitmapAudit.lastDrop = "dockContainer payload:$payload"
+                         return dropAppOnDock(-1, payload)
+                     }
+                 }
+@@ -3132,6 +3135,7 @@ private fun HomePageIndicator(
+                 val clip = event.toAndroidDragEvent().clipData ?: return false
+                 if (clip.itemCount == 0) return false
+                 val payload = clip.getItemAt(0).text?.toString() ?: return false
++                LauncherBitmapAudit.lastDrop = "pageIndicator:$page payload:$payload"
+                 onDrop(payload)
+                 return true
+             }
+@@ -3164,6 +3168,7 @@ private fun DockCell(
+                 val clip = event.toAndroidDragEvent().clipData
