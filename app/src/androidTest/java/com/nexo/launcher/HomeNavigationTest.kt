@@ -1827,13 +1827,34 @@ class HomeNavigationTest {
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
             val source = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
             val destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
-            composeRule.onNodeWithTag(tag).performTouchInput {
-                val origin = source.center - source.topLeft
-                val target = destination - source.topLeft
-                down(origin); advanceEventTime(750)
-                for (step in 1..16) moveTo(origin + (target - origin) * (step / 16f), 40)
-                up()
+            val rootLocation = IntArray(2)
+            composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootLocation)
+            val rootOffset = Offset(rootLocation[0].toFloat(), rootLocation[1].toFloat())
+            val origin = source.center + rootOffset
+            val target = destination + rootOffset
+            // Inject the drag through the system input pipeline (not Compose's direct dispatch) so
+            // Android owns an active touch gesture and can transfer it to the drag session, as on a real device.
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val downTime = SystemClock.uptimeMillis()
+            fun injectTouch(action: Int, point: Offset, eventTime: Long) {
+                val event = MotionEvent.obtain(downTime, eventTime, action, point.x, point.y, 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try {
+                    check(instrumentation.uiAutomation.injectInputEvent(event, true)) {
+                        "System input did not deliver drag action $action"
+                    }
+                } finally {
+                    event.recycle()
+                }
             }
+            injectTouch(MotionEvent.ACTION_DOWN, origin, downTime)
+            SystemClock.sleep(800)
+            for (step in 1..16) {
+                val fraction = step / 16f
+                injectTouch(MotionEvent.ACTION_MOVE, origin + (target - origin) * fraction, SystemClock.uptimeMillis())
+                SystemClock.sleep(35)
+            }
+            injectTouch(MotionEvent.ACTION_UP, target, SystemClock.uptimeMillis())
             composeRule.waitUntil(10_000) {
                 prefs.getString("pages", "").orEmpty().split("~").firstOrNull()?.split("|")?.getOrNull(9) == appPackage
             }
@@ -1848,18 +1869,15 @@ class HomeNavigationTest {
     @Test
     fun uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }.distinct()
-            .firstOrNull { candidate ->
-                candidate != composeRule.activity.packageName && candidate != "com.android.settings" &&
-                    runCatching { composeRule.activity.packageManager.getApplicationInfo(candidate, 0) }
-                        .getOrNull()?.flags?.and(android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
-            }
-        org.junit.Assume.assumeTrue("No user-installed launcher app exists to uninstall in this emulator image", packageName != null)
-        val targetPackage = packageName!!
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // The test APK declares IconPackFixtureActivity as a launcher activity, so NEXO sees it as
+        // an installed user app and the uninstall handoff can be verified on any emulator image.
+        val targetPackage = instrumentation.context.packageName
+        val listed = composeRule.activity.packageManager.queryIntentActivities(launchIntent, 0)
+            .any { it.activityInfo.packageName == targetPackage }
+        assertTrue("The test APK launcher fixture must be queryable as an installed app", listed)
         val originalHome = snapshotPreferences(composeRule.activity.getSharedPreferences("nexo_home", 0))
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val monitor = instrumentation.addMonitor(
             android.content.IntentFilter(Intent.ACTION_DELETE).apply { addDataScheme("package") },
             android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null), true
