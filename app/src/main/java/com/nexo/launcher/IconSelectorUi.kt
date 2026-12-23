@@ -3,7 +3,6 @@ package com.nexo.launcher
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -244,7 +243,6 @@ private fun IconSelectorEntryCard(
                 if (selected) accent else Color.White.copy(alpha = 0.08f),
                 RoundedCornerShape(if (wide) 20.dp else 16.dp)
             )
-            .clickable(onClick = onChoose)
             .testTag("unified-icon-entry-${entry.id}")
             .padding(if (wide) 12.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 6.dp),
