@@ -1,1 +1,18 @@
-semfix trigger 2026-12-23T17:10Z
+FAIL com.nexo.launcher.IconSelectorInstrumentedTest#sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog
+
+java.lang.AssertionError: Failed to assert the following: (Text + InputText + EditableText contains 'Aplicar' (ignoreCase: false))
+Semantics of the node:
+Node #25270 at (l=64.0, t=1074.0, r=1016.0, b=1190.0)px, Tag: 'icon-entry-select-test-system'
+Focused = 'false'
+Role = 'Button'
+Text = '[Elegir]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 5 siblings
+Selector used: (TestTag = 'icon-entry-select-test-system')
+
+at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:260)
+at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
+at androidx.compose.ui.test.AssertionsKt.assertTextContains(Assertions.kt:204)
+at androidx.compose.ui.test.AssertionsKt.assertTextContains$default(Assertions.kt:200)
+at com.nexo.launcher.IconSelectorInstrumentedTest.sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog(IconSelectorInstrumentedTest.kt:156)
