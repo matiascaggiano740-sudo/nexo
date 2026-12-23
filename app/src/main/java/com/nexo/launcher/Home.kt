@@ -4304,7 +4304,8 @@ private fun DrawerAppRow(
                                                 AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), shadowSize),
                                                 app.pkg, View.DRAG_FLAG_GLOBAL)
                                         }.getOrDefault(false)
-                                        if (started) close()
+                                        // Keep the drawer source composed during global drag; the Home drop target closes it after a successful drop.
+                                        if (!started) android.util.Log.w("NEXO_DRAWER_DRAG", "startDragAndDrop rejected for ${app.pkg}")
                                         break
                                     }
                                     if (!change.pressed) break
