@@ -1,0 +1,12 @@
++            var destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
++            var stableReads = 0
++            var settleAttempts = 0
++            while (stableReads < 2 && settleAttempts < 20) {
++                SystemClock.sleep(250)
++                settleAttempts++
++                val next = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
++                if (next == destination) stableReads++ else { destination = next; stableReads = 0 }
++            }
+@@ -1829 +1844,0 @@ class HomeNavigationTest {
+-            val destination = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+@@ -1864 +1879 @@ class HomeNavigationTest {
