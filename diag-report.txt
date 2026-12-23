@@ -1,0 +1,632 @@
+== files
+art/diagnostics/home-suite/activity-processes-nexo.txt
+art/diagnostics/home-suite/device.txt
+art/diagnostics/home-suite/dropbox-data-app-crash.txt
+art/diagnostics/home-suite/dropbox-data-app-native-crash.txt
+art/diagnostics/home-suite/dropbox-system-app-anr.txt
+art/diagnostics/home-suite/gradle-connected-home-suite.log
+art/diagnostics/home-suite/gradle-exit-code.txt
+art/diagnostics/home-suite/input-method-before-tests.txt
+art/diagnostics/home-suite/junit-summary.txt
+art/diagnostics/home-suite/logcat-all.txt
+art/diagnostics/home-suite/logcat-crash.txt
+art/diagnostics/home-suite/meminfo-head-80.txt
+art/outputs/androidTest-results/connected/debug/TEST-emulator-5554 - 15-_app-.xml
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/aapt.1.ok.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/aapt.2.ok.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/cpuinfo
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/device-info.pb
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.DrawerCategoryRelaunchTest-organizerCategorySurvivesClosingAndRelaunchingNexo.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-activityAlwaysRequestsTheLiveAndroidWallpaper.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-androidCanResolveNexoAsAHomeActivityWithoutChangingTheDefault.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appCanBeRemovedFromHomeWithoutUninstallingIt.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appDrawerHasNoRedundantCloseButton.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appLaunchContractNeverClearsAnExistingTargetTask.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appearanceKeepsPersonalizationNexoControlsPresent.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-appsCanBeRemovedFromCreatedPageWithoutChangingHome.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-backFromDrawerClosesDrawerAndReturnsToHome.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-backFromHomeKeepsLauncherOpen.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-backupRoundTripIncludesIconScaleAndLegacyBackupKeepsCurrentScale.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-deletingPageWithWidgetConfirmsAndRemovesItsPlacement.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-diagnosticsSettingsEntryShowsLocalIncidentHistory.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-doubleTapEmptyHomeCellDoesNotTriggerLockFeature.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-downwardSwipeAtTopClosesDrawerFromHeaderArea.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-downwardSwipeInScrolledDrawerScrollsToTopWithoutClosing.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-draggingFolderOntoFolderMergesMembersWithoutCrashingOrDuplicatingTokens.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-draggingFolderToTrashRemovesItsTokenAndMetadataWithoutDeletingMemberApps.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-drawerOrganizerCanHideAndRestoreAnAppWithoutUninstallingIt.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-drawerSearchStaysUsableWithImeAndBackClosesKeyboardBeforeDrawer.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-drawerSearchStillWorksAfterCreatingAndSelectingAnotherHomePage.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-emptyPageCanBeDeletedFromLiveEditMode.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-folderPreviewUsesNineAlignedIconsAndFolderEditingHasNoStaticLabel.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-fullDestinationPageCreatesAnotherPageForFolderWithoutChangingEitherPage.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-homeDateAndWeatherAreExposedAsCompleteMultilineText.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-homeEditUsesLivePocoStyleOverlayAndNoDoubleTapLock.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-homeHasNoSearchPillAndSwipeUpOpensDrawer.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-homeIntentClosesDrawerAndReturnsToLauncherScreen.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-homeIntentFromLanguageSettingsReturnsToLauncherHome.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-horizontalSwipeNeverOpensSettingsAtSingleOrLastPage.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-iconPackSelectionIsReachableFromAppearanceSheet.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-iconSizeSettingsPreviewAndPersistTheSelectedScale.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-languageSettingsBackReturnsToLauncherSettingsThenHome.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-launchIntentUsesCurrentPackageManagerTaskWithoutClearFlags.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-longHomeLabelsEllipsizeInsideTheirMeasuredCellWithoutOverflow.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-longPressDragMovesAnAppAcrossPagesAndPersistsSelection.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-newPageStaysEmptyAndPagesCanBeSelectedIndependently.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-organizerManualCategoryWinsAutomaticFallbackAndDrawerKeepsEveryAppOnce.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-populatedPageDeletionRequiresConfirmation.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-processPssIsRecordedAcrossHomeDrawerPackAndBackground.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-recentLaunchHistoryPersistsAndAppearsAboveCategorizedApps.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-recoveryStartupCounterDoesNotEnterSafeModeAfterCleanLaunch.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-savedHomeIconScaleIsPreservedInsteadOfMigratedOver.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-savedHomeQuoteCanBeRemovedWithoutReturningAsDefault.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-selectedWidgetControlsAreAlignedAndPreserveSizeUntilRemoved.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-swipeDownAtTopOfDrawerClosesIt.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-swipeGesturePreferencesChooseSupportedHomeActions.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-swipeUpOnHomeOpensTheAppDrawer.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-systemBackClosesTheAppDrawer.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-updateCheckerIsReachableFromNexoSettings.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.HomeNavigationTest-widgetPickerUsesNexoFullScreenLayoutWithSearchAndProviderPreview.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-applyingACompleteThemeClearsManualAdwSelection.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-bothSettingsRoutesRenderTheSameUnifiedIds.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-eachBundledIconPackHasExactlyOneAssociatedThemeAndOriginalIsSeparate.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-eachEmbeddedPackUsesOnlyItsDeclaredIconArtworkCollection.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-enamelBlueHasProfessionalBlueGradientAndPreservesWhiteArtwork.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-externalFixtureDiscoveryAndMissingMappingKeepOriginalDrawable.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-onlySixApprovedNexoPacksAreListedAndOldIdsNormalize.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-originalAndSixBundledPacksHaveNonemptyRealThumbnails.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-selectingAdwFixturePersistsAcrossActivityRecreation.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-selectingBundledPackPersistsAcrossRecreationAndSystemRestoresPhoneIcons.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-sharedSelectorShowsFullTextAndBothRoutesUseSameCatalog.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/logcat-com.nexo.launcher.IconSelectorInstrumentedTest-whiteFlatKeepsArtworkVisibleWithTranslucentContrastBacking.txt
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/meminfo
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/profiling/emulator-5554_profile.pb
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/test-result.pb
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/test-result.textproto
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/testlog/test-results.log
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/utp.0.log
+art/outputs/androidTest-results/connected/debug/emulator-5554 - 15/utp.0.log.lck
+art/outputs/androidTest-results/connected/debug/test-result.pb
+art/reports/androidTests/connected/debug/com.nexo.launcher.DrawerCategoryRelaunchTest.html
+art/reports/androidTests/connected/debug/com.nexo.launcher.HomeNavigationTest.html
+art/reports/androidTests/connected/debug/com.nexo.launcher.IconSelectorInstrumentedTest.html
+art/reports/androidTests/connected/debug/com.nexo.launcher.html
+art/reports/androidTests/connected/debug/css/base-style.css
+art/reports/androidTests/connected/debug/css/style.css
+art/reports/androidTests/connected/debug/index.html
+art/reports/androidTests/connected/debug/js/report.js
+== log art/diagnostics/home-suite/logcat-all.txt
+== hits 50
+12-23 03:10:03.928   551   551 V SystemServerTiming: OnBootPhase_600_com.android.server.SensitiveContentProtectionManagerService took to complete: 0ms
+12-23 03:10:03.928   551   551 V SystemServerTiming: OnBootPhase_600 took to complete: 100ms
+12-23 03:10:03.932   903   903 V WindowManagerShell: Adding init callback for DefaultTransitionHandler
+12-23 03:10:03.932   903   903 V WindowManagerShell: addHandler: Default
+12-23 03:10:03.932   903   903 V WindowManagerShell: addHandler: Remote
+12-23 03:10:03.932   903   903 V WindowManagerShell: Adding init callback for Transitions
+12-23 03:10:03.932   903   903 V WindowManagerShell: Adding init callback for DragAndDropController
+12-23 03:10:03.932   551   551 V SystemServerTiming: PhaseThirdPartyAppsCanStart took to complete: 104ms
+12-23 03:10:03.932   551   551 D SystemServerTiming: StartNetworkStack
+12-23 03:10:03.933   551   551 D CompatChangeReporter: Compat change id reported: 151861875; UID 1073; state: ENABLED
+12-23 03:10:03.933   551   585 W ActivityManager: com.google.android.cellbroadcastservice inode == 0 (b/152760674)
+12-23 03:10:03.933   551   585 W ActivityManager: com.google.android.gms inode == 0 (b/152760674)
+12-23 03:10:03.933   551   551 V SystemServerTiming: StartNetworkStack took to complete: 2ms
+12-23 03:10:04.048   903   951 V WindowManagerShell: 	DefaultTransitionHandler init took 1ms
+12-23 03:10:04.048   903   951 V WindowManagerShell: Adding external interface from Transitions with key extra_shell_shell_transitions
+12-23 03:10:04.057   551   630 V WindowManager: Registering transition player android.os.BinderProxy@df1e29c 
+12-23 03:10:04.057   903   951 V WindowManagerShell: Adding command class transitions for Transitions
+12-23 03:10:04.057   903   951 V WindowManagerShell: Adding dump callback for Transitions
+12-23 03:10:04.057   903   951 V WindowManagerShell: 	Transitions init took 9ms
+12-23 03:10:04.057   903   951 V WindowManagerShell: Adding external interface from DragAndDropController with key extra_shell_drag_and_drop
+12-23 03:10:04.057   903   951 V WindowManagerShell: Adding dump callback for DragAndDropController
+12-23 03:10:04.059   903   951 V WindowManagerShell: 	DragAndDropController init took 2ms
+12-23 03:10:04.060   903   951 V WindowManagerShell: Adding external interface from BubbleController with key extra_shell_bubbles
+12-23 03:10:04.060   903   951 V WindowManagerShell: Adding dump callback for BubbleController
+12-23 03:10:04.060   903   951 V WindowManagerShell: 	BubbleController init took 1ms
+12-23 03:10:04.060   903   951 V WindowManagerShell: Adding dump callback for SplitScreenController
+12-23 03:10:04.060   903   951 V WindowManagerShell: Adding command class splitscreen for SplitScreenController
+12-23 03:10:04.060   903   951 V WindowManagerShell: Adding external interface from SplitScreenController with key extra_shell_split_screen
+12-23 03:10:04.100   903   951 D ShellBackPreview: Back animation aconfig flag is enabled, therefore developer settings flag is ignored and no content observer registered
+12-23 03:10:04.101   903   951 D ShellBackPreview: Back animation enabled=true
+12-23 03:10:04.101   903   951 V WindowManagerShell: Adding external interface from BackAnimationController with key extra_shell_back_animation
+12-23 03:10:04.101   903   951 V WindowManagerShell: Adding dump callback for BackAnimationController
+12-23 03:10:04.101   903   951 V WindowManagerShell: 	BackAnimationController init took 0ms
+12-23 03:10:04.101   903   951 W Looper  : Slow dispatch took 71ms wmshell.main h=android.os.Handler c=com.android.wm.shell.sysui.ShellController$$ExternalSyntheticLambda2@fe56bcf m=0
+12-23 03:10:04.101   903   951 V ShellDragAndDrop: Display added: 0
+12-23 03:10:04.109   551   569 D CompatChangeReporter: Compat change id reported: 311402873; UID 1073; state: ENABLED
+12-23 03:10:04.110   551  1013 W AppOpService: Ignored setUidMode call for runtime permission app op: uid = 10134, code = FINE_LOCATION, mode = allow, callingUid = 1000, oldMode = allow
+12-23 03:10:04.113   551   569 D CompatChangeReporter: Compat change id reported: 323349338; UID 1073; state: ENABLED
+12-23 03:10:04.120   551   609 W BroadcastLoopers: Found previously unknown looper Thread[PackageManager,5,main]
+12-23 03:10:04.125   551   569 D CompatChangeReporter: Compat change id reported: 319212206; UID 1073; state: ENABLED
+12-23 03:10:04.139   551   551 W SystemServiceManager: Service com.android.role.RoleService took 176 ms in onStartUser-0
+12-23 03:10:04.155   551   551 V StorageManagerService: Package com.android.compos.payload does not have legacy storage
+12-23 03:10:04.155   551   551 V StorageManagerService: Package com.android.systemui.accessibility.accessibilitymenu does not have legacy storage
+12-23 03:10:04.155   551   551 V StorageManagerService: Package com.google.android.permissioncontroller does not have legacy storage
+12-23 03:10:04.155   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_3 does not have legacy storage
+12-23 03:10:04.155   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_4 does not have legacy storage
+12-23 03:10:04.155   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_5 does not have legacy storage
+12-23 03:10:04.164   903   951 W Looper  : Slow delivery took 44ms wmshell.main h=android.os.Handler c=com.android.wm.shell.draganddrop.DragAndDropController$$ExternalSyntheticLambda1@9cbef60 m=0
+12-23 03:10:04.164   903   951 W Looper  : Slow dispatch took 63ms wmshell.main h=android.os.Handler c=com.android.wm.shell.draganddrop.DragAndDropController$$ExternalSyntheticLambda1@9cbef60 m=0
+12-23 03:10:04.164   903   951 D ShellSplitScreen: onTaskAppeared: task=TaskInfo{userId=0 taskId=2 displayId=0 isRunning=false baseIntent=Intent {  } baseActivity=null topActivity=null origActivity=null realActivity=null numActivities=0 lastActiveTime=25609 supportsMultiWindow=true resizeMode=2 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@3045c19} topActivityType=0 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[android.os.Binder@90ecc0e] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}
+12-23 03:10:04.165   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_6 does not have legacy storage
+12-23 03:10:04.165   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_7 does not have legacy storage
+12-23 03:10:04.165   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_8 does not have legacy storage
+12-23 03:10:04.165   551   551 V StorageManagerService: Package com.android.systemui.emulation.pixel_9 does not have legacy storage
+12-23 03:10:04.165   551   551 V StorageManagerService: Package com.android.emulator.radio.config does not have legacy storage
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.emoji_and_screenshot_keycodes_available = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_bounce_keys_flag = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_slow_keys_flag = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_sticky_keys_flag = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_layout_preview_flag = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.pointer_coords_is_resampled_api = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.touchpad_tap_dragging = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.libsensor.flags.sensor_event_queue_report_sensor_usage_in_tracing = false
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.libsensor.flags.sensormanager_ping_binder = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.icu.icu74 = false
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.icu.icu_v_api = true
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.input.flags.a11y_crash_on_inconsistent_event_stream = false
+12-23 03:10:05.774  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.input.flags.device_associations = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_a11y_checker_logging = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_color_correction_saturation = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_hardware_shortcut_disables_warning = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_magnification_joystick = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_magnification_multiple_finger_multiple_tap_gesture = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_magnification_one_finger_panning_gesture = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.fix_drag_pointer_when_ending_drag = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.focus_click_point_window_bounds_from_a11y_window_info = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.fullscreen_fling_gesture = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.handle_multi_device_input = false
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.manager_avoid_receiver_timeout = true
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.manager_package_monitor_logic_fix = true
+12-23 03:10:05.776  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.pinch_zoom_zero_min_span = true
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.enforce_brightness_base_user_restriction = true
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.example_flag = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.fast_unlock_transition = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.fix_image_wallpaper_crash_surface_already_released = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.fix_screenshot_action_dismiss_system_windows = true
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_animated_tuck = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_drag_to_edit = true
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_drag_to_hide = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_ime_displacement_animation = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_narrow_target_content_observer = true
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_overlaps_nav_bars_flag = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_radii_animation = false
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.get_connected_device_name_unsynchronized = true
+12-23 03:10:05.780  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.systemui.glanceable_hub_allow_keyguard_when_dreaming = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.camera_compat_for_freeform = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.close_to_square_config_includes_status_bar = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.configurable_font_scale_default = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.cover_display_opt_in = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.defer_display_updates = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delay_notification_to_magnification_when_recents_window_to_front_transition = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delegate_unhandled_drags = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delete_capture_display = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.density_390_api = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_object_pool = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_thin_letterboxing_policy = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.do_not_check_intersection_when_non_magnifiable_window_transitions = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.draw_snapshot_aspect_ratio_match = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_taskbar_running_apps = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_wallpaper_activity = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_scaled_resizing = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_task_stack_observer_in_shell = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_themed_app_headers = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_dynamic_initial_bounds = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_edge_drag_resize = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_wm_extensions_for_all_flag = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enforce_edge_to_edge = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.ensure_wallpaper_in_transitions = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.explicit_refresh_rate_hints = true
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fifo_priority_for_major_ui_processes = false
+12-23 03:10:05.781  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fix_no_container_update_without_resize = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.enabled_folders_in_all_apps = false
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.floating_search_bar = false
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.force_monochrome_app_icons = false
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_add_floating_mask_view = false
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_animation = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_app_installer_button = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_restrict_accessibility_drag = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_restrict_item_drag = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_sys_apps_separation = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.use_activity_overlay = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.add_brightness_settings_in_suw = false
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.edit_shortcuts_in_full_screen = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.enable_color_contrast_control = true
+12-23 03:10:05.792  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.enable_hearing_aid_preset_control = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_bounce_keys_flag = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_slow_keys_flag = true
+12-23 03:10:05.814   903   903 V SystemUIBootTiming: StartServices com.android.systemui.globalactions.GlobalActionsComponent took to complete: 1ms
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_sticky_keys_flag = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_layout_preview_flag = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.pointer_coords_is_resampled_api = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.touchpad_tap_dragging = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.libsensor.flags.sensor_event_queue_report_sensor_usage_in_tracing = false
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.hardware.libsensor.flags.sensormanager_ping_binder = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.icu.icu74 = false
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.icu.icu_v_api = true
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.input.flags.a11y_crash_on_inconsistent_event_stream = false
+12-23 03:10:05.814  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.input.flags.device_associations = false
+12-23 03:10:05.819  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.camera_compat_for_freeform = false
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.close_to_square_config_includes_status_bar = false
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.configurable_font_scale_default = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.cover_display_opt_in = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.defer_display_updates = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delay_notification_to_magnification_when_recents_window_to_front_transition = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delegate_unhandled_drags = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delete_capture_display = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.density_390_api = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_object_pool = false
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_thin_letterboxing_policy = true
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.do_not_check_intersection_when_non_magnifiable_window_transitions = false
+12-23 03:10:05.820  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.draw_snapshot_aspect_ratio_match = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_taskbar_running_apps = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_wallpaper_activity = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_scaled_resizing = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_task_stack_observer_in_shell = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_themed_app_headers = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_dynamic_initial_bounds = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_edge_drag_resize = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_wm_extensions_for_all_flag = true
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enforce_edge_to_edge = true
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.ensure_wallpaper_in_transitions = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.explicit_refresh_rate_hints = true
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fifo_priority_for_major_ui_processes = false
+12-23 03:10:05.821  1207  1207 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fix_no_container_update_without_resize = true
+12-23 03:10:06.208  1177  1177 I ActivityThread: assets removed: []
+12-23 03:10:06.208  1177  1177 I ActivityThread: assets added: [/data/resource-cache/com.android.systemui-neutral-7Lqy.frro, /data/resource-cache/com.android.systemui-accent-NwXC.frro, /data/resource-cache/com.android.systemui-dynamic-WNsU.frro]
+12-23 03:10:06.211   903   951 E SingleInstanceRemoteListener: Failed remote call on null listener
+12-23 03:10:06.211   903   951 E SingleInstanceRemoteListener: Failed remote call on null listener
+12-23 03:10:06.336     0     0 I servicemanager: Caller(pid=551,uid=1000,sid=u:r:system_server:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-23 03:10:06.240   551  1202 D CoreBackPreview: Window{b94d4df u0 com.android.settings/com.android.settings.FallbackHome}: Setting back callback null
+12-23 03:10:06.241   903   951 V ShellDragAndDrop: Display changed: 0
+12-23 03:10:06.242   551   585 W ActivityManager: Slow operation: 82ms so far, now at startProcess: starting to update pids map
+12-23 03:10:06.242   551   585 W ActivityManager: Slow operation: 82ms so far, now at startProcess: done updating pids map
+12-23 03:10:06.242   551   575 W SystemServiceManager: Service com.android.server.ConnectivityServiceInitializer took 83 ms in onBootPhase
+12-23 03:10:06.242   551   575 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.ConnectivityServiceInitializer took to complete: 83ms
+12-23 03:10:06.242   551   575 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.notification.NotificationManagerService
+12-23 03:10:06.243   551   575 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.notification.NotificationManagerService took to complete: 1ms
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_a11y_checker_logging = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_color_correction_saturation = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_hardware_shortcut_disables_warning = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_magnification_joystick = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_magnification_multiple_finger_multiple_tap_gesture = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.enable_magnification_one_finger_panning_gesture = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.fix_drag_pointer_when_ending_drag = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.focus_click_point_window_bounds_from_a11y_window_info = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.fullscreen_fling_gesture = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.handle_multi_device_input = false
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.manager_avoid_receiver_timeout = true
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.manager_package_monitor_logic_fix = true
+12-23 03:10:09.152  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.server.accessibility.pinch_zoom_zero_min_span = true
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.enforce_brightness_base_user_restriction = true
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.example_flag = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.fast_unlock_transition = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.fix_image_wallpaper_crash_surface_already_released = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.fix_screenshot_action_dismiss_system_windows = true
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_animated_tuck = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_drag_to_edit = true
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_drag_to_hide = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_ime_displacement_animation = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_narrow_target_content_observer = true
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_overlaps_nav_bars_flag = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.floating_menu_radii_animation = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.get_connected_device_name_unsynchronized = true
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.glanceable_hub_allow_keyguard_when_dreaming = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.run_fingerprint_detect_on_dismissible_keyguard = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.save_and_restore_magnification_settings_buttons = false
+12-23 03:10:09.155  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.systemui.scene_container = false
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.cover_display_opt_in = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.defer_display_updates = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delay_notification_to_magnification_when_recents_window_to_front_transition = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delegate_unhandled_drags = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delete_capture_display = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.density_390_api = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_object_pool = false
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_thin_letterboxing_policy = true
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.do_not_check_intersection_when_non_magnifiable_window_transitions = false
+12-23 03:10:09.156  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.draw_snapshot_aspect_ratio_match = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_taskbar_running_apps = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_wallpaper_activity = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_scaled_resizing = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_task_stack_observer_in_shell = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_themed_app_headers = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_dynamic_initial_bounds = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_edge_drag_resize = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_wm_extensions_for_all_flag = true
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enforce_edge_to_edge = true
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.ensure_wallpaper_in_transitions = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.explicit_refresh_rate_hints = true
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fifo_priority_for_major_ui_processes = false
+12-23 03:10:09.157  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fix_no_container_update_without_resize = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.enabled_folders_in_all_apps = false
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.floating_search_bar = false
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.force_monochrome_app_icons = false
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_add_floating_mask_view = false
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_animation = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_app_installer_button = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_restrict_accessibility_drag = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_restrict_item_drag = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.private_space_sys_apps_separation = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.launcher3.use_activity_overlay = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.add_brightness_settings_in_suw = false
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.edit_shortcuts_in_full_screen = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.enable_color_contrast_control = true
+12-23 03:10:09.178  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.settings.accessibility.enable_hearing_aid_preset_control = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.emoji_and_screenshot_keycodes_available = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_bounce_keys_flag = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_slow_keys_flag = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_a11y_sticky_keys_flag = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.keyboard_layout_preview_flag = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.pointer_coords_is_resampled_api = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.input.touchpad_tap_dragging = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.libsensor.flags.sensor_event_queue_report_sensor_usage_in_tracing = false
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.hardware.libsensor.flags.sensormanager_ping_binder = true
+12-23 03:10:09.230  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.icu.icu74 = false
+12-23 03:10:09.231  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.icu.icu_v_api = true
+12-23 03:10:09.231  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.input.flags.a11y_crash_on_inconsistent_event_stream = false
+12-23 03:10:09.231  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.input.flags.device_associations = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.camera_compat_for_freeform = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.close_to_square_config_includes_status_bar = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.configurable_font_scale_default = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.cover_display_opt_in = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.defer_display_updates = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delay_notification_to_magnification_when_recents_window_to_front_transition = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delegate_unhandled_drags = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.delete_capture_display = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.density_390_api = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_object_pool = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.disable_thin_letterboxing_policy = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.do_not_check_intersection_when_non_magnifiable_window_transitions = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.draw_snapshot_aspect_ratio_match = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_taskbar_running_apps = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_desktop_windowing_wallpaper_activity = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_scaled_resizing = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_task_stack_observer_in_shell = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_themed_app_headers = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_dynamic_initial_bounds = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_windowing_edge_drag_resize = false
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enable_wm_extensions_for_all_flag = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.enforce_edge_to_edge = true
+12-23 03:10:09.236  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.ensure_wallpaper_in_transitions = false
+12-23 03:10:09.237  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.explicit_refresh_rate_hints = true
+12-23 03:10:09.237  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fifo_priority_for_major_ui_processes = false
+12-23 03:10:09.237  1382  1570 V AconfigFlags: Read Aconfig default flag value com.android.window.flags.fix_no_container_update_without_resize = true
+12-23 03:10:11.656   916   916 I ActivityThread: assets added: [/product/overlay/EmulationPixel6/EmulationPixel6Overlay.apk]
+12-23 03:10:11.664  1444  1444 I ActivityThread: ApplicationInfo updating for com.google.android.as, new timestamp: 32648
+12-23 03:10:11.664  1444  1444 I ActivityThread: assets removed: [/data/resource-cache/com.android.systemui-neutral-7Lqy.frro, /data/resource-cache/com.android.systemui-accent-NwXC.frro, /data/resource-cache/com.android.systemui-dynamic-WNsU.frro]
+12-23 03:10:11.664  1444  1444 I ActivityThread: assets added: [/product/overlay/EmulationPixel6/EmulationPixel6Overlay.apk]
+12-23 03:10:11.665  1444  1444 W ActivityThread: getPackageInfo() called with an older ApplicationInfo than the cached version for package com.google.android.as
+12-23 03:10:11.677   903  1028 W Looper  : Slow dispatch took 1005ms SysUiBg h=android.os.Handler c=android.telephony.TelephonyRegistryManager$1$$ExternalSyntheticLambda0@46a8c13 m=0
+12-23 03:10:11.677   903   951 V ShellDragAndDrop: Display changed: 0
+12-23 03:10:11.680   551   630 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-23 03:10:11.683   551   551 W Looper  : Slow delivery took 223ms main h=android.app.ActivityThread$H c=null m=156
+12-23 03:10:11.689   551   977 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-23 03:10:11.689   551   977 D PackageManager: Clear ephemeral installer activity
+12-23 03:10:11.691  1316  1316 I ActivityThread: ApplicationInfo updating for com.google.android.inputmethod.latin, new timestamp: 32647
+12-23 03:10:11.691  1316  1316 I ActivityThread: assets removed: [/data/resource-cache/com.android.systemui-neutral-7Lqy.frro, /data/resource-cache/com.android.systemui-accent-NwXC.frro, /data/resource-cache/com.android.systemui-dynamic-WNsU.frro]
+12-23 03:10:11.691  1316  1316 I ActivityThread: assets added: [/product/overlay/EmulationPixel6/EmulationPixel6Overlay.apk]
+12-23 03:10:11.715   903   951 W Looper  : Slow dispatch took 434ms wmshell.main h=android.os.Handler c=com.android.wm.shell.common.DisplayController$DisplayWindowListenerImpl$$ExternalSyntheticLambda5@c626781 m=0
+12-23 03:10:11.716   903   951 W Looper  : Slow delivery took 346ms wmshell.main h=android.os.Handler c=com.android.wm.shell.back.BackAnimationController$BackAnimationImpl$$ExternalSyntheticLambda0@359026 m=0
+12-23 03:10:11.716   903   951 V ShellDragAndDrop: Display changed: 0
+12-23 03:10:11.724   551  1202 W ActivityManager: Slow operation: 432ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
+12-23 03:10:11.725   551  1202 W ActivityManager: Slow operation: 432ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
+12-23 03:10:11.725   551   572 W Looper  : Slow dispatch took 627ms android.fg h=android.os.Handler c=com.android.server.om.OverlayManagerService$$ExternalSyntheticLambda1@75dfa19 m=0
+12-23 03:10:11.737  1782  1938 D ActivityThread: Loading provider call_log_shadow: com.android.providers.contacts.ShadowCallLogProvider
+12-23 03:10:11.741  1382  1382 I ActivityThread: ApplicationInfo updating for com.google.android.gms, new timestamp: 32647
+12-23 03:10:11.741  1382  1382 I ActivityThread: assets removed: [/data/resource-cache/com.android.systemui-neutral-7Lqy.frro, /data/resource-cache/com.android.systemui-accent-NwXC.frro, /data/resource-cache/com.android.systemui-dynamic-WNsU.frro]
+12-23 03:13:23.023  1061  1061 I ActivityThread: assets removed: []
+12-23 03:13:23.023  1061  1061 I ActivityThread: assets added: [/data/resource-cache/com.android.systemui-neutral-Bmsx.frro, /data/resource-cache/com.android.systemui-accent-gvfQ.frro, /data/resource-cache/com.android.systemui-dynamic-68hs.frro]
+12-23 03:13:23.048   551   655 D ActivityManager: freezing 4463 com.nexo.launcher.test
+12-23 03:13:23.049   551   572 W Looper  : Slow dispatch took 371ms android.fg h=android.os.Handler c=com.android.server.om.OverlayManagerService$$ExternalSyntheticLambda1@2a4237b m=0
+12-23 03:13:23.093   903   951 W Looper  : Slow dispatch took 212ms wmshell.main h=android.os.Handler c=com.android.wm.shell.transition.Transitions$TransitionPlayerImpl$$ExternalSyntheticLambda1@f5b1607 m=0
+12-23 03:13:23.093   903   951 W Looper  : Slow delivery took 101ms wmshell.main h=android.os.Handler c=android.window.DisplayAreaOrganizer$1$$ExternalSyntheticLambda0@ae8b334 m=0
+12-23 03:13:23.094   903   951 V ShellDragAndDrop: Display changed: 0
+12-23 03:13:23.094   903   951 D ShellSplitScreen: onTaskInfoChanged: taskId=4 taskAct=null
+12-23 03:13:23.094   903   951 D ShellSplitScreen: onTaskInfoChanged: taskId=3 taskAct=null
+12-23 03:13:23.120   551   551 W Looper  : Slow dispatch took 111ms main h=android.app.ActivityThread$H c=com.android.server.am.ActivityManagerService$$ExternalSyntheticLambda15@fc77c57 m=0
+12-23 03:13:23.124  4407  4407 I ActivityThread: ApplicationInfo updating for com.nexo.launcher, new timestamp: 224227
+12-23 03:13:23.124  4407  4407 I ActivityThread: assets removed: []
+12-23 03:13:23.124  4407  4407 I ActivityThread: assets added: [/data/resource-cache/com.android.systemui-neutral-Bmsx.frro, /data/resource-cache/com.android.systemui-accent-gvfQ.frro, /data/resource-cache/com.android.systemui-dynamic-68hs.frro]
+12-23 03:15:31.924   551  1759 I wm_task_removed: [72,72,0,removeChild, last child = ActivityRecord{9e06ce7 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{766f094 #72 type=standard A=10209:com.nexo.launcher}]
+12-23 03:15:31.927  1207  1221 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-23 03:15:31.927  1207  1221 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-23 03:15:31.941  4407  4421 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.EspressoLink@baa2bf6]
+12-23 03:15:31.943   551   576 I dvm_lock_sample: [system_server,1,android.anim,19,InputMonitor.java,120,void com.android.server.wm.InputMonitor$UpdateInputWindows.run(),ActivityClientController.java,303,void com.android.server.wm.ActivityClientController.activityDestroyed(android.os.IBinder),3]
+12-23 03:15:31.947  4407  4421 I TestRunner: finished: drawerSearchResultLaunchesTheMatchingInstalledPackageAndReturnsToHome(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:31.952  4407  4421 I TestRunner: started: appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:31.961  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@572be73]
+12-23 03:15:31.968  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:15:31.968  3592  3635 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=58 ]
+12-23 03:15:31.983   551  1759 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-23 03:15:31.984   551  1759 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-23 03:15:31.984   551  1759 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-23 03:15:35.140  1177  1749 D EGL_emulation: app_time_stats: avg=325.02ms min=3.93ms max=1678.06ms count=6
+12-23 03:15:35.145   551   576 I wm_wallpaper_surface: [0,1,Window{573958a u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}]
+12-23 03:15:35.160   551  1755 W system_server: Long monitor contention with owner android.anim (576) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=3 in void com.android.server.wm.WindowManagerService$LocalService.setAccessibilityIdToSurfaceMetadata(android.os.IBinder, int) for 117ms
+12-23 03:15:35.163   551  1755 I dvm_lock_sample: [system_server,1,binder:551_17,117,WindowManagerService.java,8487,void com.android.server.wm.WindowManagerService$LocalService.setAccessibilityIdToSurfaceMetadata(android.os.IBinder, int),WindowSurfacePlacer.java,58,void com.android.server.wm.WindowSurfacePlacer$Traverser.run(),23]
+12-23 03:15:35.168   551   668 I input_focus: [Focus entering 573958a com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-23 03:15:35.170   551  1739 W InputManager-JNI: Input channel object '1baf5cc com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 03:15:35.175  4407  4421 I TestRunner: finished: appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:35.176  4407  4421 I TestRunner: started: realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:35.177  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@fef053b]
+12-23 03:15:35.178   551  1759 W UserManagerService: Requested status bar icon for non-badged user 0
+12-23 03:15:35.178  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:15:35.220   551   656 I RescueParty: Starting to observe: [android, com.android.settings, com.android.systemui], updated namespace: window_manager
+12-23 03:15:35.228   551  1178 I dvm_lock_sample: [system_server,1,binder:551_B,99,ActivityTaskManagerService.java,5751,void com.android.server.wm.ActivityTaskManagerService.setRunningRemoteTransitionDelegate(android.app.IApplicationThread),WindowSurfacePlacer.java,58,void com.android.server.wm.WindowSurfacePlacer$Traverser.run(),19]
+12-23 03:15:43.914  1177  1177 I SsBaseTemplateCard: Secondary card pane is null
+12-23 03:15:43.942   551   632 W InputManager-JNI: Input channel object '5bfaa72 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 03:15:43.946   551   632 I wm_task_removed: [79,79,0,removeChild, last child = ActivityRecord{3a0c313 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{a950950 #79 type=standard A=10209:com.nexo.launcher}]
+12-23 03:15:43.976   903   951 W Looper  : Slow delivery took 30ms wmshell.main h=android.os.Handler c=com.android.wm.shell.pip.PinnedStackListenerForwarder$PinnedTaskListenerImpl$$ExternalSyntheticLambda1@bb38db4 m=0
+12-23 03:15:43.978   903   951 W Looper  : Drained
+12-23 03:15:43.981  4407  4421 I TestRunner: finished: androidCanResolveNexoAsAHomeActivityWithoutChangingTheDefault(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:43.981  4407  4421 I TestRunner: started: draggingFolderOntoFolderMergesMembersWithoutCrashingOrDuplicatingTokens(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:43.989  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@155448c]
+12-23 03:15:43.995  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:15:43.997   551   632 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-23 03:15:43.997   551   632 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-23 03:15:43.997   551   632 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-23 03:15:43.997   551   632 V GrammaticalInflectionUtils: AttributionSource: AttributionSource { uid = 10209, packageName = null, attributionTag = null, token = android.os.Binder@38312ab, deviceId = 0, next = null } does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.
+12-23 03:15:46.299  4407  4407 I wm_on_destroy_called: [251834049,com.nexo.launcher.MainActivity,performDestroy,0]
+12-23 03:15:46.299  4407  4407 D LifecycleMonitor: Lifecycle status change: com.nexo.launcher.MainActivity@6a3798c in: DESTROYED
+12-23 03:15:46.299  4407  4407 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-23 03:15:46.303  4407  4421 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.EspressoLink@155448c]
+12-23 03:15:46.304   551  1083 W InputManager-JNI: Input channel object '2e7aab4 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 03:15:46.305   551  1751 I wm_task_removed: [81,81,0,removeChild, last child = ActivityRecord{f02aec1 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{fa96666 #81 type=standard A=10209:com.nexo.launcher}]
+12-23 03:15:46.305  4407  4421 I TestRunner: finished: draggingFolderOntoFolderMergesMembersWithoutCrashingOrDuplicatingTokens(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:46.309  4407  4421 I TestRunner: started: updateCheckerIsReachableFromNexoSettings(com.nexo.launcher.HomeNavigationTest)
+12-23 03:15:46.310  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@c0fb208]
+12-23 03:15:46.311  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:15:46.315  1177  1184 W System  : A resource failed to call release. 
+12-23 03:15:46.315  1177  1184 W System  : A resource failed to call release. 
+12-23 03:15:46.315  1177  1184 W System  : A resource failed to call release. 
+12-23 03:16:00.708   551   977 W InputManager-JNI: Input channel object '3534d93 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 03:16:00.713  1316  1719 I DownloadManager: DownloadManager.downloadInternal():388 Previous download for __KLP_manifest_delight__en-840 is cancelled
+12-23 03:16:00.713  1316  1719 I DownloadManager: DownloadManager.downloadInternal():390 Download for __KLP_manifest_delight__en-840 scheduled with params DownloadParams{allowMetered=true, requireCharging=false, foreground=false, immediately=true, priority=0}
+12-23 03:16:00.714  1316  1719 I DownloadManager: DownloadManager.startDownload():484 start download of __KLP_manifest_delight__en-840
+12-23 03:16:00.716  4407  4421 I TestRunner: finished: appearanceApplyUsesThemeAssociatedPackAndManualIconSelectionKeepsTheme(com.nexo.launcher.HomeNavigationTest)
+12-23 03:16:00.716   551   568 I wm_task_removed: [85,85,0,removeChild, last child = ActivityRecord{4da23c8 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{c785c61 #85 type=standard A=10209:com.nexo.launcher}]
+12-23 03:16:00.724  4407  4421 I TestRunner: started: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(com.nexo.launcher.HomeNavigationTest)
+12-23 03:16:00.773  1316  1661 I DelightKLPDownloader: DelightKLPDownloader$1.onSuccess():139 removing filegroup __KLP_delight__es-AR
+12-23 03:16:00.773  1316  1661 I DelightKLPDownloader: DelightKLPDownloader$1.onSuccess():139 removing filegroup __KLP_manifest_delight__es-AR
+12-23 03:16:00.776  1316  1623 I DelightKLPDownloader: DelightKLPDownloader$1.onSuccess():139 removing filegroup __KLP_delight__es-AR
+12-23 03:16:00.776  1316  1623 I DelightKLPDownloader: DelightKLPDownloader$1.onSuccess():139 removing filegroup __KLP_manifest_delight__es-AR
+12-23 03:16:00.794  1177  1177 D SsBaseTemplateCard: No text view can be set up
+12-23 03:16:00.795  1177  1177 D SsBaseTemplateCard: Passed-in item info is null
+12-23 03:16:04.076   551   822 D ConnectivityService: NetReassign [478 : null → 100] [c 0] [a 0] [i 1]
+12-23 03:16:04.077   551   815 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=478, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10152 RequestorUid: 10152 RequestorPkg: com.google.android.inputmethod.latin UnderlyingNetworks: Null] ]
+12-23 03:16:04.077   551   815 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=478, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10152 RequestorUid: 10152 RequestorPkg: com.google.android.inputmethod.latin UnderlyingNetworks: Null] ]
+12-23 03:16:04.077   551   815 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=478, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10152 RequestorUid: 10152 RequestorPkg: com.google.android.inputmethod.latin UnderlyingNetworks: Null] ]
+12-23 03:16:04.077   551   815 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=478, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10152 RequestorUid: 10152 RequestorPkg: com.google.android.inputmethod.latin UnderlyingNetworks: Null] ]
+12-23 03:16:04.078  1316  1657 W WM-Processor: Didn't find WorkSpec for id WorkGenerationalId(workSpecId=3f7d8d02-4471-40bd-b623-e88ac6ae17d6, generation=0)
+12-23 03:16:04.086   551  1739 D WindowManager: perform drag: win=android.view.IWindow$Stub$Proxy@851dc38 surface=Surface(name=drag surface)/@0x7591976 flags=100 data=ClipData { text/plain hasLabel(8) {T(19)} } touch(0.0,0.0) thumb center(73.0,73.0)
+12-23 03:16:04.086   551  1739 D WindowManager: Registering drag input channel
+12-23 03:16:04.088  1316  1316 W NotificationCenter: NotificationCenter$ListenerData.notifyOnExecutor():672 Heavy notify work detected on UI thread: |kga->lpo| takes 60ms
+12-23 03:16:04.089  1316  1316 I SystemSubtypesReportModule: SystemSubtypesReportModule$4.onSetCurrentInputMethodSubtype():160 en_US
+12-23 03:16:04.089  1316  1316 I InputMethodEntryManager: InputMethodEntryManager.changeCurrentInputMethodEntry():2829 Set current input method entry: source=SUBTYPE, entryChanged=true, kct{languageTag=en-US, variant=qwerty, hasLocalizedResources=true, conditionCacheKey=_cache_additional_ime_defs_for_condition_change=false_cache_ime_defs_for_condition_change=false_device=phone_device_size=default_enable_flick_symbols=false_enable_more_candidates_view_for_multilingual=false_enable_number_row=false_enable_preemptive_decode=true_enable_secondary_digits=true_enable_secondary_symbols=false_enable_show_foldable_layout_on_small_tablet=true_expressions=normal_four_or_more_letter_rows=false_keyboard_mode=normal_language=en-US_orientation=portrait_physical_keyboard=qwerty_rtl_layout=false_show_secondary_digits=true_show_suggestions=true_split_with_duplicate_keys=true_variant=qwerty, imeDef.stringId=ime_english_united_states, imeDef.className=com.google.android.apps.inputmethod.libs.latin5.LatinIme, imeDef.languageTag=en-US}
+12-23 03:16:04.089  1316  1316 I InputMethodEntryManager: InputMethodEntryManager.loadAdditionalImeDefsForCurrentEntry():2851 loadAdditionalImeDefsForCurrentEntry(): kct{languageTag=en-US, variant=qwerty, hasLocalizedResources=true, conditionCacheKey=_cache_additional_ime_defs_for_condition_change=false_cache_ime_defs_for_condition_change=false_device=phone_device_size=default_enable_flick_symbols=false_enable_more_candidates_view_for_multilingual=false_enable_number_row=false_enable_preemptive_decode=true_enable_secondary_digits=true_enable_secondary_symbols=false_enable_show_foldable_layout_on_small_tablet=true_expressions=normal_four_or_more_letter_rows=false_keyboard_mode=normal_language=en-US_orientation=portrait_physical_keyboard=qwerty_rtl_layout=false_show_secondary_digits=true_show_suggestions=true_split_with_duplicate_keys=true_variant=qwerty, imeDef.stringId=ime_english_united_states, imeDef.className=com.google.android.apps.inputmethod.libs.latin5.LatinIme, imeDef.languageTag=en-US}
+12-23 03:16:04.089  1316  1316 I InputMethodEntryManager: InputMethodEntryManager$6.onSuccess():2864 Success load additional ImeDefs, entryChanged=true, additionalImeDefsChanged=false, [ktt{stringId=password, language=und-Latn-x-password, languageTag=und-Latn-x-password, processedConditions={variant=qwerty, enable_number_row=false, device=phone}, className=com.google.android.libraries.inputmethod.ime.password.PasswordIme, label=2132018743, keyEventInterpreter=null, inlineComposing=true, autoCapital=true, announceAutoSelectedCandidate=true, statusIcon=0, primeKeyboardType=SOFT, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@2620c63, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=ime_qwerty, language=zz, languageTag=zz, processedConditions={enable_number_row=false, device=phone}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=0, keyEventInterpreter=null, inlineComposing=true, autoCapital=true, announceAutoSelectedCandidate=true, statusIcon=0, primeKeyboardType=SOFT, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=true, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@b17a060, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=true}, ktt{stringId=number, language=und-Latn-x-number, languageTag=und-Latn-x-number, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018692, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=0, primeKeyboardType=SOFT, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@62cb919, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=number_password, language=und-Latn-x-number-password, languageTag=und-Latn-x-number-password, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018693, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=0, primeKeyboardType=SOFT, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@3c69dde, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=phone_number, language=und-Latn-x-phone-number, languageTag=und-Latn-x-phone-number, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018778, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=0, primeKeyboardType=SOFT, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@75f0bbf, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=date_time, language=und-Latn-x-date-time, languageTag=und-Latn-x-date-time, processedCon
+12-23 03:16:04.089  1316  1316 I InputMethodEntryManager: ditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132017511, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=0, primeKeyboardType=SOFT, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@dc6628c, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=dummy_hard, language=en, languageTag=en, processedConditions={device=unknown}, className=com.google.android.apps.inputmethod.libs.latin5.LatinDummyIme, label=0, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=true, statusIcon=0, primeKeyboardType=HARD_QWERTY, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@3c6cdd5, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=password_floating_hard_qwerty, language=und-Latn-x-password, languageTag=und-Latn-x-password, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018779, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=2131231632, primeKeyboardType=HARD_QWERTY, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@61ab9ea, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=phone_number_floating_hard_qwerty, language=und-Latn-x-phone-number, languageTag=und-Latn-x-phone-number, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018779, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=2131231823, primeKeyboardType=HARD_QWERTY, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@302a4db, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=number_floating_hard_qwerty, language=und-Latn-x-number, languageTag=und-Latn-x-number, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018779, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedCandidate=false, statusIcon=2131231823, primeKeyboardType=HARD_QWERTY, indicatorIcon=0, indicatorLabel=null, displayAppCompletions=false, extraValues=ktl{}, processors=kvl@c106a92, unacceptableMetaKeys=4098, languageSpecificSettings=0, asciiCapable=false, alwaysShowSuggestions=false, useAsciiPasswordKeyboard=false, secondaryIme=null, keyboardGroupDef=kut@2bd1b78, phenotypeFlagId=0, localizationLanguageTag=null, supportsInlineSuggestion=false, supportsAccessPoints=false}, ktt{stringId=date_time_floating_hard_qwerty, language=und-Latn-x-date-time, languageTag=und-Latn-x-date-time, processedConditions={}, className=com.google.android.libraries.inputmethod.ime.DummyIme, label=2132018779, keyEventInterpreter=null, inlineComposing=true, autoCapital=false, announceAutoSelectedC
+12-23 03:16:04.140  1316  1316 I KeyboardManager: KeyboardManager.requestKeyboard():234 Creating keyboard prime, imeId=ime_english_united_states, cacheKey=theme_border_stylesheet_noshadow_gsans_pillkey_silkpopup_hover_light_phone_bottom4dp_navredesign
+12-23 03:16:04.140  1316  1316 I KeyboardWrapper: KeyboardWrapper.onKeyboardReady():239 onKeyboardReady(): type=null(prime), kb=com.google.android.apps.inputmethod.latin.keyboard.LatinPrimeKeyboard@7f5622a
+12-23 03:16:04.140  1316  1316 I KeyboardWrapper: KeyboardWrapper.doActivateKeyboard():606 doActivateKeyboard(): prime
+12-23 03:16:04.142   551   564 I system_server: Background concurrent mark compact GC freed 22MB AllocSpace bytes, 300(5984KB) LOS objects, 46% free, 27MB/51MB, paused 541us,1.110ms total 477.610ms
+12-23 03:16:04.143   551  1102 D InputDispatcher: Touch transfer failed because from window is not being touched.
+12-23 03:16:04.144   551  1739 E WindowManager: Unable to transfer touch focus
+12-23 03:16:04.144   551  1739 D WindowManager: Unregistering drag input channel
+12-23 03:16:04.182   551   583 W IPCThreadState: Sending oneway calls to frozen process.
+12-23 03:16:04.184   551   575 D WindowManager: Drag ending; tearing down input channel
+12-23 03:16:04.184   551   575 W InputManager-JNI: Input channel object 'drag (client)' was disposed without first being removed with the input manager!
+12-23 03:16:04.185  4407  4407 W NEXO_DRAWER_DRAG: startDragAndDrop rejected for com.android.camera2
+12-23 03:16:04.188  1316  1316 I GoogleInputMethodService: GoogleInputMethodService$1.onKeyboardViewShown():494 onKeyboardViewShown: keyboardType=prime, keyboardViewType=HEADER keyboardView=com.google.android.libraries.inputmethod.widgets.SoftKeyboardView{c2a9c5e V.E...... ......ID 0,0-0,0}
+12-23 03:16:04.191  1316  1668 I DelightKLPDownloader: DelightKLPDownloader.downloadKLPInternal():185 downloading KLP for es_AR
+12-23 03:16:04.191  1316  1668 I ManifestedDataDownloader: ManifestedDataDownloader.download():57 downloading manifest https://www.gstatic.com/android/keyboard/dictionarypack/2024070918/metadata.json-perlang/es-AR.json?v=2024071002
+12-23 03:16:04.191  1316  1668 I DelightDataFileManagerLanguageModelProvider: DelightDataFileManagerLanguageModelProvider.fetchLanguageModel():76 find data en-US bundled_delight
+12-23 03:16:04.191  1316  1668 I LmManager: LmManager.asyncUpdateEnabledLanguageModels():96 asyncUpdateEnabledLanguageModels()
+12-23 03:16:04.191  1316  1668 I SuperDelight: SuperDelightManager.initializeOverridesSuperpacks():400 initializeOverridesSuperpacks()
+12-23 03:16:16.032  1316  1591 I SuperDelight: SuperDelightManager.lambda$syncBundledLanguageModels$16():769 SuperDelightManager#syncBundledLanguageModels(): Syncing for version 2024043000
+12-23 03:16:16.033  1316  1591 I SuperDelight: SuperDelightManager$2.onSuccess():631 delight_overrides sync success, adding to data file manager
+12-23 03:16:16.506  1316  1565 I SuperDelight: SuperDelightBundledSlicingStrategy.getSlices():41 BundledSlicing#getSlices() : Locale = [en_US]
+12-23 03:16:16.506  1316  1565 I SuperDelight: SuperDelightBundledSlicingStrategy.getSlices():67 BundledSlicing#getSlices(): result {slices=[bundled_delight:main_en_us_2024022600_2], last batch=true, sync metadata=false}
+12-23 03:16:16.506  1316  1565 I SP      : Syncing bundled_delight (2024043000) with slices: [main_en_us_2024022600_2], metadata: false
+12-23 03:16:16.537  4407  4421 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.EspressoLink@df2e0e3]
+12-23 03:16:16.538  4407  4421 E TestRunner: failed: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(com.nexo.launcher.HomeNavigationTest)
+12-23 03:16:16.544  4407  4421 E TestRunner: ----- begin exception -----
+12-23 03:16:16.544  4407  4421 E TestRunner: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1837)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at java.lang.reflect.Method.invoke(Native Method)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:463)
+12-23 03:16:16.544  4407  4421 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2594)
+12-23 03:16:16.544  4407  4421 E TestRunner: ----- end exception -----
+12-23 03:16:16.545  4407  4421 I TestRunner: finished: drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(com.nexo.launcher.HomeNavigationTest)
+12-23 03:16:16.553   354   387 I netd    : tetherGetStats() -> {[]} <0.26ms>
+12-23 03:16:16.554  4407  4421 I TestRunner: started: populatedPageDeletionRequiresConfirmation(com.nexo.launcher.HomeNavigationTest)
+12-23 03:16:16.561  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@ce76e6d]
+12-23 03:16:16.561  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:16:16.570   551  1178 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-23 03:16:16.571   551  1178 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-23 03:17:35.929   425   425 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-23 03:17:35.929   551   572 I sysui_multi_action: [757,803,799,window_time_0,802,0]
+12-23 03:17:35.930   903   951 D WindowManagerShell: setLauncherKeepClearAreaHeight: visible=true, height=527
+12-23 03:17:35.931   903  1035 D EGL_emulation: app_time_stats: avg=1514.55ms min=5.11ms max=5343.16ms count=4
+12-23 03:17:35.935  4407  4421 I TestRunner: finished: recordedCrashShowsRecoveryAndRepairsWithoutClearingLauncherData(com.nexo.launcher.HomeNavigationTest)
+12-23 03:17:35.935   551   646 I dvm_lock_sample: [system_server,0,appscheduling.default,5,MessageQueue.java,348,android.os.Message android.os.MessageQueue.next(),-,695,boolean android.os.MessageQueue.enqueueMessage(android.os.Message, long),1]
+12-23 03:17:35.936  4407  4421 I TestRunner: started: longPressDragMovesAnAppAcrossPagesAndPersistsSelection(com.nexo.launcher.HomeNavigationTest)
+12-23 03:17:35.936   551   575 I sysui_multi_action: [757,1144,758,8,806,com.nexo.launcher.test,871,androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity]
+12-23 03:17:35.938  1177  1177 D NexusLauncherModelDelegate: notifySmartspaceEvent: SmartspaceTargetEvent{mSmartspaceTarget=null, mSmartspaceActionId='null', mEventType=6}
+12-23 03:17:35.939   551  1509 W AppSearchIcing: icing-search-engine.cc:321: Error: 5, Message: Document (com.google.android.googlequicksearchbox$OneSearchZeroStateGoogleSuggestions/default, zp) not found.
+12-23 03:17:35.948  1177  2063 D OneSearchSuggestProvider: AppSearch 0-state cache not available, fallback to AGA
+12-23 03:17:35.948  1177  2063 D OneSearchSuggestProvider: java.util.concurrent.CompletionException: java.util.NoSuchElementException: No value present
+12-23 03:17:35.948  1177  2063 D OneSearchSuggestProvider: 	at java.util.concurrent.CompletableFuture.encodeThrowable(CompletableFuture.java:308)
+12-23 03:17:38.678  1444  1609 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-23 03:17:38.678  1444  1609 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:  [CONTEXT ratelimit_period="10 SECONDS" ]
+12-23 03:17:38.681   551  1653 W InputManager-JNI: Input channel object '1983f1 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 03:17:38.682   551   632 I wm_task_removed: [124,124,0,removeChild, last child = ActivityRecord{1a4ace4 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{c23454d #124 type=standard A=10209:com.nexo.launcher}]
+12-23 03:17:38.683  1444  1609 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-23 03:17:38.683  1444  1609 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-23 03:17:38.697  4407  4421 I TestRunner: finished: longPressDragMovesAnAppAcrossPagesAndPersistsSelection(com.nexo.launcher.HomeNavigationTest)
+12-23 03:17:38.724  4407  4421 I TestRunner: started: downwardSwipeAtTopClosesDrawerFromHeaderArea(com.nexo.launcher.HomeNavigationTest)
+12-23 03:17:38.730   551  1757 W UserManagerService: Requested status bar icon for non-badged user 0
+12-23 03:17:38.737  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@6dd8c78]
+12-23 03:17:38.744  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:17:38.747  1613  1613 I A       : (REDACTED) Created gRPC endpoint for service %s
+12-23 03:17:38.763   551   564 I system_server: NativeAlloc concurrent mark compact GC freed 16MB AllocSpace bytes, 154(3056KB) LOS objects, 46% free, 27MB/51MB, paused 1.599ms,1.403ms total 547.202ms
+12-23 03:19:07.092  4463  4477 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-23 03:19:07.105   551  1758 W InputManager-JNI: Input channel object 'e7f50f5 com.nexo.launcher/com.nexo.launcher.MainActivity (client)' was disposed without first being removed with the input manager!
+12-23 03:19:07.106   551  1735 I wm_task_removed: [138,138,0,removeChild, last child = ActivityRecord{7adf32a u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{1a3851b #138 type=standard A=10209:com.nexo.launcher}]
+12-23 03:19:07.116   551   645 W UsageStatsService: Unexpected activity event reported! (com.nexo.launcher/com.nexo.launcher.MainActivity event : 23 instanceId : 51386040)
+12-23 03:19:07.148  4407  4421 D IdlingRegistry: Unregistering idling resources: [androidx.compose.ui.test.EspressoLink@ae50741]
+12-23 03:19:07.148  4407  4421 I TestRunner: finished: processPssIsRecordedAcrossHomeDrawerPackAndBackground(com.nexo.launcher.HomeNavigationTest)
+12-23 03:19:07.149  4407  4421 I TestRunner: started: longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(com.nexo.launcher.HomeNavigationTest)
+12-23 03:19:07.154  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@44f5d57]
+12-23 03:19:07.157  4407  4421 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-23 03:19:07.161  1177  1749 D EGL_emulation: app_time_stats: avg=32953.58ms min=156.27ms max=65750.88ms count=2
+12-23 03:19:07.188   551   632 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_OVERRIDE
+12-23 03:19:07.188   551   632 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_USER_ASPECT_RATIO_FULLSCREEN_OVERRIDE
+12-23 03:19:07.188   551   632 W OptProp : Cannot read opt property android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE
+12-23 03:19:09.660   903   951 D WindowManagerShell: setLauncherKeepClearAreaHeight: visible=true, height=527
+12-23 03:19:09.661  1177  1177 D StateManager: createAtomicAnimation - fromState: Background, toState: Normal, partial trace:
+12-23 03:19:09.661  1177  1177 D StateManager: 	at com.android.quickstep.util.StaggeredWorkspaceAnim.prepareToAnimate(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:22)
+12-23 03:19:09.661  1177  1177 D StateManager: 	at com.android.quickstep.util.StaggeredWorkspaceAnim.<init>(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:4)
+12-23 03:19:09.661  1177  1177 D StateManager: 	at com.android.quickstep.util.StaggeredWorkspaceAnim.<init>(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:1)
+12-23 03:19:09.661   551  1653 W UserManagerService: Requested status bar icon for non-badged user 0
+12-23 03:19:09.665  4407  4421 I TestRunner: finished: longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(com.nexo.launcher.HomeNavigationTest)
+12-23 03:19:09.666  4407  4421 I TestRunner: started: organizerCategorySurvivesClosingAndRelaunchingNexo(com.nexo.launcher.DrawerCategoryRelaunchTest)
+12-23 03:19:09.667  1177  1193 I jank_cuj_events_begin_request: [9,1797995949666001000,571214227774,571214227824,]
+12-23 03:19:09.672   551  1750 I wm_task_removed: [140,140,0,removeChild, last child = ActivityRecord{6590a18 u0 com.nexo.launcher/.MainActivity t-1 f}} in Task{b8ccc71 #140 type=standard A=10209:com.nexo.launcher}]
+12-23 03:19:09.686   551   668 I input_focus: [Focus entering 573958a com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-23 03:19:09.687  4407  4421 D IdlingRegistry: Registering idling resources: [androidx.compose.ui.test.EspressoLink@383cdbe]
+12-23 03:19:09.694   551   572 I sysui_multi_action: [757,803,799,window_time_0,802,0]
+== junit art/diagnostics/home-suite/junit-summary.txt
+junit_files=1
+tests=80
+failures=1
+errors=0
+skipped=1
+FAIL com.nexo.launcher.HomeNavigationTest#drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome: 
+
