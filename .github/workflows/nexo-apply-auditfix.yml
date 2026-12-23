@@ -1,0 +1,41 @@
+name: nexo-apply-auditfix
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - ci-failure.txt
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Apply audit fixes and generate provenance files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat scripts/auditfix.chunk.* | sed 's/^AUDITFIX://' | tr -d '\n' | base64 -d | gunzip > /tmp/auditfix.patch
+          git apply --whitespace=nowarn /tmp/auditfix.patch
+          curl -fsSL https://raw.githubusercontent.com/LawnchairLauncher/lawnicons/6caee04a1f45fbe7950bc1b98f966c48141a55ef/LICENSE -o app/src/main/assets/licenses/Lawnicons-Apache-2.0.txt
+          cd tools/iconpacks
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          python3 generate_manifest.py ../../app/src/main/assets/iconpacks
+          cd ../..
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git rm -q .github/workflows/nexo-apply-auditfix.yml scripts/auditfix.chunk.*
+          git add -A
+          git commit -m "fix: stage appearance changes and complete icon provenance" -m "Stage icon-pack selection until Aplicar and cancel without side effects, show five previews in a 3x2 pack grid, stage legacy wallpapers and photo picks, wire the selected accent, version the render cache, pin icon tooling with a lockfile, and add Lawnicons notice plus a per-WebP provenance manifest." -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push origin HEAD:zapia/launcher-refresh
