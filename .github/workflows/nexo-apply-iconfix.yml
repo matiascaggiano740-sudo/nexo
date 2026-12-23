@@ -20,8 +20,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat scripts/iconfix.b64.00 scripts/iconfix.b64.01 scripts/iconfix.b64.02 scripts/iconfix.b64.03 scripts/iconfix.b64.04 scripts/iconfix.b64.05 scripts/iconfix.b64.06 > /tmp/iconfix.b64
-          base64 -d /tmp/iconfix.b64 | gunzip > /tmp/iconfix.patch
+          cat scripts/iconfix.b64.00 scripts/iconfix.b64.01 scripts/iconfix.b64.02 scripts/iconfix.b64.03 scripts/iconfix.b64.04 scripts/iconfix.b64.05 scripts/iconfix.b64.06 > /tmp/iconfix.gz
+          gunzip -c /tmp/iconfix.gz > /tmp/iconfix.patch
           git apply --whitespace=nowarn /tmp/iconfix.patch
           git config user.name "nexo-ci"
           git config user.email "nexo-ci@nexo.local"
