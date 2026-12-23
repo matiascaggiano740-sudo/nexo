@@ -1,0 +1,29 @@
+name: nexo-apply-test-fix
+on:
+  push:
+    paths:
+      - scripts/nexo-test-fix.patch
+permissions:
+  contents: write
+concurrency:
+  group: nexo-apply-test-fix
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply test patch
+        run: |
+          set -euo pipefail
+          git apply --check scripts/nexo-test-fix.patch
+          git apply scripts/nexo-test-fix.patch
+          git rm -q scripts/nexo-test-fix.patch scripts/nexo-diag-trigger.txt
+          git config user.name "matiascaggiano740-sudo"
+          git config user.email "matiascaggiano740@gmail.com"
+          git add app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git commit -m "test: drive drawer drag through system input and validate uninstall with test APK fixture"
+          git push origin HEAD:zapia/launcher-refresh
