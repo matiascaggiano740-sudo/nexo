@@ -1,0 +1,40 @@
+name: nexo-diag
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Download artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github+json" /repos/${{ github.repository }}/actions/artifacts/17622990658/zip > art.zip
+          mkdir -p art
+          unzip -q art.zip -d art
+      - name: Extract logs
+        run: |
+          set -euo pipefail
+          {
+            echo "== files";
+            find art -type f | head -80;
+            echo "== grep-drawer";
+            grep -anE "NEXO_DRAWER_DRAG|drawerLongPress|startDragAndDrop|Unable to initiate drag|performDrag|DragDrop|NEXO_UNINSTALL|onDrag" art/app/build/diagnostics/home-suite/logcat-all.txt | tail -250 || true;
+            echo "== junit";
+            cat art/app/build/diagnostics/home-suite/junit-summary.txt || true;
+          } > diag-report.txt 2>&1 || true
+          wc -c diag-report.txt
+          git config user.name nexo-ci
+          git config user.email nexo-ci@nexo.local
+          git checkout -b nexo-diag
+          git add -f diag-report.txt
+          git commit -m "diag: capture drawer drag and uninstall log lines" || true
+          git push origin HEAD:nexo-diag
