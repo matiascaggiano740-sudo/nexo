@@ -1,0 +1,11 @@
++                                LauncherBitmapAudit.lastDrop += " allowed=$draggedAllowed inCells=${targetIndex in appCellIndices} page=$page"
+@@ -1391,0 +1393 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
++                                    LauncherBitmapAudit.lastDrop += " can=$canApplyDrop"
+@@ -1458,0 +1461 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
++                        LauncherBitmapAudit.lastDrop = "dockContainer payload:$payload"
+@@ -3134,0 +3138 @@ private fun HomePageIndicator(
++                LauncherBitmapAudit.lastDrop = "pageIndicator:$page payload:$payload"
+@@ -3166,0 +3171 @@ private fun DockCell(
++                LauncherBitmapAudit.lastDrop = "dockCell:$index pkg:$pkg"
+@@ -3339,0 +3345,2 @@ private fun HomeAppCell(
++                val dragEvent = event.toAndroidDragEvent()
