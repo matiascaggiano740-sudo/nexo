@@ -1,0 +1,1 @@
++                LauncherBitmapAudit.lastDrop = "cell:$index pkg:$pkg editing:$editingHome x:${dragEvent.x} y:${dragEvent.y}"
