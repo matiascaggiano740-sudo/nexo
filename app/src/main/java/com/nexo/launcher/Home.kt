@@ -1209,7 +1209,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         widgetCoordinates = coordinates
                                         widgetBoundsInRoot[widgetId] = coordinates.boundsInRoot()
                                     }
-                                    .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId, editResetGeneration) {
+                                    .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, editResetGeneration) {
                                         awaitEachGesture {
                                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                             val startCoords = widgetCoordinates
@@ -1421,8 +1421,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            Spacer(Modifier.fillMaxWidth().height(if (editingHome) 50.dp else 8.dp)
-                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }.testTag("home-trash-reserved-region"))
+            Spacer(Modifier.fillMaxWidth().height(8.dp)
+                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }
+                .testTag("home-trash-reserved-region"))
             // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
