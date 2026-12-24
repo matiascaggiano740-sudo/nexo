@@ -1792,6 +1792,36 @@ class HomeNavigationTest {
 
 
     @Test
+    fun tappingAnEmptyHomeCellInNormalModeOpensPickerAndAddsAppToThatCell() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val packages = composeRule.activity.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+        assertTrue("Emulator must provide two apps", packages.size >= 2)
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = packages[0] }
+        prefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).performTouchInput { click() }
+            composeRule.onNodeWithTag("home-add-app-list").assertExists()
+            val target = composeRule.onNodeWithTag("home-add-app-${packages[1]}")
+            target.performScrollTo()
+            target.performClick()
+            composeRule.waitUntil(5_000) {
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(9) == packages[1]
+            }
+            assertEquals("Existing app remains in its original cell", packages[0], prefs.getString("pages", "").orEmpty().split("|")[8])
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome() {
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val original = snapshotPreferences(prefs)

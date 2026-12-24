@@ -403,6 +403,7 @@ fun Home() {
     val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
                 var editingHome by remember { mutableStateOf(false) }
     var appContextMenu by remember { mutableStateOf<Pair<AppItem, ComposeRect>?>(null) }
+    var pendingAddAppCell by remember { mutableIntStateOf(-1) }
     var lockedPackages by remember { mutableStateOf(readLockedAppPackages(ctx)) }
     var pendingLockedLaunch by remember { mutableStateOf<AppItem?>(null) }
     val credentialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -693,7 +694,17 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             widgetPlacementsForPage(currentPage).flatMapTo(mutableSetOf()) { it.occupiedCells },
             quoteVisible = quote.isNotBlank()
         )
-        val cell = rawCell?.let { key -> logicalCells.getOrNull(key)?.takeIf { key !in logicalCells } ?: key }
+        val cell = rawCell?.let { key ->
+            if (key in logicalCells) key
+            else logicalCells.minByOrNull { candidate ->
+                val rect = bounds[candidate]
+                if (rect == null) Int.MAX_VALUE.toFloat() else {
+                    val dx = rect.center.x - rootPosition.x
+                    val dy = rect.center.y - rootPosition.y
+                    dx * dx + dy * dy
+                }
+            }
+        }
         if (cell == null) {
             Toast.makeText(ctx, localizedUiText("No se encontró una celda de destino", ctx), Toast.LENGTH_SHORT).show()
             return
@@ -1156,7 +1167,80 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val quoteHeight = cellHeight * quoteRows
                 val headerHeight = maxOf(cellHeight * 2, 168.dp)
                 val gridCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
-                Box(Modifier.fillMaxSize().onGloballyPositioned { if (page == currentPage) gridCoordinates.value = it }.testTag("home-cell-grid")) {
+                val homeGridExternalDropTarget = remember(page, currentPage) {
+                    object : DragAndDropTarget {
+                        override fun onDrop(event: DragAndDropEvent): Boolean {
+                            val androidEvent = event.toAndroidDragEvent()
+                            val payload = androidEvent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                                ?: return false
+                            val packageName = payload.removePrefix("home:").removePrefix("dock:")
+                            if (apps.none { it.pkg == packageName }) return false
+                            val dropPoint = ComposeOffset(androidEvent.x, androidEvent.y)
+                            val gridCoords = gridCoordinates.value ?: return false
+                            val rootPosition = gridCoords.localToRoot(dropPoint)
+                            if (page != currentPage) return false
+                            val logicalRow = ((dropPoint.y + gapPx) / (cellHeightPx + gapPx)).toInt()
+                                .coerceIn(HomeGrid.HEADER_ROWS, HomeGrid.ROW_COUNT - 1)
+                            val logicalColumn = (dropPoint.x / (cellWidthPx + gapPx)).toInt()
+                                .coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
+                            val requestedCell = logicalRow * HomeGrid.COLUMN_COUNT + logicalColumn
+                            val savedPage = homePages.getOrNull(page).orEmpty()
+                            val pageSlotsForDrop = if (page == 0 && savedPage.isEmpty()) {
+                                List(8) { "-" } + defaultHomeApps.map { it.pkg } + List((HomeGrid.CELL_COUNT - 8 - defaultHomeApps.size).coerceAtLeast(0)) { "-" }
+                            } else List(HomeGrid.CELL_COUNT) { savedPage.getOrNull(it)?.takeIf(String::isNotBlank) ?: "-" }
+                            val targetCell = appCellIndices
+                                .filter { pageSlotsForDrop.getOrNull(it) == "-" }
+                                .minByOrNull { candidate ->
+                                    val bounds = homeCellBounds[candidate]
+                                    if (bounds == null) {
+                                        val candidateRow = candidate / HomeGrid.COLUMN_COUNT
+                                        val candidateColumn = candidate % HomeGrid.COLUMN_COUNT
+                                        val dx = ((candidateColumn * (cellWidthPx + gapPx)) + cellWidthPx / 2f) - dropPoint.x
+                                        val dy = ((candidateRow * (cellHeightPx + gapPx)) + cellHeightPx / 2f) - dropPoint.y
+                                        dx * dx + dy * dy
+                                    } else {
+                                        val dx = bounds.center.x - rootPosition.x
+                                        val dy = bounds.center.y - rootPosition.y
+                                        dx * dx + dy * dy
+                                    }
+                                } ?: return false
+                            LauncherBitmapAudit.lastDrop += " homeGridFallback package=$packageName page=$page requested=$requestedCell target=$targetCell x=${androidEvent.x} y=${androidEvent.y}"
+                            val pages = homePages.map { it.toMutableList() }.toMutableList()
+                            while (pages.size <= page) pages.add(mutableListOf())
+                            val destination = pages[page]
+                            while (destination.size < HomeGrid.CELL_COUNT) destination.add("-")
+                            val existing = destination[targetCell]
+                            if (existing.isNotBlank() && existing != "-") return false
+                            val existingPage = pages.indexOfFirst { packageName in it }
+                            if (existingPage >= 0) pages[existingPage][pages[existingPage].indexOf(packageName)] = "-"
+                            destination[targetCell] = packageName
+                            val updatedPages = pages.map { it.toList() }
+                            if (!commitHomeStructure(ctx, updatedPages, userFolders, currentPage = page)) return false
+                            homePages = updatedPages
+                            currentPage = page
+                            homePackages = updatedPages[page]
+                            drawer = false
+                            return true
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxSize()
+                    .onGloballyPositioned { coordinates ->
+                        if (page == currentPage) {
+                            gridCoordinates.value = coordinates
+                            if (editingHome) {
+                                val bounds = coordinates.boundsInRoot()
+                                val trashHeightPx = with(density) { 44.dp.toPx() }
+                                trashReservedBounds = ComposeRect(bounds.left, bounds.bottom, bounds.right, bounds.bottom + trashHeightPx)
+                            }
+                        }
+                    }
+                    .dragAndDropTarget(
+                        shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
+                            ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true },
+                        target = homeGridExternalDropTarget
+                    )
+                    .testTag("home-cell-grid")) {
                     HomeHeader(
                         now = now, date = date, weather = w, city = city, headerMode = personalization.headerMode,
                         modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerHeight),
@@ -1310,6 +1394,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale, personalization.showLabels),
                             onLongPress = { editingHome = true },
+                            onEmptyCellClick = {
+                        if (!editingHome) editingHome = true
+                        pendingAddAppCell = logicalIndex
+                    },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
@@ -1421,9 +1509,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            Spacer(Modifier.fillMaxWidth().height(8.dp)
-                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }
-                .testTag("home-trash-reserved-region"))
+            Spacer(Modifier.fillMaxWidth().height(8.dp).testTag("home-trash-reserved-region"))
             // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
@@ -1558,6 +1644,52 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 onSelect = { appContextMenu = null; drawer = false; editingHome = true }
             )
         }
+        val addToHomeApps = remember(apps, homePages, dockPackages) {
+            apps.filter { candidate ->
+                homePages.none { candidate.pkg in it } && candidate.pkg !in dockPackages && candidate.pkg != "-"
+            }.sortedBy { it.label.lowercase() }
+        }
+        if (pendingAddAppCell >= 0) AlertDialog(
+            onDismissRequest = { pendingAddAppCell = -1 },
+            title = { Text(localizedUiText("Agregar aplicación")) },
+            text = {
+                if (addToHomeApps.isEmpty()) {
+                    Text(localizedUiText("No hay aplicaciones nuevas para agregar."))
+                } else LazyColumn(Modifier.heightIn(max = 420.dp).testTag("home-add-app-list")) {
+                    items(addToHomeApps, key = { it.pkg }) { candidate ->
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth().testTag("home-add-app-${candidate.pkg}"),
+                            onClick = {
+                                val pageIndex = currentPage
+                                val widgetCells = widgetPlacementsForPage(pageIndex).flatMapTo(mutableSetOf()) { it.occupiedCells }
+                                val available = HomeGrid.availableAppCells(widgetCells, quoteVisible = pageIndex == 0 && quote.isNotBlank())
+                                val target = pendingAddAppCell
+                                val pages = homePages.map { it.toMutableList() }.toMutableList()
+                                while (pages.size <= pageIndex) pages.add(mutableListOf())
+                                val page = pages[pageIndex]
+                                if (pageIndex == 0 && page.isEmpty()) page.addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
+                                while (page.size < HomeGrid.CELL_COUNT) page.add("-")
+                                val targetAvailable = target in available && (page[target].isBlank() || page[target] == "-")
+                                if (targetAvailable) {
+                                    page[target] = candidate.pkg
+                                    val saved = pages.map { it.toList() }
+                                    if (commitHomeStructure(ctx, saved, userFolders, currentPage = pageIndex)) {
+                                        homePages = saved
+                                        homePackages = saved.getOrNull(pageIndex).orEmpty()
+                                        CrashRecovery.saveLastGoodSnapshot(ctx)
+                                        pendingAddAppCell = -1
+                                    } else Toast.makeText(ctx, localizedUiText("No se pudo guardar la aplicación en Inicio", ctx), Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(ctx, localizedUiText("Esa celda ya está ocupada", ctx), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) { Text(candidate.label, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pendingAddAppCell = -1 }) { Text(localizedUiText("Cerrar")) } },
+            dismissButton = { }
+        )
         if (editingHome && !drawer && openFolder == null) {
             HomeEditOverview(
                 pages = homePages,
@@ -1703,7 +1835,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
             val trashRegion = trashReservedBounds
-            if (trashTargetEnabled && trashRegion != null) {
+            if (trashTargetEnabled && trashRegion != null && trashRegion.width > 0f && trashRegion.height > 0f) {
                 val trashRegionOrigin = trashRegion.topLeft
                 val trashHeightPx = with(density) { 38.dp.toPx() }
                 val trashWidthPx = minOf(with(density) { 230.dp.toPx() }, trashRegion.width - with(density) { 16.dp.toPx() })
@@ -3373,6 +3505,7 @@ private fun HomeAppCell(
     cellHeight: Dp,
     iconSizing: HomeIconSizing,
     onLongPress: () -> Unit,
+    onEmptyCellClick: () -> Unit = {},
     onAppContextMenu: (AppItem, ComposeRect) -> Unit = { _, _ -> },
     onAppClick: () -> Unit = {},
     cellBounds: Map<Int, ComposeRect>,
@@ -3505,8 +3638,11 @@ private fun HomeAppCell(
                         }
                     }
                 }
-            } else if (app == null && folderName == null) Modifier.pointerInput(index) {
-                detectTapGestures(onLongPress = { onLongPress() })
+            } else if (app == null && folderName == null) Modifier.pointerInput(index, editingHome) {
+                detectTapGestures(
+                    onTap = { onEmptyCellClick() },
+                    onLongPress = { onLongPress() }
+                )
             } else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
