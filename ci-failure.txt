@@ -7,7 +7,7 @@ at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNo
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:2111)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:2109)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored
@@ -48,7 +48,7 @@ FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNa
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2419)
+at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2417)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#drawerDraggedAppDropsIntoAnEmptyHomeCell
@@ -60,7 +60,15 @@ at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNo
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
-at com.nexo.launcher.HomeNavigationTest.drawerDraggedAppDropsIntoAnEmptyHomeCell(HomeNavigationTest.kt:1849)
+at com.nexo.launcher.HomeNavigationTest.drawerDraggedAppDropsIntoAnEmptyHomeCell(HomeNavigationTest.kt:1847)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#tappingAnEmptyHomeCellInNormalModeOpensPickerAndAddsAppToThatCell
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.tappingAnEmptyHomeCellInNormalModeOpensPickerAndAddsAppToThatCell(HomeNavigationTest.kt:1811)
 
 
 FAIL com.nexo.launcher.HomeNavigationTest#drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome
@@ -72,4 +80,4 @@ at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNo
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
-at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1923)
+at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1921)
