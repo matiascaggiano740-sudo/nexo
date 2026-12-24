@@ -1,3 +1,19 @@
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
+
+java.lang.AssertionError: No node found that matches Text + InputText + EditableText contains 'Pack 4 · Negro NEXO' (ignoreCase: false) in scrollable container
+Semantics of the node:
+Node #3217 at (l=0.0, t=676.0, r=1080.0, b=2157.0)px, Tag: 'icon-pack-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@d24276'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=746.0, maxValue=746.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 7 children, 8 siblings
+Selector used: (TestTag = 'icon-pack-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:121)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt
 
 java.lang.AssertionError: Failed: assertExists.
