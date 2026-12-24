@@ -1,6 +1,14 @@
-FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
 
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2417)
+java.lang.AssertionError: No node found that matches Text + InputText + EditableText contains 'Pack 4 · Negro NEXO' (ignoreCase: false) in scrollable container
+Semantics of the node:
+Node #29131 at (l=0.0, t=676.0, r=1080.0, b=2157.0)px, Tag: 'icon-pack-settings'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@c49d5d2'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=746.0, maxValue=746.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 8 children, 8 siblings
+Selector used: (TestTag = 'icon-pack-settings')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:121)
