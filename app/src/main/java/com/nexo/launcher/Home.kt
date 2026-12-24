@@ -3638,10 +3638,9 @@ private fun HomeAppCell(
                         }
                     }
                 }
-            } else if (app == null && folderName == null) Modifier.combinedClickable(
-                onClick = { onEmptyCellClick() },
-                onLongClick = { onLongPress() }
-            ) else Modifier)
+            } else if (app == null && folderName == null) Modifier
+                .clickable(onClick = onEmptyCellClick)
+                .testTag("home-empty-cell-$index") else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
             .dragAndDropTarget(

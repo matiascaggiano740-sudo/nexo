@@ -1798,10 +1798,9 @@ class HomeNavigationTest {
         val packages = composeRule.activity.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
             .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
-        val originalApps = defaultHomeApps.map { it.pkg }.toSet()
-        val sourcePkg = packages.firstOrNull { it !in originalApps } ?: packages.first()
-        val addedPkg = packages.firstOrNull { it != sourcePkg && it !in originalApps }
-            ?: packages.first { it != sourcePkg }
+        assertTrue("Emulator must provide two apps", packages.size >= 2)
+        val sourcePkg = packages[0]
+        val addedPkg = packages[1]
         val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = sourcePkg }
         prefs.edit().putString("pages", page.joinToString("|"))
             .putString("packages", page.joinToString("|"))
@@ -1809,8 +1808,8 @@ class HomeNavigationTest {
             .putInt("current_page", 0).commit()
         try {
             composeRule.activityRule.scenario.recreate()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).performTouchInput { click() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-empty-cell-9", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-empty-cell-9", useUnmergedTree = true).performTouchInput { click() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-add-app-list").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-add-app-list").assertExists()
             val target = composeRule.onNodeWithTag("home-add-app-$addedPkg")
