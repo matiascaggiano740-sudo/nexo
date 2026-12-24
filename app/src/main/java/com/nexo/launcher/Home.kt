@@ -1394,10 +1394,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale, personalization.showLabels),
                             onLongPress = { editingHome = true },
-                            onEmptyCellClick = {
-                        if (!editingHome) editingHome = true
-                        pendingAddAppCell = logicalIndex
-                    },
+                                    onEmptyCellClick = {
+                                if (!editingHome) editingHome = true
+                                pendingAddAppCell = logicalIndex
+                            },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
@@ -3493,7 +3493,7 @@ private fun AppContextMenuRow(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun HomeAppCell(
     app: AppItem?,
@@ -3638,12 +3638,10 @@ private fun HomeAppCell(
                         }
                     }
                 }
-            } else if (app == null && folderName == null) Modifier.pointerInput(index, editingHome) {
-                detectTapGestures(
-                    onTap = { onEmptyCellClick() },
-                    onLongPress = { onLongPress() }
-                )
-            } else Modifier)
+            } else if (app == null && folderName == null) Modifier.combinedClickable(
+                onClick = { onEmptyCellClick() },
+                onLongClick = { onLongPress() }
+            ) else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
             .dragAndDropTarget(

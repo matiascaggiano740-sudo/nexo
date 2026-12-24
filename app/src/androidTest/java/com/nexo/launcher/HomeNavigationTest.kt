@@ -1798,24 +1798,82 @@ class HomeNavigationTest {
         val packages = composeRule.activity.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
             .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
-        assertTrue("Emulator must provide two apps", packages.size >= 2)
-        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = packages[0] }
+        val originalApps = defaultHomeApps.map { it.pkg }.toSet()
+        val sourcePkg = packages.firstOrNull { it !in originalApps } ?: packages.first()
+        val addedPkg = packages.firstOrNull { it != sourcePkg && it !in originalApps }
+            ?: packages.first { it != sourcePkg }
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = sourcePkg }
         prefs.edit().putString("pages", page.joinToString("|"))
             .putString("packages", page.joinToString("|"))
+            .putString("dock_packages", "-|-|-|-|-|-")
             .putInt("current_page", 0).commit()
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).performTouchInput { click() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-add-app-list").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-add-app-list").assertExists()
-            val target = composeRule.onNodeWithTag("home-add-app-${packages[1]}")
+            val target = composeRule.onNodeWithTag("home-add-app-$addedPkg")
             target.performScrollTo()
             target.performClick()
-            composeRule.waitUntil(5_000) {
-                prefs.getString("pages", "").orEmpty().split("|").getOrNull(9) == packages[1]
-            }
-            assertEquals("Existing app remains in its original cell", packages[0], prefs.getString("pages", "").orEmpty().split("|")[8])
+            composeRule.waitUntil(5_000) { prefs.getString("pages", "").orEmpty().split("|").getOrNull(9) == addedPkg }
+            assertEquals("Existing app remains in its original cell", sourcePkg, prefs.getString("pages", "").orEmpty().split("|")[8])
         } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun drawerDraggedAppDropsIntoAnEmptyHomeCell() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val all = composeRule.activity.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
+        assertTrue("Emulator must provide two launcher apps", all.size >= 2)
+        val sourcePkg = all[0]
+        val draggedPkg = all[1]
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = sourcePkg }
+        prefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putString("dock_packages", "-|-|-|-|-|-")
+            .putString(RECENT_APPS_PREFERENCE, encodeRecentAppPackages(listOf(draggedPkg)))
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.openAppDrawerBySwipeUp()
+            val tag = "drawer-recent-app-$draggedPkg"
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            val source = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val target = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            val rootLocation = IntArray(2)
+            composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootLocation)
+            val rootOffset = Offset(rootLocation[0].toFloat(), rootLocation[1].toFloat())
+            val origin = source.center + rootOffset
+            val destination = target + rootOffset
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val downTime = SystemClock.uptimeMillis()
+            fun inject(action: Int, point: Offset) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, point.x, point.y, 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { check(instrumentation.uiAutomation.injectInputEvent(event, true)) }
+                finally { event.recycle() }
+            }
+            inject(MotionEvent.ACTION_DOWN, origin)
+            SystemClock.sleep(800)
+            for (step in 1..16) {
+                inject(MotionEvent.ACTION_MOVE, origin + (destination - origin) * (step / 16f))
+                SystemClock.sleep(35)
+            }
+            inject(MotionEvent.ACTION_UP, destination)
+            composeRule.waitUntil(10_000) {
+                prefs.getString("pages", "").orEmpty().split("|").getOrNull(9) == draggedPkg
+            }
+            assertEquals(sourcePkg, prefs.getString("pages", "").orEmpty().split("|")[8])
+        } finally {
+            if (composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty()) runCatching { pressBackInNexo() }
             restorePreferences(prefs, original)
             composeRule.activityRule.scenario.recreate()
         }
