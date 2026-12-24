@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -73,6 +74,10 @@ fun IconSelectorDialog(
 ) {
     val accent = LocalNexoAccent.current
     var pendingId by remember(selectedId, entries) { mutableStateOf(selectedId) }
+    var showInstalledAdw by remember { mutableStateOf(false) }
+    val visibleEntries = remember(entries, showInstalledAdw) {
+        entries.filter { (it.adwPack != null) == showInstalledAdw }
+    }
     val pendingEntry = entries.firstOrNull { it.id == pendingId }
     val canApply = pendingEntry != null
     Dialog(
@@ -120,6 +125,25 @@ fun IconSelectorDialog(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
                         .testTag("icon-selector-trademark-disclaimer-$routeTag")
                 )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "NEXO · Original + 6 packs", color = if (!showInstalledAdw) accent else Color(0xFFBDB4A7),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (!showInstalledAdw) accent.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable { showInstalledAdw = false }.padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("icon-selector-tab-nexo-$routeTag")
+                    )
+                    Text(
+                        "ADW instalados", color = if (showInstalledAdw) accent else Color(0xFFBDB4A7),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (showInstalledAdw) accent.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable { showInstalledAdw = true }.padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("icon-selector-tab-adw-$routeTag")
+                    )
+                }
                 FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
@@ -152,15 +176,15 @@ fun IconSelectorDialog(
                             modifier = Modifier.testTag("icon-selector-loading-$routeTag")
                         )
                     }
-                } else if (entries.isEmpty()) {
+                } else if (visibleEntries.isEmpty()) {
                     Column(
                         Modifier.fillMaxWidth().weight(1f).padding(horizontal = 24.dp).testTag("icon-selector-empty-$routeTag"),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("No hay packs de íconos instalados", color = Color(0xFFF3EEE4), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (showInstalledAdw) "No hay packs ADW instalados" else "No hay estilos disponibles", color = Color(0xFFF3EEE4), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "NEXO usa los packs instalados en el teléfono en formato ADW (el que usan Nova, Lawnchair y la mayoría). Instalá uno desde la tienda de apps y volvé a abrir esta lista.",
+                            if (showInstalledAdw) "Los packs instalados compatibles aparecen acá. Los seis packs NEXO están en la pestaña anterior." else "Probá cerrar y volver a abrir el selector.",
                             color = Color(0xFFBDB4A7), fontSize = 13.sp, lineHeight = 18.sp,
                             modifier = Modifier.padding(top = 8.dp)
                         )
@@ -177,7 +201,7 @@ fun IconSelectorDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(
-                            items = entries,
+                            items = visibleEntries,
                             key = { it.id },
                             span = { entry ->
                                 if (entry.id == "system" || entry.adwPack != null) GridItemSpan(maxLineSpan) else GridItemSpan(1)

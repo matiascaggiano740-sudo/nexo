@@ -1890,6 +1890,34 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun appContextMenuUsesTheSameCommonActionsWithoutPerAppShortcutRows() {
+        val candidates = composeRule.activity.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).map { it.activityInfo.packageName }.distinct().filter { it != composeRule.activity.packageName }.take(2)
+        assertTrue("Emulator must expose two launcher apps", candidates.size == 2)
+        val observed = mutableListOf<Set<String>>()
+        candidates.forEach { packageName ->
+            val page = MutableList(28) { "-" }.apply { this[8] = packageName }
+            composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
+                .putString("pages", page.joinToString("|"))
+                .putString("packages", page.joinToString("|"))
+                .putInt("current_page", 0).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-page-app").performTouchInput { longClick(durationMillis = 1_100L) }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+            val expected = setOf("app-context-menu-info", "app-context-menu-lock", "app-context-menu-select", "app-context-menu-uninstall")
+            expected.forEach { composeRule.onNodeWithTag(it).assertExists() }
+            composeRule.onAllNodesWithTag("app-context-menu-shortcut", useUnmergedTree = true).assertCountEquals(0)
+            observed += expected
+            composeRule.onNodeWithTag("app-context-menu-select").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("finish-home-edit").performClick()
+        }
+        assertEquals("Every app menu exposes the same common actions", observed[0], observed[1])
+    }
+
+    @Test
     fun uninstallFromHomeAppContextMenuLaunchesAndroidPackageInstaller() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val instrumentation = InstrumentationRegistry.getInstrumentation()

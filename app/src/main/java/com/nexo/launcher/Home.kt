@@ -3,11 +3,7 @@ package com.nexo.launcher
 import android.content.Intent
 import android.app.Activity
 import android.app.KeyguardManager
-import android.content.pm.LauncherApps
-import android.content.pm.ShortcutInfo
-import android.content.pm.LauncherApps.ShortcutQuery
 import android.net.Uri
-import android.os.Process
 import android.provider.Settings
 import android.os.SystemClock
 import android.appwidget.AppWidgetProviderInfo
@@ -361,6 +357,7 @@ fun Home() {
     var lastSelectorRoute by remember { mutableStateOf("home") }
     var selectedSelectorId by remember { mutableStateOf(selectedIconSelectorId(ctx, NexoTemasStore.selectedIconPack(ctx))) }
     var iconReloadKey by remember { mutableIntStateOf(0) }
+
     var showMaterialLicense by remember { mutableStateOf(false) }
     var iconTheme by remember { mutableStateOf(NexoTemasStore.selectedIconPack(ctx)) }
     var previewApplyPack by remember { mutableStateOf<IconTheme?>(null) }
@@ -403,6 +400,7 @@ fun Home() {
     val homeIntentGeneration = launcherActivity?.homeIntentGeneration?.intValue ?: 0
                 var editingHome by remember { mutableStateOf(false) }
     var appContextMenu by remember { mutableStateOf<Pair<AppItem, ComposeRect>?>(null) }
+
     var lockedPackages by remember { mutableStateOf(readLockedAppPackages(ctx)) }
     var pendingLockedLaunch by remember { mutableStateOf<AppItem?>(null) }
     val credentialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -1081,7 +1079,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     val payload = latestDragPayload.value
                                     if (payload != null) {
                                         val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
-                                        if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
+                                        val trashHit = latestTrashTargetEnabled.value && (
+                                            latestTrashBoundsForEdge.value?.contains(rootPosition) == true ||
+                                                trashReservedBounds?.contains(rootPosition) == true
+                                            )
+                                        if (trashHit) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
                                         } else latestDropDraggedToken.value(payload, rootPosition)
@@ -1209,7 +1211,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         widgetCoordinates = coordinates
                                         widgetBoundsInRoot[widgetId] = coordinates.boundsInRoot()
                                     }
-                                    .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, selectedWidgetId, editResetGeneration) {
+                                    .pointerInput(widgetId, cellWidthPx, cellHeightPx, gapPx, editResetGeneration) {
                                         awaitEachGesture {
                                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                             val startCoords = widgetCoordinates
@@ -1421,8 +1423,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            Spacer(Modifier.fillMaxWidth().height(if (editingHome) 50.dp else 8.dp)
-                .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }.testTag("home-trash-reserved-region"))
+            Spacer(Modifier.fillMaxWidth().height(8.dp).testTag("home-trash-reserved-region"))
             // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Página actual, sigue al dedo
@@ -1467,7 +1468,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 color = nexoTemaColor(activeNexoTheme.tokens.dock),
                 shape = RoundedCornerShape(28.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, nexoTemaColor(activeNexoTheme.tokens.accent).copy(alpha = 0.26f)),
-                modifier = Modifier.fillMaxWidth().height(70.dp).dragAndDropTarget(
+                modifier = Modifier.fillMaxWidth().height(70.dp)
+                    .dragAndDropTarget(
                     shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                         ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = dockDropTarget
                 ).testTag("dock-container")
@@ -1700,6 +1702,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     }
                 }
                 }
+            }
+            if (editingHome && !personalization.dockVisible) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(50.dp)
+                    .onGloballyPositioned { trashReservedBounds = it.boundsInRoot() }
+                    .testTag("home-trash-hidden-dock-reserved-region"))
             }
             val trashRegion = trashReservedBounds
             if (trashTargetEnabled && trashRegion != null) {
@@ -3253,20 +3260,11 @@ private fun DockCell(
 private fun AppContextMenu(
     app: AppItem, anchor: ComposeRect, locked: Boolean,
     onDismiss: () -> Unit, onToggleLock: () -> Unit, onSelect: () -> Unit,
-    onRemoveFromHome: (() -> Unit)? = null
+    onRemoveFromHome: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
-    var shortcuts by remember(app.pkg) { mutableStateOf<List<ShortcutInfo>>(emptyList()) }
-    LaunchedEffect(app.pkg) {
-        shortcuts = runCatching {
-            val launcherApps = ctx.getSystemService(LauncherApps::class.java)
-            val query = ShortcutQuery().setPackage(app.pkg)
-                .setQueryFlags(ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_PINNED)
-            launcherApps?.getShortcuts(query, Process.myUserHandle()).orEmpty().take(4)
-        }.getOrDefault(emptyList())
-    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Transparent).clickable { onDismiss() }) {
             Box(
@@ -3276,18 +3274,15 @@ private fun AppContextMenu(
                 contentAlignment = Alignment.Center
             ) { Text(localizedUiText("×"), color = Color.White, fontSize = 20.sp, lineHeight = 20.sp) }
             val cardWidth = 268.dp
-            val left = with(density) { anchor.left.toDp() }
-                .coerceIn(12.dp, (config.screenWidthDp.dp - cardWidth - 12.dp).coerceAtLeast(12.dp))
-            val anchorTop = with(density) { anchor.top.toDp() }
-            val anchorBottom = with(density) { anchor.bottom.toDp() }
-            val top = if (anchorTop > config.screenHeightDp.dp / 2) (anchorTop - 340.dp).coerceAtLeast(56.dp)
-                else anchorBottom.coerceAtLeast(60.dp)
+            val left = 12.dp.coerceAtMost((config.screenWidthDp.dp - cardWidth - 12.dp).coerceAtLeast(12.dp))
+            val top = 56.dp
             Surface(
                 color = Color(0xD91F2126), shape = RoundedCornerShape(24.dp), shadowElevation = 12.dp,
                 modifier = Modifier.align(Alignment.TopStart).offset(left, top).width(cardWidth)
+                    .heightIn(max = (config.screenHeightDp.dp - 112.dp).coerceAtLeast(280.dp))
                     .testTag("app-context-menu-${app.pkg}").clickable(enabled = false) { }
             ) {
-                Column(Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.padding(vertical = 6.dp).verticalScroll(rememberScrollState())) {
                     AppContextMenuRow(
                         icon = localizedUiText("ⓘ"), title = localizedUiText("Información de ${app.label}"),
                         testTag = "app-context-menu-info",
@@ -3304,18 +3299,6 @@ private fun AppContextMenu(
                         subtitle = localizedUiText(if (locked) "Activado, pide huella o PIN" else "Pide huella o PIN al abrir"),
                         testTag = "app-context-menu-lock", onClick = { onToggleLock(); onDismiss() }
                     )
-                    (if (locked) emptyList() else shortcuts).forEach { shortcut ->
-                        AppContextMenuRow(
-                            icon = localizedUiText("●"), title = localizedUiText(shortcut.shortLabel?.toString().orEmpty()),
-                            titleColor = Color(0xFFFF6B6B), testTag = "app-context-menu-shortcut-${shortcut.id}",
-                            onClick = {
-                                onDismiss()
-                                runCatching {
-                                    ctx.getSystemService(LauncherApps::class.java)?.startShortcut(app.pkg, shortcut.id, null, null, Process.myUserHandle())
-                                }
-                            }
-                        )
-                    }
                     AppContextMenuRow(icon = localizedUiText("✓"), title = localizedUiText("Seleccionar"),
                         testTag = "app-context-menu-select", onClick = onSelect)
                     if (onRemoveFromHome != null) {
