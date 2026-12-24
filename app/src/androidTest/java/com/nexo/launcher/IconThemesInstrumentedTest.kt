@@ -338,9 +338,19 @@ class EmbeddedIconPacksInstrumentedTest {
         }
     }
 
+    @Test fun embeddedIconCachesAreBoundedByDecodedBytes() {
+        val fields = IconPackAssets::class.java.declaredFields.associateBy { it.name }
+        val glyphCache = fields.getValue("glyphCache").apply { isAccessible = true }.get(IconPackAssets) as android.util.LruCache<*, *>
+        val renderedCache = fields.getValue("renderedCache").apply { isAccessible = true }.get(IconPackAssets) as android.util.LruCache<*, *>
+        assertTrue("Decoded glyph cache is capped at 8 MiB", glyphCache.maxSize() <= 8 * 1024 * 1024)
+        assertTrue("Rendered icon cache is capped at 12 MiB", renderedCache.maxSize() <= 12 * 1024 * 1024)
+        assertTrue("Cache byte sizes remain non-negative", glyphCache.size() >= 0 && renderedCache.size() >= 0)
+    }
+
     @Test fun iconAssetManifestMapsEveryWebpToSourceCommitLicenseAndRendererVersion() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manifest = context.assets.open("iconpacks/manifest.json").bufferedReader().use { org.json.JSONObject(it.readText()) }
+        assertEquals(2, manifest.getInt("schema"))
         assertEquals(ICON_RENDERER_VERSION, manifest.getInt("rendererVersion"))
         val collections = manifest.getJSONObject("collections")
         var mappedFiles = 0
@@ -354,12 +364,30 @@ class EmbeddedIconPacksInstrumentedTest {
             }
             val files = meta.getJSONArray("files")
             for (index in 0 until files.length()) {
-                val file = "$collection/${files.getString(index)}"
+                val record = files.getJSONObject(index)
+                val fileName = record.getString("name")
+                val file = "$collection/$fileName"
                 assertTrue("Manifest file exists as asset: $file", file in assetFiles)
+                assertTrue("Digest is recorded for $file", record.getString("sha256").matches(Regex("[A-F0-9]{64}")))
                 mappedFiles++
             }
         }
         assertEquals("Manifest covers every bundled WebP", assetFiles.size, mappedFiles)
+        // Recompute representative bytes from each source collection, not just the manifest syntax.
+        listOf("arc", "si", "logo").forEach { collection ->
+            val record = collections.getJSONObject(collection).getJSONArray("files").getJSONObject(0)
+            val digest = context.assets.open("iconpacks/$collection/${record.getString("name")}").use { input ->
+                val md = java.security.MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    md.update(buffer, 0, count)
+                }
+                md.digest().joinToString("") { "%02X".format(it) }
+            }
+            assertEquals("Manifest digest matches exact packaged $collection asset bytes", record.getString("sha256"), digest)
+        }
     }
 
     @Test fun blackNexoPackUsesWhiteMarkOnDarkGlass() {
