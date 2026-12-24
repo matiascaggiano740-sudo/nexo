@@ -19,7 +19,7 @@ enum class IconTheme(val key: String, val title: String) {
     GLASS_WHITE("glass_white", "Blanco Relieve"),
     ENAMEL_BLUE("enamel_blue", "Esmalte Azul"),
     GLASS_DARK("glass_dark", "Cristal Oscuro"),
-    CREMA_MARINO("crema_marino", "Vidrio Blanco"),
+    CREMA_MARINO("crema_marino", "Crema Marino"),
     GEOMETRIC("vector_geometric", "Vector Geométrico"),
     COLOR_ORIGINAL("color_original", "Color Original"),
     COLOR_PORCELANA("color_porcelana", "Color Porcelana"),
