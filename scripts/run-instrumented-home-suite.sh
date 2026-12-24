@@ -40,7 +40,7 @@ adb -s "${ANDROID_SERIAL:-emulator-5554}" shell dumpsys input_method > "$DIAG/in
 ime_ready=0
 for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
   ime_state="$(adb -s "${ANDROID_SERIAL:-emulator-5554}" shell dumpsys input_method | tr -d '\r')"
-  if printf '%s\n' "$ime_state" | grep -F "mCurMethodId=$default_ime" >/dev/null && printf '%s\n' "$ime_state" | grep -E 'mCurToken=.*Binder|mCurToken:.*Binder' >/dev/null; then
+  if printf '%s\n' "$ime_state" | grep -E "mCur(MethodId|Id)=$default_ime" >/dev/null && printf '%s\n' "$ime_state" | grep -E 'mCurToken=.*Binder|mCurToken:.*Binder' >/dev/null; then
     ime_ready=1
     printf 'NEXO_TEST_IME_READY=1 attempt=%s\n' "$attempt" | tee -a "$DIAG/device.txt"
     break
