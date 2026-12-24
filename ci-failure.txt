@@ -1,18 +1,75 @@
+FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-cell-9')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppIntoAnEmptyHomeCellAndPersistsIt(HomeNavigationTest.kt:2111)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-cell-11')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored$dragFolderTo(HomeNavigationTest.kt:1136)
+at com.nexo.launcher.HomeNavigationTest.folderCreatedInHomeEditorCanBeDraggedSwappedMovedAcrossPagesAndRestored(HomeNavigationTest.kt:1158)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#doubleTapEmptyHomeCellDoesNotTriggerLockFeature
+
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
+at com.nexo.launcher.HomeNavigationTest.doubleTapEmptyHomeCellDoesNotTriggerLockFeature(HomeNavigationTest.kt:1530)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-cell-10')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.folderCreatedByDraggingAppsCanBeMovedAndPersistsAsOneGridItem(HomeNavigationTest.kt:1378)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2362)
+at com.nexo.launcher.HomeNavigationTest.differentWidgetProvidersKeepSeparateNativeViewsAndRemoteViewsWhenAdded(HomeNavigationTest.kt:2419)
 
 
-FAIL com.nexo.launcher.HomeNavigationTest#tappingAnEmptyHomeCellInNormalModeOpensPickerAndAddsAppToThatCell
+FAIL com.nexo.launcher.HomeNavigationTest#drawerDraggedAppDropsIntoAnEmptyHomeCell
 
 java.lang.AssertionError: Failed: assertExists.
-Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-add-app-list')
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-cell-9')
 
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
-at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
-at com.nexo.launcher.HomeNavigationTest.tappingAnEmptyHomeCellInNormalModeOpensPickerAndAddsAppToThatCell(HomeNavigationTest.kt:1810)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.drawerDraggedAppDropsIntoAnEmptyHomeCell(HomeNavigationTest.kt:1849)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-cell-9')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.drawerLongPressOpensSharedActionsAndLongPressDragPlacesAppOnHome(HomeNavigationTest.kt:1923)
