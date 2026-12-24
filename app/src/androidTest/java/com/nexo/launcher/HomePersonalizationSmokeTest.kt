@@ -115,7 +115,7 @@ class HomePersonalizationSmokeTest {
         }
         val titles = listOf(
             "Original del teléfono", "Pack 1 · Blanco plano", "Pack 2 · Soft Squircle", "Pack 3 · Esmalte Azul",
-            "Pack 4 · Negro NEXO", "Pack 5 · Vidrio Blanco", "Pack 6 · Vector Geométrico"
+            "Pack 4 · Cristal Oscuro", "Pack 5 · Vidrio Blanco", "Pack 6 · Vector Geométrico"
         )
         titles.forEach { title ->
             list.performScrollToNode(hasText(title))
