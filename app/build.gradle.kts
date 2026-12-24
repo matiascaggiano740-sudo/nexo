@@ -50,12 +50,12 @@ require(forbiddenTestOverrides.isEmpty() || !explicitReleaseTaskGraph) {
 
 android {
     namespace = "com.nexo.launcher"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.nexo.launcher"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = configuredVersionCode
         versionName = configuredVersionName
         manifestPlaceholders["nexoAllowTestCleartext"] = allowTestCleartext

@@ -183,12 +183,12 @@ jobs:
 
           missing_packages=()
           [[ -x "$sdk_root/platform-tools/adb" ]] || missing_packages+=("platform-tools")
-          [[ -f "$sdk_root/platforms/android-35/android.jar" ]] || missing_packages+=("platforms;android-35")
+          [[ -f "$sdk_root/platforms/android-36/android.jar" ]] || missing_packages+=("platforms;android-36")
           [[ -x "$sdk_root/emulator/emulator" ]] || missing_packages+=("emulator")
-          [[ -f "$sdk_root/system-images/android-35/google_apis/x86_64/system.img" ]] || missing_packages+=("system-images;android-35;google_apis;x86_64")
+          [[ -f "$sdk_root/system-images/android-36/google_apis/x86_64/system.img" ]] || missing_packages+=("system-images;android-36;google_apis;x86_64")
 
           if [[ ${#missing_packages[@]} -eq 0 ]]; then
-            echo "Paquetes requeridos del emulador Android 35 ya instalados; no se instala nada."
+            echo "Paquetes requeridos del emulador Android 36 ya instalados; no se instala nada."
           else
             printf 'Se instalarán únicamente estos paquetes faltantes: %s\n' "${missing_packages[*]}"
             set +o pipefail
@@ -202,10 +202,10 @@ jobs:
             "$sdkmanager_path" --install "${missing_packages[@]}"
           fi
 
-      - name: Ejecutar pruebas instrumentadas en emulador Android 35
+      - name: Ejecutar pruebas instrumentadas en emulador Android 36
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6

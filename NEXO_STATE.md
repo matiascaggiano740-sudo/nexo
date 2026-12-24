@@ -1,23 +1,28 @@
-# NEXO Launcher — estado verificado
+# NEXO Launcher — estado verificado y plan API 36
 
-**Repo:** `matiascaggiano740-sudo/nexo` · **rama:** `zapia/launcher-refresh` · **HEAD:** `4cc256fdbd65808539c83d5b6e99d9550c732a51` (2026-12-24). Sin publicación en Google Play. No se generó APK para los cambios de auditoría recientes.
+**Repo:** `matiascaggiano740-sudo/nexo` · **rama:** `zapia/launcher-refresh`. Sin publicación en Google Play.
 
-## Evidencia de esta ronda
+## Cambios validados antes de API 36
 
-- Commit `b5a58b2e`: picker legacy de fondos en Edición del Inicio con selección staged, Cancelar/Aplicar y persistencia interna de NEXO; no cambia el wallpaper global al seleccionar. Build #51432351378, instrumentación Android 35: success.
-- Commit `05c2ac32`: caches de glifos/renderizados limitadas a 8/12 MiB por bytes asignados. Build #51436283841 y tests #51436283693: success.
-- Commit `83ced13a`: generador de manifest schema 2 con SHA-256 por WebP. Workflow de assets #51440161960 y test #51440161991: success; assets incluyen Arcticons, Simple Icons y SVG Logos.
-- Commit `b69da9d5`: test de caché sin duplicado y comprobaciones del schema/digests, incluyendo recálculo de hash de una muestra por colección. Build #51480428158, instrumentación Android 35: success; tests #51480428120: success.
-- Commit documental `4cc256fd`: test #51482609597: success. El Build anterior validó código hasta `b69da9d5`; el último commit solo modificó este estado.
+- `b5a58b2e`: selector legacy de fondos con preselección cancelable y Apply interno de NEXO; Build #51432351378 verde Android 35.
+- `05c2ac32`: cachés por bytes (8 MiB glifos, 12 MiB renderizados); Build #51436283841 y tests #51436283693 verdes.
+- `83ced13a`: manifest de icon packs schema 2 con SHA-256 por WebP; generación/test #51440161960/#51440161991 verdes.
+- `b69da9d5`: pruebas de caché y hashes, Build completo #51480428158 incluido emulador Android 35 verde; tests #51480428120 verdes.
+- `ac4df7c4`: estado documental compactado; `NEXO_STATE.md` quedó en 2.573 bytes.
 
-## Límites y pendientes
+## Actualización solicitada a API 36
 
-- CI/emulador no equivalen a QA física. No hay evidencia de instalación ni checklist de 34 pruebas en POCO X7 Pro/HyperOS; no afirmar compatibilidad visual o táctil allí.
-- No se midieron en dispositivo PSS, tiempos de cuadro ni ANR. Los topes de caché limitan uso de esas cachés, no certifican rendimiento total.
-- Las licencias de colecciones no prueban autorización de marcas. No afirmar clearance de trademarks sin permiso oficial/documentado.
-- Saludo por país/idioma y alertas de temperatura/máxima-mínima quedaron como hallazgos no confirmados: falta requisito o evidencia reproducible.
-- No se avanzan fases de Google Play: target/API, permisos, variante sin OTA externo, Data Safety/política, AAB, licencias de marcas y workflows requieren etapa y autorización propias. NEXO no está publicado en Play.
+Cambio en preparación: `compileSdk=36`, `targetSdk=36`, AGP 8.10.2 y CI/Release emulator API 36. AGP 8.10 soporta como máximo API 36; Gradle runner configurado en 8.14.4. Este cambio requiere Build, instrumentación y Release candidata verde en API 36 antes de entregar APK. API 36/target 36 no certifica cumplimiento total de Play.
 
-## Reglas de entrega
+## Pendientes/gates
 
-Trabajar en esta rama autorizada, cambios acotados y verificables por SHA. Antes de push, comprobar HEAD, diff y que no haya workflows activos; no cancelar CI concurrente. No debilitar tests ni usar `@Ignore`. Distinguir pruebas unitarias, instrumentación, build/firmado, emulador y QA física. No llamar final/distribuible a una Release candidata sin sus gates y autorización. No inventar casos del checklist físico.
+- No generar ni entregar APK hasta que Build e instrumentación Android 36 pasen; luego generar Release firmada desde el SHA exacto y verificar firma/hash/identidad/actualización in-place.
+- La actualización de target puede cambiar comportamiento de sistema; revisar errores del emulador/API36 y corregir sin debilitar tests.
+- QA física en POCO X7 Pro/HyperOS y checklist de 34 casos no ejecutados; no afirmar verificación física.
+- No se midieron PSS, tiempos de cuadro ni ANR en dispositivo.
+- Licencias de colecciones no prueban autorización de marcas. Play aún requiere revisión independiente de permisos, privacidad/Data Safety, OTA variante Play, licencias/marcas, AAB y workflows. No publicar en Play sin autorización.
+- No inventar casos del checklist físico ni convertir hipótesis de saludo/temperatura en defectos confirmados.
+
+## Reglas de cambio
+
+Trabajar solo en `zapia/launcher-refresh`; antes de push revisar HEAD/diff y CI activa; sin force push, sin debilitar pruebas y sin `@Ignore`. Diferenciar unit tests, instrumentación, Release firmada, emulador y QA física.

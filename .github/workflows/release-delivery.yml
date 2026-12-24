@@ -188,10 +188,10 @@ jobs:
             echo 'ota_manifest=generated dynamically with candidate SHA-256'
             echo 'reference_apk_in_artifact=false'
             echo 'release_publication=not performed'
-            echo 'physical_device_validation=not performed; Android 35 emulator only'
+            echo 'physical_device_validation=not performed; Android 36 emulator only'
           } > release-delivery/metadata.txt
 
-      - name: Enable KVM for disposable Android 35 emulator
+      - name: Enable KVM for disposable Android 36 emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -209,7 +209,7 @@ jobs:
           CANDIDATE_VERSION_CODE: ${{ steps.identity.outputs.source_version_code }}
           CANDIDATE_VERSION_NAME: ${{ steps.identity.outputs.source_version_name }}
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6
