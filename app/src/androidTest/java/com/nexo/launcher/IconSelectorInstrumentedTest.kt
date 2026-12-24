@@ -370,28 +370,21 @@ class IconSelectorInstrumentedTest {
         }
     }
 
-    @Test fun metaAiAndThreadsUseConsistentBundledGlyphsInMonochromePacks() {
+    @Test fun metaAiAndThreadsKeepPackCoverageAndOriginalFallbackSeparate() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val meta = IconPackAssets.mappingFor(context, "com.facebook.stella")
         assertNotNull(meta)
-        assertNull("Meta AI no longer maps to the blank circle glyph", meta?.arc)
-        assertEquals("metaai", meta?.simple)
-        assertEquals("meta-ai", meta?.logo)
+        assertNull("Meta AI has no Arcticons mapping; Pack 1 must not substitute another collection", mappedIconAsset(EmbeddedIconStyle.WHITE_FLAT, meta!!))
+        assertEquals("metaai", meta.simple)
+        assertEquals("meta-ai", meta.logo)
         assertNotNull(IconPackAssets.glyph(context, "si", "metaai"))
         assertEquals("threads", IconPackAssets.mappingFor(context, "com.instagram.barcelona")?.simple)
         assertNotNull(IconPackAssets.glyph(context, "si", "threads"))
         val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        listOf("com.facebook.stella", "com.instagram.barcelona").forEach { pkg ->
-            val rendered = renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.WHITE_FLAT, pkg, pkg).asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-            assertEquals(192, rendered.width); assertEquals(192, rendered.height)
-            var white = 0
-            for (y in 0 until rendered.height) for (x in 0 until rendered.width) {
-                val c = rendered.getPixel(x, y)
-                if (android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230) white++
-            }
-            assertTrue("$pkg draws a visible white bundled glyph", white > 250)
-            rendered.recycle()
-        }
+        val rendered = renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.WHITE_FLAT, "com.facebook.stella", "Meta AI").asAndroidBitmap()
+        val expected = original.toBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+        assertTrue("Meta AI preserves its original icon when Pack 1 lacks a matching glyph", expected.sameAs(rendered))
+        expected.recycle()
     }
 
     @Test fun unmappedAppLabelFindsBundledArcticonsGlyph() {
