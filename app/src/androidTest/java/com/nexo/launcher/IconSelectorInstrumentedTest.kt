@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -34,9 +35,34 @@ class IconSelectorInstrumentedTest {
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_FLAT, mapping))
         assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, mapping))
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.ENAMEL_BLUE, mapping))
-        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
+        assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
         assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
+        assertEquals("Pack 4 uses its full-color collection", IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.DARK_GLASS.source)
+        assertTrue("Pack 4 is not monochrome-tinted", EmbeddedIconStyle.DARK_GLASS !in setOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.GEOMETRIC))
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.GEOMETRIC, mapping))
+        assertNull("Soft Squircle has no fallback into another collection", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
+        assertNull("Cristal Oscuro has no fallback into another collection", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
+    }
+
+    @Test fun darkGlassKeepsMappedColorGlyphsUntinted() {
+        val glyph = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+        glyph.eraseColor(android.graphics.Color.TRANSPARENT)
+        android.graphics.Canvas(glyph).drawCircle(8f, 8f, 6f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF168A4A.toInt() })
+        try {
+            val rendered = renderMappedBitmap(EmbeddedIconStyle.DARK_GLASS, glyph, tintWhite = false).asAndroidBitmap()
+            val center = rendered.getPixel(96, 96)
+            assertTrue("the mapped green glyph stays colored on the dark plate", android.graphics.Color.green(center) > android.graphics.Color.red(center) * 2)
+        } finally { glyph.recycle() }
+    }
+
+    @Test fun vectorPackUsesRoundedTileInsteadOfDiamondPlate() {
+        val glyph = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+        glyph.eraseColor(android.graphics.Color.WHITE)
+        try {
+            val rendered = renderMappedBitmap(EmbeddedIconStyle.GEOMETRIC, glyph, tintWhite = true).asAndroidBitmap()
+            val cornerInsideRoundedTile = rendered.getPixel(30, 30)
+            assertTrue("pack 6's plate fills the rounded corner area instead of forming a diamond", android.graphics.Color.alpha(cornerInsideRoundedTile) > 0)
+        } finally { glyph.recycle() }
     }
 
     @Test fun originalAndSixBundledPacksHaveNonemptyRealThumbnails() {
@@ -375,26 +401,21 @@ class IconSelectorInstrumentedTest {
         assertEquals("pizza-ready", IconPackAssets.labelMappedName(context, "arc", "Pizza Ready"))
     }
 
-    @Test fun monochromeFallbackNeverKeepsColorFromFlatFullBleedAppTile() {
+    @Test fun missingArtworkFallsBackToTheOriginalAppIconWithoutRestyling() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val tile = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        tile.eraseColor(android.graphics.Color.RED)
-        android.graphics.Canvas(tile).drawCircle(64f, 64f, 34f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
-        val original = android.graphics.drawable.BitmapDrawable(context.resources, tile)
+        assertNull(IconPackAssets.labelMappedName(context, "arc", "zzzzunknownapplication"))
+        assertNull(IconPackAssets.labelMappedName(context, "si", "zzzzunknownapplication"))
+        val icon = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        icon.eraseColor(android.graphics.Color.RED)
+        android.graphics.Canvas(icon).drawCircle(64f, 64f, 34f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+        val original = android.graphics.drawable.BitmapDrawable(context.resources, icon)
+        val expected = original.toBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
         try {
-            listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
-                val rendered = renderEmbeddedPackIcon(context, original, style, "org.example.unmapped.playfetish", "PlayFetish").asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-                var red = 0; var white = 0
-                for (y in 0 until rendered.height) for (x in 0 until rendered.width) {
-                    val c = rendered.getPixel(x, y)
-                    if (android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) > 150 && android.graphics.Color.green(c) < 90) red++
-                    if (android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230) white++
-                }
-                assertEquals("$style removes the red app tile background", 0, red)
-                assertTrue("$style draws the app mark in white", white > 500)
-                rendered.recycle()
+            listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
+                val rendered = renderEmbeddedPackIcon(context, original, style, "org.example.zzzzunknownapplication", "zzzzunknownapplication").asAndroidBitmap()
+                assertTrue("$style preserves the installed icon when art is missing", expected.sameAs(rendered))
             }
-        } finally { tile.recycle() }
+        } finally { expected.recycle(); icon.recycle() }
     }
 
 }

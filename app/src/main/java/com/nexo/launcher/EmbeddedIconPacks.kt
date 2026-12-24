@@ -41,7 +41,7 @@ enum class EmbeddedIconStyle(
     WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
-    DARK_GLASS("dark_glass_embedded", "Pack 4 · Negro NEXO", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    DARK_GLASS("dark_glass_embedded", "Pack 4 · Cristal Oscuro", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     WHITE_GLASS("white_glass", "Pack 5 · Vidrio Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     COLOR_ORIGINAL("color_original", "Pack 7 · Color Original", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
@@ -65,7 +65,7 @@ object EmbeddedIconPackCatalog {
         EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Logo propio en blanco sobre base NEXO oscura"),
         EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Logos originales a color sobre placa clara suave"),
         EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Logo blanco sobre esmalte azul profundo"),
-        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Logo propio blanco sobre vidrio negro NEXO"),
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Iconos a color sobre una placa oscura de vidrio"),
         EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Logo original a color sobre vidrio blanco"),
         EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Logo blanco sobre forma geométrica azul"),
     )
@@ -237,7 +237,6 @@ internal object IconPackAssets {
 private val MONOCHROME_PACKS = setOf(
     EmbeddedIconStyle.WHITE_FLAT,
     EmbeddedIconStyle.ENAMEL_BLUE,
-    EmbeddedIconStyle.DARK_GLASS,
     EmbeddedIconStyle.GEOMETRIC,
 )
 
@@ -256,34 +255,28 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 2
+internal const val ICON_RENDERER_VERSION = 3
 
 /**
  * Renders the selected pack for any launcher icon.
  * Uses the bundled real icon mapped for the package (Arcticons, Simple Icons or SVG Logos).
  * Apps without a bundled icon keep their own installed artwork restyled for the pack; no generic symbol is used.
  */
-/** Picks the best bundled glyph for a pack: declared collection first, then compatible licensed fallbacks. */
+/** Picks artwork only from the pack's declared collection; absent coverage falls back to the installed app icon. */
 private fun resolveGlyphCandidate(context: Context, style: EmbeddedIconStyle, packageName: String, appLabel: String): Pair<String, PackMapping?>? {
     val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
     mapping?.let { mappedIconAsset(style, it) }?.let { return it to mapping }
     when (style.source) {
         IconPackSource.ARCTICONS -> {
-            // Monochrome packs can safely tint any single-color glyph white.
-            mapping?.simple?.let { return "si/$it" to mapping }
+            mapping?.arc?.let { return "arc/$it" to mapping }
             IconPackAssets.labelMappedName(context, "arc", appLabel)?.let { return "arc/$it" to mapping }
-            IconPackAssets.labelMappedName(context, "si", appLabel)?.let { return "si/$it" to mapping }
         }
         IconPackSource.SIMPLE_ICONS -> {
-            // Color packs keep brand colors: use a full-color logo or a tinted line glyph before own artwork.
-            mapping?.logo?.let { return "logo/$it" to mapping }
-            mapping?.arc?.let { return "arc/$it" to mapping }
+            mapping?.simple?.let { return "si/$it" to mapping }
             IconPackAssets.labelMappedName(context, "si", appLabel)?.let { return "si/$it" to mapping }
-            IconPackAssets.labelMappedName(context, "logo", appLabel)?.let { return "logo/$it" to mapping }
         }
         IconPackSource.SVG_LOGOS -> {
-            mapping?.simple?.let { return "si/$it" to mapping }
-            mapping?.arc?.let { return "arc/$it" to mapping }
+            mapping?.logo?.let { return "logo/$it" to mapping }
             IconPackAssets.labelMappedName(context, "logo", appLabel)?.let { return "logo/$it" to mapping }
         }
     }
@@ -323,8 +316,8 @@ fun renderEmbeddedPackIcon(
     val result = if (mappedBitmap != null) {
         renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
-        runCatching { renderFallbackOwnArtwork(context, original, style) }.getOrNull()
-            ?: original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
+        // Keep the installed icon unchanged when this pack has no matching artwork.
+        original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
     return result
@@ -424,11 +417,13 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             })
         }
         EmbeddedIconStyle.GEOMETRIC -> {
-            val c = size / 2f
-            val d = size * 0.47f
-            canvas.drawPath(diamondPath(c, c + 3f, d), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 })
-            canvas.drawPath(diamondPath(c, c, d), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 0f, size, size, 0xFF1B3A6B.toInt(), 0xFF3D6DB5.toInt(), Shader.TileMode.CLAMP)
+            // Pack 6 has a rounded blue tile; the icon itself stays the pack's mapped glyph.
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x590A1B35 })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, 0xFF3D5F9E.toInt(), 0xFF142D62.toInt(), Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), radius * 0.96f, radius * 0.96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x663C5E9D; this.style = Paint.Style.STROKE; strokeWidth = stroke2
             })
         }
         EmbeddedIconStyle.COLOR_PORCELANA -> {
@@ -457,10 +452,6 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             })
         }
     }
-}
-
-private fun diamondPath(cx: Float, cy: Float, d: Float): Path = Path().apply {
-    moveTo(cx, cy - d); lineTo(cx + d, cy); lineTo(cx, cy + d); lineTo(cx - d, cy); close()
 }
 
 private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, boxFraction: Float, tintWhite: Boolean, tintColor: Int = Color.WHITE) {
