@@ -38,7 +38,6 @@ class IconSelectorInstrumentedTest {
         assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
         assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
         assertEquals("Pack 4 uses its full-color collection", IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.DARK_GLASS.source)
-        assertTrue("Pack 4 is not monochrome-tinted", EmbeddedIconStyle.DARK_GLASS !in setOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.GEOMETRIC))
         assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.GEOMETRIC, mapping))
         assertNull("Soft Squircle has no fallback into another collection", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
         assertNull("Cristal Oscuro has no fallback into another collection", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
@@ -68,21 +67,23 @@ class IconSelectorInstrumentedTest {
     @Test fun originalAndSixBundledPacksHaveNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
-        assertEquals("original phone icons plus exactly six bundled NEXO packs", 7, entries.count { it.adwPack == null })
-        assertEquals("the original phone pack is first", "system", entries.first().id)
-        assertEquals(6, entries.count { it.embeddedStyle != null })
+        val localEntries = entries.filter { it.adwPack == null }
+        val approvedIds = setOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric")
+        assertEquals("original phone plus exactly the six approved bundled packs", approvedIds, localEntries.map { it.id }.toSet())
+        assertEquals("the original phone pack is first", "system", localEntries.first().id)
+        assertEquals("six distinct embedded styles are bundled", 6, localEntries.mapNotNull { it.embeddedStyle }.map { it.id }.toSet().size)
         val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
-        assertTrue("installed androidTest ADW fixture appears in unified list", entries.any { it.adwPack?.packageName == fixturePackage })
+        assertNotNull("installed androidTest ADW fixture appears in unified list", entries.firstOrNull { it.adwPack?.packageName == fixturePackage })
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
         entries.forEach { entry ->
-            if (entry.adwPack != null) assertTrue("${entry.id} is an installed ADW pack", entry.adwPack != null)
             assertEquals("${entry.id} exposes five previews", 5, entry.thumbnails.size)
             entry.thumbnails.forEach { image ->
                 val bitmap = image.asAndroidBitmap()
                 assertTrue("${entry.id} thumbnail has size", bitmap.width > 0 && bitmap.height > 0)
                 val pixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                assertTrue("${entry.id} thumbnail is not blank", pixels.any { android.graphics.Color.alpha(it) > 0 })
+                val visiblePixels = pixels.count { android.graphics.Color.alpha(it) > 0 }
+                assertTrue("${entry.id} thumbnail must show at least 5% visible pixels, got $visiblePixels/${pixels.size}", visiblePixels >= pixels.size / 20)
             }
         }
     }

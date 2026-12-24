@@ -12,9 +12,9 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performClick
@@ -25,7 +25,9 @@ import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,28 +37,70 @@ import org.junit.runner.RunWith
 class HomePersonalizationSmokeTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private val prefsToRestore = listOf("nexo_recovery", "nexo_icon_selector", "nexo_temas", "nexo_icon_settings")
+    private var originalPreferences: Map<String, Map<String, Any?>> = emptyMap()
+    private var hadOriginalIncident = false
+    private var originalIncident: ByteArray? = null
+
+    @Before
+    fun capturePersistentStateBeforeTest() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        originalPreferences = prefsToRestore.associateWith { name ->
+            ctx.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).all.mapValues { (_, value) ->
+                if (value is Set<*>) value.filterIsInstance<String>().toSet() else value
+            }
+        }
+        val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
+        hadOriginalIncident = incident.exists()
+        originalIncident = if (hadOriginalIncident) incident.readBytes() else null
+
+        val recovery = ctx.getSharedPreferences("nexo_recovery", android.content.Context.MODE_PRIVATE)
+        check(recovery.edit().clear().commit()) { "Failed to clear recovery preferences before test" }
+        if (incident.exists()) check(incident.delete()) { "Failed to clear incident file before test" }
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+    }
+
     @org.junit.After
     fun resetTransientActivityStateBetweenTests() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        runCatching {
-            instrumentation.runOnMainSync {
-                val activity = composeRule.activity
-                activity.currentFocus?.clearFocus()
-                (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
-                    ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        val ctx = instrumentation.targetContext
+        instrumentation.runOnMainSync {
+            val activity = composeRule.activity
+            activity.currentFocus?.clearFocus()
+            (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
+        prefsToRestore.forEach { name ->
+            val editor = ctx.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).edit().clear()
+            originalPreferences[name].orEmpty().forEach { (key, value) ->
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                    null -> editor.remove(key)
+                    else -> error("Unsupported SharedPreferences value for $name/$key: ${value::class.java.name}")
+                }
             }
-            android.os.SystemClock.sleep(150)
-            composeRule.activityRule.scenario.recreate()
-            composeRule.waitForIdle()
-            val ctx = instrumentation.targetContext
-            ctx.getSharedPreferences("nexo_recovery", android.content.Context.MODE_PRIVATE).edit().clear().commit()
-            val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
-            if (incident.exists()) incident.delete()
-        }.onFailure { android.util.Log.w("NexoTestEvidence", "TRANSIENT_STATE_RESET", it) }
+            check(editor.commit()) { "Failed to restore SharedPreferences: $name" }
+        }
+        val incident = java.io.File(ctx.filesDir, "nexo_last_crash.json")
+        if (hadOriginalIncident) {
+            incident.writeBytes(originalIncident ?: error("Incident snapshot is missing"))
+            check(incident.readBytes().contentEquals(originalIncident!!)) { "Failed to restore incident file" }
+        } else if (incident.exists()) {
+            check(incident.delete()) { "Failed to remove test-created incident file" }
+        }
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
     }
 
     @Test fun selectorShowsPhoneOriginalAndSixApprovedNexoPacks() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.onNodeWithTag("configure-home-icons").performClick()
         composeRule.waitUntil(10_000) {
@@ -64,16 +108,17 @@ class HomePersonalizationSmokeTest {
         }
         val list = composeRule.onNodeWithTag("icon-pack-settings")
         val ids = listOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric")
-        ids.forEachIndexed { index, id ->
-            list.performScrollToIndex(index)
-            composeRule.onNodeWithTag("unified-icon-entry-$id", useUnmergedTree = true).assertExists()
+        ids.forEach { id ->
+            val tag = "unified-icon-entry-$id"
+            list.performScrollToNode(hasTestTag(tag))
+            composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
         val titles = listOf(
             "Original del teléfono", "Pack 1 · Blanco plano", "Pack 2 · Soft Squircle", "Pack 3 · Esmalte Azul",
             "Pack 4 · Negro NEXO", "Pack 5 · Vidrio Blanco", "Pack 6 · Vector Geométrico"
         )
-        titles.forEachIndexed { index, title ->
-            list.performScrollToIndex(index)
+        titles.forEach { title ->
+            list.performScrollToNode(hasText(title))
             composeRule.onNodeWithText(title).assertExists()
         }
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -83,6 +128,10 @@ class HomePersonalizationSmokeTest {
         } finally { bitmap.recycle() }
         composeRule.onNodeWithTag("icon-entry-select-home-vector_geometric").performClick()
         composeRule.onNodeWithTag("icon-selector-apply-home").assertExists().assertIsEnabled().performClick()
+        composeRule.waitUntil(5_000) {
+            IconSelectorStore.selectedEmbeddedId(InstrumentationRegistry.getInstrumentation().targetContext) == "vector_geometric"
+        }
+        assertEquals("Applying the selected pack persists its exact id", "vector_geometric", IconSelectorStore.selectedEmbeddedId(InstrumentationRegistry.getInstrumentation().targetContext))
     }
 
     @Test fun selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {

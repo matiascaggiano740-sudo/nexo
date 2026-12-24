@@ -30,20 +30,23 @@ class IconPackRepositoryTest {
             "com.spotify.music" to "com.spotify.music.MainActivity",
         )
         val resourceContext = instrumentation.context
-        val diagnostics = mappings.map { (appPackage, activityName) ->
+        mappings.forEach { (appPackage, activityName) ->
             val drawableName = when (appPackage) {
                 "com.whatsapp" -> "fixture_whatsapp"
                 "com.instagram.android" -> "fixture_instagram"
                 else -> "fixture_spotify"
             }
             val resourceId = resourceContext.resources.getIdentifier(drawableName, "drawable", testPackage)
-            val raw = if (resourceId != 0) runCatching { resourceContext.resources.getDrawable(resourceId, null) }.getOrNull() else null
+            assertTrue("Fixture drawable resource exists: $drawableName", resourceId != 0)
+            val raw = resourceContext.resources.getDrawable(resourceId, null)
+            assertNotNull("Fixture source drawable loads: $drawableName", raw)
+            assertTrue("Fixture source drawable has positive dimensions: $drawableName", raw.intrinsicWidth > 0 && raw.intrinsicHeight > 0)
+
             val intent = Intent(Intent.ACTION_MAIN).setComponent(ComponentName(appPackage, activityName))
             val drawable = pack.loadIcon(intent)
-            "package=$appPackage component=$activityName resourceName=$drawableName resourceId=$resourceId raw=${raw?.javaClass?.name}:${raw?.intrinsicWidth}x${raw?.intrinsicHeight} loaded=${drawable?.javaClass?.name}:${drawable?.intrinsicWidth}x${drawable?.intrinsicHeight}"
+            assertNotNull("ADW mapping returns a drawable for $appPackage/$activityName ($drawableName)", drawable)
+            assertTrue("ADW drawable has positive dimensions for $appPackage/$activityName", drawable!!.intrinsicWidth > 0 && drawable.intrinsicHeight > 0)
         }
-        diagnostics.forEach { android.util.Log.i("NexoAdwFixtureDiagnostic", it) }
-        assertEquals("All mapped fixture drawables must resolve with real dimensions: ${diagnostics.joinToString(" | ")}", 0, diagnostics.count { it.contains("loaded=null:") || !Regex("loaded=[^:]+:[1-9][0-9]*x[1-9][0-9]*$").containsMatchIn(it) })
         val resources = pack.reader.getAllIconResources()
         assertEquals("Fixture appfilter must expose three mappings", 3, resources.size)
     }
