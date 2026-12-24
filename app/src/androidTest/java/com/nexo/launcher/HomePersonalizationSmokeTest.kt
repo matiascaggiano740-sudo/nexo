@@ -331,6 +331,16 @@ class HomePersonalizationSmokeTest {
         } finally { bitmap.recycle() }
     }
 
+    @Test fun homeHeaderStartsNearTopAndDockIsVisiblySeparatedFromHomeGrid() {
+        composeRule.waitForIdle()
+        val density = composeRule.activity.resources.displayMetrics.density
+        val grid = composeRule.onNodeWithTag("home-cell-grid").fetchSemanticsNode().boundsInRoot
+        val clock = composeRule.onNodeWithTag("home-clock").fetchSemanticsNode().boundsInRoot
+        val dock = composeRule.onNodeWithTag("dock-container").fetchSemanticsNode().boundsInRoot
+        assertTrue("Home header must not inherit the large edit-only top reservation", clock.top - grid.top <= 12f * density)
+        assertTrue("Dock needs a visible gap after the home grid", dock.top - grid.bottom >= 16f * density)
+    }
+
     @Test fun startupShowsLiveHomeRatherThanRecoveryOrBlankSurface() {
         composeRule.waitForIdle()
         val tree = composeRule.onRoot(useUnmergedTree = true).printToString()
