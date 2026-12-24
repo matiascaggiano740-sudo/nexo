@@ -3646,7 +3646,7 @@ private fun HomeAppCell(
                 .pointerInput(index, onEmptyCellClick, onLongPress) {
                     detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() })
                 }
-                .testTag("home-empty-cell-$index") else Modifier)
+                else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
             .dragAndDropTarget(
