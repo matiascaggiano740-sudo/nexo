@@ -2046,7 +2046,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("app-context-menu-select").assertExists()
         composeRule.onNodeWithTag("app-context-menu-uninstall").assertExists()
         val menuBounds = composeRule.onNodeWithTag("app-context-menu-${appPackage}").fetchSemanticsNode().boundsInRoot
-        val screenBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val screenBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
         assertTrue("The common app menu stays within the visible screen", menuBounds.top >= screenBounds.top && menuBounds.bottom <= screenBounds.bottom)
         composeRule.onNodeWithTag("finish-home-edit").assertDoesNotExist()
         assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
@@ -3089,10 +3089,16 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("appearance-open-wallpapers").performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
-        (1..6).forEach { composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-nexo_wall_$it")); composeRule.onNodeWithTag("appearance-wallpaper-nexo_wall_$it").assertExists() }
+        val approvedWallpaperNames = listOf("Amanecer en la montaña", "La piedra y la luz", "Paloma de vidrio líquido", "Columna de luz en el desierto", "Olivo esmalte sobre crema")
+        val approvedWallpapers = NexoWallpaperCatalog.all(composeRule.activity)
+        assertEquals(approvedWallpaperNames, approvedWallpapers.map { it.title })
+        approvedWallpapers.forEach { wallpaper ->
+            composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-${wallpaper.id}"))
+            composeRule.onNodeWithTag("appearance-wallpaper-${wallpaper.id}").assertExists()
+        }
         val wallpaperPrefs = composeRule.activity.getSharedPreferences("nexo_appearance", 0)
         val wallpaperBefore = wallpaperPrefs.getString("wallpaper_id", "system")
-        composeRule.onNodeWithTag("appearance-wallpaper-nexo_wall_6").performClick()
+        composeRule.onNodeWithTag("appearance-wallpaper-system").performClick()
         assertEquals("Wallpaper selection is local until Apply", wallpaperBefore, wallpaperPrefs.getString("wallpaper_id", "system"))
         composeRule.onNodeWithTag("appearance-sheet-close-wallpapers").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isEmpty() }
@@ -3174,7 +3180,7 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal() {
+    fun appearanceWallpaperSheetListsOnlyUserProvidedResourcesAndPreselectionIsLocal() {
         val context = composeRule.activity
         val prefs = context.getSharedPreferences("nexo_appearance", 0)
         val hadId = prefs.contains("wallpaper_id")
@@ -3186,20 +3192,17 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("appearance-wallpaper-system").assertExists()
             composeRule.onAllNodesWithTag("wallpaper-preview-home-system", useUnmergedTree = true).assertCountEquals(2)
             composeRule.onNodeWithTag("appearance-wallpaper-photo").assertExists()
-            (1..6).forEach { n ->
-                composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-nexo_wall_$n"))
-                composeRule.onNodeWithTag("appearance-wallpaper-nexo_wall_$n").assertExists()
-            }
+            val expectedNames = listOf("Amanecer en la montaña", "La piedra y la luz", "Paloma de vidrio líquido", "Columna de luz en el desierto", "Olivo esmalte sobre crema")
+            assertEquals(expectedNames, NexoWallpaperCatalog.all(context).map { it.title })
             NexoWallpaperCatalog.all(context).filter { it.assetPath != null }.forEach { wallpaper ->
                 composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-${wallpaper.id}"))
                 composeRule.onNodeWithTag("appearance-wallpaper-${wallpaper.id}").assertExists()
                 composeRule.onNodeWithTag("wallpaper-preview-home-${wallpaper.id}", useUnmergedTree = true).assertExists()
                 assertTrue("Wallpaper '${wallpaper.title}' decodes from its packaged asset", NexoWallpaperCatalog.load(context, wallpaper.id) != null)
             }
-            assertEquals(listOf("Amanecer en la montaña", "La piedra y la luz", "Paloma de vidrio líquido", "Columna de luz en el desierto", "Olivo esmalte sobre crema"), NexoWallpaperCatalog.all(context).drop(6).map { it.title })
-            composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-nexo_wall_2"))
-            composeRule.onNodeWithTag("appearance-wallpaper-nexo_wall_2").performClick()
-            assertEquals("Selecting a wallpaper tile is preselection only", oldId, prefs.getString("wallpaper_id", null))
+            composeRule.onNodeWithTag("appearance-grid-wallpapers").performScrollToNode(hasTestTag("appearance-wallpaper-system"))
+            composeRule.onNodeWithTag("appearance-wallpaper-system").performClick()
+            assertEquals("Selecting the system wallpaper is preselection only", oldId, prefs.getString("wallpaper_id", null))
             composeRule.onNodeWithTag("appearance-sheet-close-wallpapers").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-wallpapers").fetchSemanticsNodes().isEmpty() }
             assertEquals("Closing with X does not persist wallpaper preselection", oldId, prefs.getString("wallpaper_id", null))
