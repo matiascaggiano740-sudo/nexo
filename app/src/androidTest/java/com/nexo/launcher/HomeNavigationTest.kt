@@ -872,8 +872,7 @@ class HomeNavigationTest {
             val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
             val adwEntry = "adw:$adwFixture"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
-            val originalSelectedAdw = IconSelectorStore.selectedAdwPackage(composeRule.activity)
-            if (originalSelectedAdw == adwFixture) IconSelectorStore.selectSystem(composeRule.activity)
+            IconSelectorStore.selectSystem(composeRule.activity)
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-$adwEntry"))
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
@@ -1674,7 +1673,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("widget-size-${provider!!.provider.flattenToString().hashCode()}-0").assertExists()
         composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").performClick()
         composeRule.onNodeWithTag("widget-preview-large").assertExists()
-        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.pressBack()
         composeRule.onNodeWithTag("widget-picker-search").performTextInput("nexo-widget-search-no-match")
         composeRule.onNodeWithText("No encontramos ese widget").assertExists()
         composeRule.onNodeWithTag("widget-picker-close").performClick()
@@ -2899,6 +2898,13 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
             composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
             assertEquals("Left overswipe at last page stays on page 1", 1, homePrefs.getInt("current_page", -1))
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isEmpty() }
+            assertEquals("Return from transient page restores last real page", 1, homePrefs.getInt("current_page", -1))
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
             composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 0 }

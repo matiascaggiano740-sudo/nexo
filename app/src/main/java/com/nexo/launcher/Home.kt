@@ -4122,6 +4122,7 @@ private fun WidgetProviderPreviewCard(
         }.getOrNull()
     }
     var showLargePreview by remember(provider) { mutableStateOf(false) }
+    var selectedSizeForCard by remember(provider) { mutableIntStateOf(selectedSize) }
     val densityDpi = context.resources.displayMetrics.densityDpi
     val preview = remember(provider, densityDpi) {
         if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
@@ -4175,14 +4176,14 @@ private fun WidgetProviderPreviewCard(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sizeChoices.forEachIndexed { index, (columns, height) ->
                         FilterChip(
-                            selected = selectedSize == index,
-                            onClick = { onSize(index) },
+                            selected = selectedSizeForCard == index,
+                            onClick = { selectedSizeForCard = index; onSize(index) },
                             label = { Text("${columns} × ${widgetRowsForHeight(height, 72f)}") },
                             modifier = Modifier.testTag("widget-size-${provider.provider.flattenToString().hashCode()}-$index")
                         )
                     }
                 }
-                TextButton(onClick = { val size = sizeChoices.getOrNull(selectedSize) ?: sizeChoices.firstOrNull() ?: (4 to 132); onAdd(size.first, size.second) },
+                TextButton(onClick = { val size = sizeChoices.getOrNull(selectedSizeForCard) ?: sizeChoices.firstOrNull() ?: (4 to 132); onAdd(size.first, size.second) },
                     modifier = Modifier.align(Alignment.End).testTag("widget-confirm-add-${provider.provider.flattenToString().hashCode()}")) {
                     Text("Agregar con este tamaño", color = LocalNexoAccent.current)
                 }
@@ -4219,7 +4220,7 @@ private fun WidgetProviderPreviewCard(
                     color = LocalNexoAccent.current, shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.testTag("widget-add-${provider.provider.flattenToString().hashCode()}")
                         .clickable(onClick = {
-                            if (expanded) { val size = sizeChoices.getOrNull(selectedSize) ?: sizeChoices.firstOrNull() ?: (4 to 132); onAdd(size.first, size.second) }
+                            if (expanded) { val size = sizeChoices.getOrNull(selectedSizeForCard) ?: sizeChoices.firstOrNull() ?: (4 to 132); onAdd(size.first, size.second) }
                             else onExpand()
                         })
                 ) {
