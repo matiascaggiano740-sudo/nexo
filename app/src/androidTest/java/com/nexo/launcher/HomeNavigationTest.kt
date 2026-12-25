@@ -1490,6 +1490,10 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("configure-home-pages").assertIsDisplayed()
         pressBackInNexo()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isEmpty() }
+        // Back dismisses Configurar and exits live edit mode. Re-enter before testing another toolbar item.
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-effects").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("edit-effects").performClick()
         composeRule.onNodeWithTag("wallpaper-effect-oscuro").performClick()
         assertEquals(0.22f, composeRule.activity.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", -1f), 0.001f)
