@@ -22,7 +22,7 @@ class IconThemesTest {
         assertEquals(listOf("original", "glass_dark", "glass_white", "enamel_blue"), IconTheme.visibleChoices.map { it.key })
         assertEquals(NexoTema.AMANECER, NexoTema.porId("color_original"))
         assertEquals(NexoTema.CREMA_MARINO, NexoTema.porId("color_vidrio"))
-        assertEquals("Tintado", IconTheme.ENAMEL_BLUE.title)
+        assertEquals("Esmalte Azul", IconTheme.ENAMEL_BLUE.title)
         assertEquals(IconTheme.ENAMEL_BLUE, IconTheme.fromKey("enamel_blue"))
         assertEquals(IconTheme.COLOR_ORIGINAL, IconTheme.fromKey("color_original"))
         assertEquals(IconTheme.COLOR_FONDO, IconTheme.fromKey("color_fondo"))
