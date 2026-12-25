@@ -1365,7 +1365,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                         launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
                                                         selectedWidgetId = widgetId
                                                     }
-                                                    launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col)
+                                                    android.util.Log.i("NexoWidgetMove", "drop id=$widgetId page=$targetPage col=$col row=$targetRow firstCell=${targetRow * HomeGrid.COLUMN_COUNT + col} topLeft=$topLeft origin=$startOrigin delta=$deltaTotal cellHeightPx=$cellHeightPx gapPx=$gapPx rows=${widgetRowsForHeight(launcherActivity?.widgetHeightDp(widgetId) ?: 132, cellHeight.value)} span=${launcherActivity?.widgetColumnSpan(widgetId)}")
+                                                    val moved = launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col)
+                                                    android.util.Log.i("NexoWidgetMove", "result id=$widgetId moved=$moved savedCell=${launcherActivity?.hostedWidgetCells?.get(widgetId)}")
                                                 }
                                             }
                                             widgetDragging = false
