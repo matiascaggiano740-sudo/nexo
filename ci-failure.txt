@@ -1,1 +1,65 @@
-sin xml de fallos
+FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndThreeReferenceTreatments
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but found '2' nodes that satisfy: (Text + InputText + EditableText contains 'Oscuro' (ignoreCase: false))
+Nodes found:
+1) Node #27421 at (l=53.0, t=1429.0, r=336.0, b=1469.0)px, Tag: 'icon-entry-title-dark_glass_embedded'
+Text = '[Oscuro]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+Has 5 siblings
+2) Node #27424 at (l=154.0, t=1554.0, r=236.0, b=1583.0)px, Tag: 'icon-pack-match-glass_dark'
+Text = '[Oscuro]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+Has 5 siblings
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndThreeReferenceTreatments(HomePersonalizati
+
+FAIL com.nexo.launcher.NexoTemasBloqueBTest#volverAtrasDescartaPreseleccionDeTema
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'nexo-tema-card-marino_profundo')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+at com.nexo.launcher.NexoTemasBloqueBTest.openPreview(NexoTemasBloqueBTest.kt:46)
+at com.nexo.launcher.NexoTemasBloqueBTest.volverAtrasDescartaPreseleccionDeTema(NexoTemasBloqueBTest.kt:97)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#aplicarTemaCompletoActualizaTemaPackYHomeSinReiniciar
+
+java.lang.AssertionError: No node found that matches TestTag = 'nexo-tema-card-marino_profundo' in scrollable container
+Semantics of the node:
+Node #36453 at (l=47.0, t=386.0, r=1033.0, b=2147.0)px, Tag: 'appearance-grid-themes'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@5f46c77'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 4 children, 2 siblings
+Selector used: (TestTag = 'appearance-grid-themes')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.NexoTemasBloqueCTest.selectTheme(NexoTemasBloqueCTest.kt:57)
+at com.nexo.launcher.NexoTemasBloqueCTest.applyTheme(NexoTemasBloqueCTest.kt:61)
+at com.nexo.launcher.NexoTemasBloqueCTest.aplicarTemaCompletoActualizaTemaPackYHomeSinReiniciar(NexoTemasBloqueCTest.kt:90)
+
+
+FAIL com.nexo.launcher.NexoTemasBloqueCTest#temaYPackPersistenTrasRecreacionYRepararSinMoverLayoutNiWidgets
+
+org.junit.ComparisonFailure: expected:<[crema_marino]> but was:<[original]>
+at org.junit.Assert.assertEquals(Assert.java:117)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.NexoTemasBloqueCTest.temaYPackPersistenTrasRecreacionYRepararSinMoverLayoutNiWidgets(NexoTemasBloqueCTest.kt:192)
+
+
+FAIL com.nexo.launcher.NexoPersonalizationTest#iconSettingsKeepOriginalPackageKeysUnchanged
+
+org.junit.ComparisonFailure: expected:<Blanco[ Relieve]> but was:<Blanco[]>
+at org.junit.Assert.assertEquals(Assert.java:117)
+at org.junit.Assert.assertEquals(Assert.java:146)
+at com.nexo.launcher.NexoPersonalizationTest.iconSettingsKeepOriginalPackageKeysUnchanged(NexoPersonalizationTest.kt:62)
