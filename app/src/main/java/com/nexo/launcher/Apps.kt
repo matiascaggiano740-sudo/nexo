@@ -186,11 +186,11 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         listOf(SelectorSample("android", "Android", systemIntent, fallbackOriginal))
     }
     // Every pack always exposes five preview icons, as required by the selector contract.
-    val previewSamples = baseSamples.take(5).let { samples ->
-        if (samples.size >= 5) samples else List(5) { index -> samples[index % samples.size] }
+    val previewSamples = baseSamples.take(10).let { samples ->
+        if (samples.size >= 10) samples else List(10) { index -> samples[index % samples.size] }
     }
     val systemEntry = IconSelectorEntry(
-        id = "system", title = "Original del teléfono", subtitle = "Iconos originales de Android y tus aplicaciones",
+        id = "system", title = "Iconos originales", subtitle = "Iconos originales de Android y tus aplicaciones",
         legacyTheme = IconTheme.ORIGINAL, themeTitle = NexoTema.ORIGINAL.titulo,
         thumbnails = previewSamples.map { it.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
     )

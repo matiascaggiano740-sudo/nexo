@@ -1600,6 +1600,7 @@ class HomeNavigationTest {
             val providerTag = "widget-provider-${selectedProvider.provider.flattenToString()}"
             composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(providerTag))
             composeRule.onNodeWithTag(providerTag).performClick()
+            composeRule.onNodeWithTag("widget-confirm-add-${selectedProvider.provider.flattenToString().hashCode()}").performClick()
             composeRule.waitUntil(10_000) {
                 activity.hostedWidgetIds.any { manager.getAppWidgetInfo(it)?.provider == selectedProvider.provider }
             }
@@ -1667,7 +1668,11 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("widget-app-filter-all").assertExists()
         val providerTag = "widget-provider-${provider!!.provider.flattenToString()}"
         composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(providerTag))
-        composeRule.onNodeWithTag(providerTag).assertExists()
+        composeRule.onNodeWithTag(providerTag).assertExists().performClick()
+        composeRule.onNodeWithTag("widget-size-${provider!!.provider.flattenToString().hashCode()}-0").assertExists()
+        composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").performClick()
+        composeRule.onNodeWithTag("widget-preview-large").assertExists()
+        composeRule.onNodeWithText("Cerrar").performClick()
         composeRule.onNodeWithTag("widget-picker-search").performTextInput("nexo-widget-search-no-match")
         composeRule.onNodeWithText("No encontramos ese widget").assertExists()
         composeRule.onNodeWithTag("widget-picker-close").performClick()
@@ -2745,6 +2750,40 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-indicator-selected-1").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
+    }
+
+    @Test
+    fun swipePastLastPageShowsOnlyCenteredPlusAndPlusCreatesSavedPage() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = prefs.getString("pages", null)
+        val originalCurrent = prefs.getInt("current_page", 0)
+        try {
+            val first = List(HomeGrid.CELL_COUNT) { "-" }
+            val second = List(HomeGrid.CELL_COUNT) { "-" }
+            prefs.edit().putString("pages", listOf(first, second).joinToString("~") { it.joinToString("|") })
+                .putString("packages", first.joinToString("|")).putInt("current_page", 1).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-transient-empty-page-add").assertExists()
+            composeRule.onAllNodesWithTag("dock-container").assertCountEquals(0)
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page").fetchSemanticsNodes().isEmpty() }
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeLeft() }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-transient-empty-page-add").performClick()
+            composeRule.waitUntil(5_000) { prefs.getString("pages", "").orEmpty().split("~").size == 3 }
+            assertEquals(2, prefs.getInt("current_page", -1))
+            assertTrue(prefs.getString("pages", "").orEmpty().split("~").last().split("|").all { it == "-" })
+        } finally {
+            if (original == null) prefs.edit().remove("pages").commit() else prefs.edit().putString("pages", original).commit()
+            prefs.edit().putInt("current_page", originalCurrent).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
     }
 
     @Test

@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
     private var activeWidgetOperationId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var widgetRequestInProgress: Boolean = false
     private var pendingWidgetAppCells: Int = 0
+    private var pendingWidgetRequestedColumns: Int = 0
+    private var pendingWidgetRequestedHeight: Int = 0
     private var pendingWidgetOperationId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
 
     private val recoveryIncident = androidx.compose.runtime.mutableStateOf<CrashIncident?>(null)
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
         if (manualRepairBusy.value) return
         manualRepairBusy.value = true
         repairScope.launch {
+            onProgress("Validando inicio, páginas, dock, pack y ajustes…")
             val result = try {
                 withContext(Dispatchers.IO) {
                     RepairEngine.deepRepair(applicationContext) { message ->
@@ -296,9 +299,11 @@ class MainActivity : ComponentActivity() {
         availableWidgetProviders.clear()
     }
 
-    fun selectWidgetProvider(info: AppWidgetProviderInfo) {
+    fun selectWidgetProvider(info: AppWidgetProviderInfo, requestedColumns: Int = 0, requestedHeightDp: Int = 0) {
         if (widgetRequestInProgress || info !in availableWidgetProviders) return
         if (pendingWidgetOperationId != widgetOperationGeneration) return
+        pendingWidgetRequestedColumns = requestedColumns.coerceIn(0, HomeGrid.COLUMN_COUNT)
+        pendingWidgetRequestedHeight = requestedHeightDp.coerceAtLeast(0)
         widgetRequestInProgress = true
         widgetOperationGeneration++
         val operationGeneration = widgetOperationGeneration
@@ -402,7 +407,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         val minimumColumns = defaultWidgetColumnSpan(widgetInfo)
+        val maximumColumns = if (widgetInfo.maxResizeWidth > 0) spanForWidgetWidth(widgetInfo.maxResizeWidth) else minimumColumns
+        val targetColumns = pendingWidgetRequestedColumns.coerceIn(minimumColumns, maxOf(minimumColumns, maximumColumns))
         val minimumHeightDp = providerWidgetHeightDp(widgetInfo, homeCellHeightDp.floatValue)
+        val maximumHeightDp = widgetInfo.maxResizeHeight.takeIf { it > 0 }?.coerceAtLeast(minimumHeightDp) ?: minimumHeightDp
+        val targetHeightDp = pendingWidgetRequestedHeight.takeIf { it > 0 }?.coerceIn(minimumHeightDp, maximumHeightDp) ?: minimumHeightDp
         val targetRows = runCatching { widgetInfo.targetCellHeight }.getOrDefault(0)
         val cellHeight = homeCellHeightDp.floatValue.coerceAtLeast(1f)
         val dpMinimumRows = kotlin.math.ceil((minimumHeightDp + HOME_GRID_GAP_DP) / (cellHeight + HOME_GRID_GAP_DP)).toInt()
@@ -421,7 +430,7 @@ class MainActivity : ComponentActivity() {
             val existingIds = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
             val specs = (existingIds.map { existingId ->
                 HomeWidgetSpec(existingId, widgetColumnSpan(existingId), widgetRowsForHeight(widgetHeightDp(existingId), homeCellHeightDp.floatValue), hostedWidgetCells[existingId])
-            } + HomeWidgetSpec(id, minimumColumns, minimumRows)).toList()
+            } + HomeWidgetSpec(id, targetColumns, maxOf(minimumRows, widgetRowsForHeight(targetHeightDp, homeCellHeightDp.floatValue)))).toList()
             val quoteVisible = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
             val savedApps = if (page < pageCount) savedAppCellsForPage(page) else emptySet()
             val widgetCellCount = HomeGrid.placeWidgets(specs, quoteVisible, reservedCells = savedApps)
@@ -447,8 +456,8 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
-        hostedWidgetSpans[id] = minimumColumns
-        hostedWidgetHeights[id] = minimumHeightDp
+        hostedWidgetSpans[id] = targetColumns
+        hostedWidgetHeights[id] = targetHeightDp
         if (id !in hostedWidgetIds) hostedWidgetIds.add(id)
         hostedWidgetPages[id] = chosenPage
         applyWidgetOptions(id)
@@ -457,6 +466,8 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("nexo_home", MODE_PRIVATE).edit().putInt("current_page", chosenPage).commit()
         widgetLayoutGeneration.intValue++
         pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingWidgetRequestedColumns = 0
+        pendingWidgetRequestedHeight = 0
         widgetRequestInProgress = false
         activeWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID
         pendingWidgetOperationId = AppWidgetManager.INVALID_APPWIDGET_ID

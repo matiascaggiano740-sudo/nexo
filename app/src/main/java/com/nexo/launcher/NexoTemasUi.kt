@@ -79,6 +79,8 @@ internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardMode
 
 internal fun nexoTemaColor(argb: Long): Color = Color(argb.toInt())
 
+private fun modelChipLabel(tema: NexoTema): String = when (tema.iconPack) { IconTheme.ORIGINAL -> "Original"; IconTheme.GLASS_DARK -> "Oscuro"; IconTheme.GLASS_WHITE -> "Blanco"; IconTheme.ENAMEL_BLUE -> "Tintado"; else -> tema.iconPack.title }
+
 /** Vista real del usuario para la mini y la gran vista previa. Solo se lee. */
 internal data class NexoTemaPreviewData(
     val pages: List<List<String>>,
@@ -169,6 +171,7 @@ internal fun NexoTemasSection(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun NexoTemaCard(
     model: NexoTemaCardModel,
@@ -180,11 +183,7 @@ internal fun NexoTemaCard(
     val tokens = model.tema.tokens
     val accent = nexoTemaColor(tokens.accent)
     val borderColor = if (selected || model.aplicado) accent else Color.White.copy(alpha = 0.14f)
-    val description = if (model.aplicado) {
-        "${model.nombre}, ${model.packTitulo}, aplicado"
-    } else {
-        "${model.nombre}, ${model.packTitulo}, no aplicado"
-    }
+    val description = "${model.nombre}, ${model.packTitulo}${if (model.aplicado) ", aplicado" else ""}"
     Column(
         Modifier
             .fillMaxWidth()
@@ -214,17 +213,28 @@ internal fun NexoTemaCard(
         Text(
             localizedUiText(model.nombre),
             color = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.card)),
-            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, softWrap = true,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("nexo-tema-name-${model.tema.id}")
         )
         Text(
             localizedUiText(model.packTitulo),
             color = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.card)),
-            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = 12.sp, softWrap = true,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).testTag("nexo-tema-pack-${model.tema.id}")
         )
+        androidx.compose.foundation.layout.FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            listOf("Paleta", model.packTitulo, if (model.aplicado) "En uso" else "Vista previa").forEach { chip ->
+                Text(chip, color = nexoTemaColor(nexoReadableTextColor(tokens.drawerText, tokens.card)), fontSize = 9.sp,
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp).clip(RoundedCornerShape(50))
+                        .background(accent.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 3.dp))
+            }
+        }
         Spacer(Modifier.height(6.dp))
     }
 }
@@ -240,7 +250,7 @@ internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, pre
     val allApps = themedApps.ifEmpty { previewApps }
     val preferredPackages = listOf("com.android.chrome", "com.google.android.apps.maps", "com.google.android.gm", "com.google.android.apps.messaging", "com.whatsapp")
     val byPackage = allApps.associateBy { it.pkg }
-    val sampleApps = (preferredPackages.mapNotNull(byPackage::get) + allApps).distinctBy { it.pkg }.take(3)
+    val sampleApps = (preferredPackages.mapNotNull(byPackage::get) + allApps).distinctBy { it.pkg }.take(4)
     val tokens = tema.tokens
     Column(
         Modifier.fillMaxWidth().height(previewHeight).clip(RoundedCornerShape(14.dp))
@@ -258,7 +268,7 @@ internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, pre
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             sampleApps.forEach { app ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(46.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(40.dp)) {
                     Box(
                         Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)).background(nexoTemaColor(tokens.card))
                             .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
@@ -269,13 +279,16 @@ internal fun NexoTemaMiniPreview(tema: NexoTema, previewApps: List<AppItem>, pre
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
                 }
             }
-            repeat((3 - sampleApps.size).coerceAtLeast(0)) {
-                Box(Modifier.width(46.dp).height(48.dp).clip(RoundedCornerShape(11.dp))
+            repeat((4 - sampleApps.size).coerceAtLeast(0)) {
+                Box(Modifier.width(40.dp).height(44.dp).clip(RoundedCornerShape(11.dp))
                     .background(nexoTemaColor(tokens.card).copy(alpha = 0.72f))
                     .border(1.dp, nexoTemaColor(tokens.accent).copy(alpha = 0.24f), RoundedCornerShape(11.dp)))
             }
         }
         Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("10:08", color = nexoTemaColor(nexoReadableTextColor(tokens.headerText, tokens.drawer)), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
         Box(Modifier.padding(horizontal = 9.dp, vertical = 7.dp).fillMaxWidth().height(17.dp)
             .clip(RoundedCornerShape(10.dp)).background(nexoTemaColor(tokens.dock)))
     }
@@ -333,10 +346,8 @@ internal fun NexoTemaLargePreviewDialog(
                     .testTag("nexo-tema-preview-panel"),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 // Volver: cierra solo la vista previa, sin guardar nada.
                 TextButton(onClick = onDismiss, modifier = Modifier.testTag("nexo-tema-preview-back")) {
                     Text(localizedUiText("Volver"), color = Color(0xFFF3EEE4))
@@ -347,6 +358,14 @@ internal fun NexoTemaLargePreviewDialog(
                     modifier = Modifier.weight(1f).testTag("nexo-tema-preview-title"),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("Paleta: ${tema.titulo}", "Pack: ${previewPack.title}", if (tema == NexoTema.ORIGINAL) "Original" else "Vista previa").forEachIndexed { index, label ->
+                    Text(label, color = if (index == 0) accent else Color(0xFFD8D0C4), fontSize = 10.sp,
+                        modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).background(Color(0xFF2A231C))
+                            .padding(horizontal = 8.dp, vertical = 5.dp).testTag("nexo-tema-attribute-chip-$index"))
+                }
+            }
             }
             Row(
                 Modifier.padding(horizontal = 16.dp),
@@ -396,7 +415,7 @@ internal fun NexoTemaLargePreviewDialog(
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("nexo-tema-preview-cancel")
-                ) { Text(localizedUiText("Cancelar"), color = Color(0xFFF3EEE4)) }
+                ) { Text(localizedUiText("Cerrar"), color = Color(0xFFF3EEE4)) }
             }
             }
         }

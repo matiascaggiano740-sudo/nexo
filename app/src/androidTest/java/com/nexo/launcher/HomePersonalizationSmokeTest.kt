@@ -115,7 +115,7 @@ class HomePersonalizationSmokeTest {
             composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
         val expectedTitles = mapOf(
-            "system" to "Original del teléfono",
+            "system" to "Iconos originales",
             "dark_glass_embedded" to "Oscuro",
             "white_glass" to "Blanco",
             "enamel_blue_embedded" to "Tintado",

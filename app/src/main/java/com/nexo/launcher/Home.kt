@@ -279,6 +279,7 @@ fun Home() {
         mutableIntStateOf(ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0))
     }
     var primaryPage by remember { mutableIntStateOf(ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0)) }
+    var transientEmptyPage by remember { mutableStateOf(false) }
     // Widget hosting can select a later/new page from ActivityResult callbacks. Observe the
     // Activity-owned generation and reload committed Home state so Compose follows that choice.
     val widgetLayoutVersion = launcherActivity?.widgetLayoutGeneration?.intValue ?: 0
@@ -352,6 +353,7 @@ fun Home() {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
     }
     var showIconPackChoices by remember { mutableStateOf(false) }
+    var showTemaChoices by remember { mutableStateOf(false) }
     var selectorEntries by remember { mutableStateOf<List<IconSelectorEntry>>(emptyList()) }
     var selectorLoading by remember { mutableStateOf(false) }
     var lastSelectorRoute by remember { mutableStateOf("home") }
@@ -990,8 +992,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Modifier.fillMaxSize()
             .testTag("home-surface")
             // Sin translationX acá: solo la grilla se desliza, dock / indicadores / Buscar quedan fijos.
-            .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview) {
-                if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null && homePages.size > 1) {
+            .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview, transientEmptyPage) {
+                if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null) {
                     var dragStartTime = 0L
                     var dragStartPage = latestCurrentPageForSwipe.value
                     detectHorizontalDragGestures(
@@ -1000,8 +1002,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             change.consume()
                             val proposed = pageSwipeX + amount
                             pageSwipeX = when {
-                                dragStartPage == 0 && proposed > 0f -> 0f
-                                dragStartPage == homePages.lastIndex && proposed < 0f -> 0f
+                                !transientEmptyPage && dragStartPage == 0 && proposed > 0f -> 0f
                                 else -> proposed
                             }
                         },
@@ -1017,6 +1018,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             val elapsed = (SystemClock.uptimeMillis() - dragStartTime).coerceAtLeast(1L)
                             val velocityPxPerSec = dragStart / elapsed.toFloat() * 1000f
                             val gestureTargetPage = when {
+                                transientEmptyPage -> dragStartPage
                                 dragStart < 0f && dragStartPage < homePages.lastIndex -> dragStartPage + 1
                                 dragStart > 0f && dragStartPage > 0 -> dragStartPage - 1
                                 else -> dragStartPage
@@ -1024,6 +1026,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             val distanceThreshold = width * 0.25f
                             val velocityThreshold = 800f
                             val direction = when {
+                                transientEmptyPage && (dragStart > distanceThreshold || velocityPxPerSec > velocityThreshold) -> -1
+                                !transientEmptyPage && dragStartPage == homePages.lastIndex && (dragStart < -distanceThreshold || velocityPxPerSec < -velocityThreshold) -> 2
                                 dragStartPage < homePages.lastIndex && (dragStart < -distanceThreshold || velocityPxPerSec < -velocityThreshold) -> 1
                                 dragStartPage > 0 && (dragStart > distanceThreshold || velocityPxPerSec > velocityThreshold) -> -1
                                 else -> 0
@@ -1031,12 +1035,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             pageSwipeScope.launch {
                                 val animation = Animatable(dragStart)
                                 if (direction != 0) {
-                                    // Terminar de meter la vecina, que ya se veía entrando
-                                    animation.animateTo(if (direction > 0) -width else width, tween(290, easing = LinearOutSlowInEasing)) {
+                                    animation.animateTo(if (direction > 0 || direction == 2) -width else width, tween(290, easing = LinearOutSlowInEasing)) {
                                         pageSwipeX = value
                                     }
-                                    val destinationPage = gestureTargetPage
-                                    selectHomePage(destinationPage)
+                                    when {
+                                        direction == 2 -> transientEmptyPage = true
+                                        transientEmptyPage && direction == -1 -> transientEmptyPage = false
+                                        else -> selectHomePage(gestureTargetPage)
+                                    }
                                     pageSwipeX = 0f
                                 } else {
                                     animation.animateTo(0f, tween(280, easing = LinearOutSlowInEasing)) { pageSwipeX = value }
@@ -1516,27 +1522,25 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
-            Spacer(Modifier.fillMaxWidth().height(8.dp).testTag("home-trash-reserved-region"))
+            if (!transientEmptyPage) Spacer(Modifier.fillMaxWidth().height(8.dp).testTag("home-trash-reserved-region"))
             // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                // Página actual, sigue al dedo
-                Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
-                    PageGrid(currentPage)
-                }
-                // Página vecina, solo mientras arrastrás: entra desde el costado, nunca vacío
-                if (pageSwipeX != 0f) {
-                    val neighbor = if (pageSwipeX < 0f) currentPage + 1 else currentPage - 1
-                    if (neighbor in homePages.indices) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            val neighborX = pageSwipeX + (if (pageSwipeX < 0f) with(LocalDensity.current) { maxWidth.toPx() } else -with(LocalDensity.current) { maxWidth.toPx() })
-                            Box(Modifier.fillMaxSize().graphicsLayer { translationX = neighborX }) {
-                                PageGrid(neighbor)
+                if (!transientEmptyPage) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { translationX = pageSwipeX }) {
+                        PageGrid(currentPage)
+                    }
+                    if (pageSwipeX != 0f) {
+                        val neighbor = if (pageSwipeX < 0f) currentPage + 1 else currentPage - 1
+                        if (neighbor in homePages.indices) {
+                            BoxWithConstraints(Modifier.fillMaxSize()) {
+                                val neighborX = pageSwipeX + (if (pageSwipeX < 0f) with(LocalDensity.current) { maxWidth.toPx() } else -with(LocalDensity.current) { maxWidth.toPx() })
+                                Box(Modifier.fillMaxSize().graphicsLayer { translationX = neighborX }) { PageGrid(neighbor) }
                             }
                         }
                     }
                 }
             }
-            if (personalization.dockVisible) {
+            if (!transientEmptyPage && personalization.dockVisible) {
             Spacer(Modifier.height(24.dp))
             val visibleDockEntries = dockPackages.mapIndexedNotNull { slot, pkg ->
                 if (pkg.isBlank() || pkg == "-") null else apps.find { it.pkg == pkg }?.let { slot to it }
@@ -1595,6 +1599,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
             Spacer(Modifier.height(10.dp))
+            }
+        }
+        if (transientEmptyPage) {
+            Box(Modifier.fillMaxSize().zIndex(20f).testTag("home-transient-empty-page"), contentAlignment = Alignment.Center) {
+                TextButton(onClick = { if (latestCreateEmptyPage.value()) transientEmptyPage = false }, modifier = Modifier.testTag("home-transient-empty-page-add")) {
+                    Text("+", color = LocalNexoAccent.current, fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Light)
+                }
             }
         }
         AnimatedVisibility(
@@ -1697,7 +1708,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             confirmButton = { TextButton(onClick = { pendingAddAppCell = -1 }) { Text(localizedUiText("Cerrar")) } },
             dismissButton = { }
         )
-        if (editingHome && !drawer && openFolder == null) {
+        if (editingHome && !drawer && openFolder == null && !transientEmptyPage) {
             HomeEditOverview(
                 pages = homePages,
                 currentPage = currentPage,
@@ -1846,7 +1857,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val trashRegionOrigin = trashRegion.topLeft
                 val trashHeightPx = with(density) { 38.dp.toPx() }
                 val trashWidthPx = minOf(with(density) { 230.dp.toPx() }, trashRegion.width - with(density) { 16.dp.toPx() })
-                Surface(color = if (trashHintVisible) Color(0xFF221E19) else Color.Transparent,
+                Surface(color = if (folderDragPreview != null) Color(0xFF5A1C1C) else if (trashHintVisible) Color(0xFF221E19) else Color.Transparent,
                 shape = RoundedCornerShape(24.dp), shadowElevation = if (trashHintVisible) 8.dp else 0.dp,
                 modifier = Modifier.offset { IntOffset(
                     (trashRegionOrigin.x + (trashRegion.width - trashWidthPx) / 2f).roundToInt(),
@@ -1857,8 +1868,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         Row(Modifier.heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp)
                             .testTag("home-trash-hint"), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
-                            Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+                            Text(localizedUiText("🗑"), color = Color.White, fontSize = 16.sp)
+                            Text(localizedUiText(if (folderDragPreview != null) "Soltá para eliminar" else "Soltá para quitar"), color = Color.White, fontSize = 12.sp)
                         }
                     }
                 }
@@ -1896,7 +1907,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
     }
     // Transparent non-layout targets are siblings of Home, never inside the measured grid or dock.
-    if (homePages.size > 1) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
+    if (homePages.size > 1 && !transientEmptyPage) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (personalization.dockVisible) 108.dp else 28.dp).wrapContentWidth().height(40.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 homePages.indices.forEach { pageIndex ->
@@ -1913,7 +1924,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (availableWidgetProviders.isNotEmpty()) WidgetPickerScreen(
         providers = availableWidgetProviders,
         onDismiss = { launcherActivity?.cancelWidgetPicker() },
-        onSelect = { provider -> launcherActivity?.selectWidgetProvider(provider) }
+        onSelect = { provider, requestedColumns, requestedHeight -> launcherActivity?.selectWidgetProvider(provider, requestedColumns, requestedHeight) }
     )
     if (showSettingsDialog) NexoSettingsDialog(
         onDismiss = { showSettingsDialog = false },
@@ -2046,7 +2057,15 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         progress = repairProgress,
         summary = repairSummary,
         onDismiss = { if (!repairBusy) showRepairDialog = false },
-        onStart = { launcherActivity?.startDeepRepair { message -> repairProgress = message; repairSummary = message } }
+        onStart = {
+            repairProgress = ""
+            repairSummary = ""
+            launcherActivity?.startDeepRepair { message ->
+                if (message.startsWith("NEXO está") || message.startsWith("Se reparó") || message.startsWith("La revisión terminó") || message.startsWith("La revisión se interrumpió")) {
+                    repairSummary = message
+                } else repairProgress = message
+            }
+        }
     )
     if (showDiagnosticsDialog) AlertDialog(
         onDismissRequest = { showDiagnosticsDialog = false },
@@ -3450,6 +3469,7 @@ private fun AppContextMenu(
                             testTag = "app-context-menu-remove-home",
                             onClick = { onRemoveFromHome(); onDismiss() })
                     }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Color.White.copy(alpha = 0.18f)).testTag("app-context-menu-uninstall-divider"))
                     AppContextMenuRow(
                         icon = localizedUiText("🗑"), title = localizedUiText("Desinstalar"),
                         titleColor = Color(0xFFFF6B6B), testTag = "app-context-menu-uninstall",
@@ -3896,10 +3916,12 @@ private fun AppWithCategoryMenu(
 private fun WidgetPickerScreen(
     providers: List<AppWidgetProviderInfo>,
     onDismiss: () -> Unit,
-    onSelect: (AppWidgetProviderInfo) -> Unit
+    onSelect: (AppWidgetProviderInfo, Int, Int) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
+    var expandedProvider by remember { mutableStateOf<String?>(null) }
+    var selectedSize by remember { mutableStateMapOf<String, Int>() }
     val context = LocalContext.current
     val packageLabels = remember(providers) {
         providers.map { it.provider.packageName }.distinct().sortedBy { packageName ->
@@ -4056,7 +4078,15 @@ private fun WidgetPickerScreen(
                                 }
                             }
                             items(appProviders, key = { "widget-${it.provider.flattenToString()}" }) { provider ->
-                                WidgetProviderPreviewCard(provider) { onSelect(provider) }
+                                val key = provider.provider.flattenToString()
+                                WidgetProviderPreviewCard(
+                                    provider = provider,
+                                    expanded = expandedProvider == key,
+                                    selectedSize = selectedSize[key] ?: 0,
+                                    onExpand = { expandedProvider = if (expandedProvider == key) null else key },
+                                    onSize = { selectedSize[key] = it },
+                                    onAdd = { columns, height -> onSelect(provider, columns, height) }
+                                )
                             }
                         }
                     }
@@ -4067,7 +4097,14 @@ private fun WidgetPickerScreen(
 }
 
 @Composable
-private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: () -> Unit) {
+private fun WidgetProviderPreviewCard(
+    provider: AppWidgetProviderInfo,
+    expanded: Boolean,
+    selectedSize: Int,
+    onExpand: () -> Unit,
+    onSize: (Int) -> Unit,
+    onAdd: (Int, Int) -> Unit
+) {
     val context = LocalContext.current
     val packageName = provider.provider.packageName
     val label = remember(provider) {
@@ -4084,6 +4121,7 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
             context.packageManager.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap()
         }.getOrNull()
     }
+    var showLargePreview by remember(provider) { mutableStateOf(false) }
     val densityDpi = context.resources.displayMetrics.densityDpi
     val preview = remember(provider, densityDpi) {
         if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
@@ -4094,13 +4132,23 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
             }
         }.getOrNull() else null
     }
+    val sizeChoices = remember(provider, context) {
+        val cellWidth = ((context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density - 48f - 24f) / 4f).coerceAtLeast(40f)
+        val minColumns = widgetColumnsForProvider(provider, cellWidth)
+        val maxColumns = if (provider.maxResizeWidth > 0) kotlin.math.ceil((provider.maxResizeWidth + 8f) / (cellWidth + 8f)).toInt().coerceIn(minColumns, 4) else minColumns
+        val minHeight = providerWidgetHeightDp(provider, 72f)
+        val maxHeight = (provider.maxResizeHeight.takeIf { it > 0 } ?: minHeight).coerceAtLeast(minHeight)
+        val heights = listOf(minHeight, if (maxHeight > minHeight) ((minHeight + maxHeight) / 2) else minHeight, maxHeight).distinct().filter { widgetRowsForHeight(it,72f) in 1..HomeGrid.ROW_COUNT }
+        (minColumns..maxColumns).flatMap { columns -> heights.map { height -> columns to height } }
+            .filter { (_,height) -> widgetRowsForHeight(height,72f) in 1..HomeGrid.ROW_COUNT }.distinct()
+    }
     Surface(
         color = Color(0xFF26231F),
         shape = RoundedCornerShape(24.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.22f)),
         shadowElevation = 5.dp,
         modifier = Modifier.fillMaxWidth().testTag("widget-provider-${provider.provider.flattenToString()}")
-            .clickable(onClick = onClick)
+            .clickable(onClick = onExpand)
     ) {
         Column(Modifier.fillMaxWidth().padding(11.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, bottom = 10.dp),
@@ -4120,6 +4168,24 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
                 }
                 Text(localizedUiText("${provider.minWidth} × ${provider.minHeight}"), color = Cream.copy(alpha = 0.62f),
                     fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp))
+            }
+            if (expanded) {
+                Text("Tamaño", color = LocalNexoAccent.current, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 4.dp, top = 7.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    sizeChoices.forEachIndexed { index, (columns, height) ->
+                        FilterChip(
+                            selected = selectedSize == index,
+                            onClick = { onSize(index) },
+                            label = { Text("${columns} × ${widgetRowsForHeight(height, 72f)}") },
+                            modifier = Modifier.testTag("widget-size-${provider.provider.flattenToString().hashCode()}-$index")
+                        )
+                    }
+                }
+                TextButton(onClick = { val size = sizeChoices.getOrNull(selectedSize) ?: sizeChoices.firstOrNull() ?: (4 to 132); onAdd(size.first, size.second) },
+                    modifier = Modifier.align(Alignment.End).testTag("widget-confirm-add-${provider.provider.flattenToString().hashCode()}")) {
+                    Text("Agregar con este tamaño", color = LocalNexoAccent.current)
+                }
             }
             Surface(
                 color = Color(0xFFF3EEE4),
@@ -4146,14 +4212,31 @@ private fun WidgetProviderPreviewCard(provider: AppWidgetProviderInfo, onClick: 
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 3.dp, end = 3.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(localizedUiText("Vista previa"), color = Cream.copy(alpha = 0.60f), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showLargePreview = true }, modifier = Modifier.testTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}")) {
+                    Text("Ampliar", color = LocalNexoAccent.current)
+                }
                 Surface(
                     color = LocalNexoAccent.current, shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.testTag("widget-add-${provider.provider.flattenToString().hashCode()}")
-                        .clickable(onClick = onClick)
+                        .clickable(onClick = {
+                            if (expanded) { val size = sizeChoices.getOrNull(selectedSize) ?: sizeChoices.firstOrNull() ?: (4 to 132); onAdd(size.first, size.second) }
+                            else onExpand()
+                        })
                 ) {
-                    Text(localizedUiText("Agregar  +"), color = Color(0xFF201A12), fontSize = 12.sp,
+                    Text(localizedUiText(if (expanded) "Agregar  +" else "Elegir tamaño"), color = Color(0xFF201A12), fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
+            }
+        }
+    }
+    if (showLargePreview) Dialog(onDismissRequest = { showLargePreview = false }) {
+        Surface(color = Color(0xFF171411), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().testTag("widget-preview-large")) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(localizedUiText(label), color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText(appLabel), color = Cream.copy(alpha = 0.65f), fontSize = 14.sp)
+                if (preview != null) Image(preview, contentDescription = localizedUiText("Vista previa ampliada de $label"), Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp), contentScale = ContentScale.Fit)
+                else Text(localizedUiText("La app no ofrece imagen previa"), color = Cream.copy(alpha = 0.65f))
+                TextButton(onClick = { showLargePreview = false }, modifier = Modifier.align(Alignment.End)) { Text("Cerrar", color = LocalNexoAccent.current) }
             }
         }
     }

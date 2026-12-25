@@ -105,7 +105,7 @@ class IconSelectorInstrumentedTest {
     @Test fun eachReferenceTreatmentHasAssociatedThemeAndOriginalIsSeparate() {
         val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
         assertEquals("Original + three NEXO treatments before optional ADW packs", 4, entries.take(4).size)
-        assertEquals("Original del teléfono", entries.first().title)
+        assertEquals("Iconos originales", entries.first().title)
         val bundled = entries.drop(1).take(3)
         assertEquals(EmbeddedIconPackCatalog.packs.map { it.style.id }, bundled.map { it.embeddedStyle?.id })
         bundled.forEach { entry ->
@@ -189,7 +189,7 @@ class IconSelectorInstrumentedTest {
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag("icon-entry-subtitle-${entry.id}"))
                 composeRule.onNodeWithTag("icon-entry-subtitle-${entry.id}").assertExists().assertTextContains(entry.subtitle)
                 composeRule.onNodeWithTag("unified-icon-selector-list-test").performScrollToNode(hasTestTag(actionTag))
-                composeRule.onNodeWithTag(actionTag).assertTextContains("Elegir")
+                composeRule.onNodeWithTag(actionTag).assertTextContains("Tocar para elegir")
                 composeRule.onNodeWithTag("icon-selector-apply-test").assertExists().assertTextContains("Aplicar")
             }
         } finally {

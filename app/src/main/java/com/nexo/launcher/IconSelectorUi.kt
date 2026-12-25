@@ -2,13 +2,11 @@ package com.nexo.launcher
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,8 +23,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +50,6 @@ import androidx.compose.ui.window.DialogProperties
  * user presses "Aplicar". "Cancelar", the close button, back and outside taps dismiss without
  * changing the applied icon pack.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IconSelectorDialog(
     entries: List<IconSelectorEntry>,
@@ -74,7 +68,7 @@ fun IconSelectorDialog(
     val accent = LocalNexoAccent.current
     var pendingId by remember(selectedId, entries) { mutableStateOf(selectedId) }
     val pendingEntry = entries.firstOrNull { it.id == pendingId }
-    val canApply = pendingEntry != null
+    val canApply = pendingEntry != null && pendingId != selectedId
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
@@ -120,29 +114,14 @@ fun IconSelectorDialog(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
                         .testTag("icon-selector-trademark-disclaimer-$routeTag")
                 )
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
                         onClick = onLicensesClick,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier.heightIn(min = 36.dp).testTag("icon-selector-licenses-$routeTag")
-                    ) { Text("Licencias · Material Design Icons · Apache 2.0", fontSize = 12.sp) }
-                    if (showRestore) TextButton(
-                        onClick = onRestoreSystem,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 36.dp).testTag(restoreTag)
-                    ) { Text("NEXO original", fontSize = 12.sp) }
-                    TextButton(
-                        onClick = { onRestoreLegacyOriginal?.invoke() ?: onRestoreSystem() },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 36.dp)
-                            .testTag("restore-nexo-original-legacy")
-                            .then(if (showRestore) Modifier.testTag("restore-nexo-original") else Modifier)
-                            .then(if (routeTag == "settings") Modifier.testTag("restore-nexo-original-settings") else Modifier)
-                    ) { Text("Volver a NEXO Original", fontSize = 12.sp) }
+                    ) { Text("Licencias", fontSize = 12.sp) }
+                    Text("Material Design Icons · Apache 2.0", color = Color(0xFF9E9589), fontSize = 11.sp,
+                        modifier = Modifier.align(Alignment.CenterVertically))
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2C251E)))
                 if (loading && entries.isEmpty()) {
@@ -176,20 +155,16 @@ fun IconSelectorDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(
-                            items = entries,
-                            key = { it.id },
-                            span = { entry ->
-                                if (entry.id == "system" || entry.adwPack != null) GridItemSpan(maxLineSpan) else GridItemSpan(1)
-                            }
-                        ) { entry ->
-                            IconSelectorEntryCard(
-                                entry = entry,
-                                pendingId = pendingId,
-                                appliedId = selectedId,
-                                routeTag = routeTag,
-                                onChoose = { pendingId = entry.id }
-                            )
+                        items(items = entries.filter { it.adwPack == null }, key = { it.id },
+                            span = { entry -> if (entry.id == "system") GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { entry ->
+                            IconSelectorEntryCard(entry, pendingId, selectedId, routeTag) { pendingId = entry.id }
+                        }
+                        if (entries.any { it.adwPack != null }) item(key = "external-adw-heading", span = { GridItemSpan(maxLineSpan) }) {
+                            Text("Paquetes externos (ADW)", color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).testTag("icon-selector-adw-heading-$routeTag"))
+                        }
+                        items(items = entries.filter { it.adwPack != null }, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { entry ->
+                            IconSelectorEntryCard(entry, pendingId, selectedId, routeTag) { pendingId = entry.id }
                         }
                     }
                 }
@@ -202,16 +177,13 @@ fun IconSelectorDialog(
                         onClick = onDismiss,
                         modifier = Modifier.height(52.dp).testTag("icon-selector-cancel-$routeTag")
                     ) { Text("Cancelar", color = Color(0xFFBDB4A7), fontWeight = FontWeight.SemiBold) }
-                    Button(
-                        onClick = { pendingEntry?.let(onSelect) },
-                        enabled = canApply,
+                    androidx.compose.material3.Button(
+                        onClick = { pendingEntry?.let(onSelect) }, enabled = canApply,
                         modifier = Modifier.weight(1f).height(52.dp).testTag("icon-selector-apply-$routeTag"),
                         shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accent,
-                            contentColor = Color(0xFF241C12),
-                            disabledContainerColor = Color(0xFF2A251F),
-                            disabledContentColor = Color(0xFF8E8578)
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = accent, contentColor = Color(0xFF241C12),
+                            disabledContainerColor = Color(0xFF2A251F), disabledContentColor = Color(0xFF8E8578)
                         )
                     ) { Text("Aplicar", fontWeight = FontWeight.SemiBold) }
                 }
@@ -234,7 +206,7 @@ private fun IconSelectorEntryCard(
     val wide = entry.id == "system" || entry.adwPack != null
     val thumbSize = if (wide) 38.dp else 26.dp
     val previewColumns = if (wide) 5 else 3
-    val previews = entry.thumbnails.take(5).withIndex().toList()
+    val previews = entry.thumbnails.take(10).withIndex().toList()
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(if (wide) 20.dp else 16.dp))
             .background(if (selected) Color(0xFF2A2118) else Color(0xFF211C17))
@@ -320,21 +292,16 @@ private fun IconSelectorEntryCard(
                 }
             }
         }
-        Button(
-            onClick = onChoose,
-            modifier = Modifier.fillMaxWidth().heightIn(min = if (wide) 44.dp else 34.dp)
-                .testTag("icon-entry-select-$routeTag-${entry.id}"),
-            shape = RoundedCornerShape(if (wide) 14.dp else 10.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (applied || selected) accent else Color(0xFF3A3229),
-                contentColor = if (applied || selected) Color(0xFF241C12) else Color(0xFFF3EEE4)
-            )
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(if (selected) accent.copy(alpha = 0.18f) else Color.Transparent)
+                .testTag("icon-entry-select-$routeTag-${entry.id}")
+                .clickable(onClick = onChoose)
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                if (applied) "En uso" else if (selected) "Elegido" else "Elegir",
-                softWrap = true, fontSize = if (wide) 13.sp else 10.sp, fontWeight = FontWeight.SemiBold
-            )
+            Text(if (selected) "✓  Seleccionado" else if (applied) "En uso" else "Tocar para elegir",
+                color = if (selected || applied) accent else Color(0xFFBDB4A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
