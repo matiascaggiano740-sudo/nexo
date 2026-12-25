@@ -1485,7 +1485,11 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("configure-home-pages").assertIsDisplayed()
         pressBackInNexo()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isEmpty() }
-        composeRule.onNodeWithTag("add-home-page").assertExists()
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").assertIsDisplayed()
+        pressBackInNexo()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithTag("edit-effects").performClick()
         composeRule.onNodeWithTag("wallpaper-effect-oscuro").performClick()
         assertEquals(0.22f, composeRule.activity.getSharedPreferences("nexo", 0).getFloat("wallpaper_dim", -1f), 0.001f)

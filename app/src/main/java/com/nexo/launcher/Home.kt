@@ -1265,16 +1265,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     )
                     if (editingWidgetDragId >= 0) {
                         val dragPlacement = widgetPlacements.firstOrNull { it.id == editingWidgetDragId }
-                        if (dragPlacement != null && widgetDropCell >= 0) {
-                            val cell = widgetDropCell.coerceIn(HomeGrid.HEADER_CELLS, HomeGrid.CELL_COUNT - 1)
-                            val ghostX = (cellWidth + gridGap) * (cell % HomeGrid.COLUMN_COUNT)
-                            val ghostY = cellHeight * (cell / HomeGrid.COLUMN_COUNT) + gridGap * ((cell / HomeGrid.COLUMN_COUNT) - 1)
-                            Box(Modifier.offset(ghostX, ghostY).width(cellWidth * dragPlacement.columnSpan + gridGap * (dragPlacement.columnSpan - 1))
-                                .height(widgetSpanHeightDp(dragPlacement.rows, cellHeight.value, gridGap.value).dp)
-                                .clip(RoundedCornerShape(16.dp)).background(LocalNexoAccent.current.copy(alpha = 0.20f))
-                                .border(2.dp, LocalNexoAccent.current.copy(alpha = 0.70f), RoundedCornerShape(16.dp))
-                                .testTag("widget-drop-ghost-$editingWidgetDragId"))
-                        }
+                        // The widget itself follows the pointer; no placement rectangle is drawn.
                     }
                     widgetPlacements.forEach { placement ->
                         key(placement.id) {
@@ -1304,7 +1295,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 widgetCellMetricsPx[widgetId] = cellWidthPx to gapPx
                             }
                             Box(
-                                Modifier.offset(x = x, y = y).width(widgetWidth).height(widgetHeight)
+                                Modifier.offset {
+                                    val dragOffset = if (widgetDragging && editingWidgetDragId == widgetId) widgetDragOffset else ComposeOffset.Zero
+                                    IntOffset((x.roundToPx() + dragOffset.x.roundToInt()), (y.roundToPx() + dragOffset.y.roundToInt()))
+                                }.width(widgetWidth).height(widgetHeight)
                                     .testTag("home-widget-$widgetId")
                                     .onGloballyPositioned { coordinates ->
                                         widgetCoordinates = coordinates
@@ -1785,13 +1779,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val origin = bounds.topLeft - overlayOriginInRoot
                 val width = with(density) { bounds.width.toDp() }
                 val height = with(density) { bounds.height.toDp() }
-                Box(Modifier.offset { IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
+                if (!widgetDragging) Box(Modifier.offset { IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
                     .size(width, height).border(2.dp, LocalNexoAccent.current.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
                     .testTag("widget-edit-outline-$selectedId"))
-                if (widgetDragging) Box(Modifier.offset {
-                    IntOffset((origin.x + widgetDragOffset.x).roundToInt(), (origin.y + widgetDragOffset.y).roundToInt())
-                }.size(width, height).clip(RoundedCornerShape(16.dp)).background(LocalNexoAccent.current.copy(alpha = 0.12f))
-                    .border(2.dp, LocalNexoAccent.current.copy(alpha = 0.8f), RoundedCornerShape(16.dp)).testTag("widget-drag-ghost-$selectedId"))
                 if (!widgetDragging) {
                 val handle = 36.dp
                 val handlePx = with(density) { handle.toPx() }
@@ -4379,7 +4369,7 @@ fun Drawer(
                         }
                         if (!change.pressed) finished = true
                     }
-                    val intentionalVertical = downwardDistance > maxOf(with(density) { 150.dp.toPx() }, horizontalDistance * 1.25f)
+                    val intentionalVertical = downwardDistance > maxOf(with(density) { 220.dp.toPx() }, horizontalDistance * 1.25f)
                     if (startedAtListTop && intentionalVertical && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
                 }
             }

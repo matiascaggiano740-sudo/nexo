@@ -290,6 +290,11 @@ class RepairMaintenanceTest {
             composeRule.onNodeWithTag("settings-repair").performClick()
             composeRule.onNodeWithTag("repair-dialog").assertExists()
             composeRule.onNodeWithTag("repair-start").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("repair-indeterminate").fetchSemanticsNodes().isNotEmpty() ||
+                    composeRule.onAllNodesWithTag("repair-summary").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onAllNodesWithTag("repair-percent").assertCountEquals(0)
             fun repairSummaryText(): String = composeRule.onAllNodesWithTag("repair-summary").fetchSemanticsNodes()
                 .firstOrNull()?.config?.get(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
             composeRule.waitUntil(20_000) {
