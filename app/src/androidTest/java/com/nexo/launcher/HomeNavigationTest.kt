@@ -1604,8 +1604,10 @@ class HomeNavigationTest {
             composeRule.runOnUiThread { activity.launchWidgetPicker(0, 0) }
             composeRule.waitUntil(5_000) { activity.availableWidgetProviders.isNotEmpty() }
             val providerTag = "widget-provider-${selectedProvider.provider.flattenToString()}"
-            composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(providerTag))
-            composeRule.onNodeWithTag(providerTag).performClick()
+            val addTag = "widget-add-${selectedProvider.provider.flattenToString().hashCode()}"
+            composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(addTag))
+            composeRule.onNodeWithTag(addTag).performClick()
+            composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag("widget-confirm-add-${selectedProvider.provider.flattenToString().hashCode()}"))
             composeRule.onNodeWithTag("widget-confirm-add-${selectedProvider.provider.flattenToString().hashCode()}").performClick()
             composeRule.waitUntil(10_000) {
                 activity.hostedWidgetIds.any { manager.getAppWidgetInfo(it)?.provider == selectedProvider.provider }
@@ -1674,8 +1676,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("widget-app-filter-all").assertExists()
         val providerTag = "widget-provider-${provider!!.provider.flattenToString()}"
         composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(providerTag))
-        composeRule.onNodeWithTag(providerTag).assertExists().performClick()
-        composeRule.onNodeWithTag("widget-size-${provider!!.provider.flattenToString().hashCode()}-0").assertExists()
+        composeRule.onNodeWithTag("widget-add-${provider!!.provider.flattenToString().hashCode()}").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-size-${provider.provider.flattenToString().hashCode()}-0").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("widget-size-${provider.provider.flattenToString().hashCode()}-0").assertExists()
         val previewToggleTag = "widget-preview-open-${provider.provider.flattenToString().hashCode()}"
         composeRule.onNodeWithTag("widget-picker-list").performScrollToNode(hasTestTag(previewToggleTag))
         composeRule.onNodeWithTag(previewToggleTag).performScrollTo().performClick()
