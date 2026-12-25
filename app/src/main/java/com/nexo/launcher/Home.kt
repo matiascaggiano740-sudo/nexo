@@ -3921,7 +3921,6 @@ private fun WidgetPickerScreen(
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var expandedProvider by remember { mutableStateOf<String?>(null) }
-    var largePreviewProviderKey by remember { mutableStateOf<String?>(null) }
     val selectedSize = remember { mutableStateMapOf<String, Int>() }
     val context = LocalContext.current
     val packageLabels = remember(providers) {
@@ -4084,10 +4083,9 @@ private fun WidgetPickerScreen(
                                     provider = provider,
                                     expanded = expandedProvider == key,
                                     selectedSize = selectedSize[key] ?: 0,
-                                    largePreview = largePreviewProviderKey == key,
                                     onExpand = { expandedProvider = if (expandedProvider == key) null else key },
                                     onSize = { selectedSize[key] = it },
-                                    onPreview = { largePreviewProviderKey = if (largePreviewProviderKey == key) null else key },
+                                    onPreview = {},
                                     onAdd = { columns, height -> onSelect(provider, columns, height) }
                                 )
                             }
@@ -4104,10 +4102,8 @@ private fun WidgetProviderPreviewCard(
     provider: AppWidgetProviderInfo,
     expanded: Boolean,
     selectedSize: Int,
-    largePreview: Boolean,
     onExpand: () -> Unit,
     onSize: (Int) -> Unit,
-    onPreview: () -> Unit,
     onAdd: (Int, Int) -> Unit
 ) {
     val context = LocalContext.current
@@ -4127,6 +4123,7 @@ private fun WidgetProviderPreviewCard(
         }.getOrNull()
     }
     var selectedSizeForCard by remember(provider) { mutableIntStateOf(selectedSize) }
+    var previewExpanded by remember(provider) { mutableStateOf(false) }
     val densityDpi = context.resources.displayMetrics.densityDpi
     val preview = remember(provider, densityDpi) {
         if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
@@ -4195,8 +4192,8 @@ private fun WidgetProviderPreviewCard(
             Surface(
                 color = Color(0xFFF3EEE4),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = if (largePreview) 280.dp else 116.dp, max = if (largePreview) 420.dp else 190.dp)
-                    .testTag(if (largePreview) "widget-preview-large" else "widget-preview-${provider.provider.flattenToString().hashCode()}")
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (previewExpanded) 280.dp else 116.dp, max = if (previewExpanded) 420.dp else 190.dp)
+                    .testTag(if (previewExpanded) "widget-preview-large" else "widget-preview-${provider.provider.flattenToString().hashCode()}")
             ) {
                 if (preview != null) {
                     Image(preview, contentDescription = localizedUiText("Vista previa de $label"),
@@ -4217,8 +4214,8 @@ private fun WidgetProviderPreviewCard(
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 3.dp, end = 3.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(localizedUiText("Vista previa"), color = Cream.copy(alpha = 0.60f), fontSize = 11.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onPreview, modifier = Modifier.testTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}")) {
-                    Text(if (largePreview) "Reducir" else "Ampliar", color = LocalNexoAccent.current)
+                TextButton(onClick = { previewExpanded = !previewExpanded }, modifier = Modifier.testTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}")) {
+                    Text(if (previewExpanded) "Reducir" else "Ampliar", color = LocalNexoAccent.current)
                 }
                 Surface(
                     color = LocalNexoAccent.current, shape = RoundedCornerShape(16.dp),
