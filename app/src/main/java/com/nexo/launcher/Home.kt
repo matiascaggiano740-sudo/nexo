@@ -4097,7 +4097,7 @@ private fun WidgetPickerScreen(
         }
     }
     largePreviewProvider?.let { provider ->
-        WidgetProviderLargePreviewDialog(provider, onDismiss = { largePreviewProvider = null })
+        WidgetProviderLargePreviewOverlay(provider, onDismiss = { largePreviewProvider = null })
     }
 
 }
@@ -4240,7 +4240,7 @@ private fun WidgetProviderPreviewCard(
 }
 
 @Composable
-private fun WidgetProviderLargePreviewDialog(provider: AppWidgetProviderInfo, onDismiss: () -> Unit) {
+private fun WidgetProviderLargePreviewOverlay(provider: AppWidgetProviderInfo, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val label = remember(provider) { runCatching { provider.loadLabel(context.packageManager).toString() }.getOrDefault(provider.provider.className.substringAfterLast('.')) }
     val appLabel = remember(provider) { runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(provider.provider.packageName, 0)).toString() }.getOrDefault(provider.provider.packageName) }
@@ -4253,8 +4253,8 @@ private fun WidgetProviderLargePreviewDialog(provider: AppWidgetProviderInfo, on
             }
         }.getOrNull() else null
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(color = Color(0xFF171411), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().testTag("widget-preview-large")) {
+    Box(Modifier.fillMaxSize().zIndex(100f).background(Color.Black.copy(alpha = 0.68f)).testTag("widget-preview-large"), contentAlignment = Alignment.Center) {
+        Surface(color = Color(0xFF171411), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(localizedUiText(label), color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(localizedUiText(appLabel), color = Cream.copy(alpha = 0.65f), fontSize = 14.sp)
@@ -4264,6 +4264,7 @@ private fun WidgetProviderLargePreviewDialog(provider: AppWidgetProviderInfo, on
             }
         }
     }
+
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -4349,6 +4350,7 @@ fun Drawer(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var lastY = down.position.y
+                    val startedAtTopEdge = down.position.y <= size.height * 0.16f
                     var downwardDistance = 0f
                     var finished = false
                     while (!finished) {
@@ -4356,13 +4358,13 @@ fun Drawer(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val deltaY = change.position.y - lastY
                         lastY = change.position.y
-                        if (deltaY > 0f && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) {
+                        if (startedAtTopEdge && deltaY > 0f && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) {
                             downwardDistance += deltaY
                             if (downwardDistance > viewConfiguration.touchSlop * 2f) change.consume()
                         }
                         if (!change.pressed) finished = true
                     }
-                    if (downwardDistance > with(density) { 72.dp.toPx() } && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
+                    if (startedAtTopEdge && downwardDistance > with(density) { 180.dp.toPx() } && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
                 }
             }
             .testTag("app-drawer-surface")
