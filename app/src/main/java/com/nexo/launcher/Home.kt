@@ -32,6 +32,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -488,7 +489,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editOverlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var editOverlayBoundsInRoot by remember { mutableStateOf<ComposeRect?>(null) }
     var trashReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
-    val latestEditScale = rememberUpdatedState(homeEditScale)
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
     val homeEditScale by animateFloatAsState(if (editingHome) 0.78f else 1f, tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale")
