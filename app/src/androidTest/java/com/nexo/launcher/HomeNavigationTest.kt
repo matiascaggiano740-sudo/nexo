@@ -1264,7 +1264,7 @@ class HomeNavigationTest {
             val trash = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
             folder.performTouchInput {
                 val origin = center
-                val scaleToRoot = bounds.width / size.width.toFloat()
+                val scaleToRoot = 0.78f
                 down(origin)
                 advanceEventTime(700)
                 val destination = origin + (trash - bounds.center) / scaleToRoot
@@ -1757,7 +1757,7 @@ class HomeNavigationTest {
         val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = source.width / size.width.toFloat()
+            val scaleToRoot = 0.78f
             val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -1792,7 +1792,7 @@ class HomeNavigationTest {
         val outsideTarget = androidx.compose.ui.geometry.Offset(screen.right - 12f, screen.top + 22f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = source.width / size.width.toFloat()
+            val scaleToRoot = 0.78f
             val destination = origin + (outsideTarget - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -1853,7 +1853,7 @@ class HomeNavigationTest {
         val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         appNode.performTouchInput {
             val origin = center
-            val scaleToRoot = currentAppBounds.width / size.width.toFloat()
+            val scaleToRoot = 0.78f
             val destination = origin + (target - currentAppBounds.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -2255,7 +2255,7 @@ class HomeNavigationTest {
         targetNode.assertExists()
         composeRule.onNodeWithTag("home-page-app").performTouchInput {
             val origin = center
-            val scaleToRoot = source.width / size.width.toFloat()
+            val scaleToRoot = 0.78f
             val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
