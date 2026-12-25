@@ -872,7 +872,15 @@ class HomeNavigationTest {
             val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
             val adwEntry = "adw:$adwFixture"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
-            IconSelectorStore.selectSystem(composeRule.activity)
+            val initialSelection = IconSelectorStore.selectedId(composeRule.activity)
+            if (initialSelection == adwEntry) {
+                composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-system"))
+                composeRule.onNodeWithTag("icon-entry-select-settings-system").performClick()
+                composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
+                composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
+                composeRule.onNodeWithTag("appearance-open-icons").performClick()
+                waitForIconSelectorCatalog()
+            }
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-$adwEntry"))
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
@@ -1673,7 +1681,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("widget-size-${provider!!.provider.flattenToString().hashCode()}-0").assertExists()
         composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").performClick()
         composeRule.onNodeWithTag("widget-preview-large").assertExists()
-        composeRule.pressBack()
+        composeRule.onNodeWithText("Cerrar").performClick()
         composeRule.onNodeWithTag("widget-picker-search").performTextInput("nexo-widget-search-no-match")
         composeRule.onNodeWithText("No encontramos ese widget").assertExists()
         composeRule.onNodeWithTag("widget-picker-close").performClick()
