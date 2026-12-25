@@ -4085,7 +4085,6 @@ private fun WidgetPickerScreen(
                                     selectedSize = selectedSize[key] ?: 0,
                                     onExpand = { expandedProvider = if (expandedProvider == key) null else key },
                                     onSize = { selectedSize[key] = it },
-                                    onPreview = {},
                                     onAdd = { columns, height -> onSelect(provider, columns, height) }
                                 )
                             }
