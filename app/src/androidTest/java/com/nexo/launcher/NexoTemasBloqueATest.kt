@@ -15,7 +15,7 @@ class NexoTemasBloqueATest {
         ctx.getSharedPreferences("nexo_icon_settings", 0).edit().clear().commit()
     }
 
-    @Test fun tokensExactosDeLosSeisTemas() {
+    @Test fun tokensDeTemasPersistidosYVisibles() {
         val t = NexoTema.ORIGINAL.tokens
         assertEquals(0xFFD6AE70L, t.accent); assertEquals(0xFF2B2118L, t.onAccent)
         assertEquals(0xFF1E1712L, t.drawer); assertEquals(0xFFF7EBD7L, t.drawerText)
@@ -92,7 +92,7 @@ class NexoTemasBloqueATest {
     }
 
     @Test fun ordenEIdsEstables() {
-        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric"), NexoTema.orden.map { it.id })
+        assertEquals(listOf("original", "noche_calida", "amanecer", "esmalte"), NexoTema.orden.map { it.id })
     }
 
     @Test fun instalacionNuevaQuedaEnOriginal() {

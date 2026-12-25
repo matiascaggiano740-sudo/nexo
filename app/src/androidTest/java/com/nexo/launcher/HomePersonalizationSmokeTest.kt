@@ -98,7 +98,7 @@ class HomePersonalizationSmokeTest {
         composeRule.waitForIdle()
     }
 
-    @Test fun selectorShowsPhoneOriginalAndSixApprovedNexoPacks() {
+    @Test fun selectorShowsPhoneOriginalAndThreeReferenceTreatments() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("home-edit-overlay").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("edit-configure").performClick()
@@ -107,15 +107,14 @@ class HomePersonalizationSmokeTest {
             composeRule.onAllNodesWithTag("unified-icon-entry-system", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         val list = composeRule.onNodeWithTag("icon-pack-settings")
-        val ids = listOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric")
+        val ids = listOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded")
         ids.forEach { id ->
             val tag = "unified-icon-entry-$id"
             list.performScrollToNode(hasTestTag(tag))
             composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
         val titles = listOf(
-            "Original del teléfono", "Pack 1 · Blanco plano", "Pack 2 · Soft Squircle", "Pack 3 · Esmalte Azul",
-            "Pack 4 · Cristal Oscuro", "Pack 5 · Vidrio Blanco", "Pack 6 · Vector Geométrico"
+            "Original del teléfono", "Oscuro", "Blanco", "Tintado"
         )
         titles.forEach { title ->
             list.performScrollToNode(hasText(title))
@@ -126,12 +125,12 @@ class HomePersonalizationSmokeTest {
             val bytes = java.io.ByteArrayOutputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, output); output.toByteArray() }
             Base64.encodeToString(bytes, Base64.NO_WRAP).chunked(1_500).forEachIndexed { index, part -> Log.i("NexoIconSelectorCapture", "SELECTOR_$index:$part") }
         } finally { bitmap.recycle() }
-        composeRule.onNodeWithTag("icon-entry-select-home-vector_geometric").performClick()
+        composeRule.onNodeWithTag("icon-entry-select-home-enamel_blue_embedded").performClick()
         composeRule.onNodeWithTag("icon-selector-apply-home").assertExists().assertIsEnabled().performClick()
         composeRule.waitUntil(5_000) {
-            IconSelectorStore.selectedEmbeddedId(InstrumentationRegistry.getInstrumentation().targetContext) == "vector_geometric"
+            IconSelectorStore.selectedEmbeddedId(InstrumentationRegistry.getInstrumentation().targetContext) == "enamel_blue_embedded"
         }
-        assertEquals("Applying the selected pack persists its exact id", "vector_geometric", IconSelectorStore.selectedEmbeddedId(InstrumentationRegistry.getInstrumentation().targetContext))
+        assertEquals("Applying Tintado persists its exact id", "enamel_blue_embedded", IconSelectorStore.selectedEmbeddedId(InstrumentationRegistry.getInstrumentation().targetContext))
     }
 
     @Test fun selectedEnamelWhiteAndDarkThemesCaptureAllSurfacesAndNeverFallBackToOriginal() {

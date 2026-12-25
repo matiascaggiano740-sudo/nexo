@@ -115,7 +115,7 @@ object IconSelectorStore {
     private const val PREFS = "nexo_icon_selector"
     private const val KEY_EMBEDDED = "selected_embedded_style"
     private const val KEY_ADW = "selected_adw_package"
-    /** Persists the phone-original choice, one of six bundled NEXO packs, or an installed ADW pack. */
+    /** Persists phone Original, one of three reference treatments, or an installed ADW pack. */
     fun selectedId(context: Context): String? {
         selectedAdwPackage(context)?.let { return "adw:$it" }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -258,14 +258,9 @@ fun resolveSelectorThumbnail(
 }
 
 fun legacyThemeForEmbeddedStyle(style: EmbeddedIconStyle): IconTheme = when (style) {
-    EmbeddedIconStyle.WHITE_FLAT -> IconTheme.AZUL_MARINO
-    EmbeddedIconStyle.SOFT_SQUIRCLE -> IconTheme.GLASS_WHITE
     EmbeddedIconStyle.ENAMEL_BLUE -> IconTheme.ENAMEL_BLUE
     EmbeddedIconStyle.DARK_GLASS -> IconTheme.GLASS_DARK
-    EmbeddedIconStyle.WHITE_GLASS -> IconTheme.CREMA_MARINO
-    EmbeddedIconStyle.GEOMETRIC -> IconTheme.GEOMETRIC
-    EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA, EmbeddedIconStyle.COLOR_HIELO, EmbeddedIconStyle.COLOR_FONDO -> IconTheme.GLASS_WHITE
-    EmbeddedIconStyle.COLOR_CREMA, EmbeddedIconStyle.COLOR_VIDRIO -> IconTheme.CREMA_MARINO
+    else -> IconTheme.GLASS_WHITE
 }
 
 

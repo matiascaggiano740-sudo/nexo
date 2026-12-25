@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 enum class IconTheme(val key: String, val title: String) {
     ORIGINAL("original", "Sistema"),
     AZUL_MARINO("azul_marino", "Azul Marino"),
-    GLASS_WHITE("glass_white", "Blanco Relieve"),
-    ENAMEL_BLUE("enamel_blue", "Esmalte Azul"),
-    GLASS_DARK("glass_dark", "Negro Neón"),
+    GLASS_WHITE("glass_white", "Blanco"),
+    ENAMEL_BLUE("enamel_blue", "Tintado"),
+    GLASS_DARK("glass_dark", "Oscuro"),
     CREMA_MARINO("crema_marino", "Crema Marino"),
     GEOMETRIC("vector_geometric", "Vector Geométrico"),
     COLOR_ORIGINAL("color_original", "Color Original"),
@@ -29,8 +29,8 @@ enum class IconTheme(val key: String, val title: String) {
     COLOR_FONDO("color_fondo", "Color sin Placa");
 
     companion object {
-        /** Only Original plus the six approved packs are offered as current choices. */
-        val visibleChoices: List<IconTheme> = listOf(ORIGINAL, AZUL_MARINO, GLASS_WHITE, ENAMEL_BLUE, GLASS_DARK, CREMA_MARINO, GEOMETRIC)
+        /** Reference selector: phone Original plus the three approved treatments. */
+        val visibleChoices: List<IconTheme> = listOf(ORIGINAL, GLASS_DARK, GLASS_WHITE, ENAMEL_BLUE)
         fun fromKey(key: String?): IconTheme = entries.firstOrNull { it.key == key } ?: ORIGINAL
     }
 }

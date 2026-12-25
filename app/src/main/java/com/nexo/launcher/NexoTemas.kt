@@ -36,7 +36,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     AMANECER(
-        "amanecer", "Amanecer", IconTheme.GLASS_WHITE,
+        "amanecer", "Blanco", IconTheme.GLASS_WHITE,
         NexoThemeTokens(
             accent = 0xFFC99A4A, onAccent = 0xFF2B2118, drawer = 0xFFFBF6EE, drawerText = 0xFF2B2118,
             dock = 0xB8FFFFFF, headerPill = 0xB8FFFFFF, headerText = 0xFF2B2118,
@@ -45,7 +45,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     NOCHE_CALIDA(
-        "noche_calida", "Noche Calida", IconTheme.GLASS_DARK,
+        "noche_calida", "Oscuro", IconTheme.GLASS_DARK,
         NexoThemeTokens(
             accent = 0xFFD6AE70, onAccent = 0xFF2B2118, drawer = 0xFF14110F, drawerText = 0xFFF7EBD7,
             dock = 0xCC0E0C0A, headerPill = 0xB314110F, headerText = 0xFFF7EBD7,
@@ -54,7 +54,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     ESMALTE(
-        "esmalte", "Esmalte", IconTheme.ENAMEL_BLUE,
+        "esmalte", "Tintado", IconTheme.ENAMEL_BLUE,
         NexoThemeTokens(
             accent = 0xFF2374D0, onAccent = 0xFFFFFFFF, drawer = 0xFFFDF8EF, drawerText = 0xFF1E3552,
             dock = 0xCC1E3A5F, headerPill = 0xE6FDF8EF, headerText = 0xFF1E3552,
@@ -63,7 +63,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     MARINO_PROFUNDO(
-        "marino_profundo", "Marino Profundo", IconTheme.AZUL_MARINO,
+        "marino_profundo", "Marino Profundo · legado", IconTheme.AZUL_MARINO,
         NexoThemeTokens(
             primary = 0xFF2F4672, accent = 0xFFD6AE70, onAccent = 0xFF2B2118, drawer = 0xFFF7F1E6, drawerText = 0xFF22365A,
             dock = 0xE62F4672, headerPill = 0xE62F4672, headerText = 0xFFFDFAF3,
@@ -72,7 +72,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     CREMA_MARINO(
-        "crema_marino", "Crema Marino", IconTheme.CREMA_MARINO,
+        "crema_marino", "Crema Marino · legado", IconTheme.CREMA_MARINO,
         NexoThemeTokens(
             accent = 0xFF2F4672, onAccent = 0xFFFDFAF3, drawer = 0xFFFDFAF3, drawerText = 0xFF22365A,
             dock = 0xD92F4672, headerPill = 0xE6FDFAF3, headerText = 0xFF22365A,
@@ -82,7 +82,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
         )
     ),
     VECTOR_GEOMETRIC(
-        "vector_geometric", "Vector Geométrico", IconTheme.GEOMETRIC,
+        "vector_geometric", "Vector Geométrico · legado", IconTheme.GEOMETRIC,
         NexoThemeTokens(
             primary = 0xFF1B3A6B, accent = 0xFF3D6DB5, onAccent = 0xFFFFFFFF, drawer = 0xFFFFFDF5, drawerText = 0xFF1B3A6B,
             dock = 0xE61B3A6B, headerPill = 0xE6FFFFFF, headerText = 0xFF1B3A6B,
@@ -148,7 +148,7 @@ enum class NexoTema(val id: String, val titulo: String, val iconPack: IconTheme,
 
     companion object {
         // Los temas retirados siguen siendo parseables, pero no aparecen como nuevas opciones.
-        val orden: List<NexoTema> = listOf(ORIGINAL, AMANECER, NOCHE_CALIDA, ESMALTE, MARINO_PROFUNDO, CREMA_MARINO, VECTOR_GEOMETRIC)
+        val orden: List<NexoTema> = listOf(ORIGINAL, NOCHE_CALIDA, AMANECER, ESMALTE)
         fun porId(id: String?): NexoTema = when (id) {
             "color_original", "color_porcelana", "color_hielo", "color_fondo" -> AMANECER
             "color_crema", "color_vidrio" -> CREMA_MARINO

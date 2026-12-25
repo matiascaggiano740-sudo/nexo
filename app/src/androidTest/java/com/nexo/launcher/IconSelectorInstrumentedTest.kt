@@ -30,17 +30,22 @@ import org.junit.runner.RunWith
 class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Test fun selectorChoicesMatchOriginalDarkWhiteAndTintedReference() {
+        assertEquals(listOf("original", "glass_dark", "glass_white", "enamel_blue"), IconTheme.visibleChoices.map { it.key })
+        assertEquals(listOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded"),
+            loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext).take(4).map { it.id })
+        assertEquals(NexoTema.NOCHE_CALIDA, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.DARK_GLASS))
+        assertEquals(NexoTema.AMANECER, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.WHITE_GLASS))
+        assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
+    }
+
     @Test fun eachEmbeddedPackUsesOnlyItsDeclaredIconArtworkCollection() {
         val mapping = PackMapping(arc = "real-line-glyph", simple = "real-color-glyph", logo = "brand-logo-with-tile", color = null)
-        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_FLAT, mapping))
-        assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, mapping))
-        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.ENAMEL_BLUE, mapping))
-        assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
-        assertEquals("si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
-        assertEquals("Pack 4 uses its full-color collection", IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.DARK_GLASS.source)
-        assertEquals("arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.GEOMETRIC, mapping))
-        assertNull("Soft Squircle has no fallback into another collection", mappedIconAsset(EmbeddedIconStyle.SOFT_SQUIRCLE, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
-        assertNull("Cristal Oscuro has no fallback into another collection", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
+        assertEquals("White treatment uses its declared collection", "si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
+        assertEquals("Tinted treatment uses its declared collection", "arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.ENAMEL_BLUE, mapping))
+        assertEquals("Dark treatment uses its declared collection", "si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
+        assertNull("White does not borrow an icon from a different collection", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
+        assertNull("Dark does not borrow an icon from a different collection", mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, PackMapping(arc = "line", simple = null, logo = "brand", color = null)))
     }
 
     @Test fun darkGlassKeepsMappedColorGlyphsUntinted() {
@@ -54,7 +59,7 @@ class IconSelectorInstrumentedTest {
         } finally { glyph.recycle() }
     }
 
-    @Test fun vectorPackUsesRoundedTileInsteadOfDiamondPlate() {
+    @Test fun retainedLegacyVectorUsesRoundedTileInsteadOfDiamondPlate() {
         val glyph = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
         glyph.eraseColor(android.graphics.Color.WHITE)
         try {
@@ -64,14 +69,14 @@ class IconSelectorInstrumentedTest {
         } finally { glyph.recycle() }
     }
 
-    @Test fun originalAndSixBundledPacksHaveNonemptyRealThumbnails() {
+    @Test fun originalAndThreeReferenceTreatmentsHaveNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entries = loadIconSelectorEntries(context)
         val localEntries = entries.filter { it.adwPack == null }
-        val approvedIds = setOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric")
-        assertEquals("original phone plus exactly the six approved bundled packs", approvedIds, localEntries.map { it.id }.toSet())
-        assertEquals("the original phone pack is first", "system", localEntries.first().id)
-        assertEquals("six distinct embedded styles are bundled", 6, localEntries.mapNotNull { it.embeddedStyle }.map { it.id }.toSet().size)
+        val approvedIds = setOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded")
+        assertEquals("original phone plus exactly the three reference treatments", approvedIds, localEntries.map { it.id }.toSet())
+        assertEquals("the phone-original option is first", "system", localEntries.first().id)
+        assertEquals("three distinct embedded treatments are listed", 3, localEntries.mapNotNull { it.embeddedStyle }.map { it.id }.toSet().size)
         val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
         assertNotNull("installed androidTest ADW fixture appears in unified list", entries.firstOrNull { it.adwPack?.packageName == fixturePackage })
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
@@ -88,18 +93,20 @@ class IconSelectorInstrumentedTest {
         }
     }
 
-    @Test fun onlySixApprovedNexoPacksAreListedAndOldIdsNormalize() {
+    @Test fun onlyThreeReferenceTreatmentsAreListedAndOldIdsNormalize() {
         val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
-        assertEquals(listOf("system", "white_flat", "soft_squircle", "enamel_blue_embedded", "dark_glass_embedded", "white_glass", "vector_geometric"), entries.take(7).map { it.id })
-        assertEquals(EmbeddedIconStyle.SOFT_SQUIRCLE, canonicalNexoPackStyle("color_original"))
-        assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("color_vidrio"))
+        assertEquals(listOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded"), entries.take(4).map { it.id })
+        assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("white_flat"))
+        assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("soft_squircle"))
+        assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("color_original"))
+        assertEquals(EmbeddedIconStyle.DARK_GLASS, canonicalNexoPackStyle("dark_glass_embedded"))
     }
 
-    @Test fun eachBundledIconPackHasExactlyOneAssociatedThemeAndOriginalIsSeparate() {
+    @Test fun eachReferenceTreatmentHasAssociatedThemeAndOriginalIsSeparate() {
         val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
-        assertEquals("Original + six NEXO packs before optional ADW packs", 7, entries.take(7).size)
+        assertEquals("Original + three NEXO treatments before optional ADW packs", 4, entries.take(4).size)
         assertEquals("Original del teléfono", entries.first().title)
-        val bundled = entries.drop(1).take(6)
+        val bundled = entries.drop(1).take(3)
         assertEquals(EmbeddedIconPackCatalog.packs.map { it.style.id }, bundled.map { it.embeddedStyle?.id })
         bundled.forEach { entry ->
             val style = entry.embeddedStyle!!
@@ -111,7 +118,9 @@ class IconSelectorInstrumentedTest {
             assertEquals(associatedTheme, entry.legacyTheme)
         }
         assertEquals(IconTheme.ORIGINAL, NexoTema.ORIGINAL.iconPack)
-        assertEquals(IconTheme.GEOMETRIC, NexoTema.VECTOR_GEOMETRIC.iconPack)
+        assertEquals(IconTheme.GLASS_DARK, NexoTema.NOCHE_CALIDA.iconPack)
+        assertEquals(IconTheme.GLASS_WHITE, NexoTema.AMANECER.iconPack)
+        assertEquals(IconTheme.ENAMEL_BLUE, NexoTema.ESMALTE.iconPack)
     }
 
     @Test fun selectorStagesSelectionUntilApplyAndCancelDoesNotPersist() {
@@ -192,8 +201,9 @@ class IconSelectorInstrumentedTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sharedIds = loadIconSelectorEntries(context).map { it.id }.toSet()
         assertTrue("installed ADW packs are listed", sharedIds.isNotEmpty())
-        assertEquals("phone original plus six bundled packs are listed", 7, sharedIds.count { !it.startsWith("adw:") })
+        assertEquals("phone original plus three bundled treatments are listed", 4, sharedIds.count { !it.startsWith("adw:") })
         assertTrue(sharedIds.contains("system"))
+        assertEquals(setOf("dark_glass_embedded", "white_glass", "enamel_blue_embedded"), EmbeddedIconPackCatalog.packs.map { it.style.id }.toSet())
         assertTrue(EmbeddedIconPackCatalog.packs.all { sharedIds.contains(it.style.id) })
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("open-nexo-settings").fetchSemanticsNodes().isNotEmpty() }
@@ -405,7 +415,7 @@ class IconSelectorInstrumentedTest {
         val original = android.graphics.drawable.BitmapDrawable(context.resources, icon)
         val expected = original.toBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
         try {
-            listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
+            listOf(EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
                 val rendered = renderEmbeddedPackIcon(context, original, style, "org.example.zzzzunknownapplication", "zzzzunknownapplication").asAndroidBitmap()
                 assertTrue("$style preserves the installed icon when art is missing", expected.sameAs(rendered))
             }

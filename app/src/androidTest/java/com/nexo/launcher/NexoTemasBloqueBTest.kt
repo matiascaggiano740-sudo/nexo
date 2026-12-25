@@ -46,11 +46,11 @@ class NexoTemasBloqueBTest {
         composeRule.onNodeWithTag("nexo-tema-card-$temaId").assertExists().performClick()
     }
 
-    @Test fun ordenYCorrespondenciaTemaPackDeLasSeisTarjetas() {
+    @Test fun ordenYCorrespondenciaTemaPackDeLasCuatroOpciones() {
         val models = nexoTemaCardModels("original")
-        assertEquals(7, models.size)
-        assertEquals(listOf("original", "amanecer", "noche_calida", "esmalte", "marino_profundo", "crema_marino", "vector_geometric"), models.map { it.tema.id })
-        assertEquals(listOf("Original del teléfono", "Soft Squircle · Simple Icons", "Negro NEXO · Arcticons", "Esmalte Azul · Arcticons", "Blanco plano · Arcticons", "Vidrio Blanco · Simple Icons", "Vector Geométrico · Arcticons"), models.map { it.packTitulo })
+        assertEquals(4, models.size)
+        assertEquals(listOf("original", "noche_calida", "amanecer", "esmalte"), models.map { it.tema.id })
+        assertEquals(listOf("Original del teléfono", "Oscuro", "Blanco", "Tintado"), models.map { it.packTitulo })
         openSettingsTemas()
         NexoTema.orden.forEach { tema ->
             composeRule.onNodeWithTag("appearance-grid-themes").performScrollToNode(hasTestTag("nexo-tema-card-${tema.id}"))

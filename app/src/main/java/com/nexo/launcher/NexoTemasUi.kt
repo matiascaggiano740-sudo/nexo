@@ -69,18 +69,10 @@ internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardMode
     NexoTema.orden.map { tema ->
         val packTitulo = when (tema.iconPack) {
             IconTheme.ORIGINAL -> "Original del teléfono"
-            IconTheme.GLASS_WHITE -> "Soft Squircle · Simple Icons"
-            IconTheme.GLASS_DARK -> "Negro NEXO · Arcticons"
-            IconTheme.ENAMEL_BLUE -> "Esmalte Azul · Arcticons"
-            IconTheme.AZUL_MARINO -> "Blanco plano · Arcticons"
-            IconTheme.CREMA_MARINO -> "Vidrio Blanco · Simple Icons"
-            IconTheme.GEOMETRIC -> "Vector Geométrico · Arcticons"
-            IconTheme.COLOR_ORIGINAL -> "Color Original · SVG Logos"
-            IconTheme.COLOR_PORCELANA -> "Color Porcelana · SVG Logos"
-            IconTheme.COLOR_CREMA -> "Color Crema · SVG Logos"
-            IconTheme.COLOR_HIELO -> "Color Hielo · SVG Logos"
-            IconTheme.COLOR_VIDRIO -> "Color Vidrio · SVG Logos"
-            IconTheme.COLOR_FONDO -> "Color sin Placa · SVG Logos"
+            IconTheme.GLASS_DARK -> "Oscuro"
+            IconTheme.GLASS_WHITE -> "Blanco"
+            IconTheme.ENAMEL_BLUE -> "Tintado"
+            else -> "Blanco"
         }
         NexoTemaCardModel(tema, tema.titulo, packTitulo, tema.id == selectedThemeId)
     }

@@ -31,19 +31,19 @@ enum class IconPackSource(val collection: String, val license: String) {
 
 enum class ThirdPartyIconPolicy { ARCTICONS_LINE, SIMPLE_ICONS_COLOR, SVG_LOGOS_FULL_COLOR }
 
-/** Six selectable NEXO styles plus legacy IDs kept for saved preference migration. */
+/** Three visible reference treatments; historic IDs remain to migrate saved preferences. */
 enum class EmbeddedIconStyle(
     val id: String,
     val title: String,
     val source: IconPackSource,
     val thirdPartyPolicy: ThirdPartyIconPolicy,
 ) {
-    WHITE_FLAT("white_flat", "Pack 1 · Blanco plano", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
-    SOFT_SQUIRCLE("soft_squircle", "Pack 2 · Soft Squircle", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
-    ENAMEL_BLUE("enamel_blue_embedded", "Pack 3 · Esmalte Azul", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
-    DARK_GLASS("dark_glass_embedded", "Pack 4 · Cristal Oscuro", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
-    WHITE_GLASS("white_glass", "Pack 5 · Vidrio Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
-    GEOMETRIC("vector_geometric", "Pack 6 · Vector Geométrico", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    WHITE_FLAT("white_flat", "Blanco plano · legado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    SOFT_SQUIRCLE("soft_squircle", "Soft Squircle · legado", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    ENAMEL_BLUE("enamel_blue_embedded", "Tintado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    DARK_GLASS("dark_glass_embedded", "Oscuro", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    WHITE_GLASS("white_glass", "Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    GEOMETRIC("vector_geometric", "Vector Geométrico · legado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     COLOR_ORIGINAL("color_original", "Pack 7 · Color Original", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
     COLOR_PORCELANA("color_porcelana", "Pack 8 · Color Porcelana", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
     COLOR_CREMA("color_crema", "Pack 9 · Color Crema", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
@@ -59,15 +59,12 @@ data class EmbeddedIconPack(
 )
 
 object EmbeddedIconPackCatalog {
-    // Seis estilos NEXO; el Original del teléfono se lista aparte y no se transforma.
-    // Los IDs antiguos se conservan en el enum para leer preferencias ya guardadas.
+    // La referencia vigente expone Original del teléfono + Oscuro, Blanco y Tintado.
+    // Los estilos/IDs previos siguen en el enum solo para migrar preferencias guardadas.
     val packs: List<EmbeddedIconPack> = listOf(
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_FLAT, "Logo propio en blanco sobre base NEXO oscura"),
-        EmbeddedIconPack(EmbeddedIconStyle.SOFT_SQUIRCLE, "Logos originales a color sobre placa clara suave"),
-        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Logo blanco sobre esmalte azul profundo"),
-        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Iconos a color sobre una placa oscura de vidrio"),
-        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Logo original a color sobre vidrio blanco"),
-        EmbeddedIconPack(EmbeddedIconStyle.GEOMETRIC, "Logo blanco sobre forma geométrica azul"),
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Tratamiento oscuro con el arte del pack"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Tratamiento blanco con el arte del pack"),
+        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Tratamiento tintado azul con glifo claro"),
     )
 
     fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
@@ -76,32 +73,34 @@ object EmbeddedIconPackCatalog {
 
 /** Conserva selecciones antiguas al plegar las variantes retiradas dentro de los seis packs vigentes. */
 internal fun canonicalNexoPackStyle(id: String?): EmbeddedIconStyle? = when (id) {
-    EmbeddedIconStyle.WHITE_FLAT.id -> EmbeddedIconStyle.WHITE_FLAT
-    EmbeddedIconStyle.SOFT_SQUIRCLE.id, EmbeddedIconStyle.COLOR_ORIGINAL.id,
-    EmbeddedIconStyle.COLOR_PORCELANA.id, EmbeddedIconStyle.COLOR_HIELO.id, EmbeddedIconStyle.COLOR_FONDO.id -> EmbeddedIconStyle.SOFT_SQUIRCLE
+    "system" -> null
     EmbeddedIconStyle.ENAMEL_BLUE.id -> EmbeddedIconStyle.ENAMEL_BLUE
     EmbeddedIconStyle.DARK_GLASS.id -> EmbeddedIconStyle.DARK_GLASS
-    EmbeddedIconStyle.WHITE_GLASS.id, "white_glass_embedded", EmbeddedIconStyle.COLOR_CREMA.id, EmbeddedIconStyle.COLOR_VIDRIO.id -> EmbeddedIconStyle.WHITE_GLASS
-    EmbeddedIconStyle.GEOMETRIC.id -> EmbeddedIconStyle.GEOMETRIC
+    EmbeddedIconStyle.WHITE_GLASS.id, "white_glass_embedded", EmbeddedIconStyle.WHITE_FLAT.id,
+    EmbeddedIconStyle.SOFT_SQUIRCLE.id, EmbeddedIconStyle.GEOMETRIC.id,
+    EmbeddedIconStyle.COLOR_ORIGINAL.id, EmbeddedIconStyle.COLOR_PORCELANA.id,
+    EmbeddedIconStyle.COLOR_CREMA.id, EmbeddedIconStyle.COLOR_HIELO.id,
+    EmbeddedIconStyle.COLOR_VIDRIO.id, EmbeddedIconStyle.COLOR_FONDO.id -> EmbeddedIconStyle.WHITE_GLASS
     else -> null
 }
 
-/** Legacy six-pack setting mapping; ORIGINAL remains the system icon and is intentionally not transformed. */
+/** Historic setting mapping into the current reference treatments; Original remains native. */
 fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (theme) {
     IconTheme.ORIGINAL -> null
-    IconTheme.GLASS_WHITE -> EmbeddedIconStyle.SOFT_SQUIRCLE
+    IconTheme.GLASS_WHITE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO, IconTheme.GEOMETRIC,
+    IconTheme.COLOR_ORIGINAL, IconTheme.COLOR_PORCELANA, IconTheme.COLOR_CREMA,
+    IconTheme.COLOR_HIELO, IconTheme.COLOR_VIDRIO, IconTheme.COLOR_FONDO -> EmbeddedIconStyle.WHITE_GLASS
     IconTheme.GLASS_DARK -> EmbeddedIconStyle.DARK_GLASS
     IconTheme.ENAMEL_BLUE -> EmbeddedIconStyle.ENAMEL_BLUE
-    IconTheme.AZUL_MARINO -> EmbeddedIconStyle.WHITE_FLAT
-    IconTheme.CREMA_MARINO -> EmbeddedIconStyle.WHITE_GLASS
-    IconTheme.GEOMETRIC -> EmbeddedIconStyle.GEOMETRIC
-    IconTheme.COLOR_ORIGINAL, IconTheme.COLOR_PORCELANA, IconTheme.COLOR_HIELO, IconTheme.COLOR_FONDO -> EmbeddedIconStyle.SOFT_SQUIRCLE
-    IconTheme.COLOR_CREMA, IconTheme.COLOR_VIDRIO -> EmbeddedIconStyle.WHITE_GLASS
 }
 
 /** Each visible embedded pack belongs to one visible NEXO theme; the selector shows that theme name. */
-fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? =
-    NexoTema.orden.firstOrNull { embeddedStyleForLegacyPack(it.iconPack) == style }
+fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? = when (style) {
+    EmbeddedIconStyle.DARK_GLASS -> NexoTema.NOCHE_CALIDA
+    EmbeddedIconStyle.WHITE_GLASS -> NexoTema.AMANECER
+    EmbeddedIconStyle.ENAMEL_BLUE -> NexoTema.ESMALTE
+    else -> null
+}
 
 internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
 
