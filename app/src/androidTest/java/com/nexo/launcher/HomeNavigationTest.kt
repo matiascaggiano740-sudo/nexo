@@ -680,7 +680,7 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun downwardSwipeAtTopClosesDrawerFromHeaderArea() {
+    fun downwardSwipeAtTopKeepsDrawerOpenFromHeaderArea() {
         composeRule.openAppDrawerBySwipeUp()
         composeRule.waitForIdle()
         val drawer = composeRule.onNodeWithTag("app-drawer-surface")
@@ -691,9 +691,8 @@ class HomeNavigationTest {
                 durationMillis = 350
             )
         }
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         composeRule.onNodeWithTag("home-surface").assertExists()
     }
 
@@ -1469,6 +1468,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-edit-overlay").assertExists()
         composeRule.onNodeWithTag("home-trash-target").assertExists()
+        composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
         composeRule.onNodeWithTag("poco-edit-toolbar").assertExists()
         composeRule.onNodeWithTag("edit-wallpaper").assertExists()
         composeRule.onNodeWithTag("edit-effects").assertExists()

@@ -499,6 +499,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     val trashTargetEnabled = !drawer && openFolder == null && !showPageManager &&
         (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || editingHome)
+    val trashHintVisible = dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect { if (!trashTargetEnabled) trashTargetBounds = null }
     fun exitHomeEditMode() {
@@ -1843,16 +1844,22 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val trashRegionOrigin = trashRegion.topLeft
                 val trashHeightPx = with(density) { 38.dp.toPx() }
                 val trashWidthPx = minOf(with(density) { 230.dp.toPx() }, trashRegion.width - with(density) { 16.dp.toPx() })
-                Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp,
+                Surface(color = if (trashHintVisible) Color(0xFF221E19) else Color.Transparent,
+                shape = RoundedCornerShape(24.dp), shadowElevation = if (trashHintVisible) 8.dp else 0.dp,
                 modifier = Modifier.offset { IntOffset(
                     (trashRegionOrigin.x + (trashRegion.width - trashWidthPx) / 2f).roundToInt(),
                     (trashRegionOrigin.y + (trashRegion.height - trashHeightPx) / 2f).roundToInt()
                 ) }.width(with(density) { trashWidthPx.toDp() }).height(with(density) { trashHeightPx.toDp() })
                     .onGloballyPositioned { trashTargetBounds = it.boundsInRoot() }.testTag("home-trash-target")) {
-                Row(Modifier.heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp); Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+                    if (trashHintVisible) {
+                        Row(Modifier.heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp)
+                            .testTag("home-trash-hint"), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(localizedUiText("▤"), color = Color.White, fontSize = 16.sp)
+                            Text(localizedUiText("Soltá para quitar"), color = Color.White, fontSize = 12.sp)
+                        }
+                    }
                 }
-            }
             }
         }
         dragPreview?.let { (item, position) ->
@@ -4249,31 +4256,6 @@ fun Drawer(
             )
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .testTag("app-drawer-surface")
-            .pointerInput(imeVisible) {
-                if (!imeVisible) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val startedAtTop = drawerListState.firstVisibleItemIndex == 0 &&
-                            drawerListState.firstVisibleItemScrollOffset == 0
-                        var previousY = down.position.y
-                        var verticalDistance = 0f
-                        var crossedCloseSlop = false
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val deltaY = change.position.y - previousY
-                            previousY = change.position.y
-                            verticalDistance += deltaY
-                            if (startedAtTop && verticalDistance > viewConfiguration.touchSlop) {
-                                crossedCloseSlop = true
-                                change.consume()
-                            }
-                        } while (event.changes.any { it.pressed })
-                        if (startedAtTop && crossedCloseSlop &&
-                            verticalDistance > viewConfiguration.touchSlop * 2f) close()
-                    }
-                }
-            }
     ) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
