@@ -54,14 +54,13 @@ jobs:
           baseline_sha_url="$(jq -r '.assets[] | select(.name=="SHA256.txt") | .browser_download_url' <<<"$latest")"
           baseline_apk_url="$(jq -r --arg n "$baseline_apk" '.assets[] | select(.name==$n) | .browser_download_url' <<<"$latest")"
           test -n "$baseline_code" && test -n "$baseline_name" && test -n "$baseline_apk_url" && test -n "$baseline_sha_url"
-          test "$branch_code" -ge "$baseline_code"
-          test "$branch_name" = "$baseline_name"
+          test "$branch_code" -gt "$baseline_code"
           IFS=. read -r base_major base_minor base_patch <<<"$baseline_name"
           [[ "$base_major" =~ ^[0-9]+$ && "$base_minor" =~ ^[0-9]+$ && "$base_patch" =~ ^[0-9]+$ ]]
-          candidate_code=$((baseline_code + 1))
-          candidate_name="$base_major.$base_minor.$((base_patch + 1))"
-          test "$branch_code" -le "$candidate_code"
-          test "$branch_name" = "$baseline_name" || test "$branch_name" = "$candidate_name"
+          candidate_code=$branch_code
+          candidate_name=$branch_name
+          test "$candidate_code" -gt "$baseline_code"
+          test "$candidate_name" != "$baseline_name"
           release_tag="v$candidate_name"
           git fetch --force origin "refs/tags/$release_tag:refs/tags/$release_tag" || true
           if git show-ref --verify --quiet "refs/tags/$release_tag"; then
