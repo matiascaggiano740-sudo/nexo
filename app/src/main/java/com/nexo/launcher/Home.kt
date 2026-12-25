@@ -1343,7 +1343,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                         edgeSince = change.uptimeMillis
                                                     }
                                                     val previewColumn = (previewTopLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
-                                                    val previewRow = ((previewTopLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                                    val previewRow = ((previewTopLeft.y + gapPx + 1f) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
                                                     widgetDropCell = previewRow * HomeGrid.COLUMN_COUNT + previewColumn
                                                     change.consume()
                                                 } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
@@ -1359,15 +1359,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                 } else if (startGrid != null) {
                                                     val topLeft = startOrigin + deltaTotal
                                                     val col = (topLeft.x / (cellWidthPx + gapPx)).toInt().coerceIn(0, HomeGrid.COLUMN_COUNT - 1)
-                                                    val targetRow = ((topLeft.y + gapPx) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
+                                                    val targetRow = ((topLeft.y + gapPx + 1f) / (cellHeightPx + gapPx)).toInt().coerceAtLeast(0)
                                                     val targetPage = widgetDropTargetPage.takeIf { it >= 0 } ?: currentPage
                                                     if (targetPage != currentPage) {
                                                         launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
                                                         selectedWidgetId = widgetId
                                                     }
-                                                    android.util.Log.i("NexoWidgetMove", "drop id=$widgetId page=$targetPage col=$col row=$targetRow firstCell=${targetRow * HomeGrid.COLUMN_COUNT + col} topLeft=$topLeft origin=$startOrigin delta=$deltaTotal cellHeightPx=$cellHeightPx gapPx=$gapPx rows=${widgetRowsForHeight(launcherActivity?.widgetHeightDp(widgetId) ?: 132, cellHeight.value)} span=${launcherActivity?.widgetColumnSpan(widgetId)}")
-                                                    val moved = launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col)
-                                                    android.util.Log.i("NexoWidgetMove", "result id=$widgetId moved=$moved savedCell=${launcherActivity?.hostedWidgetCells?.get(widgetId)}")
+                                                    launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col)
                                                 }
                                             }
                                             widgetDragging = false

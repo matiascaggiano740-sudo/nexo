@@ -613,11 +613,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun moveWidgetToCell(id: Int, firstCell: Int): Boolean {
-        android.util.Log.i("NexoWidgetMove", "attempt id=$id firstCell=$firstCell current=${hostedWidgetCells[id]} page=${hostedWidgetPages[id]} cellHeightDp=${homeCellHeightDp.floatValue} quote=${getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE)}")
-        if (id !in hostedWidgetIds || firstCell < HomeGrid.HEADER_CELLS) {
-            android.util.Log.w("NexoWidgetMove", "reject invalid id/cell")
-            return false
-        }
+        if (id !in hostedWidgetIds || firstCell < HomeGrid.HEADER_CELLS) return false
         val page = hostedWidgetPages[id] ?: 0
         val ids = hostedWidgetIds.filter { hostedWidgetPages[it] == page }
         val quote = page == 0 && getSharedPreferences("nexo", MODE_PRIVATE).getString("quote", DEFAULT_QUOTE).orEmpty().isNotBlank()
@@ -630,25 +626,14 @@ class MainActivity : ComponentActivity() {
             )
         }
         val moving = specs.firstOrNull { it.id == id } ?: return false
-        val targetCell = HomeGrid.clampWidgetCell(firstCell, moving.columnSpan, moving.rows, quote) ?: run {
-            android.util.Log.w("NexoWidgetMove", "reject clamp first=$firstCell span=${moving.columnSpan} rows=${moving.rows} quote=$quote")
-            return false
-        }
-        android.util.Log.i("NexoWidgetMove", "clamped target=$targetCell span=${moving.columnSpan} rows=${moving.rows} specs=$specs reserved=${savedAppCellsForPage(page)}")
+        val targetCell = HomeGrid.clampWidgetCell(firstCell, moving.columnSpan, moving.rows, quote) ?: return false
         val placements = HomeGrid.placeWidgets(specs.map { spec ->
             if (spec.id == id) spec.copy(preferredCell = targetCell) else spec
         }, quoteVisible = quote, reservedCells = savedAppCellsForPage(page))
-        val moved = placements.firstOrNull { it.id == id } ?: run {
-            android.util.Log.w("NexoWidgetMove", "reject no placement target=$targetCell placements=$placements")
-            return false
-        }
-        if (moved.firstCell != targetCell) {
-            android.util.Log.w("NexoWidgetMove", "reject collided target=$targetCell actual=${moved.firstCell} placements=$placements")
-            return false
-        }
+        val moved = placements.firstOrNull { it.id == id } ?: return false
+        if (moved.firstCell != targetCell) return false
         placements.forEach { hostedWidgetCells[it.id] = it.firstCell }
         persistWidgetState()
-        android.util.Log.i("NexoWidgetMove", "accepted target=$targetCell placements=$placements")
         return true
     }
 
