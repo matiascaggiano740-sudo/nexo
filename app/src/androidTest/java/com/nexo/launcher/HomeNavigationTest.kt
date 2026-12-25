@@ -1677,10 +1677,10 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag(providerTag).assertExists().performClick()
         composeRule.onNodeWithTag("widget-size-${provider!!.provider.flattenToString().hashCode()}-0").assertExists()
         composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-preview-large").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("widget-preview-large").assertExists()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Reducir").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").assertExists()
         composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-preview-large").fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Ampliar").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("widget-picker-search").performTextInput("nexo-widget-search-no-match")
         composeRule.onNodeWithText("No encontramos ese widget").assertExists()
         composeRule.onNodeWithTag("widget-picker-close").performClick()

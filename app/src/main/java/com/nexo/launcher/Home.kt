@@ -4322,6 +4322,7 @@ fun Drawer(
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var lastY = down.position.y
                     val startedAtTopEdge = down.position.y <= size.height * 0.16f
+                    val startedAtListTop = drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0
                     var downwardDistance = 0f
                     var finished = false
                     while (!finished) {
@@ -4329,13 +4330,13 @@ fun Drawer(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val deltaY = change.position.y - lastY
                         lastY = change.position.y
-                        if (startedAtTopEdge && deltaY > 0f && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) {
+                        if (startedAtTopEdge && startedAtListTop && deltaY > 0f && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) {
                             downwardDistance += deltaY
                             if (downwardDistance > viewConfiguration.touchSlop * 2f) change.consume()
                         }
                         if (!change.pressed) finished = true
                     }
-                    if (startedAtTopEdge && downwardDistance > with(density) { 180.dp.toPx() } && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
+                    if (startedAtTopEdge && startedAtListTop && downwardDistance > with(density) { 180.dp.toPx() } && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
                 }
             }
             .testTag("app-drawer-surface")
