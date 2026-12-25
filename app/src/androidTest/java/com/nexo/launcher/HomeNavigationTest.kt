@@ -998,7 +998,7 @@ class HomeNavigationTest {
         val selectedTarget = target ?: error("No launcher app available")
         try {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("add-home-page").performClick()
+            composeRule.onNodeWithTag("add-home-page-tile").performClick()
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.waitForIdle()
@@ -1257,15 +1257,17 @@ class HomeNavigationTest {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-TrashAudit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
             val folder = composeRule.onNodeWithTag("home-folder-TrashAudit")
             val bounds = folder.fetchSemanticsNode().boundsInRoot
-            val trash = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
+            val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+            val trash = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
             folder.performTouchInput {
-                val origin = bounds.center - bounds.topLeft
+                val origin = center
+                val scaleToRoot = bounds.width / size.width.toFloat()
                 down(origin)
                 advanceEventTime(700)
-                val destination = trash - bounds.topLeft
+                val destination = origin + (trash - bounds.center) / scaleToRoot
                 for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
                 up()
             }
@@ -1475,9 +1477,15 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-edit-overlay").assertExists()
-        composeRule.onNodeWithTag("home-trash-target").assertExists()
-        composeRule.onNodeWithTag("home-trash-hint").assertExists()
-        composeRule.onNodeWithText("Soltá para quitar").assertExists()
+        composeRule.onNodeWithTag("home-live-content").assertExists()
+        val liveContent = composeRule.onNodeWithTag("home-live-content").fetchSemanticsNode().boundsInRoot
+        val homeSurface = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+        assertTrue("Long press visibly scales Home into edit overview", liveContent.width < homeSurface.width * 0.9f)
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
+        composeRule.onNodeWithTag("edit-page-thumbnails").assertExists()
+        composeRule.onNodeWithTag("add-home-page-tile").assertExists()
+        composeRule.onAllNodesWithTag("add-home-page").assertCountEquals(0)
         composeRule.onNodeWithTag("poco-edit-toolbar").assertExists()
         composeRule.onNodeWithTag("edit-wallpaper").assertExists()
         composeRule.onNodeWithTag("edit-effects").assertExists()
@@ -1742,13 +1750,15 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         val node = composeRule.onNodeWithTag("home-page-app")
         val source = node.fetchSemanticsNode().boundsInRoot
-        val target = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
+        val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+        val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
-            val origin = source.center - source.topLeft
-            val destination = target - source.topLeft
+            val origin = center
+            val scaleToRoot = source.width / size.width.toFloat()
+            val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
             for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -1760,6 +1770,39 @@ class HomeNavigationTest {
         assertTrue("Dragging the shortcut to the trash must leave its app installed", runCatching {
             composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
         }.isSuccess)
+    }
+
+    @Test
+    fun droppingHomeAppOutsideTrashReturnsItToItsOriginalCell() {
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.first { it != composeRule.activity.packageName }
+        val page = MutableList(28) { "-" }.apply { this[8] = packageName }
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        prefs.edit().putString("pages", page.joinToString("|")).putString("packages", page.joinToString("|"))
+            .putInt("current_page", 0).commit()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+        val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+        val node = composeRule.onNodeWithTag("home-page-app")
+        val source = node.fetchSemanticsNode().boundsInRoot
+        val outsideTarget = androidx.compose.ui.geometry.Offset(screen.right - 12f, screen.top + 22f * composeRule.activity.resources.displayMetrics.density)
+        node.performTouchInput {
+            val origin = center
+            val scaleToRoot = source.width / size.width.toFloat()
+            val destination = origin + (outsideTarget - source.center) / scaleToRoot
+            down(origin)
+            advanceEventTime(700)
+            for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+            up()
+        }
+        composeRule.waitForIdle()
+        assertEquals("Dropping outside the trash must preserve the shortcut in its original cell", packageName,
+            prefs.getString("pages", "").orEmpty().split("|").getOrNull(8))
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
     }
 
     @Test
@@ -1804,11 +1847,14 @@ class HomeNavigationTest {
         appNode.performTouchInput { longClick(durationMillis = 1_100L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("app-context-menu-select").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-trash-target").fetchSemanticsNodes().isNotEmpty() }
-        val target = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot.center
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+        val currentAppBounds = appNode.fetchSemanticsNode().boundsInRoot
+        val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+        val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         appNode.performTouchInput {
-            val origin = bounds.center - bounds.topLeft
-            val destination = target - bounds.topLeft
+            val origin = center
+            val scaleToRoot = currentAppBounds.width / size.width.toFloat()
+            val destination = origin + (target - currentAppBounds.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
             for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -2079,7 +2125,11 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("app-context-menu-select").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("finish-home-edit").assertExists()
-        composeRule.onNodeWithTag("home-trash-target").assertExists()
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+        composeRule.onNodeWithTag("edit-page-thumbnails").assertExists()
+        composeRule.onNodeWithTag("add-home-page-tile").assertExists()
+        composeRule.onNodeWithTag("add-home-page-tile").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("add-home-page").assertCountEquals(0)
         composeRule.onNodeWithTag("finish-home-edit").performClick()
     }
 
@@ -2114,7 +2164,7 @@ class HomeNavigationTest {
         homePrefs.edit().putString("pages", List(28) { "-" }.joinToString("|")).putString("packages", List(28) { "-" }.joinToString("|")).putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("add-home-page").performClick()
+        composeRule.onNodeWithTag("add-home-page-tile").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
         composeRule.onNodeWithTag("edit-select-page-1").performClick()
         // Page administration lives behind Configurar > Paginas, so edit mode stays interactive.
@@ -2204,8 +2254,9 @@ class HomeNavigationTest {
         val target = targetNode.fetchSemanticsNode().boundsInRoot.center
         targetNode.assertExists()
         composeRule.onNodeWithTag("home-page-app").performTouchInput {
-            val origin = source.center - source.topLeft
-            val destination = target - source.topLeft
+            val origin = center
+            val scaleToRoot = source.width / size.width.toFloat()
+            val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
             for (step in 1..12) {
@@ -2547,8 +2598,8 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("widget-edit-overlay-layer").assertExists()
             composeRule.onNodeWithTag("widget-edit-outline-$id").assertExists()
             val selectedBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("Selection does not change provider surface width", kotlin.math.abs(initialBounds.width - selectedBounds.width) <= 0.5f)
-            assertTrue("Selection does not change provider surface height", kotlin.math.abs(initialBounds.height - selectedBounds.height) <= 0.5f)
+            assertTrue("Entering edit overview scales the real provider widget with Home", selectedBounds.width < initialBounds.width * 0.9f)
+            assertTrue("The real provider widget stays measurable while Home is scaled", selectedBounds.height > 0f)
             val outlineBounds = composeRule.onNodeWithTag("widget-edit-outline-$id").fetchSemanticsNode().boundsInRoot
             assertTrue(kotlin.math.abs(selectedBounds.left - outlineBounds.left) <= 1f)
             assertTrue(kotlin.math.abs(selectedBounds.top - outlineBounds.top) <= 1f)
@@ -2557,8 +2608,10 @@ class HomeNavigationTest {
             val toolbarBounds = composeRule.onNodeWithTag("widget-edit-toolbar-$id").fetchSemanticsNode().boundsInRoot
             val deviceBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
             val gridBounds = composeRule.onNodeWithTag("home-cell-grid").fetchSemanticsNode().boundsInRoot
-            val trashBounds = composeRule.onNodeWithTag("home-trash-target").fetchSemanticsNode().boundsInRoot
-            assertTrue("Removal target is outside the page grid viewport", trashBounds.bottom <= gridBounds.top || trashBounds.top >= gridBounds.bottom)
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+            val targetTop = deviceBounds.top + 140f * composeRule.activity.resources.displayMetrics.density
+            val targetBottom = targetTop + 52f * composeRule.activity.resources.displayMetrics.density
+            assertTrue("Removal target zone never overlaps the edit toolbar", targetBottom <= toolbarBounds.top || targetTop >= toolbarBounds.bottom)
             assertTrue("Toolbar remains inside the visible screen", toolbarBounds.left >= deviceBounds.left && toolbarBounds.right <= deviceBounds.right && toolbarBounds.top >= deviceBounds.top && toolbarBounds.bottom <= deviceBounds.bottom)
             assertTrue("Toolbar remains centered on the selected widget", kotlin.math.abs(toolbarBounds.center.x - selectedBounds.center.x) <= selectedBounds.width / 2f + 2f)
             listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach { tag ->
@@ -2614,8 +2667,8 @@ class HomeNavigationTest {
             assertEquals(resizedSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals(resizedHeight, composeRule.activity.widgetHeightDp(id))
             val afterDoneBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("Provider surface width is unchanged by closing edit mode", kotlin.math.abs(selectedBounds.width - afterDoneBounds.width) <= 0.5f)
-            assertTrue("Provider surface height is unchanged by closing edit mode", kotlin.math.abs(selectedBounds.height - afterDoneBounds.height) <= 0.5f)
+            assertTrue("Closing edit mode restores the provider widget to normal Home scale", afterDoneBounds.width > selectedBounds.width * 1.15f)
+            assertTrue("The provider widget remains measurable after closing edit mode", afterDoneBounds.height > 0f)
 
             // A normal tap does not resurrect edit state; long press re-enters with fresh controls.
             composeRule.onNodeWithTag("home-clock").performTouchInput { click() }
@@ -2624,7 +2677,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onAllNodesWithTag("widget-edit-outline-$id").assertCountEquals(1)
-            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(1)
+            composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
             pressBackInNexo()
             composeRule.waitForIdle()
             composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
@@ -2756,7 +2809,7 @@ class HomeNavigationTest {
     @Test
     fun newPageStaysEmptyAndPagesCanBeSelectedIndependently() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("add-home-page").performClick()
+        composeRule.onNodeWithTag("add-home-page-tile").performClick()
         composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
         composeRule.onNodeWithTag("edit-select-page-0").performClick()
         composeRule.onNodeWithTag("edit-select-page-1").performClick()

@@ -108,6 +108,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -463,6 +464,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var activeHomeDragPayload by remember { mutableStateOf<String?>(null) }
     val homeDragPointerPosition = remember { mutableStateOf<ComposeOffset?>(null) }
     var folderHoveringTrash by remember { mutableStateOf(false) }
+    var widgetHoveringTrash by remember { mutableStateOf(false) }
     var homeSurfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current
     val edgeTracker = remember(density) { HomeDragEdgeDwellTracker(with(density) { 48.dp.toPx() }) }
@@ -486,8 +488,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editOverlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var editOverlayBoundsInRoot by remember { mutableStateOf<ComposeRect?>(null) }
     var trashReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    val latestEditScale = rememberUpdatedState(homeEditScale)
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
+    val homeEditScale by animateFloatAsState(if (editingHome) 0.78f else 1f, tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale")
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
     var city by remember { mutableStateOf(savedCity(ctx)) }
     var weather by remember { mutableStateOf<WeatherInfo?>(null) }
@@ -498,10 +502,20 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     val trashTargetEnabled = !drawer && openFolder == null && !showPageManager &&
-        (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || editingHome)
-    val trashHintVisible = (editingHome && !showPageManager) || dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging
+        (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging)
+    val trashHintVisible = trashTargetEnabled
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
-    SideEffect { if (!trashTargetEnabled) trashTargetBounds = null }
+    SideEffect {
+        val surface = homeSurfaceCoordinates?.takeIf { it.isAttached }
+        if (!trashTargetEnabled || surface == null) trashTargetBounds = null
+        else {
+            val bounds = surface.boundsInRoot()
+            val targetWidth = with(density) { 220.dp.toPx() }.coerceAtMost(bounds.width - with(density) { 24.dp.toPx() })
+            val targetHeight = with(density) { 52.dp.toPx() }
+            val top = bounds.top + with(density) { 140.dp.toPx() }
+            trashReservedBounds = ComposeRect(bounds.center.x - targetWidth / 2f, top, bounds.center.x + targetWidth / 2f, top + targetHeight)
+        }
+    }
     fun exitHomeEditMode() {
         editingHome = false
         selectedWidgetId = -1
@@ -514,6 +528,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         activeHomeDragPayload = null
         homeDragPointerPosition.value = null
         folderHoveringTrash = false
+        widgetHoveringTrash = false
         homeDragPageChanged = false
         pageIndicatorBounds.clear()
         appContextMenu = null
@@ -684,12 +699,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         val isFolder = token.startsWith("folder:") && userFolders.any { it.first == token.removePrefix("folder:") }
         if (!isFolder && apps.none { it.pkg == token }) return
         val bounds = latestCellBounds.value
-        val rawCell = bounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
-            ?: bounds.minByOrNull { (_, rect) ->
-                val dx = rect.center.x - rootPosition.x
-                val dy = rect.center.y - rootPosition.y
-                dx * dx + dy * dy
-            }?.key
+        // A soltada en espacio vacío no reubica el acceso: queda en su celda original.
+        val rawCell = bounds.entries.firstOrNull { (_, rect) -> rect.contains(rootPosition) }?.key
         // Las celdas pueden registrarse por posición visual cuando hay celdas ocupadas por widgets;
         // se convierten al índice lógico de la grilla antes de mover o comparar con el origen.
         val logicalCells = HomeGrid.availableAppCells(
@@ -1095,7 +1106,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
                                 // The root pointerInput remains alive when the source cell leaves composition.
                                 homeDragPointerPosition.value = rootPosition
-                                val overTrash = folderDrag != null && latestTrashBoundsForEdge.value?.contains(rootPosition) == true
+                                val overTrash = latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true
                                 if (folderHoveringTrash != overTrash) folderHoveringTrash = overTrash
                                 edgeTracker.update(change.position.x, size.width.toFloat(), change.uptimeMillis)
                             }
@@ -1113,6 +1124,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     folderDragPreview = null
                                 }
                                 folderHoveringTrash = false
+                                widgetHoveringTrash = false
                                 edgeTracker.reset()
                                 homeDragPageChanged = false
                                 activeHomeDragPayload = null
@@ -1245,11 +1257,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     .onGloballyPositioned { coordinates ->
                         if (page == currentPage) {
                             gridCoordinates.value = coordinates
-                            if (editingHome) {
-                                val bounds = coordinates.boundsInRoot()
-                                val trashHeightPx = with(density) { 44.dp.toPx() }
-                                trashReservedBounds = ComposeRect(bounds.left, bounds.bottom, bounds.right, bounds.bottom + trashHeightPx)
-                            }
                         }
                     }
                     .dragAndDropTarget(
@@ -1330,6 +1337,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                     change.consume()
                                                 }
                                                 if (dragging) {
+                                                    val pointerRoot = startCoords?.localToRoot(change.position) ?: change.position
+                                                    val overTrash = latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(pointerRoot) == true
+                                                    if (widgetHoveringTrash != overTrash) widgetHoveringTrash = overTrash
                                                     val delta = change.position - change.previousPosition
                                                     deltaTotal += delta
                                                     widgetDragOffset = deltaTotal
@@ -1376,6 +1386,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                 }
                                             }
                                             widgetDragging = false
+                                            widgetHoveringTrash = false
                                             widgetDragOffset = ComposeOffset.Zero
                                             widgetDropCell = -1
                                             widgetDropTargetPage = -1
@@ -1519,7 +1530,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
-            .graphicsLayer { scaleX = if (oneHand) 0.92f else 1f; scaleY = if (oneHand) 0.92f else 1f }) {
+            .graphicsLayer {
+                scaleX = homeEditScale * if (oneHand) 0.92f else 1f
+                scaleY = homeEditScale * if (oneHand) 0.92f else 1f
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+            }.testTag("home-live-content")) {
             if (!transientEmptyPage) Spacer(Modifier.fillMaxWidth().height(8.dp).testTag("home-trash-reserved-region"))
             // El clipping se conserva para el swipe de páginas; overlays de edición son hermanos externos.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
@@ -1849,7 +1864,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             HomeTrashTarget(
                 region = trashReservedBounds.takeIf { trashTargetEnabled },
                 visible = trashHintVisible,
-                folderOverTarget = folderHoveringTrash,
+                folderOverTarget = folderHoveringTrash || widgetHoveringTrash,
                 pointerPosition = homeDragPointerPosition,
                 onBoundsChanged = { trashTargetBounds = it }
             )
@@ -2684,13 +2699,13 @@ private fun HomeTrashTarget(
     val target = region
     if (target != null && target.width > 0f && target.height > 0f) {
         val origin = target.topLeft
-        val heightPx = with(density) { 44.dp.toPx() }
-        val widthPx = minOf(with(density) { 250.dp.toPx() }, target.width - with(density) { 16.dp.toPx() })
+        val heightPx = with(density) { 40.dp.toPx() }
+        val widthPx = minOf(with(density) { 210.dp.toPx() }, target.width - with(density) { 16.dp.toPx() })
         val isOverTarget = folderOverTarget
-        Surface(
-            color = when { isOverTarget -> Color(0xFF8B2525); visible -> Color(0xFF30231D); else -> Color.Transparent },
+        if (visible) Surface(
+            color = if (isOverTarget) Color(0xFF8B2525) else Color(0xFF30231D),
             shape = RoundedCornerShape(24.dp),
-            shadowElevation = if (visible) 8.dp else 0.dp,
+            shadowElevation = 8.dp,
             modifier = Modifier.offset {
                 IntOffset(
                     (origin.x + (target.width - widthPx) / 2f).roundToInt(),
@@ -2698,10 +2713,11 @@ private fun HomeTrashTarget(
                 )
             }.width(with(density) { widthPx.toDp() }).height(with(density) { heightPx.toDp() })
                 .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
+                .semantics { stateDescription = if (isOverTarget) "Destino activo" else "Arrastrá acá para quitar" }
                 .testTag("home-trash-target")
         ) {
             if (visible) Row(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("home-trash-hint"),
+                Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("home-trash-hint"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
@@ -2808,7 +2824,7 @@ private fun HomeEditOverview(
         if (!pageAdminMode) {
             // Edit mode: keep the live wallpaper, icons, widgets and dock visible and interactive.
             // Only a light tint is drawn, so drag, remove and widget controls keep receiving touches.
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.025f)))
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.09f)))
             Surface(
                 color = LocalNexoAccent.current,
                 shape = RoundedCornerShape(28.dp),
@@ -2820,28 +2836,29 @@ private fun HomeEditOverview(
                     Text(localizedUiText("Listo"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 25.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (pages.size > 1) pages.indices.forEach { page ->
-                        Box(Modifier.size(if (page == currentPage) 9.dp else 7.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (page == currentPage) Color.White else Color.White.copy(alpha = 0.55f))
-                            .testTag("edit-select-page-$page")
-                            .clickable { onSelectPage(page) })
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val miniWidth = 82.dp
+                LazyRow(Modifier.fillMaxWidth().height(136.dp).testTag("edit-page-thumbnails"),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    items(pages.size, key = { "edit-mini-page-$it" }) { page ->
+                        HomePageThumbnail(page, page == currentPage, page == primaryPage, pages[page], apps, folders, dockPackages,
+                            widgetIdsByPage[page].orEmpty(), quote.takeIf { page == 0 }.orEmpty(),
+                            modifier = Modifier.width(miniWidth).height(128.dp).testTag("edit-page-thumbnail-$page")
+                                .clickable { onSelectPage(page) })
                     }
-                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.40f))
-                        .testTag("add-home-page").clickable(onClick = onAddPage), contentAlignment = Alignment.Center) {
-                        Text(localizedUiText("+"), color = Color.White, fontSize = 19.sp, lineHeight = 19.sp)
-                    }
-                    if (pages.size > 1) {
-                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE5E8EF))
-                            .testTag("edit-delete-page").clickable { onDeletePage(currentPage) }, contentAlignment = Alignment.Center) {
-                            Text(localizedUiText("−"), color = Color(0xFF343943), fontSize = 18.sp, lineHeight = 18.sp)
+                    item(key = "edit-add-page-tile") {
+                        Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(20.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFC6A15B)),
+                            modifier = Modifier.width(miniWidth).height(128.dp).semantics { contentDescription = "Agregar página" }
+                                .testTag("add-home-page-tile").clickable(onClick = onAddPage)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text(localizedUiText("+"), color = Color(0xFFC6A15B), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light)
+                                Spacer(Modifier.height(5.dp))
+                                Text(localizedUiText("Agregar página"), color = Cream, fontSize = 10.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                            }
                         }
-                    }
-                    TextButton(onClick = onMarkPrimary, modifier = Modifier.testTag("mark-primary-page"), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                        Text(localizedUiText(if (primaryPage == currentPage) "Principal ✓" else "Principal"), color = if (primaryPage == currentPage) LocalNexoAccent.current else Color.White, fontSize = 11.sp, maxLines = 1)
                     }
                 }
                 Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
