@@ -1,14 +1,15 @@
-FAIL com.nexo.launcher.HomePersonalizationSmokeTest#selectorShowsPhoneOriginalAndSixApprovedNexoPacks
+FAIL com.nexo.launcher.HomeNavigationTest#longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt
 
-java.lang.AssertionError: No node found that matches Text + InputText + EditableText contains 'Pack 4 · Negro NEXO' (ignoreCase: false) in scrollable container
-Semantics of the node:
-Node #29131 at (l=0.0, t=676.0, r=1080.0, b=2157.0)px, Tag: 'icon-pack-settings'
-CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@c49d5d2'
-IsTraversalGroup = 'true'
-VerticalScrollAxisRange = 'ScrollAxisRange(value=746.0, maxValue=746.0, reverseScrolling=false)'
-Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
-Has 8 children, 8 siblings
-Selector used: (TestTag = 'icon-pack-settings')
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but found '2' nodes that satisfy: (isRoot)
+Nodes found:
+1) Node #12566 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
+Has 1 child
+2) Node #12637 at (l=0.0, t=0.0, r=1080.0, b=2209.0)px
+Has 1 child
 
-at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
-at com.nexo.launcher.HomePersonalizationSmokeTest.selectorShowsPhoneOriginalAndSixApprovedNexoPacks(HomePersonalizationSmokeTest.kt:121)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
+at com.nexo.launcher.HomeNavigationTest.longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt(HomeNavigationTest.kt:2042)
