@@ -2081,8 +2081,8 @@ class HomeNavigationTest {
     @Test
     fun swipeDownAtTopOfDrawerClosesIt() {
         composeRule.openAppDrawerBySwipeUp()
-        composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown() }
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown(startY = height * 0.22f, endY = height * 0.82f, durationMillis = 450) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
         composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
     }
 

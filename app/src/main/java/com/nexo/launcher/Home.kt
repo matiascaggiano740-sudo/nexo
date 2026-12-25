@@ -4345,6 +4345,22 @@ fun Drawer(
                 )
             )
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
+            .pointerInput(drawerListState, imeVisible) {
+                var downwardDistance = 0f
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, amount ->
+                        if (amount > 0f && drawerListState.firstVisibleItemIndex == 0 && !imeVisible) {
+                            downwardDistance += amount
+                            change.consume()
+                        }
+                    },
+                    onDragEnd = {
+                        if (downwardDistance > 84.dp.toPx() && drawerListState.firstVisibleItemIndex == 0 && !imeVisible) close()
+                        downwardDistance = 0f
+                    },
+                    onDragCancel = { downwardDistance = 0f }
+                )
+            }
             .testTag("app-drawer-surface")
     ) {
         Spacer(Modifier.height(10.dp))
