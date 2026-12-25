@@ -10,3 +10,22 @@ at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:389)
 at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
 at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
 at com.nexo.launcher.HomeNavigationTest.homeEditUsesLivePocoStyleOverlayAndNoDoubleTapLock(HomeNavigationTest.kt:1488)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#processPssIsRecordedAcrossHomeDrawerPackAndBackground
+
+java.lang.AssertionError: Failed to assert the following: (is enabled)
+Semantics of the node:
+Node #25589 at (l=277.0, t=2168.0, r=1033.0, b=2305.0)px, Tag: 'icon-selector-apply-settings'
+Role = 'Button'
+Text = '[Aplicar]'
+[Disabled]
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 8 siblings
+Selector used: (TestTag = 'icon-selector-apply-settings')
+
+at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:260)
+at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:250)
+at androidx.compose.ui.test.AssertionsKt.assertIsEnabled(Assertions.kt:56)
+at com.nexo.launcher.HomeNavigationTest.processPssIsRecordedAcrossHomeDrawerPackAndBackground(HomeNavigationTest.kt:885)
