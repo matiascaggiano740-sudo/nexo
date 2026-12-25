@@ -1,15 +1,47 @@
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal
+
+java.lang.AssertionError: No node found that matches TestTag = 'appearance-wallpaper-nexo_wall_1' in scrollable container
+Semantics of the node:
+Node #2034 at (l=47.0, t=386.0, r=1033.0, b=2147.0)px, Tag: 'appearance-grid-wallpapers'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@a59c235'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=326.0, maxValue=326.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 7 children, 2 siblings
+Selector used: (TestTag = 'appearance-grid-wallpapers')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomeNavigationTest.appearanceWallpaperSheetListsSixBundledResourcesAndPreselectionIsLocal(HomeNavigationTest.kt:3190)
+
+
+FAIL com.nexo.launcher.HomeNavigationTest#appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately
+
+java.lang.AssertionError: No node found that matches TestTag = 'appearance-wallpaper-nexo_wall_1' in scrollable container
+Semantics of the node:
+Node #3619 at (l=47.0, t=386.0, r=1033.0, b=2147.0)px, Tag: 'appearance-grid-wallpapers'
+CollectionInfo = 'androidx.compose.ui.semantics.CollectionInfo@fabb902'
+IsTraversalGroup = 'true'
+VerticalScrollAxisRange = 'ScrollAxisRange(value=326.0, maxValue=326.0, reverseScrolling=false)'
+Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+Has 7 children, 2 siblings
+Selector used: (TestTag = 'appearance-grid-wallpapers')
+
+at androidx.compose.ui.test.ActionsKt.performScrollToNode(Actions.kt:261)
+at com.nexo.launcher.HomeNavigationTest.appearanceShortcutsOpenThreeSheetsAndIconSelectionPersistsImmediately(HomeNavigationTest.kt:3092)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt
 
 java.lang.AssertionError: Failed: assertExists.
 Reason: Expected exactly '1' node but found '2' nodes that satisfy: (isRoot)
 Nodes found:
-1) Node #12584 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
+1) Node #10037 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
 Has 1 child
-2) Node #12655 at (l=0.0, t=0.0, r=1080.0, b=2209.0)px
+2) Node #10108 at (l=0.0, t=0.0, r=1080.0, b=2209.0)px
 Has 1 child
 
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode$default(SemanticsNodeInteraction.kt:83)
-at com.nexo.launcher.HomeNavigationTest.longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt(HomeNavigationTest.kt:2042)
+at com.nexo.launcher.HomeNavigationTest.longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt(HomeNavigationTest.kt:2049)
