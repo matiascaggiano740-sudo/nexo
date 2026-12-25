@@ -2034,6 +2034,13 @@ class HomeNavigationTest {
 
         composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("app-context-menu-info").assertExists()
+        composeRule.onNodeWithTag("app-context-menu-lock").assertExists()
+        composeRule.onNodeWithTag("app-context-menu-select").assertExists()
+        composeRule.onNodeWithTag("app-context-menu-uninstall").assertExists()
+        val menuBounds = composeRule.onNodeWithTag("app-context-menu-${appPackage}").fetchSemanticsNode().boundsInRoot
+        val screenBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("The common app menu stays within the visible screen", menuBounds.top >= screenBounds.top && menuBounds.bottom <= screenBounds.bottom)
         composeRule.onNodeWithTag("finish-home-edit").assertDoesNotExist()
         assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithTag("app-context-menu-select").performClick()

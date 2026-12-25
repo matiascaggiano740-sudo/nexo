@@ -3,11 +3,7 @@ package com.nexo.launcher
 import android.content.Intent
 import android.app.Activity
 import android.app.KeyguardManager
-import android.content.pm.LauncherApps
-import android.content.pm.ShortcutInfo
-import android.content.pm.LauncherApps.ShortcutQuery
 import android.net.Uri
-import android.os.Process
 import android.provider.Settings
 import android.os.SystemClock
 import android.appwidget.AppWidgetProviderInfo
@@ -3402,15 +3398,6 @@ private fun AppContextMenu(
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
-    var shortcuts by remember(app.pkg) { mutableStateOf<List<ShortcutInfo>>(emptyList()) }
-    LaunchedEffect(app.pkg) {
-        shortcuts = runCatching {
-            val launcherApps = ctx.getSystemService(LauncherApps::class.java)
-            val query = ShortcutQuery().setPackage(app.pkg)
-                .setQueryFlags(ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_PINNED)
-            launcherApps?.getShortcuts(query, Process.myUserHandle()).orEmpty().take(4)
-        }.getOrDefault(emptyList())
-    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Transparent).clickable { onDismiss() }) {
             Box(
@@ -3426,12 +3413,14 @@ private fun AppContextMenu(
             val anchorBottom = with(density) { anchor.bottom.toDp() }
             val top = if (anchorTop > config.screenHeightDp.dp / 2) (anchorTop - 340.dp).coerceAtLeast(56.dp)
                 else anchorBottom.coerceAtLeast(60.dp)
+            val availableHeight = (config.screenHeightDp.dp - top - 24.dp).coerceAtLeast(180.dp)
             Surface(
                 color = Color(0xD91F2126), shape = RoundedCornerShape(24.dp), shadowElevation = 12.dp,
                 modifier = Modifier.align(Alignment.TopStart).offset(left, top).width(cardWidth)
+                    .heightIn(max = availableHeight)
                     .testTag("app-context-menu-${app.pkg}").clickable(enabled = false) { }
             ) {
-                Column(Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                     AppContextMenuRow(
                         icon = localizedUiText("ⓘ"), title = localizedUiText("Información de ${app.label}"),
                         testTag = "app-context-menu-info",
@@ -3448,18 +3437,6 @@ private fun AppContextMenu(
                         subtitle = localizedUiText(if (locked) "Activado, pide huella o PIN" else "Pide huella o PIN al abrir"),
                         testTag = "app-context-menu-lock", onClick = { onToggleLock(); onDismiss() }
                     )
-                    (if (locked) emptyList() else shortcuts).forEach { shortcut ->
-                        AppContextMenuRow(
-                            icon = localizedUiText("●"), title = localizedUiText(shortcut.shortLabel?.toString().orEmpty()),
-                            titleColor = Color(0xFFFF6B6B), testTag = "app-context-menu-shortcut-${shortcut.id}",
-                            onClick = {
-                                onDismiss()
-                                runCatching {
-                                    ctx.getSystemService(LauncherApps::class.java)?.startShortcut(app.pkg, shortcut.id, null, null, Process.myUserHandle())
-                                }
-                            }
-                        )
-                    }
                     AppContextMenuRow(icon = localizedUiText("✓"), title = localizedUiText("Seleccionar"),
                         testTag = "app-context-menu-select", onClick = onSelect)
                     if (onRemoveFromHome != null) {
