@@ -4149,7 +4149,6 @@ private fun WidgetProviderPreviewCard(
         border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.22f)),
         shadowElevation = 5.dp,
         modifier = Modifier.fillMaxWidth().testTag("widget-provider-${provider.provider.flattenToString()}")
-            .clickable(onClick = onExpand)
     ) {
         Column(Modifier.fillMaxWidth().padding(11.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, bottom = 10.dp),
