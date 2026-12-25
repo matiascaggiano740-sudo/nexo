@@ -3921,7 +3921,7 @@ private fun WidgetPickerScreen(
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var expandedProvider by remember { mutableStateOf<String?>(null) }
-    var selectedSize by remember { mutableStateMapOf<String, Int>() }
+    val selectedSize = remember { mutableStateMapOf<String, Int>() }
     val context = LocalContext.current
     val packageLabels = remember(providers) {
         providers.map { it.provider.packageName }.distinct().sortedBy { packageName ->
