@@ -872,6 +872,8 @@ class HomeNavigationTest {
             val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
             val adwEntry = "adw:$adwFixture"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
+            val originalSelectedAdw = IconSelectorStore.selectedAdwPackage(composeRule.activity)
+            if (originalSelectedAdw == adwFixture) IconSelectorStore.selectSystem(composeRule.activity)
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-$adwEntry"))
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
@@ -2903,9 +2905,12 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             assertEquals("Right navigation returns to page 0", 0, homePrefs.getInt("current_page", -1))
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
-            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
-            assertEquals("Right overswipe at first page stays on page 0", 0, homePrefs.getInt("current_page", -1))
-            assertEquals("Swipe never creates or deletes a page", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("Showing the transient page does not persist another page", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isEmpty() }
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
         } finally {
             restorePreferences(homePrefs, oldHome); restorePreferences(personalPrefs, oldPersonal)

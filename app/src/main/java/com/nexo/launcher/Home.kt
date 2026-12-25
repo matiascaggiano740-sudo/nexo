@@ -4135,7 +4135,7 @@ private fun WidgetProviderPreviewCard(
     val sizeChoices = remember(provider, context) {
         val cellWidth = ((context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density - 48f - 24f) / 4f).coerceAtLeast(40f)
         val minColumns = widgetColumnsForProvider(provider, cellWidth)
-        val maxColumns = if (provider.maxResizeWidth > 0) kotlin.math.ceil((provider.maxResizeWidth + 8f) / (cellWidth + 8f)).toInt().coerceIn(minColumns, 4) else minColumns
+        val maxColumns = if (provider.maxResizeWidth > 0) kotlin.math.ceil((provider.maxResizeWidth + 8f) / (cellWidth + 8f)).toInt().coerceAtLeast(minColumns).coerceAtMost(4).coerceAtLeast(minColumns) else minColumns
         val minHeight = providerWidgetHeightDp(provider, 72f)
         val maxHeight = (provider.maxResizeHeight.takeIf { it > 0 } ?: minHeight).coerceAtLeast(minHeight)
         val heights = listOf(minHeight, if (maxHeight > minHeight) ((minHeight + maxHeight) / 2) else minHeight, maxHeight).distinct().filter { widgetRowsForHeight(it,72f) in 1..HomeGrid.ROW_COUNT }

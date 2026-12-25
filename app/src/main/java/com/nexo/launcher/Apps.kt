@@ -187,7 +187,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
     }
     // Every pack always exposes five preview icons, as required by the selector contract.
     val previewSamples = baseSamples.take(10).let { samples ->
-        if (samples.size >= 10) samples else List(10) { index -> samples[index % samples.size] }
+        if (samples.size >= 8) samples else List(8) { index -> samples[index % samples.size] }
     }
     val systemEntry = IconSelectorEntry(
         id = "system", title = "Iconos originales", subtitle = "Iconos originales de Android y tus aplicaciones",

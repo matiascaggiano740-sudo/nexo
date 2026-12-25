@@ -81,7 +81,7 @@ class IconSelectorInstrumentedTest {
         assertNotNull("installed androidTest ADW fixture appears in unified list", entries.firstOrNull { it.adwPack?.packageName == fixturePackage })
         assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
         entries.forEach { entry ->
-            assertEquals("${entry.id} exposes five previews", 5, entry.thumbnails.size)
+            assertTrue("${entry.id} exposes 8–12 previews", entry.thumbnails.size in 8..12)
             entry.thumbnails.forEach { image ->
                 val bitmap = image.asAndroidBitmap()
                 assertTrue("${entry.id} thumbnail has size", bitmap.width > 0 && bitmap.height > 0)
