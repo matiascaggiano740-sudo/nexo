@@ -3921,7 +3921,7 @@ private fun WidgetPickerScreen(
     var query by remember { mutableStateOf("") }
     var selectedPackage by remember { mutableStateOf<String?>(null) }
     var expandedProvider by remember { mutableStateOf<String?>(null) }
-    var largePreviewProvider by remember { mutableStateOf<AppWidgetProviderInfo?>(null) }
+    var largePreviewProviderKey by remember { mutableStateOf<String?>(null) }
     val selectedSize = remember { mutableStateMapOf<String, Int>() }
     val context = LocalContext.current
     val packageLabels = remember(providers) {
@@ -4084,9 +4084,10 @@ private fun WidgetPickerScreen(
                                     provider = provider,
                                     expanded = expandedProvider == key,
                                     selectedSize = selectedSize[key] ?: 0,
+                                    largePreview = largePreviewProviderKey == key,
                                     onExpand = { expandedProvider = if (expandedProvider == key) null else key },
                                     onSize = { selectedSize[key] = it },
-                                    onPreview = { largePreviewProvider = provider },
+                                    onPreview = { largePreviewProviderKey = if (largePreviewProviderKey == key) null else key },
                                     onAdd = { columns, height -> onSelect(provider, columns, height) }
                                 )
                             }
@@ -4096,10 +4097,6 @@ private fun WidgetPickerScreen(
             }
         }
     }
-    largePreviewProvider?.let { provider ->
-        WidgetProviderLargePreviewOverlay(provider, onDismiss = { largePreviewProvider = null })
-    }
-
 }
 
 @Composable
@@ -4107,6 +4104,7 @@ private fun WidgetProviderPreviewCard(
     provider: AppWidgetProviderInfo,
     expanded: Boolean,
     selectedSize: Int,
+    largePreview: Boolean,
     onExpand: () -> Unit,
     onSize: (Int) -> Unit,
     onPreview: () -> Unit,
@@ -4197,8 +4195,8 @@ private fun WidgetProviderPreviewCard(
             Surface(
                 color = Color(0xFFF3EEE4),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 116.dp, max = 190.dp)
-                    .testTag("widget-preview-${provider.provider.flattenToString().hashCode()}")
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (largePreview) 280.dp else 116.dp, max = if (largePreview) 420.dp else 190.dp)
+                    .testTag(if (largePreview) "widget-preview-large" else "widget-preview-${provider.provider.flattenToString().hashCode()}")
             ) {
                 if (preview != null) {
                     Image(preview, contentDescription = localizedUiText("Vista previa de $label"),
@@ -4220,7 +4218,7 @@ private fun WidgetProviderPreviewCard(
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(localizedUiText("Vista previa"), color = Cream.copy(alpha = 0.60f), fontSize = 11.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = onPreview, modifier = Modifier.testTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}")) {
-                    Text("Ampliar", color = LocalNexoAccent.current)
+                    Text(if (largePreview) "Reducir" else "Ampliar", color = LocalNexoAccent.current)
                 }
                 Surface(
                     color = LocalNexoAccent.current, shape = RoundedCornerShape(16.dp),
@@ -4239,33 +4237,6 @@ private fun WidgetProviderPreviewCard(
 
 }
 
-@Composable
-private fun WidgetProviderLargePreviewOverlay(provider: AppWidgetProviderInfo, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val label = remember(provider) { runCatching { provider.loadLabel(context.packageManager).toString() }.getOrDefault(provider.provider.className.substringAfterLast('.')) }
-    val appLabel = remember(provider) { runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(provider.provider.packageName, 0)).toString() }.getOrDefault(provider.provider.packageName) }
-    val preview = remember(provider, context.resources.displayMetrics.densityDpi) {
-        if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
-            provider.loadPreviewImage(context, context.resources.displayMetrics.densityDpi)?.let { drawable ->
-                val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 480
-                val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 240
-                drawable.toBitmap(w.coerceAtMost(720), h.coerceAtMost(480)).asImageBitmap()
-            }
-        }.getOrNull() else null
-    }
-    Box(Modifier.fillMaxSize().zIndex(100f).background(Color.Black.copy(alpha = 0.68f)).testTag("widget-preview-large"), contentAlignment = Alignment.Center) {
-        Surface(color = Color(0xFF171411), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(localizedUiText(label), color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text(localizedUiText(appLabel), color = Cream.copy(alpha = 0.65f), fontSize = 14.sp)
-                if (preview != null) Image(preview, contentDescription = localizedUiText("Vista previa ampliada de $label"), Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp), contentScale = ContentScale.Fit)
-                else Text(localizedUiText("La app no ofrece imagen previa"), color = Cream.copy(alpha = 0.65f))
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Cerrar", color = LocalNexoAccent.current) }
-            }
-        }
-    }
-
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
