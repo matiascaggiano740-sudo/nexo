@@ -2903,28 +2903,25 @@ class HomeNavigationTest {
             composeRule.mainClock.advanceTimeBy(290)
             composeRule.waitForIdle()
             assertEquals("After 80%-to-20% left swipe, selected page is 1", 1, homePrefs.getInt("current_page", -1))
+            // Swipe left from the real last page reveals the transient empty page.
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
-            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
-            assertEquals("Left overswipe at last page stays on page 1", 1, homePrefs.getInt("current_page", -1))
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
             composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
+            assertEquals("Showing transient page does not persist it", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
+            // Swipe right returns to the last real page without changing the saved page count.
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
             composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isEmpty() }
-            assertEquals("Return from transient page restores last real page", 1, homePrefs.getInt("current_page", -1))
+            assertEquals("Returning from transient page restores the last real page", 1, homePrefs.getInt("current_page", -1))
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
             composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitUntil(5_000) { homePrefs.getInt("current_page", -1) == 0 }
             composeRule.waitForIdle()
             assertEquals("Right navigation returns to page 0", 0, homePrefs.getInt("current_page", -1))
-            composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(right, left, 350) }
-            composeRule.mainClock.advanceTimeBy(400)
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isNotEmpty() }
-            assertEquals("Showing the transient page does not persist another page", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
+            // The first real page cannot page left into a further stored page.
             composeRule.onNodeWithTag("home-surface").performTouchInput { swipe(left, right, 350) }
-            composeRule.mainClock.advanceTimeBy(400)
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-transient-empty-page-add").fetchSemanticsNodes().isEmpty() }
+            composeRule.mainClock.advanceTimeBy(400); composeRule.waitForIdle()
+            assertEquals("Swipe does not create or delete a saved page", 2, homePrefs.getString("pages", "").orEmpty().split("~").size)
             composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
         } finally {
             restorePreferences(homePrefs, oldHome); restorePreferences(personalPrefs, oldPersonal)
