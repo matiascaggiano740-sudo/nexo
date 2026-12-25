@@ -15,15 +15,6 @@ internal data class NexoWallpaper(
 
 internal object NexoWallpaperCatalog {
     const val SYSTEM_ID = "system"
-    private val bundled = listOf(
-        NexoWallpaper("nexo_wall_1", "NEXO 1", R.drawable.nexo_wall_1),
-        NexoWallpaper("nexo_wall_2", "NEXO 2", R.drawable.nexo_wall_2),
-        NexoWallpaper("nexo_wall_3", "NEXO 3", R.drawable.nexo_wall_3),
-        NexoWallpaper("nexo_wall_4", "NEXO 4", R.drawable.nexo_wall_4),
-        NexoWallpaper("nexo_wall_5", "NEXO 5", R.drawable.nexo_wall_5),
-        NexoWallpaper("nexo_wall_6", "NEXO 6", R.drawable.nexo_wall_6)
-    )
-
     private fun imported(context: Context): List<NexoWallpaper> = runCatching {
         val json = context.assets.open("wallpapers/catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val array = JSONArray(json)
@@ -37,7 +28,7 @@ internal object NexoWallpaperCatalog {
         }
     }.getOrDefault(emptyList())
 
-    fun all(context: Context): List<NexoWallpaper> = bundled + imported(context)
+    fun all(context: Context): List<NexoWallpaper> = imported(context)
     fun persistedId(wallpaperId: String): String = "nexo:$wallpaperId"
     fun find(context: Context, id: String): NexoWallpaper? = all(context).firstOrNull { it.id == id.removePrefix("nexo:") }
     fun title(context: Context, id: String): String = when {

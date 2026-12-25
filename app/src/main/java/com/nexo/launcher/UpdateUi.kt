@@ -243,7 +243,7 @@ internal fun NexoSettingsDialog(
                         PersonalizationSlider("Oscurecer fondo", personalization.wallpaperDim, 0f..0.6f, "personalization-wallpaper-dim", onChange = { onPersonalizationChange(personalization.copy(wallpaperDim = it)) })
                         PersonalizationSlider("Tinte cálido", personalization.wallpaperWarmTint, 0f..0.4f, "personalization-wallpaper-warm", onChange = { onPersonalizationChange(personalization.copy(wallpaperWarmTint = it)) })
                         Text(localizedUiText("Cabecera"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
-                        NexoSegmentedControl(NexoHeaderMode.entries, personalization.headerMode, "personalization-header") { onPersonalizationChange(personalization.copy(headerMode = it)) }
+                        NexoSegmentedControl(NexoHeaderMode.entries, personalization.headerMode, "personalization-header", itemsPerRow = 2, wrapLabels = true) { onPersonalizationChange(personalization.copy(headerMode = it)) }
                         PersonalizationToggle("Mostrar nombres de iconos", personalization.showLabels, "personalization-show-labels") { onPersonalizationChange(personalization.copy(showLabels = it)) }
                         HomeGridSpacingSettings(gridGapDp, onGridGapChange)
                         Text(localizedUiText("Velocidad de página"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
@@ -828,6 +828,7 @@ private fun PersonalizationSlider(title: String, value: Float, range: ClosedFloa
 @Composable
 private fun <T> NexoSegmentedControl(
     options: List<T>, selected: T, tag: String, wrap: Boolean = false,
+    itemsPerRow: Int? = null, wrapLabels: Boolean = false,
     optionColor: ((T) -> Color)? = null, onSelect: (T) -> Unit
 ) where T : Enum<T> {
     fun key(option: T): String = when (option) {
@@ -849,7 +850,7 @@ private fun <T> NexoSegmentedControl(
         FlowRow(Modifier.fillMaxWidth().padding(5.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
-            maxItemsInEachRow = if (wrap) 3 else options.size) {
+            maxItemsInEachRow = itemsPerRow ?: if (wrap) 3 else options.size) {
             options.forEach { option ->
                 val isSelected = option == selected
                 Surface(Modifier.weight(1f).testTag("$tag-${key(option)}").clickable { onSelect(option) },
@@ -861,7 +862,7 @@ private fun <T> NexoSegmentedControl(
                             Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(color)); Spacer(Modifier.width(5.dp))
                         }
                         Text(localizedUiText(title(option)), color = if (isSelected) Color(0xFF30261A) else Color(0xFFF3EEE4),
-                            style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                            style = MaterialTheme.typography.labelMedium, maxLines = if (wrapLabels) 2 else 1, softWrap = wrapLabels)
                     }
                 }
             }

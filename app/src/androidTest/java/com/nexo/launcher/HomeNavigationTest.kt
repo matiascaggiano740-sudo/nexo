@@ -1488,6 +1488,13 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("appearance-open-themes").assertExists()
         composeRule.onNodeWithTag("appearance-open-wallpapers").assertExists()
         composeRule.onNodeWithTag("home-icon-size-slider").assertExists()
+        val settingsContent = composeRule.onNodeWithTag("settings-content")
+        settingsContent.performScrollToNode(hasTestTag("personalization-header-clock_weather"))
+        composeRule.onNodeWithText("Solo hora").assertExists()
+        composeRule.onNodeWithText("Hora y fecha").assertExists()
+        composeRule.onNodeWithText("Hora, fecha y clima").assertExists()
+        val fullWidthOption = composeRule.onNodeWithTag("personalization-header-clock_weather").fetchSemanticsNode().boundsInRoot
+        assertTrue("The long header option receives a full-width row instead of being clipped", fullWidthOption.width >= 240f * composeRule.activity.resources.displayMetrics.density)
         composeRule.onAllNodesWithTag("nexo-temas-grid").assertCountEquals(0)
         composeRule.onAllNodesWithText("Elegir pack de iconos").assertCountEquals(0)
         composeRule.onAllNodesWithTag("settings-lock").assertCountEquals(0)

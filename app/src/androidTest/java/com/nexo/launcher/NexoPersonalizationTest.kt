@@ -39,6 +39,22 @@ class NexoPersonalizationTest {
         assertEquals(NexoSwipeSpeed.NORMAL, NexoSwipeSpeed.fromKey("instant"))
     }
 
+    @Test fun wallpaperCatalogShowsOnlyUserProvidedNamesAndKeepsSystemOption() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val expected = listOf(
+            "Amanecer en la montaña",
+            "La piedra y la luz",
+            "Paloma de vidrio líquido",
+            "Columna de luz en el desierto",
+            "Olivo esmalte sobre crema"
+        )
+        val wallpapers = NexoWallpaperCatalog.all(context)
+        assertEquals(expected, wallpapers.map { it.title })
+        assertTrue(wallpapers.none { it.title.matches(Regex("NEXO [0-9]+")) })
+        assertEquals("Fondo del sistema", NexoWallpaperCatalog.title(context, NexoWallpaperCatalog.SYSTEM_ID))
+        assertEquals(NexoWallpaperCatalog.SYSTEM_ID, NexoWallpaperCatalog.normalize(context, "nexo:nexo_wall_1"))
+    }
+
     @Test fun iconSettingsKeepOriginalPackageKeysUnchanged() {
         assertEquals("original", IconTheme.ORIGINAL.key)
         assertEquals("Sistema", IconTheme.ORIGINAL.title)
