@@ -39,7 +39,7 @@ class IconSelectorInstrumentedTest {
         assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
     }
 
-    @Test fun eachEmbeddedPackUsesOnlyItsDeclaredIconArtworkCollection() {
+    @Test fun eachReferenceTreatmentUsesOnlyItsDeclaredIconArtworkCollection() {
         val mapping = PackMapping(arc = "real-line-glyph", simple = "real-color-glyph", logo = "brand-logo-with-tile", color = null)
         assertEquals("White treatment uses its declared collection", "si/real-color-glyph", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
         assertEquals("Tinted treatment uses its declared collection", "arc/real-line-glyph", mappedIconAsset(EmbeddedIconStyle.ENAMEL_BLUE, mapping))
