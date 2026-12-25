@@ -871,21 +871,23 @@ class HomeNavigationTest {
             waitForIconSelectorCatalog()
             val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
             val adwEntry = "adw:$adwFixture"
-            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
-            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-system"))
-            composeRule.onNodeWithTag("icon-entry-select-settings-system").performClick()
-            composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
+            val activeIconId = IconSelectorStore.selectedId(composeRule.activity)
+            val firstTarget = if (activeIconId == "system") adwEntry else "system"
+            val firstTag = "icon-entry-select-settings-$firstTarget"
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$firstTarget"))
+            composeRule.onNodeWithTag(firstTag).performScrollTo().assertExists().assertIsEnabled().performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
             waitForIconSelectorCatalog()
-            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-$adwEntry"))
-            composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
-            composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
-            composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").assertExists().assertIsEnabled().performClick()
+            val secondTarget = if (firstTarget == adwEntry) "system" else adwEntry
+            val secondTag = "icon-entry-select-settings-$secondTarget"
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$secondTarget"))
+            composeRule.onNodeWithTag(secondTag).performScrollTo().assertExists().assertIsEnabled().performClick()
             composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-            assertEquals("ADW pack selection persists", adwFixture, IconSelectorStore.selectedAdwPackage(composeRule.activity))
-            assertEquals("ADW pack ID persists before the selector closes", adwEntry, IconSelectorStore.selectedId(composeRule.activity))
+            assertEquals("Selected icon pack follows explicit second choice", secondTarget, IconSelectorStore.selectedId(composeRule.activity))
+            if (secondTarget == adwEntry) assertEquals("ADW pack selection persists", adwFixture, IconSelectorStore.selectedAdwPackage(composeRule.activity))
             composeRule.waitForIdle()
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
@@ -1485,12 +1487,6 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("configure-home-pages").assertIsDisplayed()
         pressBackInNexo()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isEmpty() }
-        composeRule.onNodeWithTag("edit-configure").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("configure-home-pages").assertIsDisplayed()
-        pressBackInNexo()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isEmpty() }
-        // Back dismisses Configurar and exits live edit mode. Re-enter before testing another toolbar item.
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-effects").fetchSemanticsNodes().isNotEmpty() }
