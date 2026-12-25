@@ -4346,20 +4346,24 @@ fun Drawer(
             )
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .pointerInput(drawerListState, imeVisible) {
-                var downwardDistance = 0f
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, amount ->
-                        if (amount > 0f && drawerListState.firstVisibleItemIndex == 0 && !imeVisible) {
-                            downwardDistance += amount
-                            change.consume()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var lastY = down.position.y
+                    var downwardDistance = 0f
+                    var finished = false
+                    while (!finished) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val deltaY = change.position.y - lastY
+                        lastY = change.position.y
+                        if (deltaY > 0f && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) {
+                            downwardDistance += deltaY
+                            if (downwardDistance > viewConfiguration.touchSlop * 2f) change.consume()
                         }
-                    },
-                    onDragEnd = {
-                        if (downwardDistance > 84.dp.toPx() && drawerListState.firstVisibleItemIndex == 0 && !imeVisible) close()
-                        downwardDistance = 0f
-                    },
-                    onDragCancel = { downwardDistance = 0f }
-                )
+                        if (!change.pressed) finished = true
+                    }
+                    if (downwardDistance > with(density) { 72.dp.toPx() } && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
+                }
             }
             .testTag("app-drawer-surface")
     ) {

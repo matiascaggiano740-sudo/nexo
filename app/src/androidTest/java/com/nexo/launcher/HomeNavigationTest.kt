@@ -872,15 +872,12 @@ class HomeNavigationTest {
             val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
             val adwEntry = "adw:$adwFixture"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$adwEntry"))
-            val initialSelection = IconSelectorStore.selectedId(composeRule.activity)
-            if (initialSelection == adwEntry) {
-                composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-system"))
-                composeRule.onNodeWithTag("icon-entry-select-settings-system").performClick()
-                composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
-                composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-                composeRule.onNodeWithTag("appearance-open-icons").performClick()
-                waitForIconSelectorCatalog()
-            }
+            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-system"))
+            composeRule.onNodeWithTag("icon-entry-select-settings-system").performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
+            composeRule.onNodeWithTag("appearance-open-icons").performClick()
+            waitForIconSelectorCatalog()
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("icon-entry-select-settings-$adwEntry"))
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
             composeRule.onNodeWithTag("icon-entry-select-settings-$adwEntry").performScrollTo()
@@ -1680,6 +1677,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag(providerTag).assertExists().performClick()
         composeRule.onNodeWithTag("widget-size-${provider!!.provider.flattenToString().hashCode()}-0").assertExists()
         composeRule.onNodeWithTag("widget-preview-open-${provider.provider.flattenToString().hashCode()}").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-preview-large").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("widget-preview-large").assertExists()
         composeRule.onNodeWithText("Cerrar").performClick()
         composeRule.onNodeWithTag("widget-picker-search").performTextInput("nexo-widget-search-no-match")
