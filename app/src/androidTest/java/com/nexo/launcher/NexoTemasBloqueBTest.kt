@@ -89,12 +89,12 @@ class NexoTemasBloqueBTest {
         } finally { resetTemas() }
     }
 
-    @Test fun volverAtrasDescartaPreseleccionDeTema() {
+    @Test fun volverAtrasDescartaPreseleccionDelTemaBlanco() {
         resetTemas()
         try {
             NexoTemasStore.applyTheme(ctx, NexoTema.ESMALTE)
             val themeBefore = NexoTemasStore.selectedThemeId(ctx); val packBefore = NexoTemasStore.selectedIconPack(ctx)
-            openSettingsTemas(); openPreview("marino_profundo")
+            openSettingsTemas(); openPreview("amanecer")
             composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty() }
             assertEquals(themeBefore, NexoTemasStore.selectedThemeId(ctx)); assertEquals(packBefore, NexoTemasStore.selectedIconPack(ctx))

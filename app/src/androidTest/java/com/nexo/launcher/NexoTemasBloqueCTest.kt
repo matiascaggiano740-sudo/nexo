@@ -87,13 +87,13 @@ class NexoTemasBloqueCTest {
             val generation = activity.homeIntentGeneration.intValue
             val homeBefore = snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets"))
             val widgetIdsBefore = activity.hostedWidgetIds.toList()
-            openSettings(); openThemes(); applyTheme("marino_profundo")
-            composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == "marino_profundo" && NexoTemasStore.selectedIconPack(ctx) == IconTheme.AZUL_MARINO }
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-applied-theme-marino_profundo").fetchSemanticsNodes().isNotEmpty() }
+            openSettings(); openThemes(); applyTheme("esmalte")
+            composeRule.waitUntil(5_000) { NexoTemasStore.selectedThemeId(ctx) == "esmalte" && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ENAMEL_BLUE }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-applied-theme-esmalte").fetchSemanticsNodes().isNotEmpty() }
             assertEquals("La misma actividad permanece viva", activity, composeRule.activity)
             assertEquals("No se reinicia/relanza Home", generation, activity.homeIntentGeneration.intValue)
-            assertEquals("El pack va asociado al tema", IconTheme.AZUL_MARINO, savedIconTheme(ctx))
-            assertEquals("La preferencia de compatibilidad se mantiene sincronizada", IconTheme.AZUL_MARINO.key, ctx.getSharedPreferences("nexo_icon_settings", 0).getString("theme", null))
+            assertEquals("El pack va asociado al tema", IconTheme.ENAMEL_BLUE, savedIconTheme(ctx))
+            assertEquals("La preferencia de compatibilidad se mantiene sincronizada", IconTheme.ENAMEL_BLUE.key, ctx.getSharedPreferences("nexo_icon_settings", 0).getString("theme", null))
             assertEquals("Tema no mueve páginas, fondo ni widgets", homeBefore, snapshot(listOf("nexo_home", "nexo_personalization", "nexo", "nexo_widgets")))
             assertEquals("La colocación de widgets no cambia", widgetIdsBefore, activity.hostedWidgetIds.toList())
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("appearance-sheet-themes").fetchSemanticsNodes().isEmpty() }
@@ -186,15 +186,15 @@ class NexoTemasBloqueCTest {
         val original = snapshot(); val homeBefore = ctx.getSharedPreferences("nexo_home", 0).all.toMap()
         val activity = composeRule.activity
         try {
-            resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO); NexoTemasStore.applyIconPackOnly(ctx, IconTheme.AZUL_MARINO)
+            resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.AMANECER); NexoTemasStore.applyIconPackOnly(ctx, IconTheme.GLASS_DARK)
             RepairEngine.saveLastGoodSnapshot(ctx)
             composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle()
-            assertEquals(NexoTema.CREMA_MARINO.id, NexoTemasStore.selectedThemeId(ctx))
-            assertEquals(IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
+            assertEquals(NexoTema.AMANECER.id, NexoTemasStore.selectedThemeId(ctx))
+            assertEquals(IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(ctx))
             val result = runBlocking { RepairEngine.deepRepair(ctx) { } }
             assertTrue("Reparación debe terminar saludable", result.completed)
-            assertEquals(NexoTema.CREMA_MARINO.id, NexoTemasStore.selectedThemeId(ctx))
-            assertEquals(IconTheme.AZUL_MARINO, NexoTemasStore.selectedIconPack(ctx))
+            assertEquals(NexoTema.AMANECER.id, NexoTemasStore.selectedThemeId(ctx))
+            assertEquals(IconTheme.GLASS_DARK, NexoTemasStore.selectedIconPack(ctx))
             assertEquals("Reparar no mueve páginas, dock ni widgets", homeBefore, ctx.getSharedPreferences("nexo_home", 0).all.toMap())
             assertTrue("La instancia probada existe", activity.packageName == ctx.packageName)
         } finally { restore(original); composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle() }

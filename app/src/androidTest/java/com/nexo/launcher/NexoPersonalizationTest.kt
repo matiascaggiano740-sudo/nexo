@@ -59,8 +59,8 @@ class NexoPersonalizationTest {
         assertEquals("original", IconTheme.ORIGINAL.key)
         assertEquals("Sistema", IconTheme.ORIGINAL.title)
         assertEquals("glass_white", IconTheme.GLASS_WHITE.key)
-        assertEquals("Blanco Relieve", IconTheme.GLASS_WHITE.title)
+        assertEquals("Blanco", IconTheme.GLASS_WHITE.title)
         assertEquals("glass_dark", IconTheme.GLASS_DARK.key)
-        assertEquals("Negro Neón", IconTheme.GLASS_DARK.title)
+        assertEquals("Oscuro", IconTheme.GLASS_DARK.title)
     }
 }

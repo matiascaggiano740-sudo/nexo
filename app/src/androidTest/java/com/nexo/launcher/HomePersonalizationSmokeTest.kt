@@ -113,12 +113,15 @@ class HomePersonalizationSmokeTest {
             list.performScrollToNode(hasTestTag(tag))
             composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
-        val titles = listOf(
-            "Original del teléfono", "Oscuro", "Blanco", "Tintado"
+        val expectedTitles = mapOf(
+            "system" to "Original del teléfono",
+            "dark_glass_embedded" to "Oscuro",
+            "white_glass" to "Blanco",
+            "enamel_blue_embedded" to "Tintado",
         )
-        titles.forEach { title ->
-            list.performScrollToNode(hasText(title))
-            composeRule.onNodeWithText(title).assertExists()
+        expectedTitles.forEach { (id, title) ->
+            list.performScrollToNode(hasTestTag("icon-entry-title-$id"))
+            composeRule.onNodeWithTag("icon-entry-title-$id").assertTextContains(title)
         }
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         try {
