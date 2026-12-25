@@ -998,7 +998,7 @@ class HomeNavigationTest {
         val selectedTarget = target ?: error("No launcher app available")
         try {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("add-home-page-tile").performClick()
+            composeRule.onNodeWithTag("add-home-page-tile").performScrollTo().performClick()
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.waitForIdle()
@@ -1726,7 +1726,8 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-thumbnail-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("edit-page-thumbnail-1").performScrollTo().performClick()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).performClick()
         composeRule.waitUntil(5_000) {
@@ -1750,6 +1751,7 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         val node = composeRule.onNodeWithTag("home-page-app")
         val source = node.fetchSemanticsNode().boundsInRoot
@@ -2164,9 +2166,9 @@ class HomeNavigationTest {
         homePrefs.edit().putString("pages", List(28) { "-" }.joinToString("|")).putString("packages", List(28) { "-" }.joinToString("|")).putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("add-home-page-tile").performClick()
-        composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
-        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.onNodeWithTag("add-home-page-tile").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-thumbnail-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("edit-page-thumbnail-1").performScrollTo().performClick()
         // Page administration lives behind Configurar > Paginas, so edit mode stays interactive.
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
@@ -2372,7 +2374,8 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-thumbnail-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("edit-page-thumbnail-1").performScrollTo().performClick()
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-pages").performClick()
@@ -2763,7 +2766,8 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-thumbnail-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("edit-page-thumbnail-1").performScrollTo().performClick()
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-pages").performClick()
@@ -2809,10 +2813,10 @@ class HomeNavigationTest {
     @Test
     fun newPageStaysEmptyAndPagesCanBeSelectedIndependently() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("add-home-page-tile").performClick()
-        composeRule.onAllNodesWithTag("edit-select-page-1").assertCountEquals(1)
-        composeRule.onNodeWithTag("edit-select-page-0").performClick()
-        composeRule.onNodeWithTag("edit-select-page-1").performClick()
+        composeRule.onNodeWithTag("add-home-page-tile").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-thumbnail-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("edit-page-thumbnail-0").performScrollTo().performClick()
+        composeRule.onNodeWithTag("edit-page-thumbnail-1").performScrollTo().performClick()
         composeRule.onNodeWithTag("finish-home-edit").performClick()
 
         composeRule.onAllNodesWithTag("home-page-indicator-selected-1").assertCountEquals(1)

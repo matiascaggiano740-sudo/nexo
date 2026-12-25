@@ -1118,14 +1118,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 edgeTracker.update(change.position.x, size.width.toFloat(), change.uptimeMillis)
                             }
                             if (!change.pressed) {
-                                if (sawActiveDrag && homeDragPageChanged) {
+                                if (sawActiveDrag) {
                                     val payload = latestDragPayload.value
                                     if (payload != null) {
                                         val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
                                         if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
-                                        } else latestDropDraggedToken.value(payload, rootPosition)
+                                        } else if (homeDragPageChanged) latestDropDraggedToken.value(payload, rootPosition)
                                     }
                                     dragPreview = null
                                     folderDragPreview = null
@@ -1429,8 +1429,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
-                            onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
-                            onTrashDrop = { payload -> removeHomeItem(payload.removePrefix("home:").removePrefix("dock:")) },
+                            onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = null,
+                            onTrashDrop = {},
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
                             onCellBoundsChanged = { cellIndex, bounds -> if (page == currentPage) homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
@@ -1441,7 +1441,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     if (dragPreview?.first?.pkg != item.pkg) dragPreview = item to position
                                 } else if (!homeDragPageChanged) {
                                     dragPreview = null
-                                    activeHomeDragPayload = null
                                 }
                             },
                             onFolderDragPreview = { name, folderItems, position ->
@@ -1450,7 +1449,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     if (folderDragPreview?.first != name) folderDragPreview = Triple(name, folderItems, position)
                                 } else if (!homeDragPageChanged) {
                                     folderDragPreview = null
-                                    activeHomeDragPayload = null
                                 }
                             },
                             isDragged = isHomeItemDragged(app?.pkg, folderName, dragPreview?.first?.pkg, folderDragPreview?.first),
@@ -2719,7 +2717,7 @@ private fun HomeTrashTarget(
                     (origin.y + (target.height - heightPx) / 2f).roundToInt()
                 )
             }.width(with(density) { widthPx.toDp() }).height(with(density) { heightPx.toDp() })
-                .onGloballyPositioned { if (visible) onBoundsChanged(it.boundsInRoot()) }
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
                 .semantics { if (visible) stateDescription = if (isOverTarget) "Destino activo" else "Arrastrá acá para quitar" }
                 .then(if (visible) Modifier.testTag("home-trash-target") else Modifier.testTag("home-trash-hit-region"))
         ) {
@@ -2846,14 +2844,16 @@ private fun HomeEditOverview(
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val miniWidth = 82.dp
-                LazyRow(Modifier.fillMaxWidth().height(136.dp).testTag("edit-page-thumbnails"),
+                val miniListState = rememberLazyListState()
+                LaunchedEffect(currentPage, pages.size) { miniListState.animateScrollToItem(currentPage.coerceIn(0, pages.lastIndex)) }
+                LazyRow(state = miniListState, modifier = Modifier.fillMaxWidth().height(136.dp).testTag("edit-page-thumbnails"),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                     contentPadding = PaddingValues(horizontal = 6.dp)) {
                     items(pages.size, key = { "edit-mini-page-$it" }) { page ->
                         HomePageThumbnail(page, page == currentPage, page == primaryPage, pages[page], apps, folders, dockPackages,
                             widgetIdsByPage[page].orEmpty(), quote.takeIf { page == 0 }.orEmpty(),
                             modifier = Modifier.width(miniWidth).height(128.dp).testTag("edit-page-thumbnail-$page")
-                                .testTag("edit-select-page-$page").clickable { onSelectPage(page) })
+                                .clickable { onSelectPage(page) })
                     }
                     item(key = "edit-add-page-tile") {
                         Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(20.dp),
