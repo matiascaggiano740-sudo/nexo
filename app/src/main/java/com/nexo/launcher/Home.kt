@@ -67,6 +67,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -460,7 +461,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     // The root owns edge-navigation continuation so disposal of the source cell cannot end the drag.
     var homeDragPageChanged by remember { mutableStateOf(false) }
     var activeHomeDragPayload by remember { mutableStateOf<String?>(null) }
-    var homeDragPointerPosition by remember { mutableStateOf<ComposeOffset?>(null) }
+    val homeDragPointerPosition = remember { mutableStateOf<ComposeOffset?>(null) }
+    var folderHoveringTrash by remember { mutableStateOf(false) }
     var homeSurfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current
     val edgeTracker = remember(density) { HomeDragEdgeDwellTracker(with(density) { 48.dp.toPx() }) }
@@ -497,7 +499,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     val trashTargetEnabled = !drawer && openFolder == null && !showPageManager &&
         (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || editingHome)
-    val trashHintVisible = dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging
+    val trashHintVisible = (editingHome && !showPageManager) || dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect { if (!trashTargetEnabled) trashTargetBounds = null }
     fun exitHomeEditMode() {
@@ -510,7 +512,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         dragPreview = null
         folderDragPreview = null
         activeHomeDragPayload = null
-        homeDragPointerPosition = null
+        homeDragPointerPosition.value = null
+        folderHoveringTrash = false
         homeDragPageChanged = false
         pageIndicatorBounds.clear()
         appContextMenu = null
@@ -1090,10 +1093,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             if (active) {
                                 sawActiveDrag = true
                                 val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
-                                if (appDrag != null) dragPreview = appDrag.first to rootPosition
-                                if (folderDrag != null) folderDragPreview = Triple(folderDrag.first, folderDrag.second, rootPosition)
                                 // The root pointerInput remains alive when the source cell leaves composition.
-                                homeDragPointerPosition = change.position
+                                homeDragPointerPosition.value = rootPosition
+                                val overTrash = folderDrag != null && latestTrashBoundsForEdge.value?.contains(rootPosition) == true
+                                if (folderHoveringTrash != overTrash) folderHoveringTrash = overTrash
                                 edgeTracker.update(change.position.x, size.width.toFloat(), change.uptimeMillis)
                             }
                             if (!change.pressed) {
@@ -1109,10 +1112,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     dragPreview = null
                                     folderDragPreview = null
                                 }
+                                folderHoveringTrash = false
                                 edgeTracker.reset()
                                 homeDragPageChanged = false
                                 activeHomeDragPayload = null
-                                homeDragPointerPosition = null
+                                homeDragPointerPosition.value = null
                                 break
                             }
                     }
@@ -1422,7 +1426,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onDragPreview = { item, position ->
                                 if (item != null && position != null) {
                                     activeHomeDragPayload = "home:${item.pkg}"
-                                    dragPreview = item to position
+                                    if (dragPreview?.first?.pkg != item.pkg) dragPreview = item to position
                                 } else if (!homeDragPageChanged) {
                                     dragPreview = null
                                     activeHomeDragPayload = null
@@ -1431,7 +1435,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onFolderDragPreview = { name, folderItems, position ->
                                 if (position != null) {
                                     activeHomeDragPayload = "folder:$name"
-                                    folderDragPreview = Triple(name, folderItems, position)
+                                    if (folderDragPreview?.first != name) folderDragPreview = Triple(name, folderItems, position)
                                 } else if (!homeDragPageChanged) {
                                     folderDragPreview = null
                                     activeHomeDragPayload = null
@@ -1852,59 +1856,20 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
                 }
             }
-            val trashRegion = trashReservedBounds
-            if (trashTargetEnabled && trashRegion != null && trashRegion.width > 0f && trashRegion.height > 0f) {
-                val trashRegionOrigin = trashRegion.topLeft
-                val trashHeightPx = with(density) { 38.dp.toPx() }
-                val trashWidthPx = minOf(with(density) { 230.dp.toPx() }, trashRegion.width - with(density) { 16.dp.toPx() })
-                Surface(color = if (folderDragPreview != null) Color(0xFF5A1C1C) else if (trashHintVisible) Color(0xFF221E19) else Color.Transparent,
-                shape = RoundedCornerShape(24.dp), shadowElevation = if (trashHintVisible) 8.dp else 0.dp,
-                modifier = Modifier.offset { IntOffset(
-                    (trashRegionOrigin.x + (trashRegion.width - trashWidthPx) / 2f).roundToInt(),
-                    (trashRegionOrigin.y + (trashRegion.height - trashHeightPx) / 2f).roundToInt()
-                ) }.width(with(density) { trashWidthPx.toDp() }).height(with(density) { trashHeightPx.toDp() })
-                    .onGloballyPositioned { trashTargetBounds = it.boundsInRoot() }.testTag("home-trash-target")) {
-                    if (trashHintVisible) {
-                        Row(Modifier.heightIn(min = 38.dp).padding(horizontal = 17.dp, vertical = 8.dp)
-                            .testTag("home-trash-hint"), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(localizedUiText("🗑"), color = Color.White, fontSize = 16.sp)
-                            Text(localizedUiText(if (folderDragPreview != null) "Soltá para eliminar" else "Soltá para quitar"), color = Color.White, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-        dragPreview?.let { (item, position) ->
-            val density = LocalDensity.current.density
-            Image(
-                bitmap = item.icon,
-                contentDescription = localizeUiText("Moviendo ${item.label}", ctx),
-                modifier = Modifier
-                    .offset { IntOffset((position.x - 30.dp.value * density).toInt(), (position.y - 30.dp.value * density).toInt()) }
-                    .size(60.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .graphicsLayer { alpha = 0.88f; shadowElevation = 14.dp.toPx() }
-                    .zIndex(30f)
-                    .testTag("dragging-app-preview"),
-                contentScale = ContentScale.Crop
+            HomeTrashTarget(
+                region = trashReservedBounds.takeIf { trashTargetEnabled },
+                visible = trashHintVisible,
+                folderOverTarget = folderHoveringTrash,
+                pointerPosition = homeDragPointerPosition,
+                onBoundsChanged = { trashTargetBounds = it }
             )
         }
-        folderDragPreview?.let { (name, folderItems, position) ->
-            val density = LocalDensity.current.density
-            FolderIcon(
-                name = name,
-                apps = folderItems,
-                size = 60.dp,
-                onClick = {},
-                testTag = "dragging-folder-preview",
-                interactive = false,
-                modifier = Modifier
-                    .offset { IntOffset((position.x - 30.dp.value * density).toInt(), (position.y - 30.dp.value * density).toInt()) }
-                    .zIndex(30f)
-                    .graphicsLayer { alpha = 0.92f; shadowElevation = 14.dp.toPx() }
-            )
-        }
+        HomeDragPreviewLayer(
+            app = dragPreview?.first,
+            folder = folderDragPreview?.let { it.first to it.second },
+            pointerPosition = homeDragPointerPosition
+        )
+
     }
     // Transparent non-layout targets are siblings of Home, never inside the measured grid or dock.
     if (homePages.size > 1 && !transientEmptyPage) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.testTag("home-page-indicators")) {
@@ -2717,6 +2682,85 @@ fun AppIcon(
         }
     }
 }
+@Composable
+private fun HomeTrashTarget(
+    region: ComposeRect?,
+    visible: Boolean,
+    folderOverTarget: Boolean,
+    pointerPosition: State<ComposeOffset?>,
+    onBoundsChanged: (ComposeRect?) -> Unit
+) {
+    val density = LocalDensity.current
+    val target = region
+    if (target != null && target.width > 0f && target.height > 0f) {
+        val origin = target.topLeft
+        val heightPx = with(density) { 44.dp.toPx() }
+        val widthPx = minOf(with(density) { 250.dp.toPx() }, target.width - with(density) { 16.dp.toPx() })
+        val isOverTarget = folderOverTarget
+        Surface(
+            color = when { isOverTarget -> Color(0xFF8B2525); visible -> Color(0xFF30231D); else -> Color.Transparent },
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = if (visible) 8.dp else 0.dp,
+            modifier = Modifier.offset {
+                IntOffset(
+                    (origin.x + (target.width - widthPx) / 2f).roundToInt(),
+                    (origin.y + (target.height - heightPx) / 2f).roundToInt()
+                )
+            }.width(with(density) { widthPx.toDp() }).height(with(density) { heightPx.toDp() })
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
+                .testTag("home-trash-target")
+        ) {
+            if (visible) Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("home-trash-hint"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text("🗑", color = Color.White, fontSize = 16.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    localizedUiText(if (isOverTarget) "Soltá para eliminar" else "Soltá para quitar"),
+                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    } else onBoundsChanged(null)
+}
+
+@Composable
+private fun HomeDragPreviewLayer(
+    app: AppItem?,
+    folder: Pair<String, List<AppItem>>?,
+    pointerPosition: State<ComposeOffset?>
+) {
+    val density = LocalDensity.current
+    app?.let { item ->
+        Image(
+            bitmap = item.icon,
+            contentDescription = localizeUiText("Moviendo ${item.label}"),
+            modifier = Modifier.size(60.dp).clip(RoundedCornerShape(18.dp)).graphicsLayer {
+                val position = pointerPosition.value ?: ComposeOffset.Zero
+                translationX = position.x - with(density) { 30.dp.toPx() }
+                translationY = position.y - with(density) { 30.dp.toPx() }
+                alpha = 0.88f; shadowElevation = 14.dp.toPx()
+            }
+                .zIndex(30f).testTag("dragging-app-preview"),
+            contentScale = ContentScale.Crop
+        )
+    }
+    folder?.let { (name, items) ->
+        FolderIcon(
+            name = name, apps = items, size = 60.dp, onClick = {}, testTag = "dragging-folder-preview",
+            interactive = false,
+            modifier = Modifier.zIndex(30f).graphicsLayer {
+                val position = pointerPosition.value ?: ComposeOffset.Zero
+                translationX = position.x - with(density) { 30.dp.toPx() }
+                translationY = position.y - with(density) { 30.dp.toPx() }
+                alpha = 0.92f; shadowElevation = 14.dp.toPx()
+            }
+        )
+    }
+}
+
 @Composable
 private fun HomeEditOverview(
     pages: List<List<String>>,
@@ -4315,23 +4359,28 @@ fun Drawer(
             .pointerInput(drawerListState, imeVisible) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    var lastY = down.position.y
-                    val startedAtTopEdge = down.position.y <= size.height * 0.16f
+                    var lastPosition = down.position
                     val startedAtListTop = drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0
                     var downwardDistance = 0f
+                    var horizontalDistance = 0f
                     var finished = false
                     while (!finished) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        val deltaY = change.position.y - lastY
-                        lastY = change.position.y
-                        if (startedAtTopEdge && startedAtListTop && deltaY > 0f && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) {
-                            downwardDistance += deltaY
-                            if (downwardDistance > viewConfiguration.touchSlop * 2f) change.consume()
+                        val delta = change.position - lastPosition
+                        lastPosition = change.position
+                        if (startedAtListTop && delta.y > 0f && !imeVisible) {
+                            downwardDistance += delta.y
+                            horizontalDistance += kotlin.math.abs(delta.x)
+                            val intentionalVertical = downwardDistance > maxOf(viewConfiguration.touchSlop * 2f, horizontalDistance * 1.25f)
+                            // At the top, take ownership of a deliberate downward gesture before LazyColumn
+                            // turns it into a scroll. A scrolled list is never intercepted and can return to top.
+                            if (intentionalVertical) change.consume()
                         }
                         if (!change.pressed) finished = true
                     }
-                    if (startedAtTopEdge && startedAtListTop && downwardDistance > with(density) { 180.dp.toPx() } && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
+                    val intentionalVertical = downwardDistance > maxOf(with(density) { 150.dp.toPx() }, horizontalDistance * 1.25f)
+                    if (startedAtListTop && intentionalVertical && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
                 }
             }
             .testTag("app-drawer-surface")

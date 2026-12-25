@@ -1474,12 +1474,17 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-surface").assertExists()
         composeRule.onNodeWithTag("home-edit-overlay").assertExists()
         composeRule.onNodeWithTag("home-trash-target").assertExists()
-        composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-trash-hint").assertExists()
+        composeRule.onNodeWithText("Soltá para quitar").assertExists()
         composeRule.onNodeWithTag("poco-edit-toolbar").assertExists()
         composeRule.onNodeWithTag("edit-wallpaper").assertExists()
         composeRule.onNodeWithTag("edit-effects").assertExists()
         composeRule.onNodeWithTag("edit-widgets").assertExists()
-        composeRule.onNodeWithTag("edit-configure").assertExists()
+        composeRule.onNodeWithTag("edit-configure").assertExists().performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").assertIsDisplayed()
+        pressBackInNexo()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithTag("add-home-page").assertExists()
         composeRule.onNodeWithTag("edit-effects").performClick()
         composeRule.onNodeWithTag("wallpaper-effect-oscuro").performClick()
@@ -2087,6 +2092,16 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown(startY = height * 0.08f, endY = height * 0.92f, durationMillis = 500) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
         composeRule.onAllNodesWithTag("home-surface").assertCountEquals(1)
+    }
+
+
+    @Test
+    fun swipeDownFromDrawerBodyClosesWhenListIsAtTop() {
+        composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("app-drawer-surface").performTouchInput {
+            swipeDown(startY = height * 0.42f, endY = height * 0.82f, durationMillis = 420)
+        }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
