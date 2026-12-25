@@ -1800,7 +1800,7 @@ class HomeNavigationTest {
             .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct()
         assertTrue("Emulator must provide two apps", packages.size >= 2)
         val sourcePkg = packages[0]
-        val addedPkg = packages[1]
+        val addedPkg = packages.firstOrNull { it != sourcePkg && it != "com.whatsapp" && it != "com.spotify.music" } ?: packages.first { it != sourcePkg }
         val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = sourcePkg }
         prefs.edit().putString("pages", page.joinToString("|"))
             .putString("packages", page.joinToString("|"))
@@ -1808,13 +1808,11 @@ class HomeNavigationTest {
             .putInt("current_page", 0).commit()
         try {
             composeRule.activityRule.scenario.recreate()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-empty-cell-9", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("home-empty-cell-9", useUnmergedTree = true).performTouchInput { click() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).performTouchInput { click() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-add-app-list").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-add-app-list").assertExists()
-            val target = composeRule.onNodeWithTag("home-add-app-$addedPkg")
-            target.performScrollTo()
-            target.performClick()
+            composeRule.onNodeWithTag("home-add-app-$addedPkg").performScrollTo().performClick()
             composeRule.waitUntil(5_000) { prefs.getString("pages", "").orEmpty().split("|").getOrNull(9) == addedPkg }
             assertEquals("Existing app remains in its original cell", sourcePkg, prefs.getString("pages", "").orEmpty().split("|")[8])
         } finally {

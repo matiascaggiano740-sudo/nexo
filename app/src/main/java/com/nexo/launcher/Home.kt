@@ -1189,7 +1189,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 List(8) { "-" } + defaultHomeApps.map { it.pkg } + List((HomeGrid.CELL_COUNT - 8 - defaultHomeApps.size).coerceAtLeast(0)) { "-" }
                             } else List(HomeGrid.CELL_COUNT) { savedPage.getOrNull(it)?.takeIf(String::isNotBlank) ?: "-" }
                             val targetCell = appCellIndices
-                                .filter { pageSlotsForDrop.getOrNull(it) == "-" }
+                                .filter { candidate ->
+                                    val row = candidate / HomeGrid.COLUMN_COUNT
+                                    val top = row * (cellHeightPx + gapPx) - gapPx
+                                    dropPoint.y >= top && dropPoint.y <= top + cellHeightPx && pageSlotsForDrop.getOrNull(candidate) == "-"
+                                }
                                 .minByOrNull { candidate ->
                                     val bounds = homeCellBounds[candidate]
                                     if (bounds == null) {
@@ -1380,7 +1384,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             }
                         }
                     }
-                    appCellIndices.forEach { logicalIndex ->
+                    appCellIndices.filter { it / HomeGrid.COLUMN_COUNT >= HomeGrid.HEADER_ROWS }.forEach { logicalIndex ->
                         val row = logicalIndex / HomeGrid.COLUMN_COUNT
                         val column = logicalIndex % HomeGrid.COLUMN_COUNT
                         val x = (cellWidth + gridGap) * column
@@ -3639,7 +3643,9 @@ private fun HomeAppCell(
                     }
                 }
             } else if (app == null && folderName == null) Modifier
-                .clickable(onClick = onEmptyCellClick)
+                .pointerInput(index, onEmptyCellClick, onLongPress) {
+                    detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() })
+                }
                 .testTag("home-empty-cell-$index") else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
