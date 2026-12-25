@@ -501,19 +501,26 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var photoTick by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
-    val trashTargetEnabled = !drawer && openFolder == null && !showPageManager &&
+    val trashTargetEnabled = !drawer && openFolder == null && !showPageManager && editingHome
+    val trashHintVisible = trashTargetEnabled &&
         (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging)
-    val trashHintVisible = trashTargetEnabled
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect {
         val surface = homeSurfaceCoordinates?.takeIf { it.isAttached }
-        if (!trashTargetEnabled || surface == null) trashTargetBounds = null
-        else {
+        if (!trashTargetEnabled || surface == null) {
+            trashTargetBounds = null
+            trashReservedBounds = null
+        } else {
             val bounds = surface.boundsInRoot()
             val targetWidth = with(density) { 220.dp.toPx() }.coerceAtMost(bounds.width - with(density) { 24.dp.toPx() })
             val targetHeight = with(density) { 52.dp.toPx() }
             val top = bounds.top + with(density) { 140.dp.toPx() }
             trashReservedBounds = ComposeRect(bounds.center.x - targetWidth / 2f, top, bounds.center.x + targetWidth / 2f, top + targetHeight)
+            // Keep hit-testing bounds alive while edit mode is idle; only the visual target is hidden.
+            val targetWidthPx = minOf(with(density) { 210.dp.toPx() }, targetWidth - with(density) { 16.dp.toPx() })
+            val targetHeightPx = with(density) { 40.dp.toPx() }
+            trashTargetBounds = ComposeRect(bounds.center.x - targetWidthPx / 2f, top + (targetHeight - targetHeightPx) / 2f,
+                bounds.center.x + targetWidthPx / 2f, top + (targetHeight + targetHeightPx) / 2f)
         }
     }
     fun exitHomeEditMode() {
@@ -2702,19 +2709,19 @@ private fun HomeTrashTarget(
         val heightPx = with(density) { 40.dp.toPx() }
         val widthPx = minOf(with(density) { 210.dp.toPx() }, target.width - with(density) { 16.dp.toPx() })
         val isOverTarget = folderOverTarget
-        if (visible) Surface(
-            color = if (isOverTarget) Color(0xFF8B2525) else Color(0xFF30231D),
+        Surface(
+            color = if (!visible) Color.Transparent else if (isOverTarget) Color(0xFF8B2525) else Color(0xFF30231D),
             shape = RoundedCornerShape(24.dp),
-            shadowElevation = 8.dp,
+            shadowElevation = if (visible) 8.dp else 0.dp,
             modifier = Modifier.offset {
                 IntOffset(
                     (origin.x + (target.width - widthPx) / 2f).roundToInt(),
                     (origin.y + (target.height - heightPx) / 2f).roundToInt()
                 )
             }.width(with(density) { widthPx.toDp() }).height(with(density) { heightPx.toDp() })
-                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-                .semantics { stateDescription = if (isOverTarget) "Destino activo" else "Arrastrá acá para quitar" }
-                .testTag("home-trash-target")
+                .onGloballyPositioned { if (visible) onBoundsChanged(it.boundsInRoot()) }
+                .semantics { if (visible) stateDescription = if (isOverTarget) "Destino activo" else "Arrastrá acá para quitar" }
+                .then(if (visible) Modifier.testTag("home-trash-target") else Modifier.testTag("home-trash-hit-region"))
         ) {
             if (visible) Row(
                 Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("home-trash-hint"),
@@ -2846,7 +2853,7 @@ private fun HomeEditOverview(
                         HomePageThumbnail(page, page == currentPage, page == primaryPage, pages[page], apps, folders, dockPackages,
                             widgetIdsByPage[page].orEmpty(), quote.takeIf { page == 0 }.orEmpty(),
                             modifier = Modifier.width(miniWidth).height(128.dp).testTag("edit-page-thumbnail-$page")
-                                .clickable { onSelectPage(page) })
+                                .testTag("edit-select-page-$page").clickable { onSelectPage(page) })
                     }
                     item(key = "edit-add-page-tile") {
                         Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(20.dp),
