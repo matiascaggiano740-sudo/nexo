@@ -2781,6 +2781,38 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun rightEdgeHorizontalSwipeNeverOpensSettingsButVerticalDownStillDoes() {
+        val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val oldDown = homePrefs.getString("swipe_down_action", null)
+        try {
+            homePrefs.edit().putString("swipe_down_action", "settings").commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-surface").performTouchInput {
+                down(Offset(visibleSize.width * 0.96f, visibleSize.height * 0.42f))
+                advanceEventTime(80)
+                moveTo(Offset(visibleSize.width * 0.82f, visibleSize.height * 0.435f), 80)
+                moveTo(Offset(visibleSize.width * 0.66f, visibleSize.height * 0.45f), 80)
+                moveTo(Offset(visibleSize.width * 0.50f, visibleSize.height * 0.465f), 80)
+                moveTo(Offset(visibleSize.width * 0.34f, visibleSize.height * 0.485f), 80)
+                moveTo(Offset(visibleSize.width * 0.24f, visibleSize.height * 0.50f), 80)
+                up()
+            }
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("settings-content").assertCountEquals(0)
+            composeRule.onNodeWithTag("home-surface").performTouchInput { swipeDown() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-content").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("settings-content").assertExists()
+        } finally {
+            val editor = homePrefs.edit()
+            if (oldDown == null) editor.remove("swipe_down_action") else editor.putString("swipe_down_action", oldDown)
+            editor.commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun horizontalSwipeNeverOpensSettingsAtSingleOrLastPage() {
         val homePrefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val personalPrefs = composeRule.activity.getSharedPreferences("nexo_personalization", 0)

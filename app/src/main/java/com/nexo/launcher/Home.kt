@@ -1049,19 +1049,25 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .pointerInput(drawer, editingHome, swipeUpAction, swipeDownAction) {
                 if (!drawer && !editingHome) {
                     var verticalDistance = 0f
+                    var horizontalDistance = 0f
+                    var dragOrigin = ComposeOffset.Zero
                     detectVerticalDragGestures(
+                        onDragStart = { start -> dragOrigin = start; verticalDistance = 0f; horizontalDistance = 0f },
                         onVerticalDrag = { change, amount ->
                             verticalDistance += amount
+                            horizontalDistance = change.position.x - dragOrigin.x
                             change.consume()
                         },
                         onDragEnd = {
-                            when {
-                                verticalDistance < -viewConfiguration.touchSlop * 2f && swipeUpAction == "drawer" -> drawer = true
-                                verticalDistance > viewConfiguration.touchSlop * 2f && swipeDownAction == "settings" -> showSettingsDialog = true
+                            val verticalIntent = kotlin.math.abs(verticalDistance) > maxOf(viewConfiguration.touchSlop * 2f, kotlin.math.abs(horizontalDistance) * 1.2f)
+                            if (verticalIntent) when {
+                                verticalDistance < 0f && swipeUpAction == "drawer" -> drawer = true
+                                verticalDistance > 0f && swipeDownAction == "settings" -> showSettingsDialog = true
                             }
                             verticalDistance = 0f
+                            horizontalDistance = 0f
                         },
-                        onDragCancel = { verticalDistance = 0f }
+                        onDragCancel = { verticalDistance = 0f; horizontalDistance = 0f }
                     )
                 }
             }
