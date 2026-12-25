@@ -2039,7 +2039,7 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("app-context-menu-select").assertExists()
         composeRule.onNodeWithTag("app-context-menu-uninstall").assertExists()
         val menuBounds = composeRule.onNodeWithTag("app-context-menu-${appPackage}").fetchSemanticsNode().boundsInRoot
-        val screenBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val screenBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
         assertTrue("The common app menu stays within the visible screen", menuBounds.top >= screenBounds.top && menuBounds.bottom <= screenBounds.bottom)
         composeRule.onNodeWithTag("finish-home-edit").assertDoesNotExist()
         assertTrue("The home app should remain visible", composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty())
