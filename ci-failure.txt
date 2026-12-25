@@ -3,9 +3,9 @@ FAIL com.nexo.launcher.HomeNavigationTest#longPressingHomeAppOpensContextMenuAnd
 java.lang.AssertionError: Failed: assertExists.
 Reason: Expected exactly '1' node but found '2' nodes that satisfy: (isRoot)
 Nodes found:
-1) Node #325 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
+1) Node #12584 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
 Has 1 child
-2) Node #393 at (l=0.0, t=0.0, r=1080.0, b=2209.0)px
+2) Node #12655 at (l=0.0, t=0.0, r=1080.0, b=2209.0)px
 Has 1 child
 
 at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
