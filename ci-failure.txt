@@ -1,6 +1,18 @@
+FAIL com.nexo.launcher.HomeNavigationTest#resetLayoutRequiresConfirmationAndClearsOnlyLauncherPlacement
+
+java.lang.AssertionError: Failed: assertExists.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains '¿Restaurar diseño por defecto?' (ignoreCase: false))
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+at com.nexo.launcher.HomeNavigationTest.resetLayoutRequiresConfirmationAndClearsOnlyLauncherPlacement(HomeNavigationTest.kt:2048)
+
+
 FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations
 
 androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
 at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
 at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2357)
+at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2318)
