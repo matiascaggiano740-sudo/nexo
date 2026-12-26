@@ -1,1 +1,1 @@
-trigger: nexo-apply-resetfix v1
+trigger: nexo-apply-selectorfix v1
