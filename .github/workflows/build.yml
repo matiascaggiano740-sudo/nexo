@@ -17,7 +17,7 @@ on:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency:
   group: nexo-ci-${{ github.ref }}
@@ -119,9 +119,6 @@ jobs:
             sleep "$wait_seconds"
           done
           exit 1
-        env:
-          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
 
       - name: Validar sintaxis del script de diagnóstico
         run: /bin/bash -n scripts/diagnose-emulator.sh
@@ -215,8 +212,6 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: /bin/bash scripts/run-instrumented-home-suite.sh
         env:
-          NEXO_STORE_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
           NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && contains(github.event.head_commit.message, 'nexo-block-c-ci') && 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.IconSelectorInstrumentedTest,com.nexo.launcher.NexoTemasBloqueATest,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.NexoTemasBloqueBTest,com.nexo.launcher.NexoTemasBloqueCTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.IconSelectorInstrumentedTest' }}
 
       - name: Publicar resumen de fallos instrumentados
@@ -234,14 +229,12 @@ jobs:
               for tc in root.iter('testcase'):
                   for fail in list(tc.iter('failure')) + list(tc.iter('error')):
                       lines.append('FAIL %s#%s\n%s\n%s' % (tc.get('classname'), tc.get('name'), (fail.get('message') or '')[:600], (fail.text or '')[:1200]))
-          open('ci-failure.txt', 'w').write('\n\n'.join(lines) or 'sin xml de fallos')
-          print('%d fallos' % len(lines))
+          from pathlib import Path
+          report = Path('app/build/diagnostics/ci-failure.txt')
+          report.parent.mkdir(parents=True, exist_ok=True)
+          report.write_text('\n\n'.join(lines) or 'sin xml de fallos')
+          print('%d fallos; resumen guardado como artifact' % len(lines))
           PY
-          git config user.name nexo-ci
-          git config user.email ci@nexo.local
-          git add -f ci-failure.txt
-          git commit -m "nexo-ci: failure summary" || true
-          git push origin HEAD:zapia/launcher-refresh || true
 
       - uses: actions/upload-artifact@v6
         if: always()

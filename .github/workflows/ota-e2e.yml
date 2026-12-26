@@ -2,18 +2,6 @@ name: NEXO updater OTA end-to-end (emulator only)
 # Uses an ephemeral localhost fixture; this workflow never creates a public release.
 
 on:
-  push:
-    branches:
-      - zapia/launcher-refresh
-    paths:
-      - app/build.gradle.kts
-      - version.properties
-      - app/src/main/AndroidManifest.xml
-      - app/src/main/java/com/nexo/launcher/UpdateManager.kt
-      - app/src/main/java/com/nexo/launcher/UpdateUi.kt
-      - app/src/androidTest/java/com/nexo/launcher/OtaEndToEndTest.kt
-      - scripts/run-ota-e2e.sh
-      - .github/workflows/ota-e2e.yml
   workflow_dispatch:
 
 permissions:
@@ -31,6 +19,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+
+      - name: Restrict signing test to the authorized development branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = 'zapia/launcher-refresh'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - uses: actions/setup-java@v6
         with:

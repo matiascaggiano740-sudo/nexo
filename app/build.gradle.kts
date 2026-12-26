@@ -64,15 +64,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Signing secrets are required only for a task graph that actually signs an APK.
+    // Ordinary help, unit tests, and instrumented debug tests must remain secret-free.
+    val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(":") }
+    val signingRequested = requestedTaskNames.any { it in setOf("assembleRelease", "bundleRelease") } ||
+        (signDebugWithReleaseForOtaTest && requestedTaskNames.any { it in setOf("assembleDebug", "assembleDebugAndroidTest") })
+    val storePassword = System.getenv("NEXO_STORE_PASSWORD")
+    val keyPassword = System.getenv("NEXO_KEY_PASSWORD")
+    if (signingRequested) {
+        require(!storePassword.isNullOrBlank()) { "NEXO_STORE_PASSWORD is required for signed APK tasks" }
+        require(!keyPassword.isNullOrBlank()) { "NEXO_KEY_PASSWORD is required for signed APK tasks" }
+        require(rootProject.file("nexo-release-final.p12").isFile) { "nexo-release-final.p12 is required for signed APK tasks" }
+    }
+
     signingConfigs {
         create("release") {
             storeFile = rootProject.file("nexo-release-final.p12")
-storeType = "PKCS12"
-            storePassword = System.getenv("NEXO_STORE_PASSWORD")
-                ?: error("Falta NEXO_STORE_PASSWORD")
+            storeType = "PKCS12"
+            this.storePassword = storePassword
             keyAlias = "nexo"
-            keyPassword = System.getenv("NEXO_KEY_PASSWORD")
-                ?: error("Falta NEXO_KEY_PASSWORD")
+            this.keyPassword = keyPassword
         }
     }
 

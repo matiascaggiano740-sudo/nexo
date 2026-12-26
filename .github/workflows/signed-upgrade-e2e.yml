@@ -1,19 +1,6 @@
 name: NEXO signed in-place upgrade E2E (temporary CI build only)
 
 on:
-  push:
-    branches:
-      - zapia/launcher-refresh
-    paths:
-      - .github/workflows/signed-upgrade-e2e.yml
-      - .github/workflows/build.yml
-      - .github/workflows/package-candidate.yml
-      - .github/workflows/release.yml
-      - .github/workflows/recovery.yml
-      - app/build.gradle.kts
-      - app/src/androidTest/java/com/nexo/launcher/UpgradePersistenceTest.kt
-      - scripts/test-signed-upgrade.sh
-      - version.properties
   workflow_dispatch:
     inputs:
       source_commit:

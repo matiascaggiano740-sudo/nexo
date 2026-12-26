@@ -1,7 +1,32 @@
-name: test
-on: push
+name: NEXO lightweight Gradle verification
+
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - app/**
+      - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - version.properties
+      - .github/workflows/test-wf.yml
+
+permissions:
+  contents: read
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  gradle-verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - run: echo hi
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.14.4
+      - name: Verify Gradle configuration and debug unit tests without signing secrets
+        run: gradle help testDebugUnitTest --no-daemon
