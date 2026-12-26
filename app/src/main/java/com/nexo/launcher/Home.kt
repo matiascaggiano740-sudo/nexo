@@ -2081,7 +2081,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (showResetLayoutConfirmation) AlertDialog(
         modifier = Modifier.testTag("reset-layout-dialog"),
         onDismissRequest = { showResetLayoutConfirmation = false },
-        title = { Text(localizedUiText("¿Restaurar diseño por defecto?")) },
+        title = { Text(localizedUiText("¿Restaurar diseño por defecto?"), modifier = Modifier.testTag("reset-layout-title")) },
         text = { Text(localizedUiText("Se reemplazarán páginas, accesos, carpetas, dock y widgets del escritorio. No se desinstalan aplicaciones ni se borran sus datos.")) },
         confirmButton = { TextButton(modifier = Modifier.testTag("reset-layout-confirm"), onClick = {
             val homePrefs = ctx.getSharedPreferences("nexo_home", 0)

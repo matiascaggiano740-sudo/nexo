@@ -1263,17 +1263,17 @@ class HomeNavigationTest {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-TrashAudit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
             val folder = composeRule.onNodeWithTag("home-folder-TrashAudit")
             val bounds = folder.fetchSemanticsNode().boundsInRoot
-            val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
-            val trash = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
+            val trash = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
+            val folderSize = folder.fetchSemanticsNode().size
             folder.performTouchInput {
                 val origin = center
-                val scaleToRoot = 1f
+                val destination = localPointForRootTarget(origin, bounds, folderSize, trash)
                 down(origin)
                 advanceEventTime(700)
-                val destination = origin + (trash - bounds.center) / scaleToRoot
                 for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
                 up()
             }
@@ -1717,12 +1717,11 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         val node = composeRule.onNodeWithTag("home-page-app")
         val source = node.fetchSemanticsNode().boundsInRoot
-        val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
-        val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
+        val target = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
+        val nodeSize = node.fetchSemanticsNode().size
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = 1f
-            val destination = origin + (target - source.center) / scaleToRoot
+            val destination = localPointForRootTarget(origin, source, nodeSize, target)
             down(origin)
             advanceEventTime(700)
             for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -1788,12 +1787,11 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("app-context-menu-select").performClick()
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         val currentAppBounds = appNode.fetchSemanticsNode().boundsInRoot
-        val screen = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
-        val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
+        val target = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
+        val nodeSize = appNode.fetchSemanticsNode().size
         appNode.performTouchInput {
             val origin = center
-            val scaleToRoot = 1f
-            val destination = origin + (target - currentAppBounds.center) / scaleToRoot
+            val destination = localPointForRootTarget(origin, currentAppBounds, nodeSize, target)
             down(origin)
             advanceEventTime(700)
             for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -1915,7 +1913,7 @@ class HomeNavigationTest {
             composeRule.openAppDrawerBySwipeUp()
             val recentTag = "drawer-recent-app-$appPackage"
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(recentTag).fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag(recentTag).performTouchInput { longClick(durationMillis = 1_100L) }
+            composeRule.onNodeWithTag(recentTag).performTouchInput { longClick(durationMillis = 1_600L) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("app-context-menu-info").assertExists()
             composeRule.onNodeWithTag("app-context-menu-uninstall").assertExists()
@@ -2015,7 +2013,7 @@ class HomeNavigationTest {
                 .putInt("current_page", 0).commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
+            composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_600L) }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-uninstall").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("app-context-menu-uninstall").performClick()
             composeRule.waitUntil(5_000) { monitor.hits > 0 }
@@ -2042,11 +2040,12 @@ class HomeNavigationTest {
             prefs.edit().putString("pages", page.joinToString("|" )).putString("packages", page.joinToString("|" )).commit()
             composeRule.activityRule.scenario.recreate()
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-reset-layout").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("settings-reset-layout").performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("reset-layout-dialog").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithText("¿Restaurar diseño por defecto?").assertExists()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("reset-layout-title").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("reset-layout-title").assertExists()
             assertTrue("Cancel leaves current shortcuts intact", prefs.getString("pages", "").orEmpty().contains(launchable))
             composeRule.onNodeWithTag("reset-layout-confirm").performClick()
             composeRule.waitUntil(5_000) { prefs.getString("pages", "").orEmpty().split("|").getOrNull(8) == "-" }
@@ -2078,7 +2077,7 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
+        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_600L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("app-context-menu-info").assertExists()
         composeRule.onNodeWithTag("app-context-menu-lock").assertExists()
@@ -2304,11 +2303,9 @@ class HomeNavigationTest {
         assertTrue("Dock target is inside its container", dockBounds.contains(targetBounds.center))
         assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
-        val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
-        // Home is scaled while its edit affordance is active; convert root-space
-        // destination deltas back into the Compose test's local pointer coordinates.
-        val rootScale = 0.90f
-        val destination = origin + (targetBounds.center - sourceBounds.center) / rootScale
+        val sourceSize = sourceNode.fetchSemanticsNode().size
+        val origin = Offset(sourceSize.width / 2f, sourceSize.height / 2f)
+        val destination = localPointForRootTarget(origin, sourceBounds, sourceSize, targetBounds.center)
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
@@ -2636,6 +2633,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).assertExists()
 
             composeRule.onNodeWithTag("finish-home-edit").performClick()
+            composeRule.mainClock.advanceTimeBy(400)
             composeRule.waitForIdle()
             composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
             composeRule.onAllNodesWithTag("widget-edit-outline-$id").assertCountEquals(0)
