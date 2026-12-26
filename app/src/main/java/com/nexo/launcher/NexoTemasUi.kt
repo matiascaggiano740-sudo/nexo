@@ -1,7 +1,6 @@
 package com.nexo.launcher
 
 import android.content.Context
-import android.app.WallpaperManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -328,17 +327,10 @@ internal fun NexoTemaLargePreviewDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val wallpaper = remember(context) {
-            runCatching {
-                val drawable = WallpaperManager.getInstance(context).drawable ?: return@runCatching null
-                drawable.toBitmap(context.resources.displayMetrics.widthPixels.coerceAtLeast(1), context.resources.displayMetrics.heightPixels.coerceAtLeast(1)).asImageBitmap()
-            }.getOrNull()
-        }
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)).clickable { onDismiss() }
                 .testTag("nexo-tema-preview"), contentAlignment = Alignment.Center
         ) {
-            if (wallpaper != null) Image(wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Column(
                 Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 8.dp)
                     .clip(RoundedCornerShape(24.dp)).background(Color(0xFF171411).copy(alpha = 0.86f))

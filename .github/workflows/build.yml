@@ -247,3 +247,6 @@ jobs:
             app/build/reports/androidTests/connected/debug/
             app/build/outputs/androidTest-results/connected/debug/
             app/build/diagnostics/
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.txt
+            app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
