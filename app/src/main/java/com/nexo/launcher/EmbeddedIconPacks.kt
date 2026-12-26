@@ -315,8 +315,8 @@ fun renderEmbeddedPackIcon(
     val result = if (mappedBitmap != null) {
         renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
-        // Keep the installed icon unchanged when this pack has no matching artwork.
-        original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
+        // Preserve the installed app's artwork, but keep it inside the selected pack's approved treatment.
+        renderFallbackOwnArtwork(context, original, style)
     }
     if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
     return result

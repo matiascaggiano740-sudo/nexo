@@ -400,6 +400,27 @@ class EmbeddedIconPacksInstrumentedTest {
         icon.recycle()
     }
 
+    @Test fun uncoveredAppsKeepTheirOwnArtworkInsideEveryVisiblePackStyle() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(source).drawCircle(64f, 64f, 38f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(24, 176, 72)
+        })
+        val original = android.graphics.drawable.BitmapDrawable(context.resources, source)
+        val styles = listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE)
+        val rendered = styles.map { style ->
+            renderEmbeddedPackIcon(context, original, style, "org.example.unmapped.user.app", "Aplicación sin mapeo")
+                .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).also { icon ->
+                    assertEquals("$style keeps the standard pack canvas", 192, icon.width)
+                    assertEquals(192, icon.height)
+                    assertTrue("$style includes the approved tile treatment", visiblePixelCount(icon) > 1_000)
+                }
+        }
+        assertEquals("unmapped apps are styled by all visible packs", styles.size, rendered.map { pixelSignature(it) }.distinct().size)
+        rendered.forEach { it.recycle() }
+        source.recycle()
+    }
+
     @Test fun monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
