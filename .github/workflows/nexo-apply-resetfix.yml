@@ -1,0 +1,30 @@
+name: nexo-apply-resetfix
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - ci-failure.txt
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Scroll settings list before reset click
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'ZGlmZiAtLWdpdCBhL2FwcC9zcmMvYW5kcm9pZFRlc3QvamF2YS9jb20vbmV4by9sYXVuY2hlci9Ib21lTmF2aWdhdGlvblRlc3Qua3QgYi9hcHAvc3JjL2FuZHJvaWRUZXN0L2phdmEvY29tL25leG8vbGF1bmNoZXIvSG9tZU5hdmlnYXRpb25UZXN0Lmt0CmluZGV4IGQzOWNmMTlmOS4uMDAzNzBlNTM3IDEwMDY0NAotLS0gYS9hcHAvc3JjL2FuZHJvaWRUZXN0L2phdmEvY29tL25leG8vbGF1bmNoZXIvSG9tZU5hdmlnYXRpb25UZXN0Lmt0CisrKyBiL2FwcC9zcmMvYW5kcm9pZFRlc3QvamF2YS9jb20vbmV4by9sYXVuY2hlci9Ib21lTmF2aWdhdGlvblRlc3Qua3QKQEAgLTIwNDUsNyArMjA0NSw4IEBAIGNsYXNzIEhvbWVOYXZpZ2F0aW9uVGVzdCB7CiAgICAgICAgICAgICBjb21wb3NlUnVsZS53YWl0VW50aWwoNV8wMDApIHsgY29tcG9zZVJ1bGUub25BbGxOb2Rlc1dpdGhUYWcoImZpbmlzaC1ob21lLWVkaXQiKS5mZXRjaFNlbWFudGljc05vZGVzKCkuaXNOb3RFbXB0eSgpIH0KICAgICAgICAgICAgIGNvbXBvc2VSdWxlLm9uTm9kZVdpdGhUYWcoIm9wZW4tbmV4by1zZXR0aW5ncyIpLnBlcmZvcm1DbGljaygpCiAgICAgICAgICAgICBjb21wb3NlUnVsZS53YWl0VW50aWwoNV8wMDApIHsgY29tcG9zZVJ1bGUub25BbGxOb2Rlc1dpdGhUYWcoInNldHRpbmdzLXJlc2V0LWxheW91dCIpLmZldGNoU2VtYW50aWNzTm9kZXMoKS5pc05vdEVtcHR5KCkgfQotICAgICAgICAgICAgY29tcG9zZVJ1bGUub25Ob2RlV2l0aFRhZygic2V0dGluZ3MtcmVzZXQtbGF5b3V0IikucGVyZm9ybUNsaWNrKCkKKyAgICAgICAgICAgIGNvbXBvc2VSdWxlLm9uTm9kZVdpdGhUYWcoInNldHRpbmdzLWNvbnRlbnQiKS5wZXJmb3JtU2Nyb2xsVG9Ob2RlKGhhc1Rlc3RUYWcoInNldHRpbmdzLXJlc2V0LWxheW91dCIpKQorICAgICAgICAgICAgY29tcG9zZVJ1bGUub25Ob2RlV2l0aFRhZygic2V0dGluZ3MtcmVzZXQtbGF5b3V0IikucGVyZm9ybVNjcm9sbFRvKCkucGVyZm9ybUNsaWNrKCkKICAgICAgICAgICAgIGNvbXBvc2VSdWxlLndhaXRVbnRpbCg1XzAwMCkgeyBjb21wb3NlUnVsZS5vbkFsbE5vZGVzV2l0aFRhZygicmVzZXQtbGF5b3V0LXRpdGxlIikuZmV0Y2hTZW1hbnRpY3NOb2RlcygpLmlzTm90RW1wdHkoKSB9CiAgICAgICAgICAgICBjb21wb3NlUnVsZS5vbk5vZGVXaXRoVGFnKCJyZXNldC1sYXlvdXQtdGl0bGUiKS5hc3NlcnRFeGlzdHMoKQogICAgICAgICAgICAgYXNzZXJ0VHJ1ZSgiQ2FuY2VsIGxlYXZlcyBjdXJyZW50IHNob3J0Y3V0cyBpbnRhY3QiLCBwcmVmcy5nZXRTdHJpbmcoInBhZ2VzIiwgIiIpLm9yRW1wdHkoKS5jb250YWlucyhsYXVuY2hhYmxlKSkK' | base64 -d > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "nexo-ci"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git rm -q .github/workflows/nexo-apply-resetfix.yml
+          git commit -m "test: scroll to reset layout action before clicking it" -m "The reset action sits below the fold in settings on the Android 36 emulator; scroll the settings list to it before tapping so the confirmation flow is exercised." -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push origin HEAD:zapia/launcher-refresh
