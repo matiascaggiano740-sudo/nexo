@@ -59,6 +59,19 @@ import org.junit.Rule
 import org.junit.Test
 
 class HomeNavigationTest {
+    private fun localPointForRootTarget(
+        localOrigin: androidx.compose.ui.geometry.Offset,
+        sourceBounds: androidx.compose.ui.geometry.Rect,
+        sourceSize: androidx.compose.ui.unit.IntSize,
+        rootTarget: androidx.compose.ui.geometry.Offset
+    ): androidx.compose.ui.geometry.Offset {
+        val scaleX = (sourceBounds.width / sourceSize.width.toFloat()).coerceIn(0.5f, 1.5f)
+        val scaleY = (sourceBounds.height / sourceSize.height.toFloat()).coerceIn(0.5f, 1.5f)
+        return localOrigin + androidx.compose.ui.geometry.Offset(
+            (rootTarget.x - sourceBounds.center.x) / scaleX,
+            (rootTarget.y - sourceBounds.center.y) / scaleY
+        )
+    }
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
