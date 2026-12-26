@@ -1,6 +1,1 @@
-FAIL com.nexo.launcher.HomeNavigationTest#longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations
-
-androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
-at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:504)
-at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:339)
-at com.nexo.launcher.HomeNavigationTest.longPressDragMovesAnAppFromHomeToDockAndPersistsBothLocations(HomeNavigationTest.kt:2357)
+sin xml de fallos
