@@ -1137,6 +1137,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
+                                        } else if (releasePageTarget != null && releasePageTarget != currentPage) {
+                                            dropAppOnHomePage(releasePageTarget, payload)
                                         } else if (homeDragPageTarget >= 0) {
                                             dropAppOnHomePage(homeDragPageTarget, payload)
                                         } else if (homeDragPageChanged) latestDropDraggedToken.value(payload, rootPosition)
@@ -1451,6 +1453,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 removeHomeItem(if (payload.startsWith("folder:")) payload else token)
                             },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
+                            editPageThumbnailBounds = editPageThumbnailBounds,
                             onCellBoundsChanged = { cellIndex, bounds -> if (page == currentPage) homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
                             onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
@@ -3607,6 +3610,7 @@ private fun HomeAppCell(
     cellBounds: Map<Int, ComposeRect>,
     dockCellBounds: Map<Int, ComposeRect>,
     pageIndicatorBounds: Map<Int, ComposeRect>,
+    editPageThumbnailBounds: Map<Int, ComposeRect> = emptyMap(),
     onCellBoundsChanged: (Int, ComposeRect) -> Unit,
     onDockDrop: (String, Int) -> Unit,
     onPageDrop: (String, Int) -> Unit,
@@ -3713,7 +3717,8 @@ private fun HomeAppCell(
                             }
                             val homeDestination = cellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
                             val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                            val pageDestination = pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                            val pageDestination = editPageThumbnailBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                                ?: pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
                             if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
                             else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
                             else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
