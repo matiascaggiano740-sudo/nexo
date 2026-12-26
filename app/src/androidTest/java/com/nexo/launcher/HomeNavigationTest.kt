@@ -2340,7 +2340,10 @@ class HomeNavigationTest {
         assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
         val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
-        val destination = origin + (targetBounds.center - sourceBounds.center)
+        // Home is scaled to 0.78f while its edit affordance is active; convert root-space
+        // destination deltas back into the Compose test's local pointer coordinates.
+        val rootScale = 0.78f
+        val destination = origin + (targetBounds.center - sourceBounds.center) / rootScale
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
