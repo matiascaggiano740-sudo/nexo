@@ -588,10 +588,13 @@ class HomeGridTest {
 
 
     @Test
-    fun widgetResizeMaximumIsAbsentOnApi30AndUsesProviderValueFromApi31() {
+    fun widgetLimitsAreCompatibleWithApi26Through30AndModernFrom31() {
+        assertEquals(0, widgetResizeMaximum(26, 360))
         assertEquals(0, widgetResizeMaximum(30, 360))
         assertEquals(360, widgetResizeMaximum(31, 360))
-        assertEquals(0, widgetResizeMaximum(31, 0))
+        assertEquals(0, widgetTargetCellHeightForApi(26, 2))
+        assertEquals(0, widgetTargetCellHeightForApi(30, 2))
+        assertEquals(2, widgetTargetCellHeightForApi(31, 2))
     }
 
 }

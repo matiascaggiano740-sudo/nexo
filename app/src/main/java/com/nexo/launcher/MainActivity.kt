@@ -419,7 +419,7 @@ class MainActivity : ComponentActivity() {
         val minimumHeightDp = providerWidgetHeightDp(widgetInfo, homeCellHeightDp.floatValue)
         val maximumHeightDp = maxWidgetResizeHeight(widgetInfo).takeIf { it > 0 }?.coerceAtLeast(minimumHeightDp) ?: minimumHeightDp
         val targetHeightDp = pendingWidgetRequestedHeight.takeIf { it > 0 }?.coerceIn(minimumHeightDp, maximumHeightDp) ?: minimumHeightDp
-        val targetRows = runCatching { widgetInfo.targetCellHeight }.getOrDefault(0)
+        val targetRows = widgetTargetCellHeight(widgetInfo)
         val cellHeight = homeCellHeightDp.floatValue.coerceAtLeast(1f)
         val dpMinimumRows = kotlin.math.ceil((minimumHeightDp + HOME_GRID_GAP_DP) / (cellHeight + HOME_GRID_GAP_DP)).toInt()
         val minimumRows = maxOf(targetRows, dpMinimumRows).coerceAtLeast(1)

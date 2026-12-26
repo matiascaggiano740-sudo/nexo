@@ -112,7 +112,7 @@ internal fun widgetSpanHeightDp(rows: Int, cellHeightDp: Float, gapDp: Float = H
 internal data class HomeWidgetSpec(val id: Int, val columnSpan: Int, val rows: Int, val preferredCell: Int? = null)
 
 internal fun providerWidgetHeightDp(info: android.appwidget.AppWidgetProviderInfo, cellHeightDp: Float, gapDp: Float = HOME_GRID_GAP_DP): Int {
-    val targetRows = runCatching { info.targetCellHeight }.getOrDefault(0)
+    val targetRows = widgetTargetCellHeight(info)
     val providerMinimumHeight = info.minHeight.takeIf { it > 0 } ?: info.minResizeHeight.coerceAtLeast(1)
     val resizeMinimumHeight = info.minResizeHeight.takeIf { it > 0 } ?: providerMinimumHeight
     val targetHeight = if (targetRows > 0) widgetSpanHeightDp(targetRows, cellHeightDp, gapDp).toInt().coerceAtLeast(1) else providerMinimumHeight
@@ -461,3 +461,11 @@ internal object HomeGrid {
 /** maxResizeWidth/Height are not available before Android 12 (API 31). */
 internal fun widgetResizeMaximum(apiLevel: Int, declaredMaximum: Int): Int =
     if (apiLevel >= 31) declaredMaximum.coerceAtLeast(0) else 0
+
+internal fun widgetTargetCellHeightForApi(apiLevel: Int, declaredRows: Int): Int =
+    if (apiLevel >= 31) declaredRows.coerceAtLeast(0) else 0
+
+internal fun widgetTargetCellHeight(info: android.appwidget.AppWidgetProviderInfo): Int =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        widgetTargetCellHeightForApi(android.os.Build.VERSION.SDK_INT, info.targetCellHeight)
+    } else 0

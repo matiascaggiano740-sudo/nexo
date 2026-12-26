@@ -126,7 +126,7 @@ internal object CrashRecovery {
             val old = if (stored.length <= 5_000) try { org.json.JSONArray(stored) } catch (_: Exception) { org.json.JSONArray() } else org.json.JSONArray()
             val next = org.json.JSONArray()
             val start = (old.length() - 9).coerceAtLeast(0)
-        for (i in start until old.length()) old.optJSONObject(i)?.let(next::put)
+            for (i in start until old.length()) old.optJSONObject(i)?.let(next::put)
             next.put(JSONObject().put("date", incident.occurredAt.take(64)).put("version", BuildConfig.VERSION_NAME.take(24))
                 .put("component", component.take(80)).put("operation", operation.take(100)).put("exception", incident.exceptionType.take(100))
                 .put("message", incident.message.take(180)).put("recovery", "Pendiente"))

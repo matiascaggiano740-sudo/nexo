@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.app.LocaleManager
+import android.app.WallpaperManager
 import android.os.LocaleList
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -29,15 +30,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.app.Activity
-import android.app.WallpaperManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -491,15 +489,11 @@ private fun WallpaperBackgroundLayer(id: String) {
 @Composable
 private fun SystemWallpaperHomePreview(apps: List<AppItem>, compact: Boolean = false) {
     val context = LocalContext.current
-    val wallpaper = remember(context) { runCatching {
-        WallpaperManager.getInstance(context).drawable?.toBitmap(480, 800)?.asImageBitmap()
-    }.getOrNull() }
     Box(
         Modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier.height(120.dp))
             .clip(RoundedCornerShape(if (compact) 0.dp else 12.dp)).background(Color(0xFF24211D))
             .testTag("wallpaper-preview-home-system")
     ) {
-        wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (compact) {
             Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Text("09:41", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
