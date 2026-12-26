@@ -2080,6 +2080,8 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_100L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("app-context-menu-info").assertExists()
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
         composeRule.onNodeWithTag("app-context-menu-lock").assertExists()
         composeRule.onNodeWithTag("app-context-menu-select").assertExists()
         composeRule.onNodeWithTag("app-context-menu-uninstall").assertExists()
@@ -2303,7 +2305,7 @@ class HomeNavigationTest {
         val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
         // Home is scaled to 0.78f while its edit affordance is active; convert root-space
         // destination deltas back into the Compose test's local pointer coordinates.
-        val rootScale = 0.78f
+        val rootScale = 0.90f
         val destination = origin + (targetBounds.center - sourceBounds.center) / rootScale
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
@@ -2571,7 +2573,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("widget-edit-overlay-layer").assertExists()
             composeRule.onNodeWithTag("widget-edit-outline-$id").assertExists()
             val selectedBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("Entering edit overview scales the real provider widget with Home", selectedBounds.width < initialBounds.width * 0.9f)
+            assertTrue("Entering edit overview scales the real provider widget with Home", selectedBounds.width < initialBounds.width * 0.95f)
             assertTrue("The real provider widget stays measurable while Home is scaled", selectedBounds.height > 0f)
             val outlineBounds = composeRule.onNodeWithTag("widget-edit-outline-$id").fetchSemanticsNode().boundsInRoot
             assertTrue(kotlin.math.abs(selectedBounds.left - outlineBounds.left) <= 1f)
@@ -2582,12 +2584,12 @@ class HomeNavigationTest {
             val deviceBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
             val gridBounds = composeRule.onNodeWithTag("home-cell-grid").fetchSemanticsNode().boundsInRoot
             composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
-            val targetTop = deviceBounds.top + 140f * composeRule.activity.resources.displayMetrics.density
-            val targetBottom = targetTop + 52f * composeRule.activity.resources.displayMetrics.density
+            val targetTop = deviceBounds.top + 64f * composeRule.activity.resources.displayMetrics.density
+            val targetBottom = targetTop + 48f * composeRule.activity.resources.displayMetrics.density
             assertTrue("Removal target zone never overlaps the edit toolbar", targetBottom <= toolbarBounds.top || targetTop >= toolbarBounds.bottom)
             assertTrue("Toolbar remains inside the visible screen", toolbarBounds.left >= deviceBounds.left && toolbarBounds.right <= deviceBounds.right && toolbarBounds.top >= deviceBounds.top && toolbarBounds.bottom <= deviceBounds.bottom)
             assertTrue("Toolbar remains centered on the selected widget", kotlin.math.abs(toolbarBounds.center.x - selectedBounds.center.x) <= selectedBounds.width / 2f + 2f)
-            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach { tag ->
+            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id").forEach { tag ->
                 composeRule.onNodeWithTag(tag).assertExists()
                 val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
                 assertTrue("$tag remains inside the visible screen", bounds.left >= deviceBounds.left && bounds.right <= deviceBounds.right && bounds.top >= deviceBounds.top && bounds.bottom <= deviceBounds.bottom)
@@ -2661,7 +2663,19 @@ class HomeNavigationTest {
 
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("widget-remove-$id").performClick()
+            composeRule.onAllNodesWithTag("widget-remove-$id").assertCountEquals(0)
+            val liveBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val trashBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+            val density = composeRule.activity.resources.displayMetrics.density
+            val dragOrigin = Offset(liveBounds.width / 2f, liveBounds.height / 2f)
+            val trashCenterY = trashBounds.top + 64f * density + 24f * density
+            val dragTarget = dragOrigin + Offset(0f, (trashCenterY - liveBounds.center.y) / 0.90f)
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput {
+                down(dragOrigin)
+                advanceEventTime(350)
+                for (step in 1..12) moveTo(dragOrigin + (dragTarget - dragOrigin) * (step / 12f), 40)
+                up()
+            }
             composeRule.waitUntil(5_000) { id !in composeRule.activity.hostedWidgetIds }
             assertEquals(null, android.appwidget.AppWidgetManager.getInstance(composeRule.activity).getAppWidgetInfo(id))
             composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)

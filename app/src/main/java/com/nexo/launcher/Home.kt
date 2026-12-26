@@ -498,7 +498,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val pageSwipeScope = rememberCoroutineScope()
     // Keep measured hit targets stable throughout editing and drag activation.
     val homeEditScale by animateFloatAsState(
-        if (editingHome) 0.78f else 1f,
+        if (editingHome) 0.90f else 1f,
         tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale"
     )
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
@@ -522,8 +522,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         } else {
             val bounds = surface.boundsInRoot()
             val targetWidth = with(density) { 220.dp.toPx() }.coerceAtMost(bounds.width - with(density) { 24.dp.toPx() })
-            val targetHeight = with(density) { 52.dp.toPx() }
-            val top = bounds.top + with(density) { 140.dp.toPx() }
+            val targetHeight = with(density) { 48.dp.toPx() }
+            // Keep the trash in the upper safe area, clear of both the clock and bottom toolbar.
+            val top = bounds.top + with(density) { 64.dp.toPx() }
             trashReservedBounds = ComposeRect(bounds.center.x - targetWidth / 2f, top, bounds.center.x + targetWidth / 2f, top + targetHeight)
             // Keep hit-testing bounds alive while edit mode is idle; only the visual target is hidden.
             val targetWidthPx = minOf(with(density) { 210.dp.toPx() }, targetWidth - with(density) { 16.dp.toPx() })
@@ -1888,8 +1889,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             }
                         }
                         TextButton(onClick = { launcherActivity?.reorderWidget(selectedId, 1) }, modifier = Modifier.sizeIn(minWidth = 38.dp, minHeight = 48.dp).testTag("widget-move-down-$selectedId"), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)) { Text("↓", color = Cream, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-                        Box(Modifier.width(1.dp).height(20.dp).background(LocalNexoAccent.current.copy(alpha = 0.35f)))
-                        TextButton(onClick = { launcherActivity?.removeWidget(selectedId); exitHomeEditMode() }, modifier = Modifier.sizeIn(minWidth = 66.dp, minHeight = 48.dp).testTag("widget-remove-$selectedId"), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) { Text(localizedUiText("Quitar"), color = Color(0xFFE5B9A7), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                     }
                 }
                 }
