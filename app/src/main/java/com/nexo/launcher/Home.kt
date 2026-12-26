@@ -1466,6 +1466,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onCellBoundsChanged = { cellIndex, bounds -> if (page == currentPage) homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
                             onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
+                            onDragActiveChange = { active -> activeItemDrag = active },
                             onDragPreview = { item, position ->
                                 if (item != null && position != null) {
                                     activeHomeDragPayload = "home:${item.pkg}"
@@ -3660,6 +3661,7 @@ private fun HomeAppCell(
     onPageDrop: (String, Int) -> Unit,
     onRemove: (String) -> Unit,
     onDragPreview: (AppItem?, ComposeOffset?) -> Unit = { _, _ -> },
+    onDragActiveChange: (Boolean) -> Unit = {},
     onFolderDragPreview: (String, List<AppItem>, ComposeOffset?) -> Unit = { _, _, _ -> },
     isDragged: Boolean = false,
     trashBounds: ComposeRect? = null,
@@ -3722,7 +3724,7 @@ private fun HomeAppCell(
                         gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         onLongPress()
                         var rootPosition = layoutCoordinates?.localToRoot(finalChange.position) ?: finalChange.position
-                        activeItemDrag = true
+                        onDragActiveChange(true)
                         if (app != null) onDragPreview(app, rootPosition)
                         else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         try {
@@ -3733,7 +3735,7 @@ private fun HomeAppCell(
                                 else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                             }
                         } finally {
-                            activeItemDrag = false
+                            onDragActiveChange(false)
                             if (app != null) onDragPreview(null, null)
                             else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                         }
