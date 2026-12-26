@@ -4233,9 +4233,11 @@ private fun WidgetProviderPreviewCard(
     val sizeChoices = remember(provider, context) {
         val cellWidth = ((context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density - 48f - 24f) / 4f).coerceAtLeast(40f)
         val minColumns = widgetColumnsForProvider(provider, cellWidth)
-        val maxColumns = if (provider.maxResizeWidth > 0) kotlin.math.ceil((provider.maxResizeWidth + 8f) / (cellWidth + 8f)).toInt().coerceAtLeast(minColumns).coerceAtMost(4).coerceAtLeast(minColumns) else minColumns
+        val maxResizeWidth = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) provider.maxResizeWidth.coerceAtLeast(0) else 0
+        val maxResizeHeight = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) provider.maxResizeHeight.coerceAtLeast(0) else 0
+        val maxColumns = if (maxResizeWidth > 0) kotlin.math.ceil((maxResizeWidth + 8f) / (cellWidth + 8f)).toInt().coerceAtLeast(minColumns).coerceAtMost(4).coerceAtLeast(minColumns) else minColumns
         val minHeight = providerWidgetHeightDp(provider, 72f)
-        val maxHeight = (provider.maxResizeHeight.takeIf { it > 0 } ?: minHeight).coerceAtLeast(minHeight)
+        val maxHeight = (maxResizeHeight.takeIf { it > 0 } ?: minHeight).coerceAtLeast(minHeight)
         val heights = listOf(minHeight, if (maxHeight > minHeight) ((minHeight + maxHeight) / 2) else minHeight, maxHeight).distinct().filter { widgetRowsForHeight(it,72f) in 1..HomeGrid.ROW_COUNT }
         (minColumns..maxColumns).flatMap { columns -> heights.map { height -> columns to height } }
             .filter { (_,height) -> widgetRowsForHeight(height,72f) in 1..HomeGrid.ROW_COUNT }.distinct()

@@ -120,6 +120,9 @@ jobs:
           done
           exit 1
 
+      - name: Ejecutar lintRelease sin material de firma
+        run: gradle lintRelease --no-daemon
+
       - name: Validar sintaxis del script de diagnóstico
         run: /bin/bash -n scripts/diagnose-emulator.sh
 
