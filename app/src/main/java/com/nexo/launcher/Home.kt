@@ -76,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.geometry.Offset as ComposeOffset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
@@ -484,6 +485,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var widgetDropTargetPage by remember { mutableIntStateOf(-1) }
     var selectedWidgetId by remember { mutableIntStateOf(-1) }
     var trashTargetBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    var activeItemDrag by remember { mutableStateOf(false) }
     val widgetBoundsInRoot = remember { mutableStateMapOf<Int, ComposeRect>() }
     val widgetCellMetricsPx = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val widgetAppCellCounts = remember { mutableStateMapOf<Int, Int>() }
@@ -511,8 +513,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     val trashTargetEnabled = !drawer && openFolder == null && !showPageManager && editingHome
-    val trashHintVisible = trashTargetEnabled &&
-        (dragPreview != null || folderDragPreview != null || editingWidgetDragId >= 0 || widgetDragging)
+    val trashHintVisible = trashTargetEnabled && activeItemDrag
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect {
         val surface = homeSurfaceCoordinates?.takeIf { it.isAttached }
@@ -524,7 +525,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             val targetWidth = with(density) { 220.dp.toPx() }.coerceAtMost(bounds.width - with(density) { 24.dp.toPx() })
             val targetHeight = with(density) { 48.dp.toPx() }
             // Keep the trash in the upper safe area, clear of both the clock and bottom toolbar.
-            val top = bounds.top + with(density) { 64.dp.toPx() }
+            val top = bounds.top + with(density) { 36.dp.toPx() }
             trashReservedBounds = ComposeRect(bounds.center.x - targetWidth / 2f, top, bounds.center.x + targetWidth / 2f, top + targetHeight)
             // Keep hit-testing bounds alive while edit mode is idle; only the visual target is hidden.
             val targetWidthPx = minOf(with(density) { 210.dp.toPx() }, targetWidth - with(density) { 16.dp.toPx() })
@@ -1660,8 +1661,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
-                Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.55f))) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.16f))) {
+                Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.28f))) {
                     Drawer(
                         apps = apps,
                         close = { drawer = false },
@@ -1938,7 +1939,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onRepair = { showSettingsDialog = false; showRepairDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
         onEditHome = { showSettingsDialog = false; editingHome = true },
-        onResetLayout = { showResetLayoutConfirmation = true },
+        onResetLayout = { showSettingsDialog = false; showResetLayoutConfirmation = true },
         oneHandEnabled = oneHand,
         onOneHandChange = { enabled ->
             oneHand = enabled
@@ -2077,6 +2078,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         confirmButton = { TextButton(onClick = { showDiagnosticsDialog = false }) { Text(localizedUiText("Cerrar")) } }
     )
     if (showResetLayoutConfirmation) AlertDialog(
+        modifier = Modifier.testTag("reset-layout-dialog"),
         onDismissRequest = { showResetLayoutConfirmation = false },
         title = { Text(localizedUiText("¿Restaurar diseño por defecto?")) },
         text = { Text(localizedUiText("Se reemplazarán páginas, accesos, carpetas, dock y widgets del escritorio. No se desinstalan aplicaciones ni se borran sus datos.")) },
@@ -3720,6 +3722,7 @@ private fun HomeAppCell(
                         gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         onLongPress()
                         var rootPosition = layoutCoordinates?.localToRoot(finalChange.position) ?: finalChange.position
+                        activeItemDrag = true
                         if (app != null) onDragPreview(app, rootPosition)
                         else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         try {
@@ -3730,6 +3733,7 @@ private fun HomeAppCell(
                                 else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                             }
                         } finally {
+                            activeItemDrag = false
                             if (app != null) onDragPreview(null, null)
                             else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                         }
@@ -4397,11 +4401,22 @@ fun Drawer(
         Modifier.fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.96f),
-                    0.48f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.985f),
-                    1f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.99f)
+                    0f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.48f),
+                    0.48f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.62f),
+                    1f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.70f)
                 )
             )
+            // Translucent, soft specular wash over the live wallpaper: glass treatment is
+            // deliberately background-only, leaving all existing drawer content untouched.
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.30f, size.height * 0.14f),
+                        radius = size.maxDimension * 0.76f
+                    )
+                )
+            }
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .pointerInput(drawerListState, imeVisible) {
                 awaitEachGesture {

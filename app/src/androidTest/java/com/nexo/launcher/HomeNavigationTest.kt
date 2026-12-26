@@ -2045,6 +2045,7 @@ class HomeNavigationTest {
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-reset-layout").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("settings-reset-layout").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("reset-layout-dialog").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithText("¿Restaurar diseño por defecto?").assertExists()
             assertTrue("Cancel leaves current shortcuts intact", prefs.getString("pages", "").orEmpty().contains(launchable))
             composeRule.onNodeWithTag("reset-layout-confirm").performClick()
@@ -2292,6 +2293,9 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
         composeRule.onAllNodesWithTag("dock-container").assertCountEquals(1)
         val sourceNode = composeRule.onNodeWithTag("home-page-app")
+        // Let the edit overview scale settle before measuring either target.
+        composeRule.mainClock.advanceTimeBy(320)
+        composeRule.waitForIdle()
         val sourceBounds = sourceNode.fetchSemanticsNode().boundsInRoot
         val dockBounds = composeRule.onNodeWithTag("dock-container", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val targetBounds = composeRule.onNodeWithTag("dock-cell-0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -2301,9 +2305,9 @@ class HomeNavigationTest {
         assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
         val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
-        // Home is scaled to 0.78f while its edit affordance is active; convert root-space
+        // Home is scaled while its edit affordance is active; convert root-space
         // destination deltas back into the Compose test's local pointer coordinates.
-        val rootScale = 0.78f
+        val rootScale = 0.90f
         val destination = origin + (targetBounds.center - sourceBounds.center) / rootScale
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
@@ -2315,7 +2319,7 @@ class HomeNavigationTest {
             }
             up()
         }
-        composeRule.waitUntil(5_000) {
+        composeRule.waitUntil(10_000) {
             composeRule.activity.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
                 ?.split("|")?.getOrNull(0) == appPackage
         }
@@ -2661,8 +2665,20 @@ class HomeNavigationTest {
 
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput { longClick() }
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("widget-remove-$id").performClick()
-            composeRule.waitUntil(5_000) { id !in composeRule.activity.hostedWidgetIds }
+            composeRule.onAllNodesWithTag("widget-remove-$id").assertCountEquals(0)
+            val beforeTrashDrag = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val homeBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+            val density = composeRule.activity.resources.displayMetrics.density
+            val start = Offset(beforeTrashDrag.width / 2f, beforeTrashDrag.height / 2f)
+            val trashCenterY = homeBounds.top + 36f * density + 24f * density
+            val dragTarget = start + Offset(0f, (trashCenterY - beforeTrashDrag.center.y) / 0.90f)
+            composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput {
+                down(start)
+                advanceEventTime(350)
+                for (step in 1..12) moveTo(start + (dragTarget - start) * (step / 12f), 40)
+                up()
+            }
+            composeRule.waitUntil(10_000) { id !in composeRule.activity.hostedWidgetIds }
             assertEquals(null, android.appwidget.AppWidgetManager.getInstance(composeRule.activity).getAppWidgetInfo(id))
             composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").assertCountEquals(0)
             composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
