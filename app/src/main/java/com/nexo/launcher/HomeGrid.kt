@@ -457,3 +457,7 @@ internal object HomeGrid {
     }
 
 }
+
+/** maxResizeWidth/Height are not available before Android 12 (API 31). */
+internal fun widgetResizeMaximum(apiLevel: Int, declaredMaximum: Int): Int =
+    if (apiLevel >= 31) declaredMaximum.coerceAtLeast(0) else 0

@@ -400,6 +400,13 @@ class MainActivity : ComponentActivity() {
         }.toSet()
     }
 
+    /** AppWidgetProviderInfo.maxResizeWidth/Height were added in API 31. */
+    private fun maxWidgetResizeWidth(info: AppWidgetProviderInfo): Int =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) info.maxResizeWidth.coerceAtLeast(0) else 0
+
+    private fun maxWidgetResizeHeight(info: AppWidgetProviderInfo): Int =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) info.maxResizeHeight.coerceAtLeast(0) else 0
+
     private fun persistWidget(id: Int) {
         val widgetInfo = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)
         if (widgetInfo == null) {
@@ -407,10 +414,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val minimumColumns = defaultWidgetColumnSpan(widgetInfo)
-        val maximumColumns = if (widgetInfo.maxResizeWidth > 0) spanForWidgetWidth(widgetInfo.maxResizeWidth) else minimumColumns
+        val maximumColumns = if (maxWidgetResizeWidth(widgetInfo) > 0) spanForWidgetWidth(maxWidgetResizeWidth(widgetInfo)) else minimumColumns
         val targetColumns = pendingWidgetRequestedColumns.coerceIn(minimumColumns, maxOf(minimumColumns, maximumColumns))
         val minimumHeightDp = providerWidgetHeightDp(widgetInfo, homeCellHeightDp.floatValue)
-        val maximumHeightDp = widgetInfo.maxResizeHeight.takeIf { it > 0 }?.coerceAtLeast(minimumHeightDp) ?: minimumHeightDp
+        val maximumHeightDp = maxWidgetResizeHeight(widgetInfo).takeIf { it > 0 }?.coerceAtLeast(minimumHeightDp) ?: minimumHeightDp
         val targetHeightDp = pendingWidgetRequestedHeight.takeIf { it > 0 }?.coerceIn(minimumHeightDp, maximumHeightDp) ?: minimumHeightDp
         val targetRows = runCatching { widgetInfo.targetCellHeight }.getOrDefault(0)
         val cellHeight = homeCellHeightDp.floatValue.coerceAtLeast(1f)
@@ -684,7 +691,7 @@ class MainActivity : ComponentActivity() {
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return
         if (!canResizeWidgetWidth(id)) return
         val minimum = spanForWidgetWidth(info.minResizeWidth.takeIf { it > 0 } ?: info.minWidth)
-        val maximum = maxOf(minimum, (if (info.maxResizeWidth > 0) spanForWidgetWidth(info.maxResizeWidth) else 4).coerceIn(1, 4))
+        val maximum = maxOf(minimum, (if (maxWidgetResizeWidth(info) > 0) spanForWidgetWidth(maxWidgetResizeWidth(info)) else 4).coerceIn(1, 4))
         val old = widgetColumnSpan(id)
         val next = (old + deltaColumns).coerceIn(minimum, maximum)
         if (next == old) return
@@ -709,10 +716,10 @@ class MainActivity : ComponentActivity() {
     fun setWidgetSize(id: Int, targetColumns: Int, targetHeightDp: Int, appCells: Int): Boolean {
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return false
         val minCols = spanForWidgetWidth(info.minResizeWidth.takeIf { it > 0 } ?: info.minWidth)
-        val maxCols = maxOf(minCols, (if (info.maxResizeWidth > 0) spanForWidgetWidth(info.maxResizeWidth) else 4).coerceIn(1, 4))
+        val maxCols = maxOf(minCols, (if (maxWidgetResizeWidth(info) > 0) spanForWidgetWidth(maxWidgetResizeWidth(info)) else 4).coerceIn(1, 4))
         val cols = targetColumns.coerceIn(minCols, maxCols)
         val minHeight = info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight.coerceAtLeast(90)
-        val maxHeight = info.maxResizeHeight.takeIf { it > 0 } ?: 700
+        val maxHeight = maxWidgetResizeHeight(info).takeIf { it > 0 } ?: 700
         val height = targetHeightDp.coerceIn(minHeight, maxOf(minHeight, maxHeight))
         val oldCols = widgetColumnSpan(id)
         val oldHeight = widgetHeightDp(id)
@@ -766,7 +773,7 @@ class MainActivity : ComponentActivity() {
             val info = manager.getAppWidgetInfo(match)
             if (info != null && spec.has("heightDp")) {
                 val minimum = info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight.coerceAtLeast(96)
-                val maximum = info.maxResizeHeight.takeIf { it > 0 } ?: 700
+                val maximum = maxWidgetResizeHeight(info).takeIf { it > 0 } ?: 700
                 val height = spec.optInt("heightDp", minimum).coerceIn(minimum, maxOf(minimum, maximum))
                 hostedWidgetHeights[match] = height
                 val allocatedHeight = widgetSpanHeightDp(
@@ -816,7 +823,7 @@ class MainActivity : ComponentActivity() {
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return
         if (!canResizeWidget(id)) return
         val minHeight = info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight.coerceAtLeast(90)
-        val maxHeight = info.maxResizeHeight.takeIf { it > 0 } ?: 700
+        val maxHeight = maxWidgetResizeHeight(info).takeIf { it > 0 } ?: 700
         val oldHeight = widgetHeightDp(id)
         val newHeight = (oldHeight + deltaDp).coerceIn(minHeight, maxOf(minHeight, maxHeight))
         if (newHeight == oldHeight) return

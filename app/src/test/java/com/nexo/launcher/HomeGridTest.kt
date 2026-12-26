@@ -586,4 +586,12 @@ class HomeGridTest {
         assertEquals(1, pageZero.first.size)
     }
 
+
+    @Test
+    fun widgetResizeMaximumIsAbsentOnApi30AndUsesProviderValueFromApi31() {
+        assertEquals(0, widgetResizeMaximum(30, 360))
+        assertEquals(360, widgetResizeMaximum(31, 360))
+        assertEquals(0, widgetResizeMaximum(31, 0))
+    }
+
 }
