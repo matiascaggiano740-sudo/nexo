@@ -344,6 +344,7 @@ fun Home() {
     var showBackupDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showResetLayoutConfirmation by remember { mutableStateOf(false) }
     var showGestureDialog by remember { mutableStateOf(false) }
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showRepairDialog by remember { mutableStateOf(false) }
@@ -471,6 +472,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var widgetHoveringTrash by remember { mutableStateOf(false) }
     var homeSurfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current
+    val editHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val edgeTracker = remember(density) { HomeDragEdgeDwellTracker(with(density) { 48.dp.toPx() }) }
     val latestDragPreview = rememberUpdatedState(dragPreview)
     val latestFolderDragPreview = rememberUpdatedState(folderDragPreview)
@@ -494,8 +496,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var trashReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
+    // Keep measured hit targets stable throughout editing and drag activation.
     val homeEditScale by animateFloatAsState(
-        if (editingHome && !homeItemPointerDragActive && dragPreview == null && folderDragPreview == null && !widgetDragging) 0.78f else 1f,
+        if (editingHome) 0.78f else 1f,
         tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale"
     )
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
@@ -1355,6 +1358,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                 change = event.changes.firstOrNull { it.id == down.id } ?: break
                                                 val pressedFor = change.uptimeMillis - down.uptimeMillis
                                                 if (!dragging && pressedFor >= 300L) {
+                                                    editHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                                     dragging = true
                                                     widgetDragging = true
                                                     editingHome = true
@@ -1408,7 +1412,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                         launcherActivity?.moveWidgetToPage(widgetId, targetPage, homePages.size, pageAppCellCount)
                                                         selectedWidgetId = widgetId
                                                     }
-                                                    launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col)
+                                                    if (launcherActivity?.moveWidgetToCell(widgetId, targetRow * HomeGrid.COLUMN_COUNT + col) == true) {
+                                                        editHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                                    }
                                                 }
                                             }
                                             widgetDragging = false
@@ -1446,7 +1452,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 if (!editingHome) editingHome = true
                                 pendingAddAppCell = logicalIndex
                             },
-                            onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
+                            onAppContextMenu = { item, bounds -> appContextMenu = item to bounds; editingHome = false },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
                             onTrashDrop = { payload ->
@@ -1549,10 +1555,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         val quoteTop = cellHeight * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS) + gridGap * (HomeGrid.ROW_COUNT - HomeGrid.QUOTE_ROWS - 1)
                         Box(Modifier.offset(y = quoteTop).fillMaxWidth().height(quoteHeight), contentAlignment = Alignment.Center) {
                             QuoteCard(quote, photo, onClick = { editCard = true }, height = minOf(quoteHeight, 150.dp), modifier = Modifier.fillMaxWidth().testTag("home-quote-card"))
-                            if (editingHome) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
-                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(25.dp).testTag("remove-home-quote").clickable { saveQuote(ctx, ""); quote = "" }) {
-                                Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 17.sp, lineHeight = 17.sp) }
-                            }
                         }
                     }
                 }
@@ -1625,7 +1627,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 iconSize = (if (visibleDockEntries.size >= 5) 44f else 52f + 12f * homeIconScale).dp,
                                 showLabel = false,
                                 index = dockIndex,
-                                editing = editingHome,
+                                editing = false,
                                 onBoundsChanged = { target, bounds -> dockCellBounds[target] = bounds },
                                 onRemove = {
                                     val updated = dockPackages.toMutableList().apply { while (size < 6) add("-"); this[dockIndex] = "-" }
@@ -1937,6 +1939,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onRepair = { showSettingsDialog = false; showRepairDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
         onEditHome = { showSettingsDialog = false; editingHome = true },
+        onResetLayout = { showResetLayoutConfirmation = true },
         oneHandEnabled = oneHand,
         onOneHandChange = { enabled ->
             oneHand = enabled
@@ -2073,6 +2076,45 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         title = { Text(localizedUiText("Diagnóstico de NEXO")) },
         text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { Text(CrashRecovery.reportSummary(ctx)); Spacer(Modifier.height(8.dp)); Text(CrashRecovery.incidentHistorySummary(ctx), style = MaterialTheme.typography.bodySmall) } },
         confirmButton = { TextButton(onClick = { showDiagnosticsDialog = false }) { Text(localizedUiText("Cerrar")) } }
+    )
+    if (showResetLayoutConfirmation) AlertDialog(
+        onDismissRequest = { showResetLayoutConfirmation = false },
+        title = { Text(localizedUiText("¿Restaurar diseño por defecto?")) },
+        text = { Text(localizedUiText("Se reemplazarán páginas, accesos, carpetas, dock y widgets del escritorio. No se desinstalan aplicaciones ni se borran sus datos.")) },
+        confirmButton = { TextButton(modifier = Modifier.testTag("reset-layout-confirm"), onClick = {
+            val homePrefs = ctx.getSharedPreferences("nexo_home", 0)
+            val oldPages = homePrefs.getString("pages", null)
+            val oldPackages = homePrefs.getString("packages", null)
+            val oldFolders = homePrefs.getString("user_folders", null)
+            val oldDock = homePrefs.getString("dock_packages", null)
+            val oldCurrent = homePrefs.getInt("current_page", 0)
+            val oldPrimary = ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0)
+            val widgetsToRemove = launcherActivity?.hostedWidgetIds?.toList().orEmpty()
+            val defaultPage = List(HomeGrid.CELL_COUNT) { "-" }
+            val clearedDock = List(6) { "-" }
+            val saved = commitHomeStructure(ctx, listOf(defaultPage), emptyList(), clearedDock, currentPage = 0)
+            if (saved) {
+                widgetsToRemove.forEach { id -> launcherActivity?.removeWidget(id) }
+                ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", 0).apply()
+                homePrefs.edit().putBoolean("desktop_locked", false).apply()
+                homePages = listOf(defaultPage); homePackages = defaultPage; userFolders = emptyList()
+                dockPackages = clearedDock; dock = emptyList(); currentPage = 0; primaryPage = 0
+                launcherActivity?.widgetLayoutGeneration?.let { it.intValue++ }
+                showResetLayoutConfirmation = false; showSettingsDialog = false
+                Toast.makeText(ctx, localizedUiText("Diseño del escritorio restaurado", ctx), Toast.LENGTH_SHORT).show()
+            } else {
+                homePrefs.edit().apply {
+                    if (oldPages != null) putString("pages", oldPages)
+                    if (oldPackages != null) putString("packages", oldPackages)
+                    if (oldFolders != null) putString("user_folders", oldFolders)
+                    if (oldDock != null) putString("dock_packages", oldDock)
+                    putInt("current_page", oldCurrent)
+                }.commit()
+                ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", oldPrimary).apply()
+                Toast.makeText(ctx, localizedUiText("No se pudo guardar el diseño restaurado", ctx), Toast.LENGTH_LONG).show()
+            }
+        }) { Text(localizedUiText("Restaurar")) } },
+        dismissButton = { TextButton(onClick = { showResetLayoutConfirmation = false }) { Text(localizedUiText("Cancelar")) } }
     )
     if (showGestureDialog) AlertDialog(
         onDismissRequest = { showGestureDialog = false },
@@ -2755,7 +2797,7 @@ private fun HomeTrashTarget(
                 Text("🗑", color = Color.White, fontSize = 16.sp)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    localizedUiText(if (isOverTarget) "Soltá para eliminar" else "Soltá para quitar"),
+                    localizedUiText("Soltá para quitar"),
                     color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium
                 )
             }
@@ -3639,10 +3681,10 @@ private fun HomeAppCell(
         }
     }
 
+    val gestureHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val dragPayload = app?.let { "home:${it.pkg}" } ?: folderName?.let { "folder:$it" }
     val latestTrashBounds by rememberUpdatedState(trashBounds)
     val latestOnTrashDrop by rememberUpdatedState(onTrashDrop)
-    val latestEditingHome by rememberUpdatedState(editingHome)
     var layoutCoordinates by remember(index) { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier.then(Modifier
@@ -3655,87 +3697,62 @@ private fun HomeAppCell(
             .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (!latestEditingHome && app != null) {
-                        // Fuera de edición, mantener quieto 1 s abre el menú; no arranca un drag.
-                        var moved = false
-                        val timedOut = withTimeoutOrNull(1000L) {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                    moved = true
-                                    break
-                                }
-                                if (!change.pressed) break
+                    var moved = false
+                    var dragStarted = false
+                    var released = false
+                    var finalChange = down
+                    val gestureResult = withTimeoutOrNull(1_500L) {
+                        while (finalChange.pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            finalChange = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val elapsed = finalChange.uptimeMillis - down.uptimeMillis
+                            val delta = finalChange.position - down.position
+                            moved = moved || delta.getDistance() > viewConfiguration.touchSlop
+                            if (moved && elapsed >= 500L) return@withTimeoutOrNull true
+                            if (!finalChange.pressed) {
+                                released = true
+                                return@withTimeoutOrNull false
                             }
-                            false
                         }
-                        val end = currentEvent.changes.firstOrNull { it.id == down.id } ?: down
-                        if (timedOut == null && !moved && end.pressed) {
-                            layoutCoordinates?.boundsInRoot()?.let { onAppContextMenu(app, it) }
-                            while (currentEvent.changes.any { it.id == down.id && it.pressed }) awaitPointerEvent()
-                        } else if (!moved && !end.pressed && !end.isConsumed &&
-                            end.uptimeMillis - down.uptimeMillis < minOf(viewConfiguration.longPressTimeoutMillis, 300L)) {
-                            onAppClick()
+                        false
+                    }
+                    if (gestureResult == true && moved && finalChange.pressed) {
+                        dragStarted = true
+                        gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onLongPress()
+                        var rootPosition = layoutCoordinates?.localToRoot(finalChange.position) ?: finalChange.position
+                        if (app != null) onDragPreview(app, rootPosition)
+                        else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                        try {
+                            drag(down.id) { change ->
+                                change.consume()
+                                rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
+                                if (app != null) onDragPreview(app, rootPosition)
+                                else if (folderName != null) onFolderDragPreview(folderName, rootPosition)
+                            }
+                        } finally {
+                            if (app != null) onDragPreview(null, null)
+                            else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                         }
-                    } else {
-                        val longPress = if (folderName != null) {
-                            // El detector raíz de Home puede consumir el DOWN/UP. Para carpetas
-                            // seguimos el mismo puntero sin cancelar por consumo ajeno: así un tap
-                            // abre la carpeta y un long-press seguido de movimiento la arrastra.
-                            var detected: PointerInputChange? = null
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                val elapsed = change.uptimeMillis - down.uptimeMillis
-                                val delta = change.position - down.position
-                                // Pointer events may cross long-press time and touch slop together.
-                                // If the timeout elapsed, start the drag even when this same event moved.
-                                if (elapsed >= viewConfiguration.longPressTimeoutMillis) {
-                                    detected = change
-                                    break
-                                }
-                                if (!change.pressed || delta.getDistance() > viewConfiguration.touchSlop) break
-                            }
-                            detected
-                        } else awaitLongPressOrCancellation(down.id)
-                        if (longPress != null) {
-                            // En edición el long-press sí inicia arrastre; carpetas conservan su arrastre habitual.
-                            if (app != null) onLongPress()
-                            var rootPosition = layoutCoordinates?.localToRoot(longPress.position) ?: longPress.position
-                            if (app != null) onDragPreview(app, rootPosition)
-                            else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
-                            try {
-                                drag(down.id) { change ->
-                                    change.consume()
-                                    rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
-                                    if (app != null) onDragPreview(app, rootPosition)
-                                    else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
-                                }
-                            } finally {
-                                if (app != null) onDragPreview(null, null)
-                                else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
-                            }
-                            val homeDestination = cellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                            val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                            val pageDestination = editPageThumbnailBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                                ?: pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                            if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
-                            else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
-                            else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
-                            else if (homeDestination != null) onDrop(dragPayload, homeDestination)
-                        } else {
-                            val end = currentEvent.changes.firstOrNull { it.id == down.id } ?: down
-                            val elapsed = end.uptimeMillis - down.uptimeMillis
-                            val delta = end.position - down.position
-                            val distanceSquared = delta.x * delta.x + delta.y * delta.y
-                            val touchSlopSquared = viewConfiguration.touchSlop * viewConfiguration.touchSlop
-                            val tapTimeout = if (folderName != null) viewConfiguration.longPressTimeoutMillis
-                                else minOf(viewConfiguration.longPressTimeoutMillis, 300L)
-                            val isShortFolderTap = folderName != null && elapsed <= tapTimeout
-                            if (!end.pressed && (elapsed < tapTimeout || isShortFolderTap) && distanceSquared <= touchSlopSquared &&
-                                (!end.isConsumed || folderName != null)) {
-                                if (app != null) onAppClick() else onFolderClick()
+                        val homeDestination = cellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                        val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                        val pageDestination = editPageThumbnailBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                            ?: pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
+                        if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
+                        else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
+                        else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
+                        else if (homeDestination != null) onDrop(dragPayload, homeDestination)
+                    } else if (gestureResult == null && !moved && finalChange.pressed && app != null) {
+                        // A stationary 1.5 s hold opens only the app context menu, never edit mode.
+                        layoutCoordinates?.boundsInRoot()?.let { onAppContextMenu(app, it) }
+                        while (currentEvent.changes.any { it.id == down.id && it.pressed }) awaitPointerEvent(PointerEventPass.Initial)
+                    } else if (!dragStarted && released && !finalChange.pressed) {
+                        val elapsed = finalChange.uptimeMillis - down.uptimeMillis
+                        val distance = (finalChange.position - down.position).getDistance()
+                        if (!moved && distance <= viewConfiguration.touchSlop && elapsed <= 500L && !finalChange.isConsumed) {
+                            if (app != null) onAppClick() else if (folderName != null) {
+                                gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onFolderClick()
                             }
                         }
                     }
@@ -3767,12 +3784,6 @@ private fun HomeAppCell(
                 expandLabelToConstraints = true,
                 modifier = Modifier.graphicsLayer { alpha = if (isDragged) 0.28f else 1f }
             )
-            if (editingHome) {
-                Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
-                    modifier = Modifier.align(Alignment.TopEnd).size(22.dp).testTag("home-remove-app-$index-${app.pkg}").clickable { onRemove(app.pkg) }) {
-                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 16.sp, lineHeight = 16.sp) }
-                }
-            }
         } else if (folderName != null) {
             FolderIcon(
                 folderName, folderApps, iconSizing.iconSizeDp.dp, onFolderClick,
@@ -3783,13 +3794,6 @@ private fun HomeAppCell(
                 expandLabelToCell = true,
                 modifier = Modifier.graphicsLayer { alpha = if (isDragged) 0.28f else 1f }
             )
-            if (editingHome) {
-                Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
-                    modifier = Modifier.align(Alignment.TopEnd).size(22.dp).testTag("home-remove-folder-$index-$folderName").clickable { onRemove("folder:$folderName") }) {
-                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color(0xFF343943), fontSize = 16.sp, lineHeight = 16.sp) }
-                }
-
-            }
         }
     }
 }
@@ -4625,6 +4629,7 @@ private fun DrawerAppRow(
     val dragView = LocalView.current
     val density = LocalDensity.current
     val viewConfiguration = androidx.compose.ui.platform.LocalViewConfiguration.current
+    val dragHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Start) {
         repeat(4) { column ->
             val app = apps.getOrNull(column)
@@ -4659,7 +4664,10 @@ private fun DrawerAppRow(
                                                 AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), shadowSize),
                                                 app.pkg, View.DRAG_FLAG_GLOBAL)
                                         }.getOrDefault(false)
-                                        if (started) close()
+                                        if (started) {
+                                            dragHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                            close()
+                                        }
                                         else android.util.Log.w("NEXO_DRAWER_DRAG", "startDragAndDrop rejected for ${app.pkg}")
                                         break
                                     }

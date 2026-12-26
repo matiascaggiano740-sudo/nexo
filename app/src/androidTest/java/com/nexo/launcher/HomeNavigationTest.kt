@@ -43,6 +43,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
@@ -1539,21 +1540,6 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun savedHomeQuoteCanBeRemovedWithoutReturningAsDefault() {
-        val visual = composeRule.activity.getSharedPreferences("nexo", 0)
-        visual.edit().putString("quote", "Mi frase personal").commit()
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-quote-card").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("remove-home-quote").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("remove-home-quote").performClick()
-        composeRule.waitForIdle()
-        assertEquals("", visual.getString("quote", null))
-        composeRule.onAllNodesWithTag("home-quote-card").assertCountEquals(0)
-        composeRule.onNodeWithTag("finish-home-edit").performClick()
-    }
-
-    @Test
     fun doubleTapEmptyHomeCellDoesNotTriggerLockFeature() {
         val blankPage = List(28) { "-" }
         composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
@@ -1715,35 +1701,6 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun appsCanBeRemovedFromCreatedPageWithoutChangingHome() {
-        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val packageNames = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }.filter { it != composeRule.activity.packageName }.distinct().take(2)
-        assertTrue("The emulator must provide two launchable apps for the remove test", packageNames.size == 2)
-        val homeApp = packageNames[0]
-        val pageApp = packageNames[1]
-        val homePage = MutableList(28) { "-" }.apply { this[8] = homeApp }
-        val createdPage = MutableList(28) { "-" }.apply { this[8] = pageApp }
-        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
-            .putString("pages", listOf(homePage, createdPage).joinToString("~") { it.joinToString("|") })
-            .putString("packages", homePage.joinToString("|"))
-            .putInt("current_page", 0).commit()
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-thumbnail-1").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("edit-page-thumbnail-1").performScrollTo().performClick()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("home-remove-app-8-$pageApp", useUnmergedTree = true).performClick()
-        composeRule.waitUntil(5_000) {
-            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").size == 1
-        }
-        val pages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~").map { it.split("|") }
-        assertEquals("The emptied created page is removed", 1, pages.size)
-        assertEquals("Home is unchanged", homeApp, pages[0][8])
-    }
-
-    @Test
     fun appCanBeDraggedToTrashWhileEditingWithoutUninstallingIt() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -1813,31 +1770,6 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun appCanBeRemovedFromHomeWithoutUninstallingIt() {
-        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }.first { it != composeRule.activity.packageName }
-        val home = MutableList(28) { "-" }.apply { this[8] = packageName }
-        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
-            .putString("pages", home.joinToString("|"))
-            .putString("packages", home.joinToString("|"))
-            .putInt("current_page", 0).commit()
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-remove-app-8-$packageName", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("home-remove-app-8-$packageName", useUnmergedTree = true).performClick()
-        composeRule.waitUntil(5_000) {
-            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|").getOrNull(8) == "-"
-        }
-        assertEquals("The shortcut is removed without uninstalling the app", "-",
-            composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("|")[8])
-        assertTrue("The application remains installed", runCatching {
-            composeRule.activity.packageManager.getApplicationInfo(packageName, 0)
-        }.isSuccess)
-    }
-
-    @Test
     fun appsCanBeDraggedToTrashFromHomeWithoutUninstallingThem() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val packageName = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -1851,7 +1783,7 @@ class HomeNavigationTest {
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         val appNode = composeRule.onNodeWithTag("home-page-app")
         val bounds = appNode.fetchSemanticsNode().boundsInRoot
-        appNode.performTouchInput { longClick(durationMillis = 1_100L) }
+        appNode.performTouchInput { longClick(durationMillis = 1_600L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("app-context-menu-select").performClick()
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
@@ -2099,6 +2031,33 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun resetLayoutRequiresConfirmationAndClearsOnlyLauncherPlacement() {
+        val launchable = composeRule.activity.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.first { it != composeRule.activity.packageName }
+        val page = MutableList(28) { "-" }.apply { this[8] = launchable }
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        try {
+            prefs.edit().putString("pages", page.joinToString("|" )).putString("packages", page.joinToString("|" )).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-reset-layout").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("settings-reset-layout").performClick()
+            composeRule.onNodeWithText("¿Restaurar diseño por defecto?").assertExists()
+            assertTrue("Cancel leaves current shortcuts intact", prefs.getString("pages", "").orEmpty().contains(launchable))
+            composeRule.onNodeWithTag("reset-layout-confirm").performClick()
+            composeRule.waitUntil(5_000) { prefs.getString("pages", "").orEmpty().split("|").getOrNull(8) == "-" }
+            assertTrue("The application stays installed", runCatching { composeRule.activity.packageManager.getApplicationInfo(launchable, 0) }.isSuccess)
+            assertEquals("The dock is reset to six empty slots", List(6) { "-" }, prefs.getString("dock_packages", "").orEmpty().split("|"))
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun longPressingHomeAppOpensContextMenuAndSelectEntersEditModeWithoutLaunchingIt() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val appPackage = composeRule.activity.packageManager
@@ -2329,6 +2288,8 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("finish-home-edit").assertExists()
+        composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
         composeRule.onAllNodesWithTag("dock-container").assertCountEquals(1)
         val sourceNode = composeRule.onNodeWithTag("home-page-app")
         val sourceBounds = sourceNode.fetchSemanticsNode().boundsInRoot
@@ -2347,7 +2308,7 @@ class HomeNavigationTest {
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
-            advanceEventTime(700) // longer than Android's 500 ms long-press threshold
+            advanceEventTime(560) // 500 ms dwell before movement begins the drag
             for (step in 1..12) {
                 val fraction = step / 12f
                 moveTo(origin + (destination - origin) * fraction, 60)

@@ -109,6 +109,7 @@ internal fun NexoSettingsDialog(
     onRepair: () -> Unit = {},
     onGestures: () -> Unit,
     onEditHome: () -> Unit = {},
+    onResetLayout: () -> Unit = {},
     oneHandEnabled: Boolean = false,
     onOneHandChange: (Boolean) -> Unit = {},
     previewApps: List<AppItem>,
@@ -260,6 +261,7 @@ internal fun NexoSettingsDialog(
                         SettingsAction("⌂", "Launcher predeterminado", "Elegí qué inicio abre Android", "Abrir", "settings-default-home") { close(onDefaultHome) }
                         SettingsAction("↕", "Gestos de Inicio", "Configurá los deslizamientos verticales", "Cambiar", "settings-gestures") { close(onGestures) }
                         SettingsAction("✎", "Editar inicio", "Mover, quitar y agregar páginas, apps y widgets", "Editar", "settings-edit-home") { close(onEditHome) }
+                        SettingsAction("↺", "Restaurar diseño por defecto", "Reemplazá páginas, accesos y carpetas del escritorio", "Restaurar", "settings-reset-layout") { onResetLayout() }
                         Row(Modifier.fillMaxWidth().testTag("settings-one-hand"), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 Text(localizedUiText("Modo una mano"), color = Color(0xFFF3EEE4), style = MaterialTheme.typography.bodyLarge)
