@@ -512,7 +512,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var photoTick by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
-    val trashTargetEnabled = !drawer && openFolder == null && !showPageManager && editingHome
+    val trashTargetEnabled = !drawer && openFolder == null && !showPageManager && (editingHome || activeItemDrag)
     val trashHintVisible = trashTargetEnabled && (activeItemDrag || widgetDragging || editingWidgetDragId >= 0)
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect {
@@ -1449,7 +1449,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale, personalization.showLabels),
-                            onLongPress = { homeItemPointerDragActive = true; editingHome = true },
+                            onLongPress = { homeItemPointerDragActive = true },
                                     onEmptyCellClick = {
                                 if (!editingHome) editingHome = true
                                 pendingAddAppCell = logicalIndex
