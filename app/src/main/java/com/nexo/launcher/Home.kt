@@ -513,7 +513,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var editCard by remember { mutableStateOf(false) }
     val latestTrashBoundsForEdge = rememberUpdatedState(trashTargetBounds)
     val trashTargetEnabled = !drawer && openFolder == null && !showPageManager && editingHome
-    val trashHintVisible = trashTargetEnabled && activeItemDrag
+    val trashHintVisible = trashTargetEnabled && (activeItemDrag || widgetDragging || editingWidgetDragId >= 0)
     val latestTrashTargetEnabled = rememberUpdatedState(trashTargetEnabled)
     SideEffect {
         val surface = homeSurfaceCoordinates?.takeIf { it.isAttached }
