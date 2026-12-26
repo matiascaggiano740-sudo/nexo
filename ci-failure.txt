@@ -1,1 +1,1 @@
-trigger: nexo-apply-homefix v2
+trigger: nexo-apply-resetfix v1
