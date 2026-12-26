@@ -1544,7 +1544,7 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun doubleTapEmptyHomeCellDoesNotTriggerLockFeature() {
+    fun doubleTapOnEmptyHomeCellDoesNothing() {
         val blankPage = List(28) { "-" }
         composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
             .putString("pages", blankPage.joinToString("|"))
@@ -1557,6 +1557,8 @@ class HomeNavigationTest {
         }
         composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true).performTouchInput { doubleClick() }
         composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Agregar aplicación").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-add-app-list").assertCountEquals(0)
         composeRule.onAllNodesWithText("Doble toque para bloquear").assertCountEquals(0)
         composeRule.onAllNodesWithText("Abrir Accesibilidad").assertCountEquals(0)
         assertTrue("A double tap must leave NEXO resumed after the screen-lock gesture is removed",

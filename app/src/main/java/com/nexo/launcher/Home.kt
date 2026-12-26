@@ -3777,7 +3777,7 @@ private fun HomeAppCell(
                 }
             } else if (app == null && folderName == null) Modifier
                 .pointerInput(index, onEmptyCellClick, onLongPress) {
-                    detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() })
+                    detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() }, onDoubleTap = { /* Double tap on an empty cell intentionally does nothing. */ })
                 }
                 else Modifier)
             .testTag("home-cell-$index")
