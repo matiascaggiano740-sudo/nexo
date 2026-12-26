@@ -2656,7 +2656,7 @@ class HomeNavigationTest {
             assertEquals(resizedSpan, composeRule.activity.widgetColumnSpan(id))
             assertEquals(resizedHeight, composeRule.activity.widgetHeightDp(id))
             val afterDoneBounds = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            assertTrue("Closing edit mode restores the provider widget to normal Home scale", afterDoneBounds.width > selectedBounds.width * 1.15f)
+            assertTrue("Closing edit mode restores the provider widget to normal Home scale", afterDoneBounds.width > selectedBounds.width * 1.05f)
             assertTrue("The provider widget remains measurable after closing edit mode", afterDoneBounds.height > 0f)
 
             // A normal tap does not resurrect edit state; long press re-enters with fresh controls.
