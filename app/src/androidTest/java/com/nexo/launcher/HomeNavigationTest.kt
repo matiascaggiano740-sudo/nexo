@@ -2045,7 +2045,8 @@ class HomeNavigationTest {
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("finish-home-edit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("open-nexo-settings").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("settings-reset-layout").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.onNodeWithTag("settings-reset-layout").performClick()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-reset-layout"))
+            composeRule.onNodeWithTag("settings-reset-layout").performScrollTo().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("reset-layout-title").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("reset-layout-title").assertExists()
             assertTrue("Cancel leaves current shortcuts intact", prefs.getString("pages", "").orEmpty().contains(launchable))
