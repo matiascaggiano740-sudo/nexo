@@ -494,7 +494,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var trashReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
-    val homeEditScale by animateFloatAsState(if (editingHome) 0.78f else 1f, tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale")
+    val homeEditScale by animateFloatAsState(
+        if (editingHome && !homeItemPointerDragActive && dragPreview == null && folderDragPreview == null && !widgetDragging) 0.78f else 1f,
+        tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale"
+    )
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
     var city by remember { mutableStateOf(savedCity(ctx)) }
     var weather by remember { mutableStateOf<WeatherInfo?>(null) }
