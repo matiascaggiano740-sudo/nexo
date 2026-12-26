@@ -1264,7 +1264,7 @@ class HomeNavigationTest {
             val trash = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
             folder.performTouchInput {
                 val origin = center
-                val scaleToRoot = 0.78f
+                val scaleToRoot = 1f
                 down(origin)
                 advanceEventTime(700)
                 val destination = origin + (trash - bounds.center) / scaleToRoot
@@ -1759,7 +1759,7 @@ class HomeNavigationTest {
         val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = 0.78f
+            val scaleToRoot = 1f
             val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -1794,7 +1794,7 @@ class HomeNavigationTest {
         val outsideTarget = androidx.compose.ui.geometry.Offset(screen.right - 12f, screen.top + 22f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = 0.78f
+            val scaleToRoot = 1f
             val destination = origin + (outsideTarget - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -1855,7 +1855,7 @@ class HomeNavigationTest {
         val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         appNode.performTouchInput {
             val origin = center
-            val scaleToRoot = 0.78f
+            val scaleToRoot = 1f
             val destination = origin + (target - currentAppBounds.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -2252,12 +2252,12 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
         composeRule.waitForIdle()
         val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
-        val targetNode = composeRule.onNodeWithTag("home-page-indicator-1", useUnmergedTree = true)
+        val targetNode = composeRule.onNodeWithTag("edit-page-thumbnail-1")
+        targetNode.performScrollTo().assertExists()
         val target = targetNode.fetchSemanticsNode().boundsInRoot.center
-        targetNode.assertExists()
         composeRule.onNodeWithTag("home-page-app").performTouchInput {
             val origin = center
-            val scaleToRoot = 0.78f
+            val scaleToRoot = 1f
             val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -2277,7 +2277,8 @@ class HomeNavigationTest {
         assertTrue("Moved app must be on page 2", movedPackage in pages[1])
 
         val pageTwoApp = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
-        val firstIndicator = composeRule.onNodeWithTag("home-page-indicator-0", useUnmergedTree = true)
+        val firstIndicator = composeRule.onNodeWithTag("edit-page-thumbnail-0")
+        firstIndicator.performScrollTo()
         val firstTarget = firstIndicator.fetchSemanticsNode().boundsInRoot.center
         composeRule.onNodeWithTag("home-page-app").performTouchInput {
             val origin = pageTwoApp.center - pageTwoApp.topLeft

@@ -467,6 +467,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var activeHomeDragPayload by remember { mutableStateOf<String?>(null) }
     val homeDragPointerPosition = remember { mutableStateOf<ComposeOffset?>(null) }
     var folderHoveringTrash by remember { mutableStateOf(false) }
+    var homeItemPointerDragActive by remember { mutableStateOf(false) }
     var widgetHoveringTrash by remember { mutableStateOf(false) }
     var homeSurfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current
@@ -493,7 +494,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var trashReservedBounds by remember { mutableStateOf<ComposeRect?>(null) }
     var pageSwipeX by remember { mutableFloatStateOf(0f) }
     val pageSwipeScope = rememberCoroutineScope()
-    val homeEditScale by animateFloatAsState(if (editingHome) 0.78f else 1f, tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale")
+    val homeEditScale by animateFloatAsState(
+        if (editingHome && !homeItemPointerDragActive && dragPreview == null && folderDragPreview == null && !widgetDragging) 0.78f else 1f,
+        tween(260, easing = FastOutSlowInEasing), label = "home-edit-scale"
+    )
     val latestCellBounds = rememberUpdatedState(homeCellBounds.toMap())
     var city by remember { mutableStateOf(savedCity(ctx)) }
     var weather by remember { mutableStateOf<WeatherInfo?>(null) }
@@ -532,12 +536,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         widgetDropCell = -1
         widgetDropTargetPage = -1
         trashTargetBounds = null
+        trashReservedBounds = null
         dragPreview = null
         folderDragPreview = null
         activeHomeDragPayload = null
         homeDragPointerPosition.value = null
         folderHoveringTrash = false
         widgetHoveringTrash = false
+        homeItemPointerDragActive = false
         homeDragPageChanged = false
         homeDragPageTarget = -1
         pageIndicatorBounds.clear()
@@ -1143,6 +1149,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 edgeTracker.reset()
                                 homeDragPageChanged = false
                                 homeDragPageTarget = -1
+                                homeItemPointerDragActive = false
                                 activeHomeDragPayload = null
                                 homeDragPointerPosition.value = null
                                 break
@@ -1431,7 +1438,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale, personalization.showLabels),
-                            onLongPress = { editingHome = true },
+                            onLongPress = { homeItemPointerDragActive = true; editingHome = true },
                                     onEmptyCellClick = {
                                 if (!editingHome) editingHome = true
                                 pendingAddAppCell = logicalIndex
@@ -1453,6 +1460,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     if (dragPreview?.first?.pkg != item.pkg) dragPreview = item to position
                                 } else if (!homeDragPageChanged) {
                                     dragPreview = null
+                                    homeItemPointerDragActive = false
                                 }
                             },
                             onFolderDragPreview = { name, folderItems, position ->
@@ -1461,6 +1469,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     if (folderDragPreview?.first != name) folderDragPreview = Triple(name, folderItems, position)
                                 } else if (!homeDragPageChanged) {
                                     folderDragPreview = null
+                                    homeItemPointerDragActive = false
                                 }
                             },
                             isDragged = isHomeItemDragged(app?.pkg, folderName, dragPreview?.first?.pkg, folderDragPreview?.first),
