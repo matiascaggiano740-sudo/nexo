@@ -68,7 +68,8 @@ fun IconSelectorDialog(
     showRestore: Boolean = false,
 ) {
     val accent = LocalNexoAccent.current
-    var pendingId by remember(selectedId, entries) { mutableStateOf(selectedId) }
+    // Keep the staged choice while the catalog refreshes; a new entries list must not discard taps.
+    var pendingId by remember(selectedId) { mutableStateOf(selectedId) }
     val pendingEntry = entries.firstOrNull { it.id == pendingId }
     val canApply = pendingEntry != null && pendingId != selectedId
     Dialog(
