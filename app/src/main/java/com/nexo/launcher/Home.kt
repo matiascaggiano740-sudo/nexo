@@ -1940,13 +1940,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         onRepair = { showSettingsDialog = false; showRepairDialog = true },
         onGestures = { showSettingsDialog = false; showGestureDialog = true },
         onEditHome = { showSettingsDialog = false; editingHome = true },
-        onResetLayout = {
-            showSettingsDialog = false
-            pageSwipeScope.launch {
-                kotlinx.coroutines.delay(250)
-                showResetLayoutConfirmation = true
-            }
-        },
+        onResetLayout = { showSettingsDialog = false; showResetLayoutConfirmation = true },
         oneHandEnabled = oneHand,
         onOneHandChange = { enabled ->
             oneHand = enabled

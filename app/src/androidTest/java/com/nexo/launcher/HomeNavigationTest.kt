@@ -62,16 +62,8 @@ class HomeNavigationTest {
     private fun localPointForRootTarget(
         localOrigin: androidx.compose.ui.geometry.Offset,
         sourceBounds: androidx.compose.ui.geometry.Rect,
-        sourceSize: androidx.compose.ui.unit.IntSize,
         rootTarget: androidx.compose.ui.geometry.Offset
-    ): androidx.compose.ui.geometry.Offset {
-        val scaleX = (sourceBounds.width / sourceSize.width.toFloat()).coerceIn(0.5f, 1.5f)
-        val scaleY = (sourceBounds.height / sourceSize.height.toFloat()).coerceIn(0.5f, 1.5f)
-        return localOrigin + androidx.compose.ui.geometry.Offset(
-            (rootTarget.x - sourceBounds.center.x) / scaleX,
-            (rootTarget.y - sourceBounds.center.y) / scaleY
-        )
-    }
+    ): androidx.compose.ui.geometry.Offset = localOrigin + (rootTarget - sourceBounds.center)
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
@@ -1281,10 +1273,9 @@ class HomeNavigationTest {
             val folder = composeRule.onNodeWithTag("home-folder-TrashAudit")
             val bounds = folder.fetchSemanticsNode().boundsInRoot
             val trash = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
-            val folderSize = folder.fetchSemanticsNode().size
             folder.performTouchInput {
                 val origin = center
-                val destination = localPointForRootTarget(origin, bounds, folderSize, trash)
+                val destination = localPointForRootTarget(origin, bounds, trash)
                 down(origin)
                 advanceEventTime(700)
                 for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -1731,10 +1722,9 @@ class HomeNavigationTest {
         val node = composeRule.onNodeWithTag("home-page-app")
         val source = node.fetchSemanticsNode().boundsInRoot
         val target = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
-        val nodeSize = node.fetchSemanticsNode().size
         node.performTouchInput {
             val origin = center
-            val destination = localPointForRootTarget(origin, source, nodeSize, target)
+            val destination = localPointForRootTarget(origin, source, target)
             down(origin)
             advanceEventTime(700)
             for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -1801,10 +1791,9 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         val currentAppBounds = appNode.fetchSemanticsNode().boundsInRoot
         val target = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
-        val nodeSize = appNode.fetchSemanticsNode().size
         appNode.performTouchInput {
             val origin = center
-            val destination = localPointForRootTarget(origin, currentAppBounds, nodeSize, target)
+            val destination = localPointForRootTarget(origin, currentAppBounds, target)
             down(origin)
             advanceEventTime(700)
             for (step in 1..14) moveTo(origin + (destination - origin) * (step / 14f), 35)
@@ -2318,7 +2307,7 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
         val sourceSize = sourceNode.fetchSemanticsNode().size
         val origin = Offset(sourceSize.width / 2f, sourceSize.height / 2f)
-        val destination = localPointForRootTarget(origin, sourceBounds, sourceSize, targetBounds.center)
+        val destination = localPointForRootTarget(origin, sourceBounds, targetBounds.center)
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
@@ -2679,11 +2668,9 @@ class HomeNavigationTest {
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("widget-edit-toolbar-$id").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onAllNodesWithTag("widget-remove-$id").assertCountEquals(0)
             val beforeTrashDrag = composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-            val homeBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
-            val density = composeRule.activity.resources.displayMetrics.density
+            val trashTarget = composeRule.onNodeWithTag("home-trash-hit-region").fetchSemanticsNode().boundsInRoot.center
             val start = Offset(beforeTrashDrag.width / 2f, beforeTrashDrag.height / 2f)
-            val trashCenterY = homeBounds.top + 36f * density + 24f * density
-            val dragTarget = start + Offset(0f, (trashCenterY - beforeTrashDrag.center.y) / 0.90f)
+            val dragTarget = start + (trashTarget - beforeTrashDrag.center)
             composeRule.onNodeWithTag(widgetTag, useUnmergedTree = true).performTouchInput {
                 down(start)
                 advanceEventTime(350)
