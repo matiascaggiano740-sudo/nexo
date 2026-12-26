@@ -76,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.geometry.Offset as ComposeOffset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
@@ -1449,8 +1450,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             app = app, folderName = folderName, folderApps = folderApps,
                             onFolderClick = { if (folderName != null) openFolder = "user:$folderName" }, index = logicalIndex,
                             editingHome = editingHome, cellHeight = cellHeight, iconSizing = homeIconSizing(cellHeight.value, homeIconScale, personalization.showLabels),
-                            onLongPress = { homeItemPointerDragActive = true },
-                                    onEmptyCellClick = {
+                            onLongPress = { if (app == null && folderName == null) editingHome = true else homeItemPointerDragActive = true },
+                            onEmptyCellClick = {
                                 if (!editingHome) editingHome = true
                                 pendingAddAppCell = logicalIndex
                             },
@@ -1662,13 +1663,25 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.16f))) {
-                Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.28f))) {
-                    Drawer(
-                        apps = apps,
-                        close = { drawer = false },
-                        onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
+            Box(Modifier.fillMaxSize()) {
+                activeWallpaperBitmap?.let { wallpaper ->
+                    Image(
+                        bitmap = wallpaper,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                            .graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
+                            .blur(28.dp)
                     )
+                }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f))) {
+                    Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.20f))) {
+                        Drawer(
+                            apps = apps,
+                            close = { drawer = false },
+                            onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
+                        )
+                    }
                 }
             }
         }
