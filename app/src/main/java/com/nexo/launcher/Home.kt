@@ -355,6 +355,7 @@ fun Home() {
     val repairBusy = launcherActivity?.manualRepairBusy?.value ?: false
     var swipeUpAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_up_action", "drawer") ?: "drawer") }
     var swipeDownAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("swipe_down_action", "none") ?: "none") }
+    var doubleTapAction by remember { mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("double_tap_action", "none") ?: "none") }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (ctx.getSharedPreferences("nexo_updates", 0).getLong("pending_version", -1L) > 0L) showUpdateDialog = true
@@ -1455,6 +1456,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 if (!editingHome) editingHome = true
                                 pendingAddAppCell = logicalIndex
                             },
+                            onEmptyCellDoubleTap = {
+                                when (doubleTapAction) {
+                                    "drawer" -> drawer = true
+                                    "settings" -> showSettingsDialog = true
+                                }
+                            },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds; editingHome = false },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
                             onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
@@ -2134,7 +2141,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     if (showGestureDialog) AlertDialog(
         onDismissRequest = { showGestureDialog = false },
         title = { Text(localizedUiText("Gestos de Inicio")) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(localizedUiText("Deslizá hacia arriba"), style = MaterialTheme.typography.titleSmall)
             listOf("drawer" to "Abrir cajón", "none" to "No hacer nada").forEach { (value, label) ->
                 Row(Modifier.fillMaxWidth().testTag("gesture-up-$value").clickable {
@@ -2157,6 +2164,19 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     RadioButton(selected = swipeDownAction == value, onClick = {
                         swipeDownAction = value
                         ctx.getSharedPreferences("nexo_home", 0).edit().putString("swipe_down_action", value).apply()
+                    })
+                    Text(localizedUiText(label))
+                }
+            }
+            Text(localizedUiText("Doble toque en un espacio vacío"), style = MaterialTheme.typography.titleSmall)
+            listOf("none" to "No hacer nada", "drawer" to "Abrir cajón", "settings" to "Abrir ajustes").forEach { (value, label) ->
+                Row(Modifier.fillMaxWidth().testTag("gesture-double-tap-$value").clickable {
+                    doubleTapAction = value
+                    ctx.getSharedPreferences("nexo_home", 0).edit().putString("double_tap_action", value).apply()
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = doubleTapAction == value, onClick = {
+                        doubleTapAction = value
+                        ctx.getSharedPreferences("nexo_home", 0).edit().putString("double_tap_action", value).apply()
                     })
                     Text(localizedUiText(label))
                 }
@@ -3663,6 +3683,7 @@ private fun HomeAppCell(
     iconSizing: HomeIconSizing,
     onLongPress: () -> Unit,
     onEmptyCellClick: () -> Unit = {},
+    onEmptyCellDoubleTap: () -> Unit = {},
     onAppContextMenu: (AppItem, ComposeRect) -> Unit = { _, _ -> },
     onAppClick: () -> Unit = {},
     cellBounds: Map<Int, ComposeRect>,
@@ -3776,8 +3797,8 @@ private fun HomeAppCell(
                     }
                 }
             } else if (app == null && folderName == null) Modifier
-                .pointerInput(index, onEmptyCellClick, onLongPress) {
-                    detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() }, onDoubleTap = { /* Double tap on an empty cell intentionally does nothing. */ })
+                .pointerInput(index, onEmptyCellClick, onEmptyCellDoubleTap, onLongPress) {
+                    detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() }, onDoubleTap = { onEmptyCellDoubleTap() })
                 }
                 else Modifier)
             .testTag("home-cell-$index")

@@ -1572,6 +1572,30 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun emptyCellDoubleTapActionIsConfigurableAndDefaultsToNoAction() {
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val originalAction = prefs.getString("double_tap_action", null)
+        try {
+            prefs.edit().remove("double_tap_action").commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-clock").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("open-nexo-settings").performClick()
+            composeRule.onNodeWithTag("settings-content").performScrollToNode(hasTestTag("settings-gestures"))
+            composeRule.onNodeWithTag("settings-gestures").performClick()
+            composeRule.onNodeWithTag("gesture-double-tap-none").assertIsDisplayed()
+            composeRule.onNodeWithTag("gesture-double-tap-drawer").performClick()
+            assertEquals("drawer", prefs.getString("double_tap_action", null))
+            composeRule.onNodeWithTag("gesture-double-tap-settings").performClick()
+            assertEquals("settings", prefs.getString("double_tap_action", null))
+        } finally {
+            if (originalAction == null) prefs.edit().remove("double_tap_action").commit()
+            else prefs.edit().putString("double_tap_action", originalAction).commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun realInstalledWidgetCanBeSelectedHostedAndRestoredAfterActivityRecreation() {
         var activity = composeRule.activity
         val prefs = activity.getSharedPreferences("nexo_widgets", 0)
