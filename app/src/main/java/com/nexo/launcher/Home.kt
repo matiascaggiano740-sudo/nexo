@@ -3727,7 +3727,7 @@ private fun HomeAppCell(
                                 change.consume()
                                 rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
                                 if (app != null) onDragPreview(app, rootPosition)
-                                else if (folderName != null) onFolderDragPreview(folderName, rootPosition)
+                                else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                             }
                         } finally {
                             if (app != null) onDragPreview(null, null)
