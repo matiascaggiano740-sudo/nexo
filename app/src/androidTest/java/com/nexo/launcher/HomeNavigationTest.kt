@@ -1269,7 +1269,7 @@ class HomeNavigationTest {
             val trash = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
             folder.performTouchInput {
                 val origin = center
-                val scaleToRoot = 1f
+                val scaleToRoot = 0.78f
                 down(origin)
                 advanceEventTime(700)
                 val destination = origin + (trash - bounds.center) / scaleToRoot
@@ -1764,7 +1764,7 @@ class HomeNavigationTest {
         val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = 1f
+            val scaleToRoot = 0.78f
             val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -1799,7 +1799,7 @@ class HomeNavigationTest {
         val outsideTarget = androidx.compose.ui.geometry.Offset(screen.right - 12f, screen.top + 22f * composeRule.activity.resources.displayMetrics.density)
         node.performTouchInput {
             val origin = center
-            val scaleToRoot = 1f
+            val scaleToRoot = 0.78f
             val destination = origin + (outsideTarget - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -1860,7 +1860,7 @@ class HomeNavigationTest {
         val target = androidx.compose.ui.geometry.Offset(screen.center.x, screen.top + 166f * composeRule.activity.resources.displayMetrics.density)
         appNode.performTouchInput {
             val origin = center
-            val scaleToRoot = 1f
+            val scaleToRoot = 0.78f
             val destination = origin + (target - currentAppBounds.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -2262,7 +2262,7 @@ class HomeNavigationTest {
         val target = targetNode.fetchSemanticsNode().boundsInRoot.center
         composeRule.onNodeWithTag("home-page-app").performTouchInput {
             val origin = center
-            val scaleToRoot = 1f
+            val scaleToRoot = 0.78f
             val destination = origin + (target - source.center) / scaleToRoot
             down(origin)
             advanceEventTime(700)
@@ -2340,7 +2340,7 @@ class HomeNavigationTest {
         assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
         val origin = Offset(sourceBounds.width / 2f, sourceBounds.height / 2f)
-        val destination = targetBounds.center - sourceBounds.topLeft
+        val destination = origin + (targetBounds.center - sourceBounds.center) / 0.78f
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
