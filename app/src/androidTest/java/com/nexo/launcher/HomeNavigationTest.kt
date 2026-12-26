@@ -2591,11 +2591,12 @@ class HomeNavigationTest {
             assertTrue("Removal target zone never overlaps the edit toolbar", targetBottom <= toolbarBounds.top || targetTop >= toolbarBounds.bottom)
             assertTrue("Toolbar remains inside the visible screen", toolbarBounds.left >= deviceBounds.left && toolbarBounds.right <= deviceBounds.right && toolbarBounds.top >= deviceBounds.top && toolbarBounds.bottom <= deviceBounds.bottom)
             assertTrue("Toolbar remains centered on the selected widget", kotlin.math.abs(toolbarBounds.center.x - selectedBounds.center.x) <= selectedBounds.width / 2f + 2f)
-            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id", "widget-remove-$id").forEach { tag ->
+            listOf("widget-move-up-$id", "widget-change-page-$id", "widget-move-down-$id").forEach { tag ->
                 composeRule.onNodeWithTag(tag).assertExists()
                 val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
                 assertTrue("$tag remains inside the visible screen", bounds.left >= deviceBounds.left && bounds.right <= deviceBounds.right && bounds.top >= deviceBounds.top && bounds.bottom <= deviceBounds.bottom)
             }
+            composeRule.onAllNodesWithTag("widget-remove-$id").assertCountEquals(0)
             val resizeBounds = composeRule.onNodeWithTag("widget-resize-handle-$id").fetchSemanticsNode().boundsInRoot
             assertTrue("The detached resize handle remains anchored near the widget's lower-right corner", kotlin.math.abs(selectedBounds.right - resizeBounds.right - 7f * composeRule.activity.resources.displayMetrics.density) <= 3f)
             assertTrue("The detached resize handle remains anchored near the widget's lower-right corner", kotlin.math.abs(selectedBounds.bottom - resizeBounds.bottom - 7f * composeRule.activity.resources.displayMetrics.density) <= 3f)
