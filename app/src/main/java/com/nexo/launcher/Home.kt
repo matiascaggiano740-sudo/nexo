@@ -277,6 +277,7 @@ fun Home() {
     val homeCellBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     val dockCellBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     val pageIndicatorBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
+    val editPageThumbnailBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     var movingHomeItemFrom by remember { mutableIntStateOf(-1) }
     var currentPage by remember {
         mutableIntStateOf(ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0))
@@ -462,6 +463,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var folderDragPreview by remember { mutableStateOf<Triple<String, List<AppItem>, ComposeOffset>?>(null) }
     // The root owns edge-navigation continuation so disposal of the source cell cannot end the drag.
     var homeDragPageChanged by remember { mutableStateOf(false) }
+    var homeDragPageTarget by remember { mutableIntStateOf(-1) }
     var activeHomeDragPayload by remember { mutableStateOf<String?>(null) }
     val homeDragPointerPosition = remember { mutableStateOf<ComposeOffset?>(null) }
     var folderHoveringTrash by remember { mutableStateOf(false) }
@@ -537,7 +539,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         folderHoveringTrash = false
         widgetHoveringTrash = false
         homeDragPageChanged = false
+        homeDragPageTarget = -1
         pageIndicatorBounds.clear()
+        editPageThumbnailBounds.clear()
         appContextMenu = null
         showPageManager = false
         showNewFolder = false
@@ -1114,6 +1118,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 // The root pointerInput remains alive when the source cell leaves composition.
                                 homeDragPointerPosition.value = rootPosition
                                 val overTrash = latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true
+                                val hoverPage = editPageThumbnailBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                                homeDragPageTarget = hoverPage?.takeIf { it != currentPage } ?: -1
                                 if (folderHoveringTrash != overTrash) folderHoveringTrash = overTrash
                                 edgeTracker.update(change.position.x, size.width.toFloat(), change.uptimeMillis)
                             }
@@ -1125,6 +1131,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                         if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
+                                        } else if (homeDragPageTarget >= 0) {
+                                            dropAppOnHomePage(homeDragPageTarget, payload)
                                         } else if (homeDragPageChanged) latestDropDraggedToken.value(payload, rootPosition)
                                     }
                                     dragPreview = null
@@ -1134,6 +1142,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 widgetHoveringTrash = false
                                 edgeTracker.reset()
                                 homeDragPageChanged = false
+                                homeDragPageTarget = -1
                                 activeHomeDragPayload = null
                                 homeDragPointerPosition.value = null
                                 break
@@ -1429,8 +1438,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds },
                             onAppClick = { if (!editingHome) app?.let(::launchAppOrUnlock) },
-                            onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = null,
-                            onTrashDrop = {},
+                            onRemove = { pkg -> removeHomeItem(pkg) }, trashBounds = trashTargetBounds,
+                            onTrashDrop = { payload ->
+                                val token = payload.removePrefix("home:").removePrefix("dock:")
+                                removeHomeItem(if (payload.startsWith("folder:")) payload else token)
+                            },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
                             onCellBoundsChanged = { cellIndex, bounds -> if (page == currentPage) homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
@@ -1751,6 +1763,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 primaryPage = primaryPage,
                 onRemoveApp = { pageIndex, packageName -> removeAppFromHomePage(pageIndex, packageName) },
                 onSelectPage = { page -> selectHomePage(page) },
+                onPageBoundsChanged = { page, bounds -> editPageThumbnailBounds[page] = bounds },
                 onClose = { exitHomeEditMode() },
                 onWidget = {
                     val quoteArea = if (currentPage == 0 && quote.isNotBlank()) 8 else 0
@@ -2790,6 +2803,7 @@ private fun HomeEditOverview(
     primaryPage: Int,
     onRemoveApp: (Int, String) -> Unit,
     onSelectPage: (Int) -> Unit,
+    onPageBoundsChanged: (Int, ComposeRect) -> Unit,
     onClose: () -> Unit,
     onWidget: () -> Unit,
     onWallpaper: () -> String,
@@ -2852,8 +2866,9 @@ private fun HomeEditOverview(
                     items(pages.size, key = { "edit-mini-page-$it" }) { page ->
                         HomePageThumbnail(page, page == currentPage, page == primaryPage, pages[page], apps, folders, dockPackages,
                             widgetIdsByPage[page].orEmpty(), quote.takeIf { page == 0 }.orEmpty(),
-                            modifier = Modifier.width(miniWidth).height(128.dp).testTag("edit-page-thumbnail-$page")
-                                .clickable { onSelectPage(page) })
+                            modifier = Modifier.width(miniWidth).height(128.dp)
+                                .onGloballyPositioned { onPageBoundsChanged(page, it.boundsInRoot()) }
+                                .testTag("edit-page-thumbnail-$page").clickable { onSelectPage(page) })
                     }
                     item(key = "edit-add-page-tile") {
                         Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(20.dp),
