@@ -880,8 +880,12 @@ class HomeNavigationTest {
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
             waitForIconSelectorCatalog()
-            val currentlySelected = IconSelectorStore.selectedId(composeRule.activity)
-            val secondTarget = if (currentlySelected == "system") adwEntry else "system"
+            val currentAppliedId = IconSelectorStore.selectedId(composeRule.activity)
+            val secondTarget = when {
+                firstTarget != currentAppliedId -> firstTarget
+                currentAppliedId == "system" -> adwEntry
+                else -> "system"
+            }
             val secondTag = "icon-entry-select-settings-$secondTarget"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$secondTarget"))
             composeRule.onNodeWithTag(secondTag).performScrollTo().assertExists().assertIsEnabled().performClick()

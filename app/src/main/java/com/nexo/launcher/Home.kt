@@ -1134,6 +1134,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     val payload = latestDragPayload.value
                                     if (payload != null) {
                                         val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
+                                        val releasePageTarget = editPageThumbnailBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
                                         if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
