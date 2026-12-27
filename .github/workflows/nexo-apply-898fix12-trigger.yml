@@ -20,6 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # retry after payload base64 fix
           python3 - <<'PY'
           import re, base64, gzip, pathlib
           helper = pathlib.Path('.github/workflows/nexo-apply-898fix12.yml').read_text()
