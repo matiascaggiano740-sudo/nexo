@@ -1,0 +1,37 @@
+name: nexo-apply-898fix12
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.patch.b64 <<'B64'
+          H4sIAIr7MGsC/8VUUW/aMBB+z684IR6ShThAC7TTmAqFMqSqTHSbJk1TZWIn9RZs5DgMNO2/zwm0S4AxpnVqHhLnfHff5+/OR1gY
+          guNETAF28WLhJjJwMSdSMPKOJsr9gpfYDcTc5XQl3BinPLin0n0j5vQGL1mEFRM880RfFcz+OYXBOKEr8Fu+h7E3Q6jt+36j0zyH
+          Rr3ebrUMx3GegKlh2/ZTsL24AMdrnbVrHbC3X20KYpwksB8B3w0oPhplIRI6TWOKcKDYkqk1CrUCHxj91l+PyatsMZIiXbw2txzR
+          FOlXILiiXFkoourynsWkp8x6/nctghxvwm8DSSk3pRCPRquMv8QxZNuTMEyogi5sFqWQT/XPSImrWGBlWjUobTUKWwdSC8kixnXa
+          OZ3PqOyLlJMEBZo3lWAXkA1nLzRVCSN0ql1+0brXgm6TxDRUOkWzFcILIJQnWrkaFByUWOj9hl8vOFiG/bc4G7JodSD3eTn13umJ
+          LjjjuVA6dRGodPRS3LWIEDMrN8OPk7vBtDe6G4x7o0oNKirrnlDERCu3URNmOZlutShuIXG3WqjsphLd6rYiBWrdauGncuAYjCdK
+          pnOtw8NRxmXLlEZMG9ZZ8+1smZZBDs2XOWb82D0rj5ITvB+nRosEnuch1PS9jkcCfHhqnJKxPCBOichmQfPMb9TaYOffRjMbBmHK
+          4Sqv3FvMaWyWJRZLKqVujNxN8FuFpaLEpEut4UsYSBz1OBlIsRhmFmt3gmQPC8Hsp3oGXAoesggNhv33Iwse5kWqWIx+21ibnspw
+          ttC7PfCjfGl2+A6z63Gcr/2f+G6hKzu3+g98V0w9E90ceZ8tHFWXPE8v5MD7nfATVK19nC0IAAA=
+          B64
+          tr -d '[:space:]' < /tmp/fix.patch.b64 | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/main/java/com/nexo/launcher/Home.kt app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git rm -q .github/workflows/nexo-apply-898fix12.yml .github/workflows/nexo-apply-898fix12-trigger.yml
+          git commit -m "test: drop folder member away from system gesture edge" -m "Move the folder extraction drop point to the upper center and log drag enter and exit on the folder target to verify the drop path."
+          git push origin HEAD:zapia/launcher-refresh
