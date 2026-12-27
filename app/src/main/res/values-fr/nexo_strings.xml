@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nexo_lock_service_description">NEXO n’accède pas au contenu de l’écran. Ce service déclenche le verrouillage Android uniquement lorsque vous utilisez le double appui.</string>
+</resources>

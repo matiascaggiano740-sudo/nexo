@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nexo_lock_service_description">NEXOは画面の内容にアクセスしません。このサービスは、ダブルタップ操作を使ったときだけAndroidの画面ロックを実行します。</string>
+</resources>

@@ -1,0 +1,25 @@
+name: NEXO packaging gate (disabled pending release authorization)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Confirm packaging remains disabled
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout exact selected HEAD without building an APK
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify checkout identity and explain the release gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "HEAD=$GITHUB_SHA"
+          echo 'No Release, candidate APK, signature, or artifact is produced by this workflow.'
+          echo 'Packaging remains gated until separately authorized after A3.'

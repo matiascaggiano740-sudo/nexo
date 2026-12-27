@@ -1,0 +1,16 @@
+# Android/Gradle build outputs
+.gradle/
+**/build/
+local.properties
+
+# Signing material and local credentials
+*.jks
+*.keystore
+*.p12
+*.pfx
+nexo-release-final.p12
+
+# Generated packages and diagnostics
+*.apk
+*.aab
+ci-failure.txt
