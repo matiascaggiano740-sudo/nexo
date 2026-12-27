@@ -707,11 +707,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             folders = userFolders.filterNot { it.first == folderName }
             pages[sourcePage][sourceCell] = remaining.firstOrNull() ?: "-"
         }
+        var destinationPage = sourcePage
         if (pages.none { it.contains(packageName) }) {
             val widgetCells = pages.indices.associateWith { index ->
                 widgetPlacementsForPage(index).flatMapTo(mutableSetOf()) { it.occupiedCells }
             }.toMutableMap()
-            var destinationPage = sourcePage
             var destination = HomeGrid.availableAppCells(widgetCells[sourcePage].orEmpty(), quoteVisible = quote.isNotBlank() && sourcePage == 0)
                 .firstOrNull { pages[sourcePage].getOrNull(it) == "-" }
             if (destination == null) {
