@@ -3486,7 +3486,7 @@ class HomeNavigationTest {
             composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootLocation)
             val rootOffset = Offset(rootLocation[0].toFloat(), rootLocation[1].toFloat())
             val origin = memberBounds.center + rootOffset
-            val outsideRoot = Offset(homeBounds.left + 24f * density, homeBounds.top + 150f * density)
+            val outsideRoot = Offset(homeBounds.center.x, homeBounds.top + 90f * density)
             val destination = outsideRoot + rootOffset
             Log.i("NEXO_DRAG_DIAG", "test folder member bounds=$memberBounds rootOffset=$rootOffset origin=$origin destination=$destination")
             val instrumentation = InstrumentationRegistry.getInstrumentation()

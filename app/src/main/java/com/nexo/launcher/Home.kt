@@ -2851,6 +2851,12 @@ fun FolderPanel(
             override fun onStarted(event: DragAndDropEvent) {
                 if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragStarted")
             }
+            override fun onEntered(event: DragAndDropEvent) {
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragEntered")
+            }
+            override fun onExited(event: DragAndDropEvent) {
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragExited")
+            }
             override fun onEnded(event: DragAndDropEvent) {
                 if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragEnded")
             }
