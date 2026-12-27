@@ -3662,7 +3662,15 @@ class HomeNavigationTest {
                         assertTrue("PNG capture must succeed for $name", screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream))
                     }
                     assertTrue("captured $name drawer screenshot is non-empty", target.length() > 20_000)
-                    val encoded = android.util.Base64.encodeToString(target.readBytes(), android.util.Base64.NO_WRAP)
+                    val reviewWidth = 610
+                    val reviewHeight = (screenshot.height * (reviewWidth.toFloat() / screenshot.width)).toInt().coerceAtLeast(1)
+                    val review = android.graphics.Bitmap.createScaledBitmap(screenshot, reviewWidth, reviewHeight, true)
+                    val reviewFile = java.io.File(outDir, "drawer-$name.jpg")
+                    reviewFile.outputStream().use { stream ->
+                        assertTrue("scaled review capture must save for $name", review.compress(android.graphics.Bitmap.CompressFormat.JPEG, 58, stream))
+                    }
+                    review.recycle()
+                    val encoded = android.util.Base64.encodeToString(reviewFile.readBytes(), android.util.Base64.NO_WRAP)
                     val chunks = encoded.chunked(2800)
                     chunks.forEachIndexed { index, chunk ->
                         Log.i("NexoIconReview", "$name|$index|${chunks.size}|$chunk")
