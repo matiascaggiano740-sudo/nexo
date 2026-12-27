@@ -3616,7 +3616,7 @@ private fun HomeAppCell(
                     if (dragStarted && change.pressed) {
                         var rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
                         if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragStart index=$index payload=$dragPayload rootPos=$rootPosition")
-                                                        onDragActiveChange(true)
+                        onDragActiveChange(true)
                         if (app != null) onDragPreview(app, rootPosition) else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragPreviewSet index=$index pos=$rootPosition")
                         try {
