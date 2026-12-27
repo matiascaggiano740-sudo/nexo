@@ -1,0 +1,49 @@
+name: nexo-apply-898fix8
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.patch.b64 <<'B64'
+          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
+          B64
+          tr -d '[:space:]' < /tmp/fix.patch.b64 | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/main/java/com/nexo/launcher/Home.kt app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git rm -q .github/workflows/nexo-apply-898fix8.yml .github/workflows/nexo-apply-898fix8-trigger.yml
+          git commit -m "test: pump frames during system-injected drags and add tracker diagnostics" -m "Pump Compose frames while injecting system drag moves so the root drag tracker sees active drag state, and log injected member coordinates plus root tracker and icon down events."
+          git push origin HEAD:zapia/launcher-refresh
