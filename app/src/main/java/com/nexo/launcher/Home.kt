@@ -314,89 +314,6 @@ fun Home() {
         ctx.getSharedPreferences("nexo_home", 0).edit().putInt("current_page", index).apply()
     }
     var userFolders by remember { mutableStateOf(readUserFolders(ctx)) }
-    fun removeHomeItem(token: String) {
-        if (token.isBlank() || token == "-") return
-        val updatedPages = homePages.map { it.toMutableList() }.toMutableList()
-        val sourcePage = updatedPages.indexOfFirst { token in it }
-        if (sourcePage < 0) return
-        val sourceIndex = updatedPages[sourcePage].indexOf(token)
-        if (sourceIndex < 0) return
-        updatedPages[sourcePage][sourceIndex] = "-"
-        var updatedFolders = userFolders
-        if (token.startsWith("folder:")) {
-            val name = token.removePrefix("folder:")
-            val members = userFolders.firstOrNull { it.first == name }?.second.orEmpty().distinct()
-            updatedFolders = userFolders.filterNot { it.first == name }
-            val page = updatedPages[sourcePage]
-            val widgetCells = widgetPlacementsForPage(sourcePage).flatMapTo(mutableSetOf()) { it.occupiedCells }
-            val available = HomeGrid.availableAppCells(widgetCells, quoteVisible = quote.isNotBlank())
-                .filter { page.getOrNull(it) == "-" }.toMutableList()
-            var pageForMembers = sourcePage
-            members.forEach { member ->
-                if (available.isEmpty()) {
-                    updatedPages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
-                    pageForMembers = updatedPages.lastIndex
-                    available = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
-                        .filter { updatedPages[pageForMembers].getOrNull(it) == "-" }.toMutableList()
-                }
-                available.removeFirstOrNull()?.let { slot -> updatedPages[pageForMembers][slot] = member }
-            }
-        }
-        val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
-        val (committedPages, committedCurrentPage) = if (movingHomeItemFrom == sourcePage || token.startsWith("folder:")) updatedPages.map { it.toList() } to currentPage
-            else HomeGrid.removeEmptyPageAt(updatedPages, sourcePage, widgetPages, currentPage)
-        if (!commitHomeStructure(ctx, committedPages, updatedFolders, currentPage = committedCurrentPage)) {
-            Toast.makeText(ctx, localizedUiText("No se pudo quitar el elemento del inicio", ctx), Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (committedPages.size < updatedPages.size) launcherActivity?.deleteWidgetPage(sourcePage)
-        userFolders = updatedFolders
-        homePages = committedPages
-        currentPage = committedCurrentPage.coerceIn(0, committedPages.lastIndex)
-        homePackages = committedPages.getOrNull(currentPage).orEmpty()
-    }
-
-    fun extractFolderMember(folderName: String, packageName: String) {
-        val folderIndex = userFolders.indexOfFirst { it.first == folderName }
-        if (folderIndex < 0) return
-        val members = userFolders[folderIndex].second.distinct()
-        if (packageName !in members) return
-        val pages = homePages.map { it.toMutableList() }.toMutableList()
-        val sourcePage = pages.indexOfFirst { "folder:$folderName" in it }
-        if (sourcePage < 0) return
-        val sourceCell = pages[sourcePage].indexOf("folder:$folderName")
-        val remaining = members - packageName
-        var folders = userFolders
-        if (remaining.size >= 2) folders = userFolders.toMutableList().also { it[folderIndex] = folderName to remaining }
-        else {
-            folders = userFolders.filterNot { it.first == folderName }
-            pages[sourcePage][sourceCell] = remaining.firstOrNull() ?: "-"
-        }
-        val widgetCells = pages.indices.associateWith { index ->
-            widgetPlacementsForPage(index).flatMapTo(mutableSetOf()) { it.occupiedCells }
-        }.toMutableMap()
-        var destinationPage = sourcePage
-        var destination = HomeGrid.availableAppCells(widgetCells[sourcePage].orEmpty(), quoteVisible = quote.isNotBlank() && sourcePage == 0)
-            .firstOrNull { pages[sourcePage].getOrNull(it) == "-" }
-        if (destination == null) {
-            pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
-            destinationPage = pages.lastIndex
-            widgetCells[destinationPage] = emptySet()
-            destination = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
-                .firstOrNull { pages[destinationPage].getOrNull(it) == "-" }
-        }
-        if (destination == null) return
-        pages[destinationPage][destination] = packageName
-        val committed = pages.map { it.toList() }
-        if (!commitHomeStructure(ctx, committed, folders, currentPage = destinationPage)) {
-            Toast.makeText(ctx, localizedUiText("No se pudo sacar la aplicación de la carpeta", ctx), Toast.LENGTH_SHORT).show()
-            return
-        }
-        userFolders = folders
-        homePages = committed
-        selectHomePage(destinationPage)
-        openFolder = null
-    }
     var folderEditor by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var showNewFolder by remember { mutableStateOf(false) }
     var showPageManager by remember { mutableStateOf(false) }
@@ -698,6 +615,90 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             HomeWidgetSpec(id, activity.widgetColumnSpan(id), widgetRowsForHeight(activity.widgetHeightDp(id), cellHeightDp), activity.hostedWidgetCells[id])
         }
         return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank(), reservedCells = appCellsForPage(page))
+    }
+
+    fun removeHomeItem(token: String) {
+        if (token.isBlank() || token == "-") return
+        val updatedPages = homePages.map { it.toMutableList() }.toMutableList()
+        val sourcePage = updatedPages.indexOfFirst { token in it }
+        if (sourcePage < 0) return
+        val sourceIndex = updatedPages[sourcePage].indexOf(token)
+        if (sourceIndex < 0) return
+        updatedPages[sourcePage][sourceIndex] = "-"
+        var updatedFolders = userFolders
+        if (token.startsWith("folder:")) {
+            val name = token.removePrefix("folder:")
+            val members = userFolders.firstOrNull { it.first == name }?.second.orEmpty().distinct()
+            updatedFolders = userFolders.filterNot { it.first == name }
+            val page = updatedPages[sourcePage]
+            val widgetCells = widgetPlacementsForPage(sourcePage).flatMapTo(mutableSetOf()) { it.occupiedCells }
+            var available = HomeGrid.availableAppCells(widgetCells, quoteVisible = quote.isNotBlank())
+                .filter { page.getOrNull(it) == "-" }.toMutableList()
+            var pageForMembers = sourcePage
+            members.forEach { member ->
+                if (available.isEmpty()) {
+                    updatedPages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+                    pageForMembers = updatedPages.lastIndex
+                    available = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
+                        .filter { updatedPages[pageForMembers].getOrNull(it) == "-" }.toMutableList()
+                }
+                available.removeFirstOrNull()?.let { slot -> updatedPages[pageForMembers][slot] = member }
+            }
+        }
+        val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
+        val (committedPages, committedCurrentPage) = if (movingHomeItemFrom == sourcePage || token.startsWith("folder:")) updatedPages.map { it.toList() } to currentPage
+            else HomeGrid.removeEmptyPageAt(updatedPages, sourcePage, widgetPages, currentPage)
+        if (!commitHomeStructure(ctx, committedPages, updatedFolders, currentPage = committedCurrentPage)) {
+            Toast.makeText(ctx, localizedUiText("No se pudo quitar el elemento del inicio", ctx), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (committedPages.size < updatedPages.size) launcherActivity?.deleteWidgetPage(sourcePage)
+        userFolders = updatedFolders
+        homePages = committedPages
+        currentPage = committedCurrentPage.coerceIn(0, committedPages.lastIndex)
+        homePackages = committedPages.getOrNull(currentPage).orEmpty()
+    }
+
+    fun extractFolderMember(folderName: String, packageName: String) {
+        val folderIndex = userFolders.indexOfFirst { it.first == folderName }
+        if (folderIndex < 0) return
+        val members = userFolders[folderIndex].second.distinct()
+        if (packageName !in members) return
+        val pages = homePages.map { it.toMutableList() }.toMutableList()
+        val sourcePage = pages.indexOfFirst { "folder:$folderName" in it }
+        if (sourcePage < 0) return
+        val sourceCell = pages[sourcePage].indexOf("folder:$folderName")
+        val remaining = members - packageName
+        var folders = userFolders
+        if (remaining.size >= 2) folders = userFolders.toMutableList().also { it[folderIndex] = folderName to remaining }
+        else {
+            folders = userFolders.filterNot { it.first == folderName }
+            pages[sourcePage][sourceCell] = remaining.firstOrNull() ?: "-"
+        }
+        val widgetCells = pages.indices.associateWith { index ->
+            widgetPlacementsForPage(index).flatMapTo(mutableSetOf()) { it.occupiedCells }
+        }.toMutableMap()
+        var destinationPage = sourcePage
+        var destination = HomeGrid.availableAppCells(widgetCells[sourcePage].orEmpty(), quoteVisible = quote.isNotBlank() && sourcePage == 0)
+            .firstOrNull { pages[sourcePage].getOrNull(it) == "-" }
+        if (destination == null) {
+            pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+            destinationPage = pages.lastIndex
+            widgetCells[destinationPage] = emptySet()
+            destination = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
+                .firstOrNull { pages[destinationPage].getOrNull(it) == "-" }
+        }
+        if (destination == null) return
+        pages[destinationPage][destination] = packageName
+        val committed = pages.map { it.toList() }
+        if (!commitHomeStructure(ctx, committed, folders, currentPage = destinationPage)) {
+            Toast.makeText(ctx, localizedUiText("No se pudo sacar la aplicación de la carpeta", ctx), Toast.LENGTH_SHORT).show()
+            return
+        }
+        userFolders = folders
+        homePages = committed
+        selectHomePage(destinationPage)
+        openFolder = null
     }
 
     fun dropAppOnDock(targetIndex: Int, payload: String): Boolean {
@@ -1227,7 +1228,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     edgeSwitchJob?.cancel()
                                     edgeDirection = direction
                                     edgeSince = change.uptimeMillis
-                                    edgeSwitchJob = launch {
+                                    edgeSwitchJob = pageSwipeScope.launch {
                                         delay(550L)
                                         while (edgeDirection == direction &&
                                             (latestDragPreview.value != null || latestFolderDragPreview.value != null)) {
