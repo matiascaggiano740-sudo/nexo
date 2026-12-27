@@ -2913,7 +2913,12 @@ fun FolderPanel(
                                 AppIcon(app, responsiveIconSize, if (folderGlass == NexoFolderGlass.OSCURO) Color.White else Brown, showLabel = showLabels, onLaunch = close,
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
                                     labelTopGap = (labelTopGapDp * scaleFactor).dp,
-                                    dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}", startDragOnMove = true)
+                                    dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}", startDragOnMove = true,
+                                    onDragRelease = { point ->
+                                        val outside = folderPanelBounds?.let { !it.contains(point) } ?: true
+                                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragRelease pkg=${app.pkg} point=$point outside=$outside panel=$folderPanelBounds")
+                                        if (outside) onDragOut(app.pkg)
+                                    })
                             }
                             repeat(3 - row.size) { Spacer(Modifier.width(responsiveIconSize + 12.dp)) }
                         }
@@ -2956,6 +2961,7 @@ fun AppIcon(
     longPressEnabled: Boolean = true,
     expandLabelToConstraints: Boolean = false,
     startDragOnMove: Boolean = false,
+    onDragRelease: ((ComposeOffset) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -2974,34 +2980,37 @@ fun AppIcon(
         }
     }
     val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "nexo-press")
+    var iconRootTopLeft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(ComposeOffset.Zero) }
+    val latestOnDragRelease by androidx.compose.runtime.rememberUpdatedState(onDragRelease)
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
-        .then(if (startDragOnMove && dragPayload != null) Modifier.pointerInput(testTag, dragPayload) {
+        .then(if (startDragOnMove && dragPayload != null) Modifier.onGloballyPositioned { iconRootTopLeft = it.boundsInRoot().topLeft }.pointerInput(testTag, dragPayload) {
             val viewConfiguration = this.viewConfiguration
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 var change = down
-                while (change.pressed) {
+                var dragging = false
+                while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     change = event.changes.firstOrNull { it.id == down.id } ?: break
                     val elapsed = change.uptimeMillis - down.uptimeMillis
                     val distance = (change.position - down.position).getDistance()
-                    if (distance > viewConfiguration.touchSlop) {
-                        if (elapsed >= viewConfiguration.longPressTimeoutMillis) {
-                            change.consume()
-                            val clip = ClipData.newPlainText("nexo-app", dragPayload)
-                            val shadowSize = (size.value * density).toInt().coerceAtLeast(48)
-                            val started = runCatching {
-                                dragView.startDragAndDrop(clip,
-                                    AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), shadowSize),
-                                    dragPayload, View.DRAG_FLAG_GLOBAL)
-                            }.getOrDefault(false)
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragStart tag=$testTag started=$started")
-                        }
-                        break
+                    if (!dragging && change.pressed && distance > viewConfiguration.touchSlop && elapsed >= viewConfiguration.longPressTimeoutMillis) {
+                        dragging = true
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragStart tag=$testTag composeDrag=true")
                     }
+                    if (dragging) {
+                        change.consume()
+                        if (!change.pressed) {
+                            val release = ComposeOffset(iconRootTopLeft.x + change.position.x, iconRootTopLeft.y + change.position.y)
+                            if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragRelease tag=$testTag point=$release")
+                            latestOnDragRelease?.invoke(release)
+                            break
+                        }
+                    }
+                    if (!change.pressed) break
                 }
             }
         } else Modifier)
