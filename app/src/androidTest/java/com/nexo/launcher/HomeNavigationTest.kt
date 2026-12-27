@@ -3499,16 +3499,13 @@ class HomeNavigationTest {
             inject(MotionEvent.ACTION_DOWN, origin)
             // Real system input: long press starts the platform drag, then move outside the folder panel.
             // Advance the Compose clock while the real pointer is held still so the tap detector fires its long click.
-            for (tick in 1..12) {
-                composeRule.mainClock.advanceTimeBy(80)
+            for (tick in 1..6) {
+                composeRule.mainClock.advanceTimeBy(100)
                 composeRule.waitForIdle()
-                SystemClock.sleep(20)
+                SystemClock.sleep(15)
             }
-            SystemClock.sleep(400)
-            composeRule.waitForIdle()
             for (step in 1..16) {
                 inject(MotionEvent.ACTION_MOVE, origin + (destination - origin) * (step / 16f))
-                if (step <= 2) composeRule.waitForIdle()
                 SystemClock.sleep(35)
             }
             SystemClock.sleep(150)
