@@ -18,6 +18,9 @@ if [[ "$test_filter" != "nexo-test-isolation-audit" ]]; then
   esac
 fi
 
+# Keep all Base64 review-capture fragments in the emulator log buffer until collection.
+adb -s "${ANDROID_SERIAL:-emulator-5554}" logcat -G 16M || true
+
 # Use a deterministic per-app locale so assertions that intentionally check Spanish copy do not
 # depend on whichever system language the disposable API 35 emulator boots with.
 gradle installDebug --no-daemon
@@ -159,7 +162,7 @@ for name, group in chunks.items():
     if len(group) != total or any(item[0] != total for item in group.values()):
         continue
     payload = ''.join(group[i][1] for i in range(total))
-    (out / ('drawer-' + name + '.png')).write_bytes(base64.b64decode(payload))
+    (out / ('drawer-' + name + '.jpg')).write_bytes(base64.b64decode(payload))
 print('captured styles: ' + ','.join(sorted(chunks)))
 PYSCREEN
 fi
