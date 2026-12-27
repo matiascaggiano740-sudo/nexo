@@ -1,0 +1,35 @@
+name: nexo-apply-898fix11
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.patch.b64 <<'B64'
+          H4sIABn3MGsC/62TUW/TMBSF3/Mr7mNKmrhZ0oohkDbKEHtYK40JHpFr37ReHduy3W7TxH/HSVZpbQpMMD9F1rnnfvf4houqgjRd
+          Cg+UUGOIs4xQxa0W/AadJ7d0SwnTNVF4r4mkG8VWaMkXXeOMbsWSeqFVo8zWHhb/bREJxfEeyhEtOGNskWXjclxQWiwWkI9Gk7KM
+          0jR9BdYoSZLX4D07g7QoT0+H+QSS7qOAcMkkdQ76NfAYwfMj1C0yH1/pRnCxReWz8+nN5Xz249P8+2wI2oqlUIP9IkLgGqkE9+A8
+          1sHDbPw7kFotwVgMfZ2n1jvwKwQjqa+0rYFbuhw2VwpqvUXQG+8Ex1ZUacnRgqEKZdbrdc63VLFOOdW10Q7DfJqt4W4lZHdvGx6j
+          hfLBRzhYoeQBQ8hAqVuFpwY4+jCttlCJwAkiMLbUTAq2zqL0eeMADbEP92E+yLMsPxmE8PYkzWEd0PVGYlZToaYNWEY75BtR48eH
+          +O1oECV/8p401sm/WIelPHicw8o7KvxnbS+5xHjQ5//avmFn7SSiiU8OaY/L8vFB45/75v2KsmFNX8YJvbiCm9k9RZtXb+rf7/LV
+          /NvFbpchgZiHP0Go9qeAdLfj8OapCYF8Ug2OZCWqJ8X7DxC24YX0x8Mo+vH9NfAQ3y8ox8r6MQUAAA==
+          B64
+          tr -d '[:space:]' < /tmp/fix.patch.b64 | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git rm -q .github/workflows/nexo-apply-898fix11.yml .github/workflows/nexo-apply-898fix11-trigger.yml
+          git commit -m "test: shorten folder drag hold before moving pointer" -m "Advance the Compose clock just past the long press timeout and start moving the system pointer right away so the platform drag receives the moves continuously."
+          git push origin HEAD:zapia/launcher-refresh
