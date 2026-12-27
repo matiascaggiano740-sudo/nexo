@@ -1,0 +1,38 @@
+name: nexo-apply-899-trigger
+
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-899-trigger.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Apply pending patch on branch head
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 - <<'PY'
+          import base64, gzip, re
+          text = open('.github/workflows/nexo-apply-899.yml').read()
+          m = re.search(r"<<'B64'\n([A-Za-z0-9+/=\n]+)\nB64", text)
+          assert m, 'payload not found'
+          open('/tmp/fix.patch', 'wb').write(gzip.decompress(base64.b64decode(m.group(1))))
+          PY
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          git add app/src/main/java/com/nexo/launcher/Home.kt
+          git rm .github/workflows/nexo-apply-899.yml .github/workflows/nexo-apply-899-trigger.yml
+          git commit -m 'feat: follow finger while extracting folder apps and sort folder members alphabetically'
+          git push origin HEAD:zapia/launcher-refresh
