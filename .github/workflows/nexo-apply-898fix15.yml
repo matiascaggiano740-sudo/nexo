@@ -1,0 +1,51 @@
+name: nexo-apply-898fix15
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.patch.b64 <<'B64'
+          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
+          B64
+          tr -d '[:space:]' < /tmp/fix.patch.b64 | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/main/java/com/nexo/launcher/Home.kt
+          git rm -q .github/workflows/nexo-apply-898fix15.yml .github/workflows/nexo-apply-898fix15-trigger.yml
+          git commit -m "fix: extract folder members with an in-app drag" -m "Folder member drag now tracks the pointer inside Compose and extracts the app on release outside the folder panel, so it no longer depends on platform drag events that were not delivered for this overlay."
+          git push origin HEAD:zapia/launcher-refresh
