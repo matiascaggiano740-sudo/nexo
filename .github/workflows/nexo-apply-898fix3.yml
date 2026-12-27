@@ -1,0 +1,35 @@
+name: nexo-apply-898fix3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.patch.b64 <<'B64'
+          H4sIAJvIMGsC/5WSwW/TMBTG7/krnnaYEnVxWhqohlQYIAaXdRUgOKAdXOelNXXsYDtl09T/neekU9OOA80lduL3+fe+9xWyLCFN
+          l9IDz3hdZ86KrOJSZ7/4hmfCVJnGe5Mp3mixQpt9NhWytYfFKacjqQu8h5eiGF+ORS4YG+f5C7zMJwij4fBVnkdpmp5GEA0GgxMp
+          rq4gnQwnF6MRDHZv+rThFhR3fs7Fmi/xC5YW3QoWD2CxwmqBFh6hajxfKPzqucfbMh4msI2g/5RGFWgdTKFxaK+7HSul8mhnxpOE
+          9LS1zsN0ujs94xUe69SE4H4601iBc1rf7dYfUKk7Uicm6lTqZSd2a2eNUnECb1/DWXq219pGg6dlaLBA56XmXhodVElof8W+SJYQ
+          twBMG40dszDa042OfrT+BGjqPoHHQ/ANV/BHFkv0ATUY0SnR6KWgN3fOCEn2/ZB+FaTbSKRvDlXC06nMFRfkv/bu2tiAGbcVCSsV
+          9ze8/mbip6Ggp5EkScdrhGhqiUVHceTulnlz01WRRJxE6WEL/2vUP07TyZCzT1YWjGIoVbjkXV23HHHPmf5wmbEfq9o/xMkF/G6M
+          x+/SSaojsXbLpKPwvFdcr2nG5+c9mBCjYfLcvX4uyJFneWLEsUuN9ElQodwc+xSCcNDbFDRVhKH/BY8Xa38yBAAA
+          B64
+          tr -d '[:space:]' < /tmp/fix.patch.b64 | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/main/java/com/nexo/launcher/Home.kt
+          git rm -q .github/workflows/nexo-apply-898fix2.yml .github/workflows/nexo-apply-898fix2-trigger.yml .github/workflows/nexo-apply-898fix3.yml .github/workflows/nexo-apply-898fix3-trigger.yml
+          git commit -m "fix: keep folder extraction destination page in scope" -m "Declare the destination page before the duplicate guard so folder extraction compiles and still selects the page that receives the extracted app."
+          git push origin HEAD:zapia/launcher-refresh
