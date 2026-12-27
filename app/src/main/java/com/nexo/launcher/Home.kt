@@ -2,6 +2,7 @@ package com.nexo.launcher
 
 import android.content.Intent
 import android.app.Activity
+import android.app.WallpaperManager
 import android.app.KeyguardManager
 import android.net.Uri
 import android.provider.Settings
@@ -279,7 +280,6 @@ fun Home() {
     val homeCellBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     val dockCellBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     val pageIndicatorBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
-    val editPageThumbnailBounds = remember { mutableStateMapOf<Int, ComposeRect>() }
     var movingHomeItemFrom by remember { mutableIntStateOf(-1) }
     var currentPage by remember {
         mutableIntStateOf(ctx.getSharedPreferences("nexo_personalization", 0).getInt("primary_page", 0).coerceAtLeast(0))
@@ -554,7 +554,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         homeDragPageChanged = false
         homeDragPageTarget = -1
         pageIndicatorBounds.clear()
-        editPageThumbnailBounds.clear()
         appContextMenu = null
         showPageManager = false
         showNewFolder = false
@@ -747,8 +746,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             return
         }
         if (!payload.startsWith("dock:")) {
-            val sourcePage = homePages.indexOfFirst { it.getOrNull(cell) == token }
-            if (sourcePage == currentPage) return
+            val sourcePage = homePages.indexOfFirst { token in it }
+            val destinationToken = homePages.getOrNull(currentPage)?.getOrNull(cell)
+            if (sourcePage == currentPage && destinationToken == token) return
         }
         val pages = homePages.map { it.toList() }
         val widgetCells = (pages.indices).associateWith { page ->
@@ -1119,6 +1119,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     var sawActiveDrag = false
+                    var edgeDirection = 0
+                    var edgeSince = 0L
+                    var lastPageSwitch = 0L
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull() ?: continue
@@ -1131,17 +1134,34 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 // The root pointerInput remains alive when the source cell leaves composition.
                                 homeDragPointerPosition.value = rootPosition
                                 val overTrash = latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true
-                                val hoverPage = editPageThumbnailBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                                val hoverPage = null
                                 homeDragPageTarget = hoverPage?.takeIf { it != currentPage } ?: -1
                                 if (folderHoveringTrash != overTrash) folderHoveringTrash = overTrash
-                                edgeTracker.update(change.position.x, size.width.toFloat(), change.uptimeMillis)
+                                val edgeZone = with(density) { 42.dp.toPx() }
+                                val direction = when {
+                                    change.position.x < edgeZone -> -1
+                                    change.position.x > size.width - edgeZone -> 1
+                                    else -> 0
+                                }
+                                if (direction == 0) { edgeDirection = 0; edgeSince = 0L }
+                                else if (direction != edgeDirection) { edgeDirection = direction; edgeSince = change.uptimeMillis }
+                                else if (edgeSince > 0L && change.uptimeMillis - edgeSince >= 550L && change.uptimeMillis - lastPageSwitch >= 650L) {
+                                    val nextPage = (currentPage + direction).coerceIn(0, homePages.lastIndex)
+                                    if (nextPage != currentPage) {
+                                        selectHomePage(nextPage)
+                                        homeDragPageChanged = true
+                                        homeDragPageTarget = nextPage
+                                        lastPageSwitch = change.uptimeMillis
+                                    }
+                                    edgeSince = change.uptimeMillis
+                                }
                             }
                             if (!change.pressed) {
                                 if (sawActiveDrag) {
                                     val payload = latestDragPayload.value
                                     if (payload != null) {
                                         val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
-                                        val releasePageTarget = editPageThumbnailBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                                        val releasePageTarget = null
                                         if (latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true) {
                                             val token = payload.removePrefix("home:").removePrefix("dock:")
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
@@ -1157,6 +1177,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 folderHoveringTrash = false
                                 widgetHoveringTrash = false
                                 edgeTracker.reset()
+                                edgeDirection = 0
+                                edgeSince = 0L
                                 homeDragPageChanged = false
                                 homeDragPageTarget = -1
                                 homeItemPointerDragActive = false
@@ -1470,7 +1492,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 removeHomeItem(if (payload.startsWith("folder:")) payload else token)
                             },
                             cellBounds = homeCellBounds, dockCellBounds = dockCellBounds, pageIndicatorBounds = pageIndicatorBounds,
-                            editPageThumbnailBounds = editPageThumbnailBounds,
                             onCellBoundsChanged = { cellIndex, bounds -> if (page == currentPage) homeCellBounds[cellIndex] = bounds },
                             onDockDrop = { payload, targetIndex -> dropAppOnDock(targetIndex, payload) },
                             onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
@@ -1664,25 +1685,29 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         }
+        val systemWallpaperBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = ctx) {
+            value = withContext(Dispatchers.IO) { runCatching { WallpaperManager.getInstance(ctx).drawable?.toBitmap(720, 1280)?.asImageBitmap() }.getOrNull() }
+        }
         AnimatedVisibility(
             visible = drawer,
             modifier = Modifier.fillMaxSize().zIndex(10f),
             enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
-            Box(Modifier.fillMaxSize()) {
-                activeWallpaperBitmap?.let { wallpaper ->
+            Box(Modifier.fillMaxSize().testTag("drawer-wallpaper-layer")) {
+                (activeWallpaperBitmap ?: systemWallpaperBitmap)?.let { wallpaper ->
                     Image(
                         bitmap = wallpaper,
-                        contentDescription = null,
+                        contentDescription = localizedUiText("Fondo de pantalla desenfocado"),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
-                            .graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
-                            .blur(28.dp)
+                            .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
+                            .blur(36.dp)
+                            .testTag("drawer-wallpaper-background")
                     )
                 }
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f))) {
-                    Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.20f))) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.10f))) {
                         Drawer(
                             apps = apps,
                             close = { drawer = false },
@@ -1778,8 +1803,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         )
         if (editingHome && !drawer && openFolder == null && !transientEmptyPage) {
             HomeEditOverview(
-                pages = homePages,
-                currentPage = currentPage,
                 apps = apps,
                 folders = userFolders,
                 dockPackages = dockPackages,
@@ -1789,19 +1812,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 weatherText = if (w != null) "${w.temp}° · ${w.label} · ${w.city}" else city.ifBlank { "Tocá para elegir ciudad" },
                 defaultPackages = defaultHomeApps.map { it.pkg },
                 widgetIdsByPage = launcherActivity?.hostedWidgetIds?.groupBy { id -> launcherActivity.hostedWidgetPages[id] ?: 0 }.orEmpty(),
-                onDeletePage = { requestDeleteHomePage(it) },
-                onMarkPrimary = {
-                    val prefs = ctx.getSharedPreferences("nexo_home", 0)
-                    if (prefs.edit().putInt("current_page", currentPage).commit()) {
-                        ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", currentPage).apply()
-                        primaryPage = currentPage
-                        homePackages = homePages.getOrNull(currentPage).orEmpty()
-                    }
-                },
-                primaryPage = primaryPage,
-                onRemoveApp = { pageIndex, packageName -> removeAppFromHomePage(pageIndex, packageName) },
-                onSelectPage = { page -> selectHomePage(page) },
-                onPageBoundsChanged = { page, bounds -> editPageThumbnailBounds[page] = bounds },
                 onClose = { exitHomeEditMode() },
                 onWidget = {
                     val quoteArea = if (currentPage == 0 && quote.isNotBlank()) 8 else 0
@@ -1819,14 +1829,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         activeWallpaperId = safeId
                     }
                 },
-                onAddPage = {
-                    val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
-                    val newPage = expanded.lastIndex
-                    if (commitHomeStructure(ctx, expanded, userFolders, currentPage = newPage)) {
-                        homePages = expanded
-                        selectHomePage(newPage)
-                    }
-                },
                 onFolder = { showNewFolder = true },
                 onIcons = { lastSelectorRoute = "home"; showIconPackChoices = true },
                 onManage = { showPageManager = true },
@@ -1836,9 +1838,26 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     wallpaperDim = value
                     updatePersonalization(personalization.copy(wallpaperDim = value.coerceIn(0f, 0.6f)))
                 },
-                pageAdminMode = showPageManager,
             )
         }
+        if (editingHome && showPageManager) PageManagerDialog(
+            pages = homePages, current = currentPage, primaryPage = primaryPage,
+            onDismiss = { showPageManager = false },
+            onSelect = { page -> selectHomePage(page); showPageManager = false },
+            onMakePrimary = { page ->
+                if (ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", page).commit()) {
+                    primaryPage = page; selectHomePage(page)
+                }
+            },
+            onAdd = {
+                val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
+                val newPage = expanded.lastIndex
+                if (commitHomeStructure(ctx, expanded, userFolders, currentPage = newPage)) {
+                    homePages = expanded; selectHomePage(newPage); showPageManager = false
+                }
+            },
+            onDelete = { requestDeleteHomePage(it) }
+        )
         Box(Modifier.fillMaxSize().onGloballyPositioned {
             editOverlayCoordinates = it
             editOverlayBoundsInRoot = it.boundsInRoot()
@@ -2405,24 +2424,31 @@ private fun UserFolderDialog(
 
 @Composable
 private fun PageManagerDialog(
-    pages: List<List<String>>, current: Int, widgetPages: Set<Int>, onDismiss: () -> Unit, onSelect: (Int) -> Unit,
-    onMove: (Int, Int) -> Unit, onDelete: (Int) -> Unit
+    pages: List<List<String>>, current: Int, primaryPage: Int,
+    onDismiss: () -> Unit, onSelect: (Int) -> Unit, onMakePrimary: (Int) -> Unit,
+    onAdd: () -> Unit, onDelete: (Int) -> Unit
 ) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(localizedUiText("Páginas de inicio")) },
+    AlertDialog(modifier = Modifier.testTag("page-manager-dialog"), onDismissRequest = onDismiss,
+        title = { Text(localizedUiText("Páginas")) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Text(localizedUiText("Tocá una página para verla. Podés marcar la principal o borrar una."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
             pages.forEachIndexed { index, page ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onSelect(index) }, modifier = Modifier.weight(1f)) {
-                        Text(localizedUiText("Página ${index + 1}${if (index == current) " · actual" else ""} · ${page.count { it != "-" }} apps"), maxLines = 1)
+                val count = page.count { it.isNotBlank() && it != "-" }
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).border(1.dp, if (index == current) LocalNexoAccent.current else Color.Gray.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).padding(horizontal = 8.dp, vertical = 4.dp).testTag("page-manager-row-$index")) {
+                    TextButton(onClick = { onSelect(index) }, modifier = Modifier.fillMaxWidth().testTag("page-manager-select-$index"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)) {
+                        Text(localizedUiText("Página ${index + 1}${if (index == current) " · Actual" else ""}"), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, fontWeight = if (index == current) FontWeight.SemiBold else FontWeight.Normal)
                     }
-                    TextButton(enabled = index > 0, onClick = { onMove(index, index - 1) }) { Text(localizedUiText("↑")) }
-                    TextButton(enabled = index < pages.lastIndex, onClick = { onMove(index, index + 1) }) { Text(localizedUiText("↓")) }
-                    TextButton(enabled = pages.size > 1, onClick = { onDelete(index) }, modifier = Modifier.testTag("page-manager-delete-$index")) { Text(localizedUiText("×")) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(localizedUiText("$count apps"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        TextButton(onClick = { onMakePrimary(index) }, modifier = Modifier.testTag("page-manager-primary-$index"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(localizedUiText(if (index == primaryPage) "★ Principal" else "☆ Principal"), maxLines = 1) }
+                        if (pages.size > 1) TextButton(onClick = { onDelete(index) }, modifier = Modifier.testTag("page-manager-delete-$index"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text(localizedUiText("Borrar"), color = Color(0xFFE58A7E), maxLines = 1) }
+                    }
                 }
             }
-            Text(localizedUiText("Al borrar una página también se quitan sus apps y widgets."), style = MaterialTheme.typography.bodySmall)
+            Text(localizedUiText("Al borrar una página también se eliminan sus apps y widgets."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
         } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(localizedUiText("Listo")) } })
+        confirmButton = { TextButton(onClick = onAdd, modifier = Modifier.testTag("page-manager-add")) { Text(localizedUiText("Agregar página")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedUiText("Listo")) } })
 }
 
 @Composable
@@ -2877,8 +2903,6 @@ private fun HomeDragPreviewLayer(
 
 @Composable
 private fun HomeEditOverview(
-    pages: List<List<String>>,
-    currentPage: Int,
     apps: List<AppItem>,
     folders: List<Pair<String, List<String>>>,
     dockPackages: List<String>,
@@ -2888,24 +2912,16 @@ private fun HomeEditOverview(
     weatherText: String,
     defaultPackages: List<String>,
     widgetIdsByPage: Map<Int, List<Int>>,
-    onDeletePage: (Int) -> Unit,
-    onMarkPrimary: () -> Unit,
-    primaryPage: Int,
-    onRemoveApp: (Int, String) -> Unit,
-    onSelectPage: (Int) -> Unit,
-    onPageBoundsChanged: (Int, ComposeRect) -> Unit,
     onClose: () -> Unit,
     onWidget: () -> Unit,
     onWallpaper: () -> String,
     onWallpaperApplied: (String) -> Unit,
-    onAddPage: () -> Unit,
     onFolder: () -> Unit,
     onIcons: () -> Unit,
     onManage: () -> Unit,
     onSettings: () -> Unit,
     onQuote: () -> Unit,
-    onEffect: (Float) -> Unit,
-    pageAdminMode: Boolean
+    onEffect: (Float) -> Unit
 ) {
     val context = LocalContext.current
     var showConfigure by remember { mutableStateOf(false) }
@@ -2930,7 +2946,6 @@ private fun HomeEditOverview(
         scaleX = 0.98f + 0.02f * editMotion
         scaleY = 0.98f + 0.02f * editMotion
     }.testTag("home-edit-overlay")) {
-        if (!pageAdminMode) {
             // Edit mode: keep the live wallpaper, icons, widgets and dock visible and interactive.
             // Only a light tint is drawn, so drag, remove and widget controls keep receiving touches.
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.09f)))
@@ -2947,34 +2962,6 @@ private fun HomeEditOverview(
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val pageListState = rememberLazyListState()
-                LaunchedEffect(currentPage, pages.size) { pageListState.animateScrollToItem(currentPage.coerceIn(0, pages.lastIndex)) }
-                LazyRow(state = pageListState, modifier = Modifier.fillMaxWidth().height(46.dp).testTag("edit-page-selector"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                    contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    items(pages.size, key = { "edit-page-control-$it" }) { page ->
-                        Surface(color = if (page == currentPage) LocalNexoAccent.current else Color(0xFF29241F),
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (page == primaryPage) LocalNexoAccent.current else Cream.copy(alpha = 0.28f)),
-                            modifier = Modifier.size(width = 48.dp, height = 40.dp)
-                                .onGloballyPositioned { onPageBoundsChanged(page, it.boundsInRoot()) }
-                                .testTag("edit-page-select-$page").clickable { onSelectPage(page) }) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(localizedUiText("${page + 1}${if (page == primaryPage) " ★" else ""}"), color = if (page == currentPage) Color.White else Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                    item(key = "edit-add-page-control") {
-                        Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFC6A15B)),
-                            modifier = Modifier.size(width = 88.dp, height = 40.dp).semantics { contentDescription = "Agregar página" }
-                                .testTag("add-home-page-control").clickable(onClick = onAddPage)) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(localizedUiText("+ Página"), color = Color(0xFFC6A15B), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
                 Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(30.dp), shadowElevation = 14.dp,
                     modifier = Modifier.fillMaxWidth().height(86.dp).testTag("poco-edit-toolbar")) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -2986,65 +2973,6 @@ private fun HomeEditOverview(
                     }
                 }
             }
-        } else {
-        Box(Modifier.fillMaxSize().background(Color(0xF0110F0C)))
-        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(localizedUiText("Editar páginas"), color = Cream, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                    Text(localizedUiText("Página ${currentPage + 1} de ${pages.size}${if (currentPage == primaryPage) " · Principal" else ""}"), color = Cream.copy(alpha = 0.72f), fontSize = 12.sp)
-                }
-                TextButton(onClick = onMarkPrimary, modifier = Modifier.testTag("mark-primary-page"), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(localizedUiText(if (primaryPage == currentPage) "Principal ✓" else "Hacer principal"), color = if (primaryPage == currentPage) LocalNexoAccent.current else Cream, fontSize = 11.sp, maxLines = 1)
-                }
-                Surface(color = LocalNexoAccent.current, shape = RoundedCornerShape(17.dp), shadowElevation = 6.dp,
-                    modifier = Modifier.padding(start = 3.dp).height(42.dp).testTag("finish-home-edit").clickable(onClick = onClose)) {
-                    Box(Modifier.padding(horizontal = 17.dp), contentAlignment = Alignment.Center) { Text(localizedUiText("Listo"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-                }
-            }
-            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(localizedUiText("Elegí una página para editarla. Las páginas y su contenido se mantienen en Inicio."),
-                    color = Cream.copy(alpha = 0.72f), fontSize = 13.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp))
-                pages.indices.chunked(4).forEachIndexed { rowIndex, pageRow ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        pageRow.forEach { page ->
-                            Surface(color = if (page == currentPage) LocalNexoAccent.current else Color(0xFF26221D),
-                                shape = RoundedCornerShape(16.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.5.dp, if (page == primaryPage) LocalNexoAccent.current else Cream.copy(alpha = 0.24f)),
-                                modifier = Modifier.padding(horizontal = 5.dp).size(width = 62.dp, height = 56.dp)
-                                    .onGloballyPositioned { onPageBoundsChanged(page, it.boundsInRoot()) }
-                                    .testTag("admin-page-select-$page").clickable { onSelectPage(page) }) {
-                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    Text(localizedUiText("${page + 1}"), color = if (page == currentPage) Color.White else Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                    if (page == primaryPage) Text(localizedUiText("Principal"), color = if (page == currentPage) Color.White else LocalNexoAccent.current, fontSize = 8.sp, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onAddPage, modifier = Modifier.testTag("add-home-page")) {
-                        Text(localizedUiText("+ Página"), color = LocalNexoAccent.current, fontSize = 13.sp)
-                    }
-                    if (pages.size > 1) TextButton(onClick = { onDeletePage(currentPage) }, modifier = Modifier.testTag("delete-current-home-page")) {
-                        Text(localizedUiText("Eliminar página"), color = Color(0xFFE58A7E), fontSize = 13.sp)
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-            }
-            Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(25.dp), shadowElevation = 12.dp,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 78.dp, max = 88.dp).testTag("poco-edit-toolbar")) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    EditToolbarAction("▧", "Fondo", "edit-wallpaper") { nexoWallpaperPick = null; showNexoWallpapers = true }
-                    EditToolbarAction("◌", "Efectos", "edit-effects") { showEffects = true }
-                    EditToolbarAction("▦", "Widgets", "edit-widgets", onWidget)
-                    EditToolbarAction("✎", "Configurar", "edit-configure") { showConfigure = true }
-                    EditToolbarAction("⚙", "Ajustes", "open-nexo-settings", onSettings)
-                }
-            }
-        }
-        }
     }
     if (showNexoWallpapers) AlertDialog(
         onDismissRequest = { showNexoWallpapers = false; nexoWallpaperPick = null },
@@ -3429,7 +3357,6 @@ private fun HomeAppCell(
     cellBounds: Map<Int, ComposeRect>,
     dockCellBounds: Map<Int, ComposeRect>,
     pageIndicatorBounds: Map<Int, ComposeRect>,
-    editPageThumbnailBounds: Map<Int, ComposeRect> = emptyMap(),
     onCellBoundsChanged: (Int, ComposeRect) -> Unit,
     onDockDrop: (String, Int) -> Unit,
     onPageDrop: (String, Int) -> Unit,
@@ -3474,73 +3401,55 @@ private fun HomeAppCell(
             .then(if (dragPayload != null) Modifier.pointerInput(index, dragPayload) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    var moved = false
-                    var dragStarted = false
-                    var released = false
-                    var finalChange = down
-                    val gestureResult = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                        while (finalChange.pressed) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            finalChange = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val elapsed = finalChange.uptimeMillis - down.uptimeMillis
-                            val delta = finalChange.position - down.position
-                            moved = moved || delta.getDistance() > viewConfiguration.touchSlop
-                            if (moved && elapsed >= 500L) return@withTimeoutOrNull true
-                            if (!finalChange.pressed) {
-                                released = true
-                                return@withTimeoutOrNull false
-                            }
+                    var change = down; var movedBeforeLongPress = false; var longPressRecognized = false; var dragStarted = false; var dragCancelled = false
+                    while (change.pressed && !dragStarted) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val elapsed = change.uptimeMillis - down.uptimeMillis
+                        val distance = (change.position - down.position).getDistance()
+                        if (!longPressRecognized && elapsed >= viewConfiguration.longPressTimeoutMillis) {
+                            longPressRecognized = true
+                            gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            onLongPress()
                         }
-                        false
+                        if (distance > viewConfiguration.touchSlop) {
+                            if (longPressRecognized) dragStarted = true else movedBeforeLongPress = true
+                        }
+                        if (movedBeforeLongPress) break
                     }
-                    if (gestureResult == true && moved && finalChange.pressed) {
-                        dragStarted = true
-                        gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        onLongPress()
-                        var rootPosition = layoutCoordinates?.localToRoot(finalChange.position) ?: finalChange.position
+                    if (dragStarted && change.pressed) {
+                        var rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
                         onDragActiveChange(true)
-                        if (app != null) onDragPreview(app, rootPosition)
-                        else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                        if (app != null) onDragPreview(app, rootPosition) else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         try {
-                            drag(down.id) { change ->
-                                change.consume()
-                                rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
-                                if (app != null) onDragPreview(app, rootPosition)
-                                else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                            drag(down.id) { move ->
+                                move.consume(); rootPosition = layoutCoordinates?.localToRoot(move.position) ?: move.position
+                                if (app != null) onDragPreview(app, rootPosition) else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                             }
-                        } finally {
+                        } catch (_: kotlinx.coroutines.CancellationException) { dragCancelled = true }
+                        finally {
                             onDragActiveChange(false)
-                            if (app != null) onDragPreview(null, null)
-                            else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
-                        }
-                        val homeDestination = cellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                        val dockDestination = dockCellBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                        val pageDestination = editPageThumbnailBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                            ?: pageIndicatorBounds.entries.firstOrNull { entry -> entry.value.contains(rootPosition) }?.key
-                        if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
-                        else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
-                        else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
-                        else if (homeDestination != null) onDrop(dragPayload, homeDestination)
-                    } else if (gestureResult == null && !moved && finalChange.pressed && app != null) {
-                        // Match the platform long-press timeout: a stationary hold opens the app menu, never edit mode.
-                        layoutCoordinates?.boundsInRoot()?.let { onAppContextMenu(app, it) }
-                        while (currentEvent.changes.any { it.id == down.id && it.pressed }) awaitPointerEvent(PointerEventPass.Initial)
-                    } else if (!dragStarted && released && !finalChange.pressed) {
-                        val elapsed = finalChange.uptimeMillis - down.uptimeMillis
-                        val distance = (finalChange.position - down.position).getDistance()
-                        if (!moved && distance <= viewConfiguration.touchSlop && elapsed <= 500L && !finalChange.isConsumed) {
-                            if (app != null) onAppClick() else if (folderName != null) {
-                                gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                onFolderClick()
+                            if (!homeDragPageChanged) {
+                                if (app != null) onDragPreview(null, null) else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                             }
                         }
+                        if (!dragCancelled) {
+                            val homeDestination = cellBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                            val dockDestination = dockCellBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                            val pageDestination = pageIndicatorBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                            if (latestTrashBounds?.contains(rootPosition) == true) latestOnTrashDrop(dragPayload)
+                            else if (pageDestination != null) onPageDrop(dragPayload, pageDestination)
+                            else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
+                            else if (homeDestination != null) onDrop(dragPayload, homeDestination)
+                        }
+                    } else if (longPressRecognized && !movedBeforeLongPress && !change.pressed && app != null) layoutCoordinates?.boundsInRoot()?.let { onAppContextMenu(app, it) }
+                    else if (!longPressRecognized && !movedBeforeLongPress && !change.pressed && !change.isConsumed) {
+                        if (app != null) onAppClick() else if (folderName != null) { gestureHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onFolderClick() }
                     }
                 }
-            } else if (app == null && folderName == null) Modifier
-                .pointerInput(index, onEmptyCellClick, onEmptyCellDoubleTap, onLongPress) {
-                    detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() }, onDoubleTap = { onEmptyCellDoubleTap() })
-                }
-                else Modifier)
+            } else if (app == null && folderName == null) Modifier.pointerInput(index, onEmptyCellClick, onEmptyCellDoubleTap, onLongPress) {
+                detectTapGestures(onTap = { onEmptyCellClick() }, onLongPress = { onLongPress() }, onDoubleTap = { onEmptyCellDoubleTap() })
+            } else Modifier)
             .testTag("home-cell-$index")
             .clipToBounds()
             .dragAndDropTarget(
@@ -4179,9 +4088,9 @@ fun Drawer(
         Modifier.fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.48f),
-                    0.48f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.62f),
-                    1f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.70f)
+                    0f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.24f),
+                    0.48f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.30f),
+                    1f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.36f)
                 )
             )
             // Translucent, soft specular wash over the live wallpaper: glass treatment is

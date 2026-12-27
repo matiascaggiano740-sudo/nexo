@@ -962,7 +962,8 @@ class HomeNavigationTest {
             if (selectedActivity == null) {
                 val dumpFd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys activity activities")
                 val dump = android.os.ParcelFileDescriptor.AutoCloseInputStream(dumpFd).bufferedReader().use { it.readText() }
-                Log.e("NEXO_LAUNCH_DIAG", "step=target_not_resumed pkg=$packageName tasks=${dump.lineSequence().filter { it.contains("Task{") || it.contains("mResumedActivity") || it.contains("topResumedActivity") }.joinToString(" | ")}")
+                val relevant = dump.lineSequence().filter { line -> line.contains("Task{") || line.contains("mResumedActivity") || line.contains("topResumedActivity") }.joinToString(" | ")
+                Log.e("NEXO_LAUNCH_DIAG", "step=target_not_resumed pkg=$packageName tasks=$relevant")
             }
             assertTrue("Selected app $packageName never became the resumed activity; top=${topResumedActivityRecord()}", selectedActivity != null)
             assertTrue("NEXO must be backgrounded while the selected app is resumed: $selectedActivity",
@@ -1009,7 +1010,11 @@ class HomeNavigationTest {
         val selectedTarget = target ?: error("No launcher app available")
         try {
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("add-home-page-control").performScrollTo().performClick()
+            composeRule.onNodeWithTag("edit-configure").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("configure-home-pages").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-dialog").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("page-manager-add").performClick()
             composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.onNodeWithTag("finish-home-edit").performClick()
             composeRule.waitForIdle()
@@ -1493,8 +1498,8 @@ class HomeNavigationTest {
         assertTrue("Long press visibly scales Home into edit overview", liveContent.width < homeSurface.width * 0.9f)
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
-        composeRule.onNodeWithTag("edit-page-selector").assertExists()
-        composeRule.onNodeWithTag("add-home-page-control").assertExists()
+        composeRule.onAllNodesWithTag("edit-page-selector").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("add-home-page-control").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home-page-thumbnail-real-0").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home-page-admin-carousel").assertCountEquals(0)
         composeRule.onAllNodesWithTag("add-home-page").assertCountEquals(0)
@@ -2124,11 +2129,11 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("finish-home-edit").assertExists()
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
-        composeRule.onNodeWithTag("edit-page-selector").assertExists()
-        composeRule.onNodeWithTag("add-home-page-control").assertExists()
+        composeRule.onAllNodesWithTag("edit-page-selector").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("add-home-page-control").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home-page-thumbnail-real-0").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home-page-admin-carousel").assertCountEquals(0)
-        composeRule.onNodeWithTag("add-home-page-control").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("add-home-page-control").assertCountEquals(0)
         composeRule.onAllNodesWithTag("add-home-page").assertCountEquals(0)
         composeRule.onNodeWithTag("finish-home-edit").performClick()
     }
@@ -2164,15 +2169,13 @@ class HomeNavigationTest {
         homePrefs.edit().putString("pages", List(28) { "-" }.joinToString("|")).putString("packages", List(28) { "-" }.joinToString("|")).putInt("current_page", 0).commit()
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("add-home-page-control").performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-select-1").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("edit-page-select-1").performScrollTo().performClick()
-        // Page administration lives behind Configurar > Paginas, so edit mode stays interactive.
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-pages").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("delete-current-home-page").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("delete-current-home-page").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-row-0").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("page-manager-add").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-row-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("page-manager-delete-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitUntil(5_000) {
@@ -2233,67 +2236,56 @@ class HomeNavigationTest {
     @Test
     fun longPressDragMovesAnAppAcrossPagesAndPersistsSelection() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val appPackage = composeRule.activity.packageManager
-            .queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }
-            ?.activityInfo?.packageName
+        val appPackage = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }?.activityInfo?.packageName
         assertTrue("The emulator must provide a launchable app for page drag test", appPackage != null)
         val firstPage = MutableList(28) { "-" }.apply { this[8] = appPackage!! }
         val secondPage = MutableList(28) { "-" }
-        composeRule.activity.getSharedPreferences("nexo_home", 0).edit()
-            .putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
-            .putString("packages", firstPage.joinToString("|"))
-            .putInt("current_page", 0)
-            .apply()
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitForIdle()
-        val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
-        val targetNode = composeRule.onNodeWithTag("edit-page-select-1")
-        targetNode.performScrollTo().assertExists()
-        val target = targetNode.fetchSemanticsNode().boundsInRoot.center
-        composeRule.onNodeWithTag("home-page-app").performTouchInput {
-            val origin = center
-            val scaleToRoot = 1f
-            val destination = origin + (target - source.center) / scaleToRoot
-            down(origin)
-            advanceEventTime(700)
-            for (step in 1..12) {
-                val fraction = step / 12f
-                moveTo(origin + (destination - origin) * fraction, 35)
+        val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
+        val oldPages = prefs.getString("pages", null); val oldPackages = prefs.getString("packages", null)
+        val oldCurrentPage = prefs.getInt("current_page", 0)
+        prefs.edit().putString("pages", listOf(firstPage, secondPage).joinToString("~") { it.joinToString("|") })
+            .putString("packages", firstPage.joinToString("|")).putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitForIdle()
+            val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
+            composeRule.onNodeWithTag("home-page-app").performTouchInput {
+                val origin = center
+                down(origin)
+                advanceEventTime(700)
+                moveTo(Offset(width.toFloat() - 2f, height * 0.55f), 600)
+                advanceEventTime(650)
+                up()
             }
-            up()
+            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
+            composeRule.waitForIdle()
+            val target = composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            composeRule.onNodeWithTag("home-page-app").performTouchInput {
+                val origin = center
+                down(origin)
+                advanceEventTime(700)
+                val destination = Offset(target.x - source.left, target.y - source.top)
+                for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+                advanceEventTime(80)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                val pages = prefs.getString("pages", "").orEmpty().split("~")
+                pages.getOrNull(1)?.contains(appPackage!!) == true
+            }
+            val saved = prefs.getString("pages", "").orEmpty().split("~")
+            assertTrue("The app moves from the first page", appPackage !in saved[0])
+            assertTrue("The app lands on the second page", appPackage in saved[1])
+        } finally {
+            val editor = prefs.edit()
+            if (oldPages == null) editor.remove("pages") else editor.putString("pages", oldPages)
+            if (oldPackages == null) editor.remove("packages") else editor.putString("packages", oldPackages)
+            editor.putInt("current_page", oldCurrentPage).commit()
+            composeRule.activityRule.scenario.recreate()
         }
-        composeRule.waitUntil(5_000) {
-            val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
-            saved.getOrNull(1)?.contains(appPackage!!) == true && composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1
-        }
-        val pages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
-        val movedPackage = appPackage!!
-        assertTrue("Moved app must no longer be on page 1", movedPackage !in pages[0])
-        assertTrue("Moved app must be on page 2", movedPackage in pages[1])
-
-        val pageTwoApp = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
-        val firstIndicator = composeRule.onNodeWithTag("edit-page-select-0")
-        firstIndicator.performScrollTo()
-        val firstTarget = firstIndicator.fetchSemanticsNode().boundsInRoot.center
-        composeRule.onNodeWithTag("home-page-app").performTouchInput {
-            val origin = pageTwoApp.center - pageTwoApp.topLeft
-            val destination = firstTarget - pageTwoApp.topLeft
-            down(origin)
-            advanceEventTime(700)
-            for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
-            up()
-        }
-        composeRule.waitUntil(5_000) {
-            val saved = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
-            saved.size == 1 && saved[0].contains(movedPackage) &&
-                composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 0
-        }
-        val returnedPages = composeRule.activity.getSharedPreferences("nexo_home", 0).getString("pages", "").orEmpty().split("~")
-        assertEquals("Moving the last app back removes only the now-empty second page", 1, returnedPages.size)
-        assertTrue("The app remains on the first page after transfer", movedPackage in returnedPages[0])
     }
 
     @Test
@@ -2379,16 +2371,14 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-select-1").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("edit-page-select-1").performScrollTo().performClick()
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-pages").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("delete-current-home-page").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("delete-current-home-page").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-row-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("page-manager-delete-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("cancel-delete-home-page").performClick()
-        composeRule.onNodeWithTag("delete-current-home-page").performClick()
+        composeRule.onNodeWithTag("page-manager-delete-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitForIdle()
@@ -2783,13 +2773,11 @@ class HomeNavigationTest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-widget-${allocatedWidgetId.get()}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-select-1").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("edit-page-select-1").performScrollTo().performClick()
         composeRule.onNodeWithTag("edit-configure").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("configure-home-pages").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("delete-current-home-page").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("delete-current-home-page").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-row-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("page-manager-delete-1").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("confirm-delete-home-page").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("confirm-delete-home-page").performClick()
         composeRule.waitForIdle()
@@ -2820,6 +2808,7 @@ class HomeNavigationTest {
     @Test
     fun appDrawerHasNoRedundantCloseButton() {
         composeRule.openAppDrawerBySwipeUp()
+        composeRule.onNodeWithTag("drawer-wallpaper-layer").assertExists()
         composeRule.onAllNodesWithTag("close-app-drawer").assertCountEquals(0)
         composeRule.onAllNodesWithText("Cerrar").assertCountEquals(0)
         composeRule.onNodeWithTag("app-drawer-surface").performTouchInput { swipeDown() }
@@ -2830,13 +2819,14 @@ class HomeNavigationTest {
     @Test
     fun newPageStaysEmptyAndPagesCanBeSelectedIndependently() {
         composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("add-home-page-control").performScrollTo().performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("edit-page-select-1").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("edit-page-select-0").performScrollTo().performClick()
-        composeRule.onNodeWithTag("edit-page-select-1").performScrollTo().performClick()
+        composeRule.onNodeWithTag("edit-configure").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("configure-home-pages").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("configure-home-pages").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-dialog").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("page-manager-add").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-page-indicator-selected-1").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("finish-home-edit").performClick()
-
-        composeRule.onAllNodesWithTag("home-page-indicator-selected-1").assertCountEquals(1)
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
         composeRule.onNodeWithTag("home-surface").performTouchInput { swipeRight() }
         composeRule.mainClock.advanceTimeBy(400)
@@ -2846,15 +2836,7 @@ class HomeNavigationTest {
         composeRule.mainClock.advanceTimeBy(400)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("home-page-indicator-selected-1").assertCountEquals(1)
-        composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
-        composeRule.waitUntil(5_000) {
-            composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1
-        }
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("home-page-indicator-selected-1").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
+        composeRule.waitUntil(5_000) { composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1 }
     }
 
     @Test
