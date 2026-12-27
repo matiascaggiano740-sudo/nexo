@@ -215,7 +215,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: /bin/bash scripts/run-instrumented-home-suite.sh
         env:
-          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && contains(github.event.head_commit.message, 'nexo-block-c-ci') && 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.IconSelectorInstrumentedTest,com.nexo.launcher.NexoTemasBloqueATest,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.NexoTemasBloqueBTest,com.nexo.launcher.NexoTemasBloqueCTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.IconSelectorInstrumentedTest' }}
+          NEXO_HOME_TEST_FILTER: ${{ inputs.home_test_filter || (github.event_name == 'push' && contains(github.event.head_commit.message, 'nexo-block-c-ci') && 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.IconSelectorInstrumentedTest,com.nexo.launcher.NexoTemasBloqueATest,com.nexo.launcher.RepairMaintenanceTest,com.nexo.launcher.NexoTemasBloqueBTest,com.nexo.launcher.NexoTemasBloqueCTest') || 'com.nexo.launcher.HomeNavigationTest,com.nexo.launcher.DrawerCategoryRelaunchTest,com.nexo.launcher.IconSelectorInstrumentedTest,com.nexo.launcher.IconThemesInstrumentedTest' }}
 
       - name: Publicar resumen de fallos instrumentados
         if: failure()
