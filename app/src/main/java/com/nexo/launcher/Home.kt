@@ -1240,6 +1240,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             val folderDrag = latestFolderDragPreview.value
                             val active = appDrag != null || folderDrag != null
                             if (active) {
+                                if (!sawActiveDrag && BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "rootDragStart changePos=${change.position} surface=${homeSurfaceCoordinates?.size}")
                                 sawActiveDrag = true
                                 val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
                                 // The root pointerInput remains alive when the source cell leaves composition.
@@ -1262,8 +1263,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     edgeSwitchJob?.cancel()
                                     edgeDirection = direction
                                     edgeSince = change.uptimeMillis
+                                    if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "edgeEnter direction=$direction changePos=${change.position} rootPos=$rootPosition boxWidth=${size.width} edgeZone=$edgeZone")
                                     edgeSwitchJob = pageSwipeScope.launch {
                                         delay(550L)
+                                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "edgeDelayDone direction=$direction edgeDirection=$edgeDirection preview=${latestDragPreview.value != null} pages=${latestHomePages.value.size} current=${latestCurrentPageForSwipe.value}")
                                         while (edgeDirection == direction &&
                                             (latestDragPreview.value != null || latestFolderDragPreview.value != null)) {
                                             val pageNow = latestCurrentPageForSwipe.value
@@ -1273,9 +1276,11 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                                 homeDragPageChanged = true
                                                 homeDragPageTarget = nextPage
                                                 lastPageSwitch = SystemClock.uptimeMillis()
+                                                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "edgeSwitched nextPage=$nextPage")
                                             } else break
                                             delay(650L)
                                         }
+                                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "edgeLoopExit direction=$direction edgeDirection=$edgeDirection preview=${latestDragPreview.value != null}")
                                     }
                                 }
                             }
@@ -2838,6 +2843,7 @@ fun FolderPanel(
                 val payload = androidEvent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return false
                 if (!payload.startsWith("folder-member:")) return false
                 val dropPoint = ComposeOffset(androidEvent.x, androidEvent.y)
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDrop payload=$payload point=$dropPoint panel=$folderPanelBounds")
                 if (folderPanelBounds?.contains(dropPoint) == true) return false
                 onDragOut(payload.substringAfterLast(':'))
                 return true
@@ -3587,6 +3593,7 @@ private fun HomeAppCell(
                     }
                     if (dragStarted && change.pressed) {
                         var rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
+                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragStart index=$index payload=$dragPayload rootPos=$rootPosition")
                         onDragActiveChange(true)
                         if (app != null) onDragPreview(app, rootPosition) else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
                         try {
@@ -3596,7 +3603,8 @@ private fun HomeAppCell(
                             }
                         } catch (_: kotlinx.coroutines.CancellationException) { dragCancelled = true }
                         finally {
-                            onDragActiveChange(false)
+                            if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragEnd index=$index cancelled=$dragCancelled rootPos=$rootPosition")
+                                    onDragActiveChange(false)
                             if (app != null) onDragPreview(null, null) else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                         }
                         if (!dragCancelled) {

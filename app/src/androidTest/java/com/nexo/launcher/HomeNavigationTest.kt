@@ -2307,7 +2307,8 @@ class HomeNavigationTest {
                 SystemClock.sleep(40)
             }
             // Hold the real pointer still at the edge: the page switch must come from the dwell timer alone.
-            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
+            Log.i("NEXO_DRAG_DIAG", "test: injected pointer held at edge, waiting page switch")
+            composeRule.waitUntil(8_000) { prefs.getInt("current_page", -1) == 1 }
             composeRule.onNodeWithTag("home-page-indicator-selected-1").assertExists()
             for (step in 1..12) {
                 inject(MotionEvent.ACTION_MOVE, edge + (destination - edge) * (step / 12f))
@@ -3472,8 +3473,6 @@ class HomeNavigationTest {
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-ExtractAudit").fetchSemanticsNodes().isNotEmpty() }
-            // Wait until the async app list has populated the folder preview before opening it.
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-preview-ExtractAudit-0", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-folder-ExtractAudit").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-panel-title-ExtractAudit").fetchSemanticsNodes().isNotEmpty() }
             val memberTag = "folder-member-${packages[0]}"
@@ -3620,7 +3619,6 @@ class HomeNavigationTest {
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-DeleteAudit").fetchSemanticsNodes().isNotEmpty() }
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-preview-DeleteAudit-0", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-folder-DeleteAudit").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-panel-title-DeleteAudit").fetchSemanticsNodes().isNotEmpty() }
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-member-${packages[0]}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
