@@ -897,10 +897,10 @@ class HomeNavigationTest {
             val drawerOpen = logOwnPss("drawer_open")
             pressBackInNexo()
             composeRule.activityRule.scenario.onActivity { activity ->
-                val firstTarget = if (originalPack == IconTheme.DARK_GLASS) IconTheme.ENAMEL_BLUE else IconTheme.DARK_GLASS
+                val firstTarget = if (originalPack == IconTheme.GLASS_DARK) IconTheme.ENAMEL_BLUE else IconTheme.GLASS_DARK
                 check(NexoTemasStore.applyIconPackOnly(activity, firstTarget)) { "Could not persist first diagnostic icon pack" }
                 check(NexoTemasStore.selectedIconPack(activity) == firstTarget) { "First diagnostic icon pack did not persist" }
-                val secondTarget = if (firstTarget == IconTheme.DARK_GLASS) IconTheme.ENAMEL_BLUE else IconTheme.DARK_GLASS
+                val secondTarget = if (firstTarget == IconTheme.GLASS_DARK) IconTheme.ENAMEL_BLUE else IconTheme.GLASS_DARK
                 check(NexoTemasStore.applyIconPackOnly(activity, secondTarget)) { "Could not persist second diagnostic icon pack" }
                 check(NexoTemasStore.selectedIconPack(activity) == secondTarget) { "Second diagnostic icon pack did not persist" }
             }
