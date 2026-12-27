@@ -2857,6 +2857,12 @@ fun FolderPanel(
             override fun onExited(event: DragAndDropEvent) {
                 if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragExited")
             }
+            override fun onMoved(event: DragAndDropEvent) {
+                if (BuildConfig.DEBUG) {
+                    val a = event.toAndroidDragEvent()
+                    android.util.Log.i("NEXO_DRAG_DIAG", "folderDragMoved x=${a.x} y=${a.y} panel=$folderPanelBounds")
+                }
+            }
             override fun onEnded(event: DragAndDropEvent) {
                 if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragEnded")
             }
@@ -2874,7 +2880,7 @@ fun FolderPanel(
         }
     }
     Box(
-        Modifier.fillMaxSize().background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } }
+        Modifier.fillMaxSize().onGloballyPositioned { if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderTargetBounds=${it.boundsInRoot()}") }.background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } }
             .dragAndDropTarget(shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = memberDropTarget),
         contentAlignment = Alignment.Center,
@@ -3611,6 +3617,7 @@ private fun HomeAppCell(
 
                 val pkg = clip.getItemAt(0).text?.toString() ?: return false
                 val dragEvent = event.toAndroidDragEvent()
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDrop index=$index pkg=$pkg x=${dragEvent.x} y=${dragEvent.y}")
                 LauncherBitmapAudit.lastDrop = "cell:$index pkg:$pkg editing:$editingHome x:${dragEvent.x} y:${dragEvent.y}"
                 onDrop(pkg, index)
                 return true
