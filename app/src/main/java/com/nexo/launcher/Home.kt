@@ -3604,7 +3604,7 @@ private fun HomeAppCell(
                         } catch (_: kotlinx.coroutines.CancellationException) { dragCancelled = true }
                         finally {
                             if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragEnd index=$index cancelled=$dragCancelled rootPos=$rootPosition")
-                                    onDragActiveChange(false)
+                            onDragActiveChange(false)
                             if (app != null) onDragPreview(null, null) else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                         }
                         if (!dragCancelled) {
