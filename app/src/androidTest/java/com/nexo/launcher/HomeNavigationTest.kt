@@ -2236,10 +2236,11 @@ class HomeNavigationTest {
     @Test
     fun longPressDragMovesAnAppAcrossPagesAndPersistsSelection() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val appPackage = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val foundPackage = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
             .firstOrNull { it.activityInfo.packageName != composeRule.activity.packageName }?.activityInfo?.packageName
-        assertTrue("The emulator must provide a launchable app for page drag test", appPackage != null)
-        val firstPage = MutableList(28) { "-" }.apply { this[8] = appPackage!! }
+        assertTrue("The emulator must provide a launchable app for page drag test", foundPackage != null)
+        val appPackage = foundPackage ?: error("No launchable app available for page drag test")
+        val firstPage = MutableList(28) { "-" }.apply { this[8] = appPackage }
         val secondPage = MutableList(28) { "-" }
         val prefs = composeRule.activity.getSharedPreferences("nexo_home", 0)
         val oldPages = prefs.getString("pages", null); val oldPackages = prefs.getString("packages", null)
