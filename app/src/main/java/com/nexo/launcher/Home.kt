@@ -1612,7 +1612,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                         val y = cellHeight * row + gridGap * (row - 1)
                         val slot = pageSlots.getOrNull(logicalIndex)
                         val folderName = slot?.takeIf { it.startsWith("folder:") }?.removePrefix("folder:")
-                        val folderApps = folderName?.let { name -> userFolders.find { it.first == name }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } } }.orEmpty()
+                        val folderApps = folderName?.let { name -> userFolders.find { it.first == name }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } }.sortedBy { it.label.lowercase() } }.orEmpty()
                         val app = slot?.takeUnless { it.startsWith("folder:") }?.let { pkg -> apps.find { it.pkg == pkg } }
                         HomeAppCell(
                             app = app, folderName = folderName, folderApps = folderApps,
@@ -1884,7 +1884,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             val name = openFolder ?: return@AnimatedVisibility
             val contents = if (name.startsWith("user:")) {
                 val key = name.removePrefix("user:")
-                userFolders.find { it.first == key }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } }
+                userFolders.find { it.first == key }?.second.orEmpty().mapNotNull { pkg -> apps.find { it.pkg == pkg } }.sortedBy { it.label.lowercase() }
             } else emptyList()
             val userFolderName = name.removePrefix("user:").takeIf { name.startsWith("user:") }
             val folderSizing = homeIconSizing(96f, homeIconScale)
@@ -2798,11 +2798,12 @@ fun FolderIcon(
 ) {
     val previewGap = 1.dp
     val previewIconSize = homeFolderPreviewIconSize(size.value).dp
-    val previewSlots = remember(apps.size) { folderPreviewSlots(apps.size).toSet() }
-    val previewItemsBySlot = remember(apps) {
+    val sortedApps = remember(apps) { apps.sortedBy { it.label.lowercase() } }
+    val previewSlots = remember(sortedApps.size) { folderPreviewSlots(sortedApps.size).toSet() }
+    val previewItemsBySlot = remember(sortedApps) {
         buildMap {
-            folderPreviewSlots(apps.size).forEachIndexed { appIndex, slot ->
-                put(slot, apps[appIndex])
+            folderPreviewSlots(sortedApps.size).forEachIndexed { appIndex, slot ->
+                put(slot, sortedApps[appIndex])
             }
         }
     }
@@ -2846,6 +2847,11 @@ fun FolderPanel(
     val glassColor = if (folderGlass == NexoFolderGlass.OSCURO) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.35f)
     val glassBorderAlpha = if (folderGlass == NexoFolderGlass.OSCURO) 0.10f else 0.60f
     var folderPanelBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    var folderOriginInRoot by remember { mutableStateOf(ComposeOffset.Zero) }
+    var folderDragPreview by remember { mutableStateOf<Pair<AppItem, ComposeOffset>?>(null) }
+    val density = LocalDensity.current
+    val folderPreviewHalfPx = with(density) { 32.dp.toPx() }
+    val sortedApps = remember(apps) { apps.sortedBy { it.label.lowercase() } }
     val memberDropTarget = remember(onDragOut, folderPanelBounds) {
         object : DragAndDropTarget {
             override fun onStarted(event: DragAndDropEvent) {
@@ -2880,7 +2886,7 @@ fun FolderPanel(
         }
     }
     Box(
-        Modifier.fillMaxSize().onGloballyPositioned { if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderTargetBounds=${it.boundsInRoot()}") }.background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } }
+        Modifier.fillMaxSize().onGloballyPositioned { folderOriginInRoot = it.positionInRoot(); if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderTargetBounds=${it.boundsInRoot()}") }.background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } }
             .dragAndDropTarget(shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = memberDropTarget),
         contentAlignment = Alignment.Center,
@@ -2907,14 +2913,18 @@ fun FolderPanel(
                 val responsiveIconSize = minOf(iconSize, ((maxWidth - 24.dp) / 3f - 12.dp).coerceAtLeast(32.dp))
                 val scaleFactor = (responsiveIconSize / iconSize).coerceIn(0.65f, 1f)
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    apps.chunked(3).forEach { row ->
+                    sortedApps.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { app ->
                                 AppIcon(app, responsiveIconSize, if (folderGlass == NexoFolderGlass.OSCURO) Color.White else Brown, showLabel = showLabels, onLaunch = close,
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
                                     labelTopGap = (labelTopGapDp * scaleFactor).dp,
                                     dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}", startDragOnMove = true,
+                                    onDragMove = { point ->
+                                        folderDragPreview = if (point == null) null else app to point
+                                    },
                                     onDragRelease = { point ->
+                                        folderDragPreview = null
                                         val outside = folderPanelBounds?.let { !it.contains(point) } ?: true
                                         if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragRelease pkg=${app.pkg} point=$point outside=$outside panel=$folderPanelBounds")
                                         if (outside) onDragOut(app.pkg)
@@ -2925,6 +2935,18 @@ fun FolderPanel(
                     }
                 }
             }
+        }
+        folderDragPreview?.let { (draggedApp, point) ->
+            Image(
+                bitmap = draggedApp.icon,
+                contentDescription = localizeUiText("Moviendo ${draggedApp.label}"),
+                modifier = Modifier.align(Alignment.TopStart)
+                    .offset { IntOffset((point.x - folderOriginInRoot.x - folderPreviewHalfPx).roundToInt(), (point.y - folderOriginInRoot.y - folderPreviewHalfPx).roundToInt()) }
+                    .size(64.dp).clip(RoundedCornerShape(18.dp))
+                    .graphicsLayer { alpha = 0.92f; shadowElevation = 16.dp.toPx() }
+                    .zIndex(30f).testTag("folder-dragging-preview"),
+                contentScale = ContentScale.Crop
+            )
         }
     }
 }
@@ -2962,6 +2984,7 @@ fun AppIcon(
     expandLabelToConstraints: Boolean = false,
     startDragOnMove: Boolean = false,
     onDragRelease: ((ComposeOffset) -> Unit)? = null,
+    onDragMove: ((ComposeOffset?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -2982,6 +3005,7 @@ fun AppIcon(
     val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "nexo-press")
     var iconRootTopLeft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(ComposeOffset.Zero) }
     val latestOnDragRelease by androidx.compose.runtime.rememberUpdatedState(onDragRelease)
+    val latestOnDragMove by androidx.compose.runtime.rememberUpdatedState(onDragMove)
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
@@ -3000,17 +3024,20 @@ fun AppIcon(
                         dragging = true
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragStart tag=$testTag composeDrag=true")
+                        latestOnDragMove?.invoke(ComposeOffset(iconRootTopLeft.x + change.position.x, iconRootTopLeft.y + change.position.y))
                     }
                     if (dragging) {
                         change.consume()
+                        val point = ComposeOffset(iconRootTopLeft.x + change.position.x, iconRootTopLeft.y + change.position.y)
                         if (!change.pressed) {
-                            val release = ComposeOffset(iconRootTopLeft.x + change.position.x, iconRootTopLeft.y + change.position.y)
-                            if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragRelease tag=$testTag point=$release")
-                            latestOnDragRelease?.invoke(release)
+                            latestOnDragMove?.invoke(null)
+                            if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragRelease tag=$testTag point=$point")
+                            latestOnDragRelease?.invoke(point)
                             break
                         }
+                        latestOnDragMove?.invoke(point)
                     }
-                    if (!change.pressed) break
+                    if (!change.pressed) { if (dragging) latestOnDragMove?.invoke(null); break }
                 }
             }
         } else Modifier)
