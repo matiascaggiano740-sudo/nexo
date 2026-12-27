@@ -2106,7 +2106,8 @@ class HomeNavigationTest {
             composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 1_600L) }
+        // Release after a platform-sized long press; the Home menu must not need a 1.5 s hold.
+        composeRule.onAllNodesWithTag("home-page-app").get(0).performTouchInput { longClick(durationMillis = 850L) }
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-context-menu-select").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("app-context-menu-info").assertExists()
         composeRule.onNodeWithTag("app-context-menu-lock").assertExists()

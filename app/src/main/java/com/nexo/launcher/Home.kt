@@ -3783,7 +3783,7 @@ private fun HomeAppCell(
                     var dragStarted = false
                     var released = false
                     var finalChange = down
-                    val gestureResult = withTimeoutOrNull(1_500L) {
+                    val gestureResult = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                         while (finalChange.pressed) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             finalChange = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -3827,7 +3827,7 @@ private fun HomeAppCell(
                         else if (dockDestination != null && app != null) onDockDrop(dragPayload, dockDestination)
                         else if (homeDestination != null) onDrop(dragPayload, homeDestination)
                     } else if (gestureResult == null && !moved && finalChange.pressed && app != null) {
-                        // A stationary 1.5 s hold opens only the app context menu, never edit mode.
+                        // Match the platform long-press timeout: a stationary hold opens the app menu, never edit mode.
                         layoutCoordinates?.boundsInRoot()?.let { onAppContextMenu(app, it) }
                         while (currentEvent.changes.any { it.id == down.id && it.pressed }) awaitPointerEvent(PointerEventPass.Initial)
                     } else if (!dragStarted && released && !finalChange.pressed) {
