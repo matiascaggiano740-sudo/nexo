@@ -65,6 +65,31 @@ class HomeNavigationTest {
         sourceBounds: androidx.compose.ui.geometry.Rect,
         rootTarget: androidx.compose.ui.geometry.Offset
     ): androidx.compose.ui.geometry.Offset = localOrigin + (rootTarget - sourceBounds.center)
+
+    /** Vertical luminance range in a narrow strip at the window's left edge, outside drawer content padding. */
+    private fun leftEdgeStripRange(bitmap: android.graphics.Bitmap): Float {
+        val readable = if (bitmap.config == android.graphics.Bitmap.Config.HARDWARE) bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else bitmap
+        try {
+            val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+            val top = (170f * density).toInt().coerceAtLeast(0)
+            val bottom = (readable.height - (190f * density).toInt()).coerceAtLeast(top + 4).coerceAtMost(readable.height)
+            val x = 2.coerceIn(0, readable.width - 1)
+            fun luminance(color: Int): Float =
+                0.2126f * android.graphics.Color.red(color) + 0.7152f * android.graphics.Color.green(color) + 0.0722f * android.graphics.Color.blue(color)
+            var min = Float.MAX_VALUE
+            var max = -Float.MAX_VALUE
+            var y = top
+            while (y < bottom) {
+                val value = luminance(readable.getPixel(x, y))
+                if (value < min) min = value
+                if (value > max) max = value
+                y += 2
+            }
+            return if (max >= min) max - min else 0f
+        } finally {
+            if (readable !== bitmap) readable.recycle()
+        }
+    }
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
@@ -2252,40 +2277,51 @@ class HomeNavigationTest {
             .putString("packages", firstPage.joinToString("|")).putInt("current_page", 0).commit()
         try {
             composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitForIdle()
-            val sourceNode = composeRule.onNodeWithTag("home-page-app")
-            val source = sourceNode.fetchSemanticsNode().boundsInRoot
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitForIdle()
+            val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
             val homeBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+            val targetCell = composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
             val density = composeRule.activity.resources.displayMetrics.density
-            val edge = Offset(homeBounds.right - 12f * density, source.center.y)
-            val target = composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
-            sourceNode.performTouchInput {
-                val origin = center
-                down(origin)
-                advanceEventTime(700)
-                val edgeLocal = origin + (edge - source.center)
-                for (step in 1..10) moveTo(origin + (edgeLocal - origin) * (step / 10f), 40)
-                // Keep the same pointer down at the actual screen edge; navigation must not
-                // depend on manufacturing another motion event while the user holds still.
-                advanceEventTime(700)
-                val destination = origin + (target - source.center)
-                for (step in 1..12) moveTo(edgeLocal + (destination - edgeLocal) * (step / 12f), 35)
-                advanceEventTime(80)
-                up()
+            val rootLocation = IntArray(2)
+            composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootLocation)
+            val rootOffset = Offset(rootLocation[0].toFloat(), rootLocation[1].toFloat())
+            val origin = source.center + rootOffset
+            val edge = Offset(homeBounds.right - 12f * density, source.center.y) + rootOffset
+            val destination = targetCell + rootOffset
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val downTime = SystemClock.uptimeMillis()
+            fun inject(action: Int, point: Offset) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, point.x, point.y, 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { check(instrumentation.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
             }
-            composeRule.waitUntil(5_000) {
+            inject(MotionEvent.ACTION_DOWN, origin)
+            SystemClock.sleep(700)
+            for (step in 1..10) {
+                inject(MotionEvent.ACTION_MOVE, origin + (edge - origin) * (step / 10f))
+                SystemClock.sleep(40)
+            }
+            // Hold the real pointer still at the edge: the page switch must come from the dwell timer alone.
+            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
+            composeRule.onNodeWithTag("home-page-indicator-selected-1").assertExists()
+            for (step in 1..12) {
+                inject(MotionEvent.ACTION_MOVE, edge + (destination - edge) * (step / 12f))
+                SystemClock.sleep(35)
+            }
+            SystemClock.sleep(80)
+            inject(MotionEvent.ACTION_UP, destination)
+            composeRule.waitUntil(10_000) {
                 val pages = prefs.getString("pages", "").orEmpty().split("~")
-                pages.getOrNull(1)?.contains(appPackage) == true
+                pages.getOrNull(0)?.contains(appPackage) == false && pages.getOrNull(1)?.contains(appPackage) == true
             }
-            composeRule.waitUntil(5_000) {
-                val pages = prefs.getString("pages", "").orEmpty().split("~")
-                pages.getOrNull(1)?.contains(appPackage!!) == true
-            }
-            val saved = prefs.getString("pages", "").orEmpty().split("~")
-            assertTrue("The app moves from the first page", appPackage !in saved[0])
-            assertTrue("The app lands on the second page", appPackage in saved[1])
+            val saved = prefs.getString("pages", "").orEmpty().split("~").map { it.split("|") }
+            assertEquals("The app lands on the released cell of the second page", appPackage, saved[1].getOrNull(8))
+            assertEquals("The source cell becomes empty", "-", saved[0].getOrNull(8))
         } finally {
             val editor = prefs.edit()
             if (oldPages == null) editor.remove("pages") else editor.putString("pages", oldPages)
@@ -2832,7 +2868,7 @@ class HomeNavigationTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-dialog").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("page-manager-add").performClick()
         composeRule.waitUntil(5_000) { composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1 }
-        composeRule.onNodeWithText("Listo").performClick()
+        composeRule.onNodeWithTag("page-manager-done").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.waitForIdle()
@@ -3421,7 +3457,7 @@ class HomeNavigationTest {
 
     @Test
     fun draggingAppOutOfFolderDismantlesSingleRemainingFolderAndKeepsBothAppsOnHome() {
-        val context = composeRule.activity
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("nexo_home", 0)
         val original = snapshotPreferences(prefs)
         val packages = context.packageManager.queryIntentActivities(
@@ -3436,28 +3472,45 @@ class HomeNavigationTest {
         try {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-ExtractAudit").fetchSemanticsNodes().isNotEmpty() }
+            // Wait until the async app list has populated the folder preview before opening it.
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-preview-ExtractAudit-0", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-folder-ExtractAudit").performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-panel-title-ExtractAudit").fetchSemanticsNodes().isNotEmpty() }
-            val member = composeRule.onNodeWithTag("folder-member-${packages[0]}")
-            composeRule.waitUntil(5_000) { member.fetchSemanticsNode().boundsInRoot.width > 0f }
-            val memberBounds = member.fetchSemanticsNode().boundsInRoot
+            val memberTag = "folder-member-${packages[0]}"
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(memberTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            val memberBounds = composeRule.onNodeWithTag(memberTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             val homeBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
-            val outside = Offset(homeBounds.left + 18f, homeBounds.top + 85f)
-            val localOut = Offset(outside.x - memberBounds.left, outside.y - memberBounds.top)
-            member.performTouchInput {
-                val origin = center
-                down(origin)
-                advanceEventTime(700)
-                for (step in 1..12) moveTo(origin + (localOut - origin) * (step / 12f), 35)
-                advanceEventTime(80)
-                up()
+            val density = composeRule.activity.resources.displayMetrics.density
+            val rootLocation = IntArray(2)
+            composeRule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).getLocationOnScreen(rootLocation)
+            val rootOffset = Offset(rootLocation[0].toFloat(), rootLocation[1].toFloat())
+            val origin = memberBounds.center + rootOffset
+            val outsideRoot = Offset(homeBounds.left + 24f * density, homeBounds.top + 150f * density)
+            val destination = outsideRoot + rootOffset
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val downTime = SystemClock.uptimeMillis()
+            fun inject(action: Int, point: Offset) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, point.x, point.y, 0)
+                event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                try { check(instrumentation.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
             }
+            inject(MotionEvent.ACTION_DOWN, origin)
+            // Real system input: long press starts the platform drag, then move outside the folder panel.
+            SystemClock.sleep(900)
+            for (step in 1..16) {
+                inject(MotionEvent.ACTION_MOVE, origin + (destination - origin) * (step / 16f))
+                SystemClock.sleep(35)
+            }
+            SystemClock.sleep(150)
+            inject(MotionEvent.ACTION_UP, destination)
             composeRule.waitUntil(10_000) {
                 val tokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
                 "folder:ExtractAudit" !in tokens && packages.all { it in tokens }
             }
-            assertFalse(prefs.getString("user_folders", "").orEmpty().contains("ExtractAudit"))
-            assertTrue("Extracted app remains installed", packages.all { runCatching { context.packageManager.getApplicationInfo(it, 0) }.isSuccess })
+            val afterTokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+            packages.forEach { pkg -> assertEquals("Member $pkg must be an ordinary Home shortcut once", 1, afterTokens.count { it == pkg }) }
+            assertFalse("Single-member folder must be dismantled", prefs.getString("user_folders", "").orEmpty().contains("ExtractAudit"))
+            assertTrue("Extracted apps remain installed", packages.all { runCatching { context.packageManager.getApplicationInfo(it, 0) }.isSuccess })
         } finally {
             restorePreferences(prefs, original)
             composeRule.activityRule.scenario.recreate()
@@ -3466,24 +3519,171 @@ class HomeNavigationTest {
 
     @Test
     fun systemWallpaperDrawerRequestsWindowBlurBehind() {
-        val activity = composeRule.activity
-        val prefs = activity.getSharedPreferences("nexo_appearance", 0)
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = targetContext.getSharedPreferences("nexo_appearance", 0)
         val hadWallpaper = prefs.contains("wallpaper_id")
         val previous = prefs.getString("wallpaper_id", null)
+        val wallpaperManager = android.app.WallpaperManager.getInstance(targetContext)
+        val previousWallpaperId = wallpaperManager.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         try {
             prefs.edit().putString("wallpaper_id", NexoWallpaperCatalog.SYSTEM_ID).commit()
+            val metrics = targetContext.resources.displayMetrics
+            val checker = android.graphics.Bitmap.createBitmap(metrics.widthPixels, metrics.heightPixels, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                val canvas = android.graphics.Canvas(checker)
+                canvas.drawColor(android.graphics.Color.BLACK)
+                val paint = android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+                val tile = (22f * metrics.density).toInt().coerceAtLeast(24)
+                var y = 0
+                var row = 0
+                while (y < checker.height) {
+                    var x = if (row % 2 == 0) 0 else tile
+                    while (x < checker.width) {
+                        canvas.drawRect(x.toFloat(), y.toFloat(), (x + tile).coerceAtMost(checker.width).toFloat(), (y + tile).coerceAtMost(checker.height).toFloat(), paint)
+                        x += tile * 2
+                    }
+                    y += tile
+                    row++
+                }
+                wallpaperManager.setBitmap(checker, null, true, android.app.WallpaperManager.FLAG_SYSTEM)
+            } finally {
+                checker.recycle()
+            }
+            composeRule.waitUntil(15_000) { wallpaperManager.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM) != previousWallpaperId }
+            SystemClock.sleep(700)
             composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+            SystemClock.sleep(500)
+            composeRule.waitForIdle()
+            val homeShot = automation.takeScreenshot()
+            val homeRange = leftEdgeStripRange(homeShot)
+            homeShot.recycle()
+            assertTrue("High-contrast system wallpaper must be visible behind Home before opening the drawer (strip range=$homeRange)", homeRange > 60f)
             composeRule.openAppDrawerBySwipeUp()
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("drawer-wallpaper-layer").assertExists()
+            composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+            SystemClock.sleep(500)
+            composeRule.waitForIdle()
+            val liveActivity = composeRule.activity
+            val windowManager = liveActivity.getSystemService(android.view.WindowManager::class.java)
+            val blurPlatformEnabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && windowManager.isCrossWindowBlurEnabled
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                val attributes = activity.window.attributes
-                assertTrue("System wallpaper drawer must request Android's blur-behind on the live wallpaper window",
-                    attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0)
-                assertTrue("Blur-behind radius must be non-zero while drawer is open", attributes.blurBehindRadius > 0)
+                val attributes = liveActivity.window.attributes
+                if (blurPlatformEnabled) {
+                    assertTrue("Drawer must request Android blur-behind on the live Activity window",
+                        attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0)
+                    assertTrue("Blur-behind radius must be non-zero while drawer is open", attributes.blurBehindRadius > 0)
+                    composeRule.onAllNodesWithTag("drawer-wallpaper-fallback-scrim").assertCountEquals(0)
+                } else {
+                    assertEquals("Blur disabled by system: drawer must not keep the blur flag",
+                        0, attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    assertEquals("Blur disabled by system: blur radius must be cleared", 0, attributes.blurBehindRadius)
+                    composeRule.onNodeWithTag("drawer-wallpaper-fallback-scrim").assertExists()
+                }
+            } else {
+                composeRule.onNodeWithTag("drawer-wallpaper-fallback-scrim").assertExists()
+            }
+            val drawerShot = automation.takeScreenshot()
+            val drawerRange = leftEdgeStripRange(drawerShot)
+            drawerShot.recycle()
+            if (blurPlatformEnabled) {
+                assertTrue("Open drawer over system wallpaper must be actually blurred, not only flagged: home range=$homeRange drawer range=$drawerRange",
+                    drawerRange < homeRange * 0.25f)
+            } else {
+                assertTrue("Fallback drawer scrim must dim wallpaper without hiding it: home range=$homeRange drawer range=$drawerRange",
+                    drawerRange > homeRange * 0.10f && drawerRange < homeRange * 0.85f)
             }
         } finally {
+            runCatching { wallpaperManager.clear(android.app.WallpaperManager.FLAG_SYSTEM) }
             if (hadWallpaper) prefs.edit().putString("wallpaper_id", previous).commit() else prefs.edit().remove("wallpaper_id").commit()
+            SystemClock.sleep(300)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun deletingFolderFromEditorReturnsMemberShortcutsToHome() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val packages = context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).map { it.activityInfo.packageName }.filter { it != context.packageName }.distinct().take(2)
+        assertEquals("Need two real installed launcher apps", 2, packages.size)
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "folder:DeleteAudit" }
+        prefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putString("user_folders", "[{\"name\":\"DeleteAudit\",\"packages\":[\"${packages[0]}\",\"${packages[1]}\"]}]")
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-DeleteAudit").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-preview-DeleteAudit-0", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-folder-DeleteAudit").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-panel-title-DeleteAudit").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("folder-member-${packages[0]}", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("folder-panel-title-DeleteAudit").performTouchInput { longClick() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-editor-delete").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("folder-editor-delete").performClick()
+            composeRule.waitUntil(10_000) {
+                val tokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+                "folder:DeleteAudit" !in tokens && packages.all { it in tokens }
+            }
+            val tokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+            packages.forEach { pkg -> assertEquals("Member $pkg must return to Home exactly once", 1, tokens.count { it == pkg }) }
+            assertFalse("Folder registry must drop the deleted folder", prefs.getString("user_folders", "").orEmpty().contains("DeleteAudit"))
+            assertTrue("Deleting a folder must not uninstall its apps", packages.all { runCatching { context.packageManager.getApplicationInfo(it, 0) }.isSuccess })
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun droppingNearAnotherAppDoesNotCreateFolder() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val packages = context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).map { it.activityInfo.packageName }.filter { it != context.packageName }.distinct().take(2)
+        assertEquals("Need two real installed launcher apps", 2, packages.size)
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = packages[0]; this[9] = packages[1] }
+        prefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putString("user_folders", "[]")
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().size >= 2 }
+            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.waitForIdle()
+            val source = composeRule.onAllNodesWithTag("home-page-app")[0].fetchSemanticsNode().boundsInRoot
+            val cell9 = composeRule.onNodeWithTag("home-cell-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            // Release inside the neighbour cell but away from the icon centre: a near move must not create a folder.
+            val nearDrop = Offset(cell9.left + cell9.width * 0.08f, cell9.top + cell9.height * 0.08f)
+            composeRule.onAllNodesWithTag("home-page-app")[0].performTouchInput {
+                val origin = center
+                val localDrop = origin + (nearDrop - source.center)
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + (localDrop - origin) * (step / 12f), 35)
+                advanceEventTime(80)
+                up()
+            }
+            composeRule.waitUntil(5_000) {
+                val tokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+                packages.all { pkg -> tokens.count { it == pkg } == 1 } && tokens.none { it.startsWith("folder:") }
+            }
+            val tokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+            assertEquals("No folder token must be created", 0, tokens.count { it.startsWith("folder:") })
+            packages.forEach { pkg -> assertEquals("App $pkg must stay exactly once", 1, tokens.count { it == pkg }) }
+        } finally {
+            restorePreferences(prefs, original)
             composeRule.activityRule.scenario.recreate()
         }
     }

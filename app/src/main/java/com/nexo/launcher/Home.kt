@@ -566,20 +566,45 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
         } else null
     }
-    SideEffect {
-        val window = launcherActivity?.window
-        if (window != null) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                val attributes = window.attributes
-                if (drawer && activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID) {
-                    attributes.flags = attributes.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    attributes.blurBehindRadius = with(density) { 30.dp.roundToPx() }
-                } else {
-                    attributes.flags = attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-                    attributes.blurBehindRadius = 0
-                }
-                window.attributes = attributes
+    var crossWindowBlurEnabled by remember { mutableStateOf(false) }
+    DisposableEffect(launcherActivity) {
+        val activity = launcherActivity
+        if (activity == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            crossWindowBlurEnabled = false
+            onDispose { }
+        } else {
+            val windowManager = activity.getSystemService(android.view.WindowManager::class.java)
+            val blurListener = java.util.function.Consumer<Boolean> { enabled -> crossWindowBlurEnabled = enabled }
+            if (windowManager != null) {
+                crossWindowBlurEnabled = windowManager.isCrossWindowBlurEnabled
+                windowManager.addCrossWindowBlurEnabledListener(activity.mainExecutor, blurListener)
             }
+            onDispose {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    windowManager?.removeCrossWindowBlurEnabledListener(blurListener)
+                }
+            }
+        }
+    }
+    val systemWallpaperDrawerBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+        crossWindowBlurEnabled && drawer && activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID
+    val drawerFallbackScrim = drawer && !systemWallpaperDrawerBlur &&
+        (activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)
+    LaunchedEffect(systemWallpaperDrawerBlur, launcherActivity) {
+        val window = launcherActivity?.window ?: return@LaunchedEffect
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val attributes = window.attributes
+            val hadBlurFlag = attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0
+            if (hadBlurFlag != systemWallpaperDrawerBlur) {
+                attributes.flags = if (systemWallpaperDrawerBlur) {
+                    attributes.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                } else {
+                    attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                }
+            }
+            val desiredBlurRadius = if (systemWallpaperDrawerBlur) with(density) { 30.dp.roundToPx() } else 0
+            if (attributes.blurBehindRadius != desiredBlurRadius) attributes.blurBehindRadius = desiredBlurRadius
+            window.attributes = attributes
         }
     }
     val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -617,6 +642,26 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         return HomeGrid.placeWidgets(specs, quoteVisible = page == 0 && quote.isNotBlank(), reservedCells = appCellsForPage(page))
     }
 
+    /** Return folder members to Home as ordinary shortcuts, creating a page when no cell is free. */
+    fun restoreFolderMembersToHome(pages: MutableList<MutableList<String>>, members: List<String>, preferredPage: Int) {
+        if (pages.isEmpty()) pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+        var pageForMember = preferredPage.coerceIn(0, pages.lastIndex)
+        members.distinct().forEach { member ->
+            if (pages.any { it.contains(member) }) return@forEach
+            while (pages[pageForMember].size < HomeGrid.CELL_COUNT) pages[pageForMember].add("-")
+            val widgetCells = widgetPlacementsForPage(pageForMember).flatMapTo(mutableSetOf()) { it.occupiedCells }
+            var available = HomeGrid.availableAppCells(widgetCells, quoteVisible = pageForMember == 0 && quote.isNotBlank())
+                .filter { pages[pageForMember].getOrNull(it) == "-" }.toMutableList()
+            if (available.isEmpty()) {
+                pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+                pageForMember = pages.lastIndex
+                available = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
+                    .filter { pages[pageForMember].getOrNull(it) == "-" }.toMutableList()
+            }
+            available.removeFirstOrNull()?.let { slot -> pages[pageForMember][slot] = member }
+        }
+    }
+
     fun removeHomeItem(token: String) {
         if (token.isBlank() || token == "-") return
         val updatedPages = homePages.map { it.toMutableList() }.toMutableList()
@@ -630,20 +675,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             val name = token.removePrefix("folder:")
             val members = userFolders.firstOrNull { it.first == name }?.second.orEmpty().distinct()
             updatedFolders = userFolders.filterNot { it.first == name }
-            val page = updatedPages[sourcePage]
-            val widgetCells = widgetPlacementsForPage(sourcePage).flatMapTo(mutableSetOf()) { it.occupiedCells }
-            var available = HomeGrid.availableAppCells(widgetCells, quoteVisible = quote.isNotBlank())
-                .filter { page.getOrNull(it) == "-" }.toMutableList()
-            var pageForMembers = sourcePage
-            members.forEach { member ->
-                if (available.isEmpty()) {
-                    updatedPages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
-                    pageForMembers = updatedPages.lastIndex
-                    available = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
-                        .filter { updatedPages[pageForMembers].getOrNull(it) == "-" }.toMutableList()
-                }
-                available.removeFirstOrNull()?.let { slot -> updatedPages[pageForMembers][slot] = member }
-            }
+            restoreFolderMembersToHome(updatedPages, members, sourcePage)
         }
         val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
         val (committedPages, committedCurrentPage) = if (movingHomeItemFrom == sourcePage || token.startsWith("folder:")) updatedPages.map { it.toList() } to currentPage
@@ -675,21 +707,23 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             folders = userFolders.filterNot { it.first == folderName }
             pages[sourcePage][sourceCell] = remaining.firstOrNull() ?: "-"
         }
-        val widgetCells = pages.indices.associateWith { index ->
-            widgetPlacementsForPage(index).flatMapTo(mutableSetOf()) { it.occupiedCells }
-        }.toMutableMap()
-        var destinationPage = sourcePage
-        var destination = HomeGrid.availableAppCells(widgetCells[sourcePage].orEmpty(), quoteVisible = quote.isNotBlank() && sourcePage == 0)
-            .firstOrNull { pages[sourcePage].getOrNull(it) == "-" }
-        if (destination == null) {
-            pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
-            destinationPage = pages.lastIndex
-            widgetCells[destinationPage] = mutableSetOf<Int>()
-            destination = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
-                .firstOrNull { pages[destinationPage].getOrNull(it) == "-" }
+        if (pages.none { it.contains(packageName) }) {
+            val widgetCells = pages.indices.associateWith { index ->
+                widgetPlacementsForPage(index).flatMapTo(mutableSetOf()) { it.occupiedCells }
+            }.toMutableMap()
+            var destinationPage = sourcePage
+            var destination = HomeGrid.availableAppCells(widgetCells[sourcePage].orEmpty(), quoteVisible = quote.isNotBlank() && sourcePage == 0)
+                .firstOrNull { pages[sourcePage].getOrNull(it) == "-" }
+            if (destination == null) {
+                pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+                destinationPage = pages.lastIndex
+                widgetCells[destinationPage] = mutableSetOf<Int>()
+                destination = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
+                    .firstOrNull { pages[destinationPage].getOrNull(it) == "-" }
+            }
+            if (destination == null) return
+            pages[destinationPage][destination] = packageName
         }
-        if (destination == null) return
-        pages[destinationPage][destination] = packageName
         val committed = pages.map { it.toList() }
         if (!commitHomeStructure(ctx, committed, folders, currentPage = destinationPage)) {
             Toast.makeText(ctx, localizedUiText("No se pudo sacar la aplicación de la carpeta", ctx), Toast.LENGTH_SHORT).show()
@@ -1256,9 +1290,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             latestRemoveHomeItem.value(if (payload.startsWith("folder:")) payload else token)
                                         } else if (releasePageTarget != null && releasePageTarget != currentPage) {
                                             dropAppOnHomePage(releasePageTarget, payload)
+                                        } else if (homeDragPageChanged) {
+                                            val releasedCell = homeCellBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
+                                            if (releasedCell != null) {
+                                                latestDropDraggedToken.value(payload, rootPosition)
+                                            } else {
+                                                dropAppOnHomePage(homeDragPageTarget.takeIf { it >= 0 } ?: latestCurrentPageForSwipe.value, payload)
+                                            }
                                         } else if (homeDragPageTarget >= 0) {
                                             dropAppOnHomePage(homeDragPageTarget, payload)
-                                        } else if (homeDragPageChanged) latestDropDraggedToken.value(payload, rootPosition)
+                                        }
                                     }
                                     dragPreview = null
                                     folderDragPreview = null
@@ -1806,7 +1847,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             .testTag("drawer-wallpaper-background")
                     )
                 }
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f))) {
+                Box(Modifier.fillMaxSize()
+                    .then(if (drawerFallbackScrim) Modifier.testTag("drawer-wallpaper-fallback-scrim") else Modifier)
+                    .background(Color.Black.copy(alpha = if (drawerFallbackScrim) 0.42f else 0.18f))) {
                     Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.10f))) {
                         Drawer(
                             apps = apps,
@@ -2461,9 +2504,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             Toast.makeText(ctx, localizedUiText("No se pudieron guardar los cambios de la carpeta", ctx), Toast.LENGTH_LONG).show()
         }
     }, onDelete = {
+        val members = existing.second.distinct()
         val updated = userFolders.filterNot { it.first == existing.first }
-        val changedPages = homePages.map { page -> page.map { if (it == "folder:${existing.first}") "-" else it } }
-        if (commitHomeStructure(ctx, changedPages, updated)) {
+        val updatedPages = homePages.map { it.toMutableList() }.toMutableList()
+        val folderPage = updatedPages.indexOfFirst { it.contains("folder:${existing.first}") }.coerceAtLeast(0)
+        updatedPages.forEach { page -> page.indices.forEach { index -> if (page[index] == "folder:${existing.first}") page[index] = "-" } }
+        restoreFolderMembersToHome(updatedPages, members, folderPage)
+        val changedPages = updatedPages.map { it.toList() }
+        if (commitHomeStructure(ctx, changedPages, updated, currentPage = currentPage)) {
             userFolders = updated
             homePages = changedPages
             homePackages = changedPages.getOrNull(currentPage).orEmpty()
@@ -2518,7 +2566,7 @@ private fun UserFolderDialog(
         } },
         confirmButton = { TextButton(enabled = name.isNotBlank() && selected.isNotEmpty(), onClick = { onSave(name.trim(), selected.toList()) }) { Text(localizedUiText("Guardar")) } },
         dismissButton = { Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onDelete != null) TextButton(onClick = onDelete) { Text(localizedUiText("Borrar"), color = Color(0xFFB3261E)) }
+            if (onDelete != null) TextButton(onClick = onDelete, modifier = Modifier.testTag("folder-editor-delete")) { Text(localizedUiText("Borrar"), color = Color(0xFFB3261E)) }
             TextButton(onClick = onDismiss) { Text(localizedUiText("Cancelar")) }
         } })
 }
@@ -2549,7 +2597,7 @@ private fun PageManagerDialog(
             Text(localizedUiText("Al borrar una página, sus accesos y widgets se quitan de Inicio; las aplicaciones no se desinstalan."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
         } },
         confirmButton = { TextButton(onClick = onAdd, modifier = Modifier.testTag("page-manager-add")) { Text(localizedUiText("Agregar página")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedUiText("Listo")) } })
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("page-manager-done")) { Text(localizedUiText("Listo")) } })
 }
 
 @Composable
