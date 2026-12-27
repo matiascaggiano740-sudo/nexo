@@ -237,6 +237,40 @@ class IconThemesInstrumentedTest {
         source.recycle()
     }
 
+
+    @Test fun darkPackMakesBlackSimpleIconsReadableWithoutCollapsingBrandShapes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
+        val cases = listOf(
+            "com.twitter.android" to "X",
+            "com.instagram.barcelona" to "Threads",
+            "com.zhiliaoapp.musically" to "TikTok",
+        )
+        val expectedAssets = mapOf(
+            "com.twitter.android" to "si/x",
+            "com.instagram.barcelona" to "si/threads",
+            "com.zhiliaoapp.musically" to "si/tiktok",
+        )
+        val rendered = cases.associate { (pkg, label) ->
+            val mapping = requireNotNull(IconPackAssets.mappingFor(context, pkg))
+            assertEquals("$pkg keeps its correct Simple Icons source", expectedAssets.getValue(pkg), mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
+            pkg to renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.DARK_GLASS, pkg, label)
+                .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        }
+        rendered.forEach { (pkg, bitmap) ->
+            val whitePixels = (0 until bitmap.height).sumOf { y -> (0 until bitmap.width).count { x ->
+                val c = bitmap.getPixel(x, y)
+                Color.alpha(c) > 220 && Color.red(c) > 230 && Color.green(c) > 230 && Color.blue(c) > 230 && x in 38..154 && y in 38..154
+            } }
+            assertTrue("$pkg black source glyph is recolored white and readable on the dark tile ($whitePixels pixels)", whitePixels > 350)
+        }
+        val signatures = rendered.values.map { bitmap ->
+            IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }.contentHashCode()
+        }
+        assertEquals("X, Threads and TikTok retain distinct authored shapes", cases.size, signatures.distinct().size)
+        rendered.values.forEach { it.recycle() }
+    }
+
     @Test fun sharedGlyphLibraryHasDistinctKnownBrandGlyphsAndCachesResults() {
         val required = listOf(
             "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.chrome",

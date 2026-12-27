@@ -254,7 +254,13 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 3
+internal const val ICON_RENDERER_VERSION = 4
+
+private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
+    "com.twitter.android", "com.x.android", "com.twitter.android.lite",
+    "com.instagram.barcelona",
+    "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+)
 
 /**
  * Renders the selected pack for any launcher icon.
@@ -297,11 +303,10 @@ fun renderEmbeddedPackIcon(
         chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
         else -> Color.WHITE
     }
-    // Simple Icons' official X artwork is black; keep the mapped brand glyph but recolor only X white on the dark tile.
-    val whiteXOnDark = style == EmbeddedIconStyle.DARK_GLASS && packageName in setOf(
-        "com.twitter.android", "com.x.android", "com.twitter.android.lite"
-    )
-    val tintWhite = style in MONOCHROME_PACKS || whiteXOnDark
+    // These Simple Icons sources are black marks; keep their authored shapes but make them
+    // legible on the dark tile. Other brand glyphs retain their source colors.
+    val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && packageName in DARK_TILE_WHITE_GLYPH_PACKAGES
+    val tintWhite = style in MONOCHROME_PACKS || whiteGlyphOnDark
     // Version the render key so a renderer change never reuses a stale cached bitmap.
     val cacheKey = if (chosenKey != null) {
         if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
