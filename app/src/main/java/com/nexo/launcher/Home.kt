@@ -587,10 +587,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
         }
     }
-    val systemWallpaperDrawerBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
-        crossWindowBlurEnabled && drawer && activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID
-    val drawerFallbackScrim = drawer && !systemWallpaperDrawerBlur &&
-        (activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)
+    val drawerCanRenderWallpaperBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+        launcherActivity?.window?.decorView?.isHardwareAccelerated == true &&
+        (activeWallpaperId != NexoWallpaperCatalog.SYSTEM_ID || crossWindowBlurEnabled)
+    val systemWallpaperDrawerBlur = drawer && drawerCanRenderWallpaperBlur &&
+        activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID
+    val drawerFallbackScrim = drawer && !drawerCanRenderWallpaperBlur
     LaunchedEffect(systemWallpaperDrawerBlur, launcherActivity) {
         val window = launcherActivity?.window ?: return@LaunchedEffect
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -1852,26 +1854,36 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
             Box(Modifier.fillMaxSize().testTag("drawer-wallpaper-layer")) {
-                activeWallpaperBitmap?.let { wallpaper ->
-                    Image(
-                        bitmap = wallpaper,
-                        contentDescription = localizedUiText("Fondo de pantalla desenfocado"),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                            .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
-                            .blur(36.dp)
-                            .testTag("drawer-wallpaper-background")
-                    )
+                if (!drawerFallbackScrim) {
+                    activeWallpaperBitmap?.let { wallpaper ->
+                        Image(
+                            bitmap = wallpaper,
+                            contentDescription = localizedUiText("Fondo de pantalla desenfocado"),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                                .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
+                                .blur(36.dp)
+                                .testTag("drawer-wallpaper-background")
+                        )
+                    }
                 }
                 Box(Modifier.fillMaxSize()
                     .then(if (drawerFallbackScrim) Modifier.testTag("drawer-wallpaper-fallback-scrim") else Modifier)
-                    .background(Color.Black.copy(alpha = if (drawerFallbackScrim) 0.42f else 0.18f))) {
-                    Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.10f))) {
+                    .background(if (drawerFallbackScrim) Color.Black else Color.Black.copy(alpha = 0.18f))) {
+                    if (drawerFallbackScrim) {
                         Drawer(
                             apps = apps,
                             close = { drawer = false },
                             onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
                         )
+                    } else {
+                        Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.10f))) {
+                            Drawer(
+                                apps = apps,
+                                close = { drawer = false },
+                                onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
+                            )
+                        }
                     }
                 }
             }
