@@ -1,0 +1,35 @@
+name: nexo-apply-898fix9
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/fix.patch.b64 <<'B64'
+          H4sIAGXsMGsC/61TQW7bMBC86xV7lCpLlGJXsHtK6qZoDrGB1GiPBUOubCYUSZC0k6DI30tJNRDJbXpodCG4mJ2dGS25qGvIsq3w
+          QAk1hjjLCFXcasE36Dy5owdKmG6IwkdNJN0rtkNLvugGV/QgttQLrVpkfu/h9r8pIqE4PkIxX1TzktU8z2cFnXLG2C2URVHNZlGW
+          ZW+gNUrT9C30np9DNp0t5pMFpN1ZTiHUmKTOwWkL/Izg5fc8vAp1h8zH17rFXx5Q+fxiublar358Wn9fTUBbsRUqGTYRAjdIJbgn
+          57EJHGbvP4DUagvGYpDhPLXegd8hGEl9rW0D3NLtpC0paPQBQe+9Exw7UK0lRwuGKpR5lL2c9bWbsZSa3edOIpr47H2RDDEhOqMd
+          3uwl5g9U+M/aXnGJcfIvqqqlSkfWLviBKtYLW/bMId3QBA87Ifu6be0bLZQPsoWDHUoeXAsZQtEdwlMDHH0IV1uoRYgFRIikC4lJ
+          ESQMB4eMIPahHuKEMs/LsyT8ugFkbLWhQvVuaC95Ixr8+BTPx6Zez+gE+ofIx4zPw+tpx6woRkvzdwFwkkNgM8ccqmS8wq/v7fX6
+          2+VxbyGFmIdHIFT3HiA77jO8+z2EQFnVSRL9AnLEK4CXBAAA
+          B64
+          tr -d '[:space:]' < /tmp/fix.patch.b64 | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git rm -q .github/workflows/nexo-apply-898fix9.yml .github/workflows/nexo-apply-898fix9-trigger.yml
+          git commit -m "test: advance compose clock during folder long press" -m "Advance the Compose test clock in small steps while the system pointer is held on a folder member so the long press starts the platform drag, then move outside the folder panel."
+          git push origin HEAD:zapia/launcher-refresh
