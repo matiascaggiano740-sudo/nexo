@@ -250,9 +250,9 @@ class IconThemesInstrumentedTest {
     }
 
     @Test fun allVisibleIconPacksUseTheApprovedLargerOpticalGlyphScale() {
-        assertEquals("dark pack glyph is fitted to 80% of the icon plate", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
-        assertEquals("white pack glyph is fitted to 78% of the icon plate", 0.78f, mappedGlyphBoxFraction(EmbeddedIconStyle.WHITE_GLASS), 0.001f)
-        assertEquals("tinted pack glyph is fitted to 78% of the icon plate", 0.78f, mappedGlyphBoxFraction(EmbeddedIconStyle.ENAMEL_BLUE), 0.001f)
+        assertEquals("dark pack glyph is fitted to 80% of the icon plate", 0.82f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
+        assertEquals("white pack glyph is fitted to 78% of the icon plate", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.WHITE_GLASS), 0.001f)
+        assertEquals("tinted pack glyph is fitted to 78% of the icon plate", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.ENAMEL_BLUE), 0.001f)
     }
 
     @Test fun darkPackMakesBlackSimpleIconsReadableWithoutCollapsingBrandShapes() {

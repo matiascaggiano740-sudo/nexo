@@ -254,7 +254,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 5
+internal const val ICON_RENDERER_VERSION = 6
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -356,9 +356,9 @@ internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhi
 internal fun mappedGlyphBoxFraction(style: EmbeddedIconStyle): Float = when (style) {
     EmbeddedIconStyle.WHITE_FLAT -> 0.70f
     EmbeddedIconStyle.GEOMETRIC -> 0.60f
-    EmbeddedIconStyle.DARK_GLASS -> 0.80f
+    EmbeddedIconStyle.DARK_GLASS -> 0.82f
     EmbeddedIconStyle.COLOR_FONDO -> 0.78f
-    EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE -> 0.78f
+    EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE -> 0.80f
     else -> 0.66f
 }
 
