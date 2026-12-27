@@ -3625,7 +3625,7 @@ class HomeNavigationTest {
         val a = render(circle, "org.example.unmapped.circle")
         val b = render(rect, "org.example.unmapped.rect")
         val center = a.getPixel(96, 96)
-        assertTrue("unmapped app keeps its own colored artwork", center.green > center.red + 35)
+        assertTrue("unmapped app keeps its own colored artwork", android.graphics.Color.green(center) > android.graphics.Color.red(center) + 35)
         fun signature(bitmap: android.graphics.Bitmap): List<Int> = buildList {
             for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) add(bitmap.getPixel(x, y))
         }
