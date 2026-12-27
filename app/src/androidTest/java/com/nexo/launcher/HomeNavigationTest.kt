@@ -3582,6 +3582,97 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun darkPackRendersMappedXWhiteAndPreservesOtherPackageGlyphs() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
+        val packages = listOf(
+            "com.twitter.android" to "X",
+            "com.facebook.katana" to "Facebook",
+            "com.badoo.mobile" to "Badoo",
+            "com.instagram.android" to "Instagram",
+            "com.google.android.apps.messaging" to "Mensajes",
+            "com.google.android.apps.tachyon" to "Meet",
+        )
+        val rendered = packages.associate { (pkg, label) ->
+            pkg to renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.DARK_GLASS, pkg, label)
+                .asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        }
+        val x = rendered.getValue("com.twitter.android")
+        val whiteX = (0 until x.height).sumOf { y -> (0 until x.width).count { xx ->
+            val c = x.getPixel(xx, y)
+            android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230 && xx in 38..154 && y in 38..154
+        } }
+        assertTrue("Mapped X brand art is visibly white in the actual dark-pack output", whiteX > 350)
+        val signatures = rendered.values.map { bitmap ->
+            val pixels = IntArray(bitmap.width * bitmap.height); bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            pixels.contentHashCode()
+        }
+        assertEquals("X/Facebook/Badoo/Instagram/Messages/Meet keep different rendered marks", packages.size, signatures.distinct().size)
+        rendered.values.forEach { it.recycle() }
+    }
+
+    @Test
+    fun unmappedArtworkIsVisibleAndDistinctInsideDarkPackTile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun source(draw: (android.graphics.Canvas, android.graphics.Paint) -> Unit) = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+            draw(android.graphics.Canvas(bitmap), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(24, 176, 72) })
+        }
+        val circle = source { canvas, paint -> canvas.drawCircle(64f, 64f, 38f, paint) }
+        val rect = source { canvas, paint -> canvas.drawRoundRect(38f, 22f, 90f, 106f, 3f, 3f, paint) }
+        fun render(bitmap: android.graphics.Bitmap, pkg: String) = renderEmbeddedPackIcon(context,
+            android.graphics.drawable.BitmapDrawable(context.resources, bitmap), EmbeddedIconStyle.DARK_GLASS, pkg, "Aplicación")
+            .asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        val a = render(circle, "org.example.unmapped.circle")
+        val b = render(rect, "org.example.unmapped.rect")
+        val center = a.getPixel(96, 96)
+        assertTrue("unmapped app keeps its own colored artwork", center.green > center.red + 35)
+        fun signature(bitmap: android.graphics.Bitmap): List<Int> = buildList {
+            for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) add(bitmap.getPixel(x, y))
+        }
+        assertTrue("unmapped artwork is not replaced by a shared generic symbol", signature(a) != signature(b))
+        assertTrue("unmapped app still receives the selected dark squircle plate", android.graphics.Color.red(a.getPixel(8, 96)) < 50)
+        listOf(circle, rect, a, b).forEach { it.recycle() }
+    }
+
+    @Test
+    fun captureActualDrawerScreenshotsForAllFourVisibleIconChoices() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val originalPack = NexoTemasStore.selectedIconPack(context)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val outDir = java.io.File(context.getExternalFilesDir(null), "nexo-icon-review").apply { mkdirs() }
+        val choices = listOf(
+            "original" to IconTheme.ORIGINAL,
+            "dark" to IconTheme.GLASS_DARK,
+            "white" to IconTheme.GLASS_WHITE,
+            "tinted" to IconTheme.ENAMEL_BLUE,
+        )
+        try {
+            choices.forEach { (name, theme) ->
+                composeRule.activityRule.scenario.onActivity { activity -> NexoTemasStore.applyIconPackOnly(activity, theme) }
+                composeRule.activityRule.scenario.recreate()
+                composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
+                composeRule.openAppDrawerBySwipeUp()
+                composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isNotEmpty() }
+                SystemClock.sleep(700)
+                composeRule.waitForIdle()
+                val screenshot = automation.takeScreenshot()
+                try {
+                    val target = java.io.File(outDir, "drawer-$name.png")
+                    target.outputStream().use { stream ->
+                        assertTrue("PNG capture must succeed for $name", screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream))
+                    }
+                    assertTrue("captured $name drawer screenshot is non-empty", target.length() > 20_000)
+                } finally { screenshot.recycle() }
+                pressBackInNexo()
+                composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
+            }
+        } finally {
+            composeRule.activityRule.scenario.onActivity { activity -> NexoTemasStore.applyIconPackOnly(activity, originalPack) }
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
     fun systemWallpaperDrawerRequestsWindowBlurBehind() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = targetContext.getSharedPreferences("nexo_appearance", 0)
