@@ -238,6 +238,23 @@ class IconThemesInstrumentedTest {
     }
 
 
+    @Test fun darkMonochromeDetectionSeparatesBlackMarksFromColoredBrandArtwork() {
+        fun bitmap(color: Int): Bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).also { b ->
+            Canvas(b).drawCircle(16f, 16f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+        }
+        val black = bitmap(Color.BLACK)
+        val colored = bitmap(Color.rgb(20, 130, 240))
+        assertTrue("authored black glyph should be made visible on the dark plate", isDarkMonochromeGlyph(black))
+        assertTrue("colored brand logo should keep its native colors", !isDarkMonochromeGlyph(colored))
+        black.recycle(); colored.recycle()
+    }
+
+    @Test fun allVisibleIconPacksUseTheApprovedLargerOpticalGlyphScale() {
+        assertEquals("dark pack glyph is fitted to 80% of the icon plate", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
+        assertEquals("white pack glyph is fitted to 78% of the icon plate", 0.78f, mappedGlyphBoxFraction(EmbeddedIconStyle.WHITE_GLASS), 0.001f)
+        assertEquals("tinted pack glyph is fitted to 78% of the icon plate", 0.78f, mappedGlyphBoxFraction(EmbeddedIconStyle.ENAMEL_BLUE), 0.001f)
+    }
+
     @Test fun darkPackMakesBlackSimpleIconsReadableWithoutCollapsingBrandShapes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!

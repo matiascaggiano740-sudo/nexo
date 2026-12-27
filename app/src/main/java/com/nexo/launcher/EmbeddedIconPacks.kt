@@ -254,7 +254,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 4
+internal const val ICON_RENDERER_VERSION = 5
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -288,6 +288,20 @@ private fun resolveGlyphCandidate(context: Context, style: EmbeddedIconStyle, pa
     return null
 }
 
+internal fun isDarkMonochromeGlyph(glyph: Bitmap): Boolean {
+    if (glyph.isRecycled || glyph.width == 0 || glyph.height == 0) return false
+    val pixels = IntArray(glyph.width * glyph.height)
+    glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+    var visible = 0
+    var darkNeutral = 0
+    for (c in pixels) if (Color.alpha(c) > 32) {
+        visible++
+        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+        if (maxOf(r, g, b) < 80 && maxOf(r, g, b) - minOf(r, g, b) < 22) darkNeutral++
+    }
+    return visible > 64 && darkNeutral.toFloat() / visible >= 0.82f
+}
+
 fun renderEmbeddedPackIcon(
     context: Context,
     original: Drawable,
@@ -298,25 +312,27 @@ fun renderEmbeddedPackIcon(
     val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
     val chosenKey = candidate?.first
     val mapping = candidate?.second
+    val mappedBitmap = if (chosenKey != null) {
+        val slash = chosenKey.indexOf('/')
+        runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
+    } else null
     val tintColor = when {
         style in MONOCHROME_PACKS -> Color.WHITE
         chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
         else -> Color.WHITE
     }
-    // These Simple Icons sources are black marks; keep their authored shapes but make them
-    // legible on the dark tile. Other brand glyphs retain their source colors.
-    val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && packageName in DARK_TILE_WHITE_GLYPH_PACKAGES
+    // Black monochrome assets vanish on the dark tile. Detect those from the authored pixels,
+    // rather than maintaining a short package allowlist; keep colored logos unchanged.
+    val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && (
+        packageName in DARK_TILE_WHITE_GLYPH_PACKAGES ||
+            (chosenKey?.startsWith("si/") == true && mappedBitmap?.let(::isDarkMonochromeGlyph) == true)
+        )
     val tintWhite = style in MONOCHROME_PACKS || whiteGlyphOnDark
-    // Version the render key so a renderer change never reuses a stale cached bitmap.
     val cacheKey = if (chosenKey != null) {
         if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
         else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
     } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
-    val mappedBitmap = if (chosenKey != null) {
-        val slash = chosenKey.indexOf('/')
-        runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
-    } else null
     val result = if (mappedBitmap != null) {
         renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
@@ -332,17 +348,18 @@ internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhi
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, style)
-    val boxFraction = when (style) {
-        EmbeddedIconStyle.WHITE_FLAT -> 0.70f
-        EmbeddedIconStyle.GEOMETRIC -> 0.60f
-        EmbeddedIconStyle.DARK_GLASS -> 0.70f
-        EmbeddedIconStyle.COLOR_FONDO -> 0.78f
-        EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS -> 0.66f
-        EmbeddedIconStyle.ENAMEL_BLUE -> 0.68f
-        else -> 0.66f
-    }
+    val boxFraction = mappedGlyphBoxFraction(style)
     drawGlyph(canvas, style, glyph, boxFraction, tintWhite, tintColor)
     return out.asImageBitmap()
+}
+
+internal fun mappedGlyphBoxFraction(style: EmbeddedIconStyle): Float = when (style) {
+    EmbeddedIconStyle.WHITE_FLAT -> 0.70f
+    EmbeddedIconStyle.GEOMETRIC -> 0.60f
+    EmbeddedIconStyle.DARK_GLASS -> 0.80f
+    EmbeddedIconStyle.COLOR_FONDO -> 0.78f
+    EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE -> 0.78f
+    else -> 0.66f
 }
 
 /** Tile backgrounds matching the approved previews. */
