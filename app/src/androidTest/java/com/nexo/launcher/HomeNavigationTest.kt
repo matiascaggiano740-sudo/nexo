@@ -3488,6 +3488,8 @@ class HomeNavigationTest {
             val origin = memberBounds.center + rootOffset
             val outsideRoot = Offset(homeBounds.center.x, homeBounds.top + 90f * density)
             val destination = outsideRoot + rootOffset
+            val firstTrackPoint = origin + (destination - origin) * 0.35f
+            val secondTrackPoint = origin + (destination - origin) * 0.62f
             Log.i("NEXO_DRAG_DIAG", "test folder member bounds=$memberBounds rootOffset=$rootOffset origin=$origin destination=$destination")
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val downTime = SystemClock.uptimeMillis()
@@ -3496,11 +3498,28 @@ class HomeNavigationTest {
                 event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
                 try { check(instrumentation.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
             }
+            fun assertDragPreviewTracks(screenPoint: Offset, label: String) {
+                composeRule.waitUntil(5_000) {
+                    composeRule.onAllNodesWithTag("folder-dragging-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                val preview = composeRule.onNodeWithTag("folder-dragging-preview", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot.center
+                val expectedRootPoint = screenPoint - rootOffset
+                val errorPx = (preview - expectedRootPoint).getDistance()
+                assertTrue("$label drag preview must follow the held finger in real time: error=${errorPx / density}dp", errorPx < 14f * density)
+            }
             inject(MotionEvent.ACTION_DOWN, origin)
-            // Real system input: hold past the long press timeout, then the first move starts the platform drag.
+            // Hold past long-press timeout, then assert the Compose preview follows two live moves
+            // while the same pointer remains down, before testing the final extraction on release.
             SystemClock.sleep(650)
-            for (step in 1..16) {
-                inject(MotionEvent.ACTION_MOVE, origin + (destination - origin) * (step / 16f))
+            inject(MotionEvent.ACTION_MOVE, firstTrackPoint)
+            SystemClock.sleep(100)
+            assertDragPreviewTracks(firstTrackPoint, "First")
+            inject(MotionEvent.ACTION_MOVE, secondTrackPoint)
+            SystemClock.sleep(100)
+            assertDragPreviewTracks(secondTrackPoint, "Second")
+            for (step in 1..8) {
+                inject(MotionEvent.ACTION_MOVE, secondTrackPoint + (destination - secondTrackPoint) * (step / 8f))
                 SystemClock.sleep(35)
             }
             SystemClock.sleep(150)
@@ -3513,6 +3532,49 @@ class HomeNavigationTest {
             packages.forEach { pkg -> assertEquals("Member $pkg must be an ordinary Home shortcut once", 1, afterTokens.count { it == pkg }) }
             assertFalse("Single-member folder must be dismantled", prefs.getString("user_folders", "").orEmpty().contains("ExtractAudit"))
             assertTrue("Extracted apps remain installed", packages.all { runCatching { context.packageManager.getApplicationInfo(it, 0) }.isSuccess })
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun folderMembersAreDisplayedAlphabeticallyRegardlessOfSavedOrder() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val candidates = context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).map { info ->
+            info.activityInfo.packageName to info.loadLabel(context.packageManager).toString()
+        }.filter { it.first != context.packageName }.distinctBy { it.first }
+            .sortedBy { it.second.lowercase(java.util.Locale.ROOT) }.take(3)
+        assertEquals("Need three distinct launcher apps to verify alphabetical folder order", 3, candidates.size)
+        val expectedLabels = candidates.map { it.second }
+        val deliberatelyUnsorted = candidates.reversed().map { it.first }
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "folder:AlphabetAudit" }
+        val membersJson = deliberatelyUnsorted.joinToString(",") { "\"$it\"" }
+        prefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putString("user_folders", "[{\"name\":\"AlphabetAudit\",\"packages\":[$membersJson]}]")
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-AlphabetAudit").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-folder-AlphabetAudit").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-panel-title-AlphabetAudit").fetchSemanticsNodes().isNotEmpty() }
+            val visualOrder = deliberatelyUnsorted.map { packageName ->
+                val labelTag = "folder-member-$packageName-label"
+                composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(labelTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                val bounds = composeRule.onNodeWithTag(labelTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                packageName to bounds.center
+            }.sortedWith(compareBy<Pair<String, Offset>>({ (it.second.y / (32f * context.resources.displayMetrics.density)).toInt() }, { it.second.x }))
+                .map { packageName -> candidates.first { it.first == packageName }.second }
+            assertEquals(
+                "Folder panel order must be alphabetical by visible app label even when saved members are reversed",
+                expectedLabels.map { it.lowercase(java.util.Locale.ROOT) },
+                visualOrder.map { it.lowercase(java.util.Locale.ROOT) }
+            )
         } finally {
             restorePreferences(prefs, original)
             composeRule.activityRule.scenario.recreate()
