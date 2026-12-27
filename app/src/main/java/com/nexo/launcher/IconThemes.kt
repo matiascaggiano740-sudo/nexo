@@ -246,13 +246,16 @@ private fun isNeonFilledException(packageHash:Int):Boolean = packageHash in setO
 
 private fun neonColorFor(packageHash:Int,fallback:Int):Int=when(packageHash){
     "com.whatsapp".hashCode(),"com.whatsapp.w4b".hashCode()->0xFF39FF88.toInt()
+    "com.facebook.katana".hashCode(),"com.facebook.orca".hashCode()->0xFF6EA8FF.toInt()
+    "com.badoo.mobile".hashCode()->0xFFB572FF.toInt()
+    "com.google.android.apps.tachyon".hashCode()->0xFF67D7A4.toInt()
     "org.telegram.messenger".hashCode()->0xFF35CFFF.toInt()
     "com.google.android.gm".hashCode()->0xFFFF4B3E.toInt()
     "com.google.android.youtube".hashCode(),"com.google.android.apps.youtube.music".hashCode()->0xFFFF3838.toInt()
     "com.pinterest".hashCode()->0xFFFF2E4D.toInt()
     "com.netflix.mediaclient".hashCode()->0xFFFF1F2C.toInt()
-    "com.twitter.android".hashCode(),"com.x.android".hashCode()->0xFFF2F8FF.toInt()
-    "com.google.android.apps.messaging".hashCode()->0xFF35CFFF.toInt()
+    "com.twitter.android".hashCode(),"com.x.android".hashCode(),"com.twitter.android.lite".hashCode()->0xFFF2F8FF.toInt()
+    "com.google.android.apps.messaging".hashCode(),"com.samsung.android.messaging".hashCode()->0xFF35CFFF.toInt()
     "com.google.android.apps.photos".hashCode(),"com.google.android.apps.docs".hashCode()->0xFF35CFFF.toInt()
     "com.google.android.calendar".hashCode(),"com.android.calendar".hashCode()->0xFFFFC46B.toInt()
     else->neonifyColor(fallback)
@@ -441,8 +444,11 @@ private fun boxBlur(input: Bitmap, radius: Int): Bitmap {
 /** Generated fallback in the same style, from the phone original. 128px, same as the bundled assets. */
 private fun brandColorFor(seed:Long):Int = when(seed.toInt()) {
     "com.whatsapp".hashCode(), "com.whatsapp.w4b".hashCode() -> Color.rgb(0,205,95)
+    "com.facebook.katana".hashCode(), "com.facebook.orca".hashCode() -> Color.rgb(8,102,255)
+    "com.badoo.mobile".hashCode() -> Color.rgb(120,59,249)
+    "com.google.android.apps.tachyon".hashCode() -> Color.rgb(0,137,123)
     "com.google.android.youtube".hashCode(), "com.google.android.apps.youtube.music".hashCode() -> Color.rgb(255,35,48)
-    "com.google.android.apps.messaging".hashCode() -> Color.rgb(34,155,255)
+    "com.google.android.apps.messaging".hashCode(), "com.samsung.android.messaging".hashCode() -> Color.rgb(34,155,255)
     "com.google.android.apps.maps".hashCode() -> Color.rgb(45,205,92)
     "com.android.chrome".hashCode(), "com.google.android.chrome".hashCode() -> Color.rgb(50,160,255)
     "com.google.android.gm".hashCode() -> Color.rgb(234,67,53)

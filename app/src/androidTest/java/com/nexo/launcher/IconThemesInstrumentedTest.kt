@@ -244,7 +244,9 @@ class IconThemesInstrumentedTest {
             "com.google.android.gm", "com.whatsapp", "com.whatsapp.w4b", "com.instagram.android", "org.telegram.messenger",
             "com.spotify.music", "com.google.android.calendar", "com.android.calendar", "com.google.android.dialer", "com.android.phone",
             "com.google.android.GoogleCamera", "com.android.camera2", "com.android.vending", "com.google.android.finsky",
-            "com.twitter.android", "com.x.android", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
+            "com.twitter.android", "com.x.android", "com.twitter.android.lite", "com.instagram.android.lite",
+            "com.google.android.apps.tachyon", "com.facebook.orca", "com.facebook.katana", "com.badoo.mobile",
+            "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
         )
         val input=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(input).drawCircle(32f,32f,24f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
@@ -261,6 +263,30 @@ class IconThemesInstrumentedTest {
         assertNotSame("known apps have different paths",gmail,photos)
         val pixels=IntArray(gmail.width*gmail.height);gmail.getPixels(pixels,0,gmail.width,0,0,gmail.width,gmail.height)
         assertTrue("known glyph contains no original red artwork",pixels.all{android.graphics.Color.alpha(it)==0||(android.graphics.Color.red(it)==255&&android.graphics.Color.green(it)==255&&android.graphics.Color.blue(it)==255)})
+        input.recycle()
+    }
+
+    @Test fun keySocialAndMessagingPackagesHaveTheirOwnReadableGlyphsAndXIsWhiteOnBlack() {
+        val input = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(input).drawCircle(32f, 32f, 24f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val packages = listOf("com.facebook.katana", "com.badoo.mobile", "com.instagram.android", "com.google.android.apps.tachyon", "com.google.android.apps.messaging", "com.facebook.orca", "com.twitter.android", "com.x.android")
+        val glyphs = packages.associateWith { pkg ->
+            assertTrue("$pkg has its authored brand glyph", IconGlyphLibrary.hasOwnGlyph(pkg))
+            IconGlyphLibrary.glyph(input, pkg)
+        }
+        for (i in packages.indices) for (j in i + 1 until packages.size) {
+            assertNotSame("${packages[i]} and ${packages[j]} must not share a generic mark", glyphs.getValue(packages[i]), glyphs.getValue(packages[j]))
+        }
+        val x = glyphs.getValue("com.x.android")
+        val white = (0 until x.height).sumOf { y -> (0 until x.width).count { xx ->
+            val c = x.getPixel(xx, y); android.graphics.Color.alpha(c) > 240 && android.graphics.Color.red(c) > 245 && android.graphics.Color.green(c) > 245 && android.graphics.Color.blue(c) > 245
+        } }
+        assertTrue("X brand mark is authored white and remains legible on the dark glass tile", white > 1_500)
+        val rendered = fallbackThemedIcon(input, IconTheme.GLASS_DARK, "com.x.android".hashCode().toLong())!!.asAndroidBitmap()
+        val whiteOnDark = (0 until rendered.height).sumOf { y -> (0 until rendered.width).count { xx ->
+            val c = rendered.getPixel(xx, y); android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 220 && android.graphics.Color.green(c) > 220 && android.graphics.Color.blue(c) > 220 && xx in 42..150 && y in 42..150
+        } }
+        assertTrue("dark pack keeps a visible white X core", whiteOnDark > 250)
         input.recycle()
     }
 
@@ -284,7 +310,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(5,IconGlyphLibrary.VERSION)
+        assertEquals(6,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
