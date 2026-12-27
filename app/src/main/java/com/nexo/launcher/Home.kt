@@ -451,22 +451,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     var widgetHoveringTrash by remember { mutableStateOf(false) }
     var homeSurfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current
-    SideEffect {
-        val window = launcherActivity?.window
-        if (window != null) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                val attributes = window.attributes
-                if (drawer && activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID) {
-                    attributes.flags = attributes.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    attributes.blurBehindRadius = with(density) { 30.dp.roundToPx() }
-                } else {
-                    attributes.flags = attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-                    attributes.blurBehindRadius = 0
-                }
-                window.attributes = attributes
-            }
-        }
-    }
     val editHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val edgeTracker = remember(density) { HomeDragEdgeDwellTracker(with(density) { 48.dp.toPx() }) }
     val latestDragPreview = rememberUpdatedState(dragPreview)
@@ -581,6 +565,22 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     null
                 }
         } else null
+    }
+    SideEffect {
+        val window = launcherActivity?.window
+        if (window != null) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val attributes = window.attributes
+                if (drawer && activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID) {
+                    attributes.flags = attributes.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    attributes.blurBehindRadius = with(density) { 30.dp.roundToPx() }
+                } else {
+                    attributes.flags = attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                    attributes.blurBehindRadius = 0
+                }
+                window.attributes = attributes
+            }
+        }
     }
     val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val effectiveDim = wallpaperDim
