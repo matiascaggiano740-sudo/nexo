@@ -3429,9 +3429,7 @@ private fun HomeAppCell(
                         } catch (_: kotlinx.coroutines.CancellationException) { dragCancelled = true }
                         finally {
                             onDragActiveChange(false)
-                            if (!homeDragPageChanged) {
-                                if (app != null) onDragPreview(null, null) else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
-                            }
+                            if (app != null) onDragPreview(null, null) else if (folderName != null) onFolderDragPreview(folderName, emptyList(), null)
                         }
                         if (!dragCancelled) {
                             val homeDestination = cellBounds.entries.firstOrNull { it.value.contains(rootPosition) }?.key
