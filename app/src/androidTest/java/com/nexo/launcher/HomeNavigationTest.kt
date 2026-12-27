@@ -3568,8 +3568,8 @@ class HomeNavigationTest {
                 composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(labelTag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
                 val bounds = composeRule.onNodeWithTag(labelTag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 packageName to bounds.center
-            }.sortedWith(compareBy<Pair<String, Offset>>({ (it.second.y / (32f * context.resources.displayMetrics.density)).toInt() }, { it.second.x }))
-                .map { packageName -> candidates.first { it.first == packageName }.second }
+            }.sortedWith(compareBy<Pair<String, Offset>>({ it.second.y }, { it.second.x }))
+                .map { positionedMember -> candidates.first { it.first == positionedMember.first }.second }
             assertEquals(
                 "Folder panel order must be alphabetical by visible app label even when saved members are reversed",
                 expectedLabels.map { it.lowercase(java.util.Locale.ROOT) },
