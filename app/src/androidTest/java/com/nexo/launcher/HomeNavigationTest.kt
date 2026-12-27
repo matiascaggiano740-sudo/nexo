@@ -3639,7 +3639,7 @@ class HomeNavigationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val originalPack = NexoTemasStore.selectedIconPack(context)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val outDir = java.io.File(context.getExternalFilesDir(null), "nexo-icon-review").apply { mkdirs() }
+        val outDir = java.io.File(context.filesDir, "nexo-icon-review").apply { mkdirs() }
         val choices = listOf(
             "original" to IconTheme.ORIGINAL,
             "dark" to IconTheme.GLASS_DARK,
