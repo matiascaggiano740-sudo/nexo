@@ -3743,11 +3743,12 @@ class HomeNavigationTest {
             val drawerShot = automation.takeScreenshot()
             val drawerRange = leftEdgeStripRange(drawerShot)
             drawerShot.recycle()
-            assertTrue("Drawer must hide Home content behind its opaque themed surface, regardless of system blur: home range=$homeRange drawer range=$drawerRange",
-                drawerRange < 6f)
             if (blurPlatformEnabled) {
-                assertTrue("Open drawer over system wallpaper must remain visually separated from Home: home range=$homeRange drawer range=$drawerRange",
+                assertTrue("Open drawer over system wallpaper must be actually blurred, not only flagged: home range=$homeRange drawer range=$drawerRange",
                     drawerRange < homeRange * 0.25f)
+            } else {
+                assertTrue("When blur is unavailable, drawer background must be solid black: range=$drawerRange",
+                    drawerRange < 6f)
             }
         } finally {
             runCatching { wallpaperManager.clear(android.app.WallpaperManager.FLAG_SYSTEM) }
