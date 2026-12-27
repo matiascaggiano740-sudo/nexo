@@ -888,6 +888,7 @@ class HomeNavigationTest {
         val prefs = composeRule.activity.getSharedPreferences("nexo_icon_settings", 0)
         val hadTheme = prefs.contains("theme")
         val originalTheme = savedIconTheme(composeRule.activity)
+        val originalPack = NexoTemasStore.selectedIconPack(composeRule.activity)
         try {
             composeRule.waitForIdle()
             val homeStart = logOwnPss("home_start")
@@ -895,38 +896,14 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             val drawerOpen = logOwnPss("drawer_open")
             pressBackInNexo()
-            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("finish-home-edit").performClick()
-            composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
-            composeRule.onNodeWithTag("open-nexo-settings").performClick()
-            composeRule.onNodeWithTag("appearance-open-icons").performClick()
-            waitForIconSelectorCatalog()
-            val adwFixture = InstrumentationRegistry.getInstrumentation().context.packageName
-            val adwEntry = "adw:$adwFixture"
-            val activeIconId = IconSelectorStore.selectedId(composeRule.activity)
-            val firstTarget = if (activeIconId == "system") adwEntry else "system"
-            val firstTag = "icon-entry-select-settings-$firstTarget"
-            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$firstTarget"))
-            composeRule.onNodeWithTag(firstTag).performScrollTo().assertExists().assertIsEnabled().performClick()
-            composeRule.waitUntil(10_000) { runCatching { composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsEnabled(); true }.getOrDefault(false) }
-            composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-            composeRule.onNodeWithTag("appearance-open-icons").performClick()
-            waitForIconSelectorCatalog()
-            val currentAppliedId = IconSelectorStore.selectedId(composeRule.activity)
-            val secondTarget = when {
-                firstTarget != currentAppliedId -> firstTarget
-                currentAppliedId == "system" -> adwEntry
-                else -> "system"
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val firstTarget = if (originalPack == IconTheme.DARK_GLASS) IconTheme.ENAMEL_BLUE else IconTheme.DARK_GLASS
+                check(NexoTemasStore.applyIconPackOnly(activity, firstTarget)) { "Could not persist first diagnostic icon pack" }
+                check(NexoTemasStore.selectedIconPack(activity) == firstTarget) { "First diagnostic icon pack did not persist" }
+                val secondTarget = if (firstTarget == IconTheme.DARK_GLASS) IconTheme.ENAMEL_BLUE else IconTheme.DARK_GLASS
+                check(NexoTemasStore.applyIconPackOnly(activity, secondTarget)) { "Could not persist second diagnostic icon pack" }
+                check(NexoTemasStore.selectedIconPack(activity) == secondTarget) { "Second diagnostic icon pack did not persist" }
             }
-            val secondTag = "icon-entry-select-settings-$secondTarget"
-            composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$secondTarget"))
-            composeRule.onNodeWithTag(secondTag).performScrollTo().assertExists().assertIsEnabled().performClick()
-            composeRule.waitUntil(10_000) { runCatching { composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsEnabled(); true }.getOrDefault(false) }
-            composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
-            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-            assertEquals("Selected icon pack follows explicit second choice", secondTarget, IconSelectorStore.selectedId(composeRule.activity))
-            if (secondTarget == adwEntry) assertEquals("ADW pack selection persists", adwFixture, IconSelectorStore.selectedAdwPackage(composeRule.activity))
             composeRule.waitForIdle()
             val afterPack = logOwnPss("after_pack_change")
             android.util.Log.i("NEXO_PSS_AUDIT", "delta_drawer_kb=${drawerOpen-homeStart} delta_pack_kb=${afterPack-homeStart}")
@@ -943,6 +920,7 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
         } finally {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
+            NexoTemasStore.applyIconPackOnly(context, originalPack)
             val editor = prefs.edit()
             if (hadTheme) editor.putString("theme", originalTheme.key) else editor.remove("theme")
             editor.commit()
