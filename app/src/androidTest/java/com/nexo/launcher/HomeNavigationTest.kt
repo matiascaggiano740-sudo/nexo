@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.SystemClock
