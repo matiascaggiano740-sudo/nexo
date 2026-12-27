@@ -1294,7 +1294,9 @@ class HomeNavigationTest {
             assertTrue("Folder member apps must remain installed after removing the Home folder", packages.all { packageName ->
                 runCatching { composeRule.activity.packageManager.getApplicationInfo(packageName, 0) }.isSuccess
             })
-            assertEquals("Only the folder's Home shortcut is removed", "-", prefs.getString("pages", "").orEmpty().split("|")[8])
+            val remainingHome = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+            assertTrue("Removing the folder must put each member back on Home rather than removing its shortcuts", packages.all { it in remainingHome })
+            assertFalse("Dismantling the folder removes its folder metadata", prefs.getString("user_folders", "").orEmpty().contains("TrashAudit"))
         } finally {
             val edit = prefs.edit()
             if (originalPages == null) edit.remove("pages") else edit.putString("pages", originalPages)
@@ -2252,26 +2254,29 @@ class HomeNavigationTest {
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-page-app").fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag("home-clock").performTouchInput { longClick() }
             composeRule.waitForIdle()
-            val source = composeRule.onNodeWithTag("home-page-app").fetchSemanticsNode().boundsInRoot
-            composeRule.onNodeWithTag("home-page-app").performTouchInput {
-                val origin = center
-                down(origin)
-                advanceEventTime(700)
-                moveTo(Offset(width.toFloat() - 2f, height * 0.55f), 600)
-                advanceEventTime(650)
-                up()
-            }
-            composeRule.waitUntil(5_000) { prefs.getInt("current_page", -1) == 1 }
-            composeRule.waitForIdle()
+            val sourceNode = composeRule.onNodeWithTag("home-page-app")
+            val source = sourceNode.fetchSemanticsNode().boundsInRoot
+            val homeBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+            val density = composeRule.activity.resources.displayMetrics.density
+            val edge = Offset(homeBounds.right - 12f * density, source.center.y)
             val target = composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
-            composeRule.onNodeWithTag("home-page-app").performTouchInput {
+            sourceNode.performTouchInput {
                 val origin = center
                 down(origin)
                 advanceEventTime(700)
-                val destination = Offset(target.x - source.left, target.y - source.top)
-                for (step in 1..12) moveTo(origin + (destination - origin) * (step / 12f), 35)
+                val edgeLocal = origin + (edge - source.center)
+                for (step in 1..10) moveTo(origin + (edgeLocal - origin) * (step / 10f), 40)
+                // Keep the same pointer down at the actual screen edge; navigation must not
+                // depend on manufacturing another motion event while the user holds still.
+                advanceEventTime(700)
+                val destination = origin + (target - source.center)
+                for (step in 1..12) moveTo(edgeLocal + (destination - edgeLocal) * (step / 12f), 35)
                 advanceEventTime(80)
                 up()
+            }
+            composeRule.waitUntil(5_000) {
+                val pages = prefs.getString("pages", "").orEmpty().split("~")
+                pages.getOrNull(1)?.contains(appPackage) == true
             }
             composeRule.waitUntil(5_000) {
                 val pages = prefs.getString("pages", "").orEmpty().split("~")
@@ -2825,7 +2830,9 @@ class HomeNavigationTest {
         composeRule.onNodeWithTag("configure-home-pages").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("page-manager-dialog").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("page-manager-add").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("home-page-indicator-selected-1").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(5_000) { composeRule.activity.getSharedPreferences("nexo_home", 0).getInt("current_page", -1) == 1 }
+        composeRule.onNodeWithText("Listo").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("finish-home-edit").performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("home-page-app").assertCountEquals(0)
@@ -3409,5 +3416,75 @@ class HomeNavigationTest {
         }
     }
 
+
+
+    @Test
+    fun draggingAppOutOfFolderDismantlesSingleRemainingFolderAndKeepsBothAppsOnHome() {
+        val context = composeRule.activity
+        val prefs = context.getSharedPreferences("nexo_home", 0)
+        val original = snapshotPreferences(prefs)
+        val packages = context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).map { it.activityInfo.packageName }.filter { it != context.packageName }.distinct().take(2)
+        assertEquals("Need two real installed launcher apps", 2, packages.size)
+        val page = MutableList(HomeGrid.CELL_COUNT) { "-" }.apply { this[8] = "folder:ExtractAudit" }
+        prefs.edit().putString("pages", page.joinToString("|"))
+            .putString("packages", page.joinToString("|"))
+            .putString("user_folders", "[{\"name\":\"ExtractAudit\",\"packages\":[\"${packages[0]}\",\"${packages[1]}\"]}]")
+            .putInt("current_page", 0).commit()
+        try {
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("home-folder-ExtractAudit").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("home-folder-ExtractAudit").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("folder-panel-title-ExtractAudit").fetchSemanticsNodes().isNotEmpty() }
+            val member = composeRule.onNodeWithTag("folder-member-${packages[0]}")
+            composeRule.waitUntil(5_000) { member.fetchSemanticsNode().boundsInRoot.width > 0f }
+            val memberBounds = member.fetchSemanticsNode().boundsInRoot
+            val homeBounds = composeRule.onNodeWithTag("home-surface").fetchSemanticsNode().boundsInRoot
+            val outside = Offset(homeBounds.left + 18f, homeBounds.top + 85f)
+            val localOut = Offset(outside.x - memberBounds.left, outside.y - memberBounds.top)
+            member.performTouchInput {
+                val origin = center
+                down(origin)
+                advanceEventTime(700)
+                for (step in 1..12) moveTo(origin + (localOut - origin) * (step / 12f), 35)
+                advanceEventTime(80)
+                up()
+            }
+            composeRule.waitUntil(10_000) {
+                val tokens = prefs.getString("pages", "").orEmpty().split("~").flatMap { it.split("|") }
+                "folder:ExtractAudit" !in tokens && packages.all { it in tokens }
+            }
+            assertFalse(prefs.getString("user_folders", "").orEmpty().contains("ExtractAudit"))
+            assertTrue("Extracted app remains installed", packages.all { runCatching { context.packageManager.getApplicationInfo(it, 0) }.isSuccess })
+        } finally {
+            restorePreferences(prefs, original)
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test
+    fun systemWallpaperDrawerRequestsWindowBlurBehind() {
+        val activity = composeRule.activity
+        val prefs = activity.getSharedPreferences("nexo_appearance", 0)
+        val hadWallpaper = prefs.contains("wallpaper_id")
+        val previous = prefs.getString("wallpaper_id", null)
+        try {
+            prefs.edit().putString("wallpaper_id", NexoWallpaperCatalog.SYSTEM_ID).commit()
+            composeRule.activityRule.scenario.recreate()
+            composeRule.openAppDrawerBySwipeUp()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("drawer-wallpaper-layer").assertExists()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val attributes = activity.window.attributes
+                assertTrue("System wallpaper drawer must request Android's blur-behind on the live wallpaper window",
+                    attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0)
+                assertTrue("Blur-behind radius must be non-zero while drawer is open", attributes.blurBehindRadius > 0)
+            }
+        } finally {
+            if (hadWallpaper) prefs.edit().putString("wallpaper_id", previous).commit() else prefs.edit().remove("wallpaper_id").commit()
+            composeRule.activityRule.scenario.recreate()
+        }
+    }
 
 }

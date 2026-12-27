@@ -322,11 +322,28 @@ fun Home() {
         val sourceIndex = updatedPages[sourcePage].indexOf(token)
         if (sourceIndex < 0) return
         updatedPages[sourcePage][sourceIndex] = "-"
-        val updatedFolders = if (token.startsWith("folder:")) {
-            userFolders.filterNot { it.first == token.removePrefix("folder:") }
-        } else userFolders
+        var updatedFolders = userFolders
+        if (token.startsWith("folder:")) {
+            val name = token.removePrefix("folder:")
+            val members = userFolders.firstOrNull { it.first == name }?.second.orEmpty().distinct()
+            updatedFolders = userFolders.filterNot { it.first == name }
+            val page = updatedPages[sourcePage]
+            val widgetCells = widgetPlacementsForPage(sourcePage).flatMapTo(mutableSetOf()) { it.occupiedCells }
+            val available = HomeGrid.availableAppCells(widgetCells, quoteVisible = quote.isNotBlank())
+                .filter { page.getOrNull(it) == "-" }.toMutableList()
+            var pageForMembers = sourcePage
+            members.forEach { member ->
+                if (available.isEmpty()) {
+                    updatedPages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+                    pageForMembers = updatedPages.lastIndex
+                    available = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
+                        .filter { updatedPages[pageForMembers].getOrNull(it) == "-" }.toMutableList()
+                }
+                available.removeFirstOrNull()?.let { slot -> updatedPages[pageForMembers][slot] = member }
+            }
+        }
         val widgetPages = launcherActivity?.hostedWidgetPages?.values?.toSet().orEmpty()
-        val (committedPages, committedCurrentPage) = if (movingHomeItemFrom == sourcePage) updatedPages to currentPage
+        val (committedPages, committedCurrentPage) = if (movingHomeItemFrom == sourcePage || token.startsWith("folder:")) updatedPages.map { it.toList() } to currentPage
             else HomeGrid.removeEmptyPageAt(updatedPages, sourcePage, widgetPages, currentPage)
         if (!commitHomeStructure(ctx, committedPages, updatedFolders, currentPage = committedCurrentPage)) {
             Toast.makeText(ctx, localizedUiText("No se pudo quitar el elemento del inicio", ctx), Toast.LENGTH_SHORT).show()
@@ -335,8 +352,50 @@ fun Home() {
         if (committedPages.size < updatedPages.size) launcherActivity?.deleteWidgetPage(sourcePage)
         userFolders = updatedFolders
         homePages = committedPages
-        currentPage = committedCurrentPage
+        currentPage = committedCurrentPage.coerceIn(0, committedPages.lastIndex)
         homePackages = committedPages.getOrNull(currentPage).orEmpty()
+    }
+
+    fun extractFolderMember(folderName: String, packageName: String) {
+        val folderIndex = userFolders.indexOfFirst { it.first == folderName }
+        if (folderIndex < 0) return
+        val members = userFolders[folderIndex].second.distinct()
+        if (packageName !in members) return
+        val pages = homePages.map { it.toMutableList() }.toMutableList()
+        val sourcePage = pages.indexOfFirst { "folder:$folderName" in it }
+        if (sourcePage < 0) return
+        val sourceCell = pages[sourcePage].indexOf("folder:$folderName")
+        val remaining = members - packageName
+        var folders = userFolders
+        if (remaining.size >= 2) folders = userFolders.toMutableList().also { it[folderIndex] = folderName to remaining }
+        else {
+            folders = userFolders.filterNot { it.first == folderName }
+            pages[sourcePage][sourceCell] = remaining.firstOrNull() ?: "-"
+        }
+        val widgetCells = pages.indices.associateWith { index ->
+            widgetPlacementsForPage(index).flatMapTo(mutableSetOf()) { it.occupiedCells }
+        }.toMutableMap()
+        var destinationPage = sourcePage
+        var destination = HomeGrid.availableAppCells(widgetCells[sourcePage].orEmpty(), quoteVisible = quote.isNotBlank() && sourcePage == 0)
+            .firstOrNull { pages[sourcePage].getOrNull(it) == "-" }
+        if (destination == null) {
+            pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
+            destinationPage = pages.lastIndex
+            widgetCells[destinationPage] = emptySet()
+            destination = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
+                .firstOrNull { pages[destinationPage].getOrNull(it) == "-" }
+        }
+        if (destination == null) return
+        pages[destinationPage][destination] = packageName
+        val committed = pages.map { it.toList() }
+        if (!commitHomeStructure(ctx, committed, folders, currentPage = destinationPage)) {
+            Toast.makeText(ctx, localizedUiText("No se pudo sacar la aplicación de la carpeta", ctx), Toast.LENGTH_SHORT).show()
+            return
+        }
+        userFolders = folders
+        homePages = committed
+        selectHomePage(destinationPage)
+        openFolder = null
     }
     var folderEditor by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var showNewFolder by remember { mutableStateOf(false) }
@@ -471,9 +530,26 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
     val homeDragPointerPosition = remember { mutableStateOf<ComposeOffset?>(null) }
     var folderHoveringTrash by remember { mutableStateOf(false) }
     var homeItemPointerDragActive by remember { mutableStateOf(false) }
+    val lastHomeDragRootPosition = remember { mutableStateOf<ComposeOffset?>(null) }
     var widgetHoveringTrash by remember { mutableStateOf(false) }
     var homeSurfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = LocalDensity.current
+    SideEffect {
+        val window = launcherActivity?.window
+        if (window != null) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val attributes = window.attributes
+                if (drawer && activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID) {
+                    attributes.flags = attributes.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    attributes.blurBehindRadius = with(density) { 30.dp.roundToPx() }
+                } else {
+                    attributes.flags = attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                    attributes.blurBehindRadius = 0
+                }
+                window.attributes = attributes
+            }
+        }
+    }
     val editHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val edgeTracker = remember(density) { HomeDragEdgeDwellTracker(with(density) { 48.dp.toPx() }) }
     val latestDragPreview = rememberUpdatedState(dragPreview)
@@ -1121,6 +1197,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     var edgeDirection = 0
                     var edgeSince = 0L
                     var lastPageSwitch = 0L
+                    var edgeSwitchJob: kotlinx.coroutines.Job? = null
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull() ?: continue
@@ -1132,6 +1209,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 val rootPosition = homeSurfaceCoordinates?.localToRoot(change.position) ?: change.position
                                 // The root pointerInput remains alive when the source cell leaves composition.
                                 homeDragPointerPosition.value = rootPosition
+                                lastHomeDragRootPosition.value = rootPosition
                                 val overTrash = latestTrashTargetEnabled.value && latestTrashBoundsForEdge.value?.contains(rootPosition) == true
                                 val hoverPage = null
                                 homeDragPageTarget = hoverPage?.takeIf { it != currentPage } ?: -1
@@ -1142,17 +1220,28 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                     change.position.x > size.width - edgeZone -> 1
                                     else -> 0
                                 }
-                                if (direction == 0) { edgeDirection = 0; edgeSince = 0L }
-                                else if (direction != edgeDirection) { edgeDirection = direction; edgeSince = change.uptimeMillis }
-                                else if (edgeSince > 0L && change.uptimeMillis - edgeSince >= 550L && change.uptimeMillis - lastPageSwitch >= 650L) {
-                                    val nextPage = (currentPage + direction).coerceIn(0, homePages.lastIndex)
-                                    if (nextPage != currentPage) {
-                                        selectHomePage(nextPage)
-                                        homeDragPageChanged = true
-                                        homeDragPageTarget = nextPage
-                                        lastPageSwitch = change.uptimeMillis
-                                    }
+                                if (direction == 0) {
+                                    edgeSwitchJob?.cancel(); edgeSwitchJob = null
+                                    edgeDirection = 0; edgeSince = 0L
+                                } else if (direction != edgeDirection) {
+                                    edgeSwitchJob?.cancel()
+                                    edgeDirection = direction
                                     edgeSince = change.uptimeMillis
+                                    edgeSwitchJob = launch {
+                                        delay(550L)
+                                        while (edgeDirection == direction &&
+                                            (latestDragPreview.value != null || latestFolderDragPreview.value != null)) {
+                                            val pageNow = latestCurrentPageForSwipe.value
+                                            val nextPage = (pageNow + direction).coerceIn(0, latestHomePages.value.lastIndex)
+                                            if (nextPage != pageNow) {
+                                                selectHomePage(nextPage)
+                                                homeDragPageChanged = true
+                                                homeDragPageTarget = nextPage
+                                                lastPageSwitch = SystemClock.uptimeMillis()
+                                            } else break
+                                            delay(650L)
+                                        }
+                                    }
                                 }
                             }
                             if (!change.pressed) {
@@ -1176,6 +1265,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 folderHoveringTrash = false
                                 widgetHoveringTrash = false
                                 edgeTracker.reset()
+                                edgeSwitchJob?.cancel(); edgeSwitchJob = null
                                 edgeDirection = 0
                                 edgeSince = 0L
                                 homeDragPageChanged = false
@@ -1498,7 +1588,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onDragPreview = { item, position ->
                                 if (item != null && position != null) {
                                     activeHomeDragPayload = "home:${item.pkg}"
-                                    if (dragPreview?.first?.pkg != item.pkg) dragPreview = item to position
+                                    lastHomeDragRootPosition.value = position
+                                    if (dragPreview?.first?.pkg != item.pkg) dragPreview = item to position else dragPreview = item to position
                                 } else if (!homeDragPageChanged) {
                                     dragPreview = null
                                     homeItemPointerDragActive = false
@@ -1507,7 +1598,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onFolderDragPreview = { name, folderItems, position ->
                                 if (position != null) {
                                     activeHomeDragPayload = "folder:$name"
-                                    if (folderDragPreview?.first != name) folderDragPreview = Triple(name, folderItems, position)
+                                    lastHomeDragRootPosition.value = position
+                                    if (folderDragPreview?.first != name) folderDragPreview = Triple(name, folderItems, position) else folderDragPreview = Triple(name, folderItems, position)
                                 } else if (!homeDragPageChanged) {
                                     folderDragPreview = null
                                     homeItemPointerDragActive = false
@@ -1522,6 +1614,16 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 val draggedAllowed = if (draggedFolderName != null) draggedFolder != null else apps.any { it.pkg == draggedPkg }
                                 LauncherBitmapAudit.lastDrop += " allowed=$draggedAllowed inCells=${targetIndex in appCellIndices} page=$page"
                                 if (draggedAllowed && targetIndex in appCellIndices) {
+                                    val draggedPosition = lastHomeDragRootPosition.value
+                                    val destinationBounds = homeCellBounds[targetIndex]
+                                    val targetTokenAtDrop = homePages.getOrNull(page)?.getOrNull(targetIndex)
+                                    val deliberateIconOverlap = destinationBounds != null && draggedPosition != null &&
+                                        kotlin.math.abs(draggedPosition.x - destinationBounds.center.x) <= destinationBounds.width * 0.30f &&
+                                        kotlin.math.abs(draggedPosition.y - destinationBounds.center.y) <= destinationBounds.height * 0.28f
+                                    if (targetTokenAtDrop != null && targetTokenAtDrop != "-" &&
+                                        !targetTokenAtDrop.startsWith("folder:") && !deliberateIconOverlap) {
+                                        draggedPosition?.let { dropDraggedTokenOnCell(payload, it) }
+                                    } else {
                                     val pages = homePages.map { it.toMutableList() }.toMutableList()
                                     if (pages.isNotEmpty() && pages[0].isEmpty()) pages[0].addAll(List(8) { "-" } + defaultHomeApps.map { it.pkg })
                                     while (pages.size <= page) pages.add(mutableListOf())
@@ -1576,6 +1678,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                             if (updatedDock != null) { dockPackages = updatedDock; dock = updatedDock.mapNotNull { pkg -> apps.find { it.pkg == pkg } } }
                                             drawer = false
                                         } else Toast.makeText(ctx, localizedUiText("No se pudo guardar el movimiento", ctx), Toast.LENGTH_SHORT).show()
+                                    }
                                     }
                                 }
                             },
@@ -1737,7 +1840,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 onEdit = {
                     userFolderName?.let { folderName -> userFolders.find { it.first == folderName }?.let { folderEditor = it } }
                     openFolder = null
-                }
+                },
+                onDragOut = { packageName -> userFolderName?.let { extractFolderMember(it, packageName) } }
             )
         }
         appContextMenu?.let { (menuApp, menuBounds) ->
@@ -1839,7 +1943,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         if (editingHome && showPageManager) PageManagerDialog(
             pages = homePages, current = currentPage, primaryPage = primaryPage,
             onDismiss = { showPageManager = false },
-            onSelect = { page -> selectHomePage(page); showPageManager = false },
+            onSelect = { page -> selectHomePage(page) },
             onMakePrimary = { page ->
                 if (ctx.getSharedPreferences("nexo_personalization", 0).edit().putInt("primary_page", page).commit()) {
                     primaryPage = page; selectHomePage(page)
@@ -1849,7 +1953,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 val expanded = homePages + listOf(List(HomeGrid.CELL_COUNT) { "-" })
                 val newPage = expanded.lastIndex
                 if (commitHomeStructure(ctx, expanded, userFolders, currentPage = newPage)) {
-                    homePages = expanded; selectHomePage(newPage); showPageManager = false
+                    homePages = expanded; selectHomePage(newPage)
                 }
             },
             onDelete = { requestDeleteHomePage(it) }
@@ -2441,7 +2545,7 @@ private fun PageManagerDialog(
                     }
                 }
             }
-            Text(localizedUiText("Al borrar una página también se eliminan sus apps y widgets."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+            Text(localizedUiText("Al borrar una página, sus accesos y widgets se quitan de Inicio; las aplicaciones no se desinstalan."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
         } },
         confirmButton = { TextButton(onClick = onAdd, modifier = Modifier.testTag("page-manager-add")) { Text(localizedUiText("Agregar página")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(localizedUiText("Listo")) } })
@@ -2672,16 +2776,34 @@ fun FolderPanel(
     name: String, apps: List<AppItem>, close: () -> Unit,
     iconSize: Dp = 56.dp, labelFontSizeSp: Float = 11f, labelTopGapDp: Float = 9f,
     folderGlass: NexoFolderGlass = NexoFolderGlass.OSCURO, showLabels: Boolean = true,
-    onEdit: (() -> Unit)? = null
+    onEdit: (() -> Unit)? = null,
+    onDragOut: (String) -> Unit = {}
 ) {
     val glassColor = if (folderGlass == NexoFolderGlass.OSCURO) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.35f)
     val glassBorderAlpha = if (folderGlass == NexoFolderGlass.OSCURO) 0.10f else 0.60f
+    var folderPanelBounds by remember { mutableStateOf<ComposeRect?>(null) }
+    val memberDropTarget = remember(onDragOut, folderPanelBounds) {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val androidEvent = event.toAndroidDragEvent()
+                val payload = androidEvent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return false
+                if (!payload.startsWith("folder-member:")) return false
+                val dropPoint = ComposeOffset(androidEvent.x, androidEvent.y)
+                if (folderPanelBounds?.contains(dropPoint) == true) return false
+                onDragOut(payload.substringAfterLast(':'))
+                return true
+            }
+        }
+    }
     Box(
-        Modifier.fillMaxSize().background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } },
+        Modifier.fillMaxSize().background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } }
+            .dragAndDropTarget(shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
+                ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = memberDropTarget),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.padding(horizontal = 28.dp).clip(RoundedCornerShape(32.dp)).background(glassColor)
+            Modifier.onGloballyPositioned { folderPanelBounds = it.boundsInRoot() }
+                .padding(horizontal = 28.dp).clip(RoundedCornerShape(32.dp)).background(glassColor)
                 .border(1.dp, Color.White.copy(alpha = glassBorderAlpha), RoundedCornerShape(32.dp))
                 .pointerInput(Unit) { detectTapGestures { } }.padding(22.dp)
         ) {
@@ -2706,7 +2828,8 @@ fun FolderPanel(
                             row.forEach { app ->
                                 AppIcon(app, responsiveIconSize, if (folderGlass == NexoFolderGlass.OSCURO) Color.White else Brown, showLabel = showLabels, onLaunch = close,
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
-                                    labelTopGap = (labelTopGapDp * scaleFactor).dp)
+                                    labelTopGap = (labelTopGapDp * scaleFactor).dp,
+                                    dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}")
                             }
                             repeat(3 - row.size) { Spacer(Modifier.width(responsiveIconSize + 12.dp)) }
                         }
