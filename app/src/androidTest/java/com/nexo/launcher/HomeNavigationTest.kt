@@ -908,7 +908,7 @@ class HomeNavigationTest {
             val firstTag = "icon-entry-select-settings-$firstTarget"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$firstTarget"))
             composeRule.onNodeWithTag(firstTag).performScrollTo().assertExists().assertIsEnabled().performClick()
-            composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("icon-selector-apply-settings").isEnabled() }
+            composeRule.waitUntil(10_000) { runCatching { composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsEnabled(); true }.getOrDefault(false) }
             composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
@@ -922,7 +922,7 @@ class HomeNavigationTest {
             val secondTag = "icon-entry-select-settings-$secondTarget"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$secondTarget"))
             composeRule.onNodeWithTag(secondTag).performScrollTo().assertExists().assertIsEnabled().performClick()
-            composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("icon-selector-apply-settings").isEnabled() }
+            composeRule.waitUntil(10_000) { runCatching { composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsEnabled(); true }.getOrDefault(false) }
             composeRule.onNodeWithTag("icon-selector-apply-settings").performClick()
             composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             assertEquals("Selected icon pack follows explicit second choice", secondTarget, IconSelectorStore.selectedId(composeRule.activity))
