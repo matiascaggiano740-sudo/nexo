@@ -2,7 +2,6 @@ package com.nexo.launcher
 
 import android.content.Intent
 import android.app.Activity
-import android.app.WallpaperManager
 import android.app.KeyguardManager
 import android.net.Uri
 import android.provider.Settings
@@ -1685,9 +1684,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         }
-        val systemWallpaperBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = ctx) {
-            value = withContext(Dispatchers.IO) { runCatching { WallpaperManager.getInstance(ctx).drawable?.toBitmap(720, 1280)?.asImageBitmap() }.getOrNull() }
-        }
         AnimatedVisibility(
             visible = drawer,
             modifier = Modifier.fillMaxSize().zIndex(10f),
@@ -1695,7 +1691,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
             Box(Modifier.fillMaxSize().testTag("drawer-wallpaper-layer")) {
-                (activeWallpaperBitmap ?: systemWallpaperBitmap)?.let { wallpaper ->
+                activeWallpaperBitmap?.let { wallpaper ->
                     Image(
                         bitmap = wallpaper,
                         contentDescription = localizedUiText("Fondo de pantalla desenfocado"),
