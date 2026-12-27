@@ -2907,7 +2907,7 @@ fun FolderPanel(
                                 AppIcon(app, responsiveIconSize, if (folderGlass == NexoFolderGlass.OSCURO) Color.White else Brown, showLabel = showLabels, onLaunch = close,
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
                                     labelTopGap = (labelTopGapDp * scaleFactor).dp,
-                                    dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}")
+                                    dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}", startDragOnMove = true)
                             }
                             repeat(3 - row.size) { Spacer(Modifier.width(responsiveIconSize + 12.dp)) }
                         }
@@ -2949,6 +2949,7 @@ fun AppIcon(
     testTag: String? = null,
     longPressEnabled: Boolean = true,
     expandLabelToConstraints: Boolean = false,
+    startDragOnMove: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -2970,6 +2971,34 @@ fun AppIcon(
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+        .then(if (startDragOnMove && dragPayload != null) Modifier.pointerInput(testTag, dragPayload) {
+            val viewConfiguration = this.viewConfiguration
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var change = down
+                while (change.pressed) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    val elapsed = change.uptimeMillis - down.uptimeMillis
+                    val distance = (change.position - down.position).getDistance()
+                    if (distance > viewConfiguration.touchSlop) {
+                        if (elapsed >= viewConfiguration.longPressTimeoutMillis) {
+                            change.consume()
+                            val clip = ClipData.newPlainText("nexo-app", dragPayload)
+                            val shadowSize = (size.value * density).toInt().coerceAtLeast(48)
+                            val started = runCatching {
+                                dragView.startDragAndDrop(clip,
+                                    AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), shadowSize),
+                                    dragPayload, View.DRAG_FLAG_GLOBAL)
+                            }.getOrDefault(false)
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragStart tag=$testTag started=$started")
+                        }
+                        break
+                    }
+                }
+            }
+        } else Modifier)
         .then(if (longPressEnabled) Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
@@ -2987,7 +3016,7 @@ fun AppIcon(
                     return@combinedClickable
                 }
                 onLongPress?.invoke()
-                if (dragPayload != null) {
+                if (dragPayload != null && !startDragOnMove) {
                     val clip = ClipData.newPlainText("nexo-app", dragPayload)
                     val started = runCatching {
                         dragView.startDragAndDrop(
