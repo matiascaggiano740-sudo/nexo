@@ -3662,6 +3662,11 @@ class HomeNavigationTest {
                         assertTrue("PNG capture must succeed for $name", screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream))
                     }
                     assertTrue("captured $name drawer screenshot is non-empty", target.length() > 20_000)
+                    val encoded = android.util.Base64.encodeToString(target.readBytes(), android.util.Base64.NO_WRAP)
+                    val chunks = encoded.chunked(2800)
+                    chunks.forEachIndexed { index, chunk ->
+                        Log.i("NexoIconReview", "$name|$index|${chunks.size}|$chunk")
+                    }
                 } finally { screenshot.recycle() }
                 pressBackInNexo()
                 composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
