@@ -2964,12 +2964,6 @@ fun AppIcon(
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
-        .then(if (dragPayload != null && BuildConfig.DEBUG) Modifier.pointerInput(testTag) {
-            awaitPointerEventScope {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                android.util.Log.i("NEXO_DRAG_DIAG", "iconDown tag=$testTag pos=${down.position} consumed=${down.isConsumed}")
-            }
-        } else Modifier)
         .then(if (longPressEnabled) Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
