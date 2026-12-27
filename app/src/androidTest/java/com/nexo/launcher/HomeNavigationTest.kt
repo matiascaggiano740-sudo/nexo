@@ -908,7 +908,7 @@ class HomeNavigationTest {
             val firstTag = "icon-entry-select-settings-$firstTarget"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$firstTarget"))
             composeRule.onNodeWithTag(firstTag).performScrollTo().assertExists().assertIsEnabled().performClick()
-            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
+            // Selecting a catalog entry applies immediately and closes the selector.
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.onNodeWithTag("appearance-open-icons").performClick()
             waitForIconSelectorCatalog()
@@ -921,7 +921,7 @@ class HomeNavigationTest {
             val secondTag = "icon-entry-select-settings-$secondTarget"
             composeRule.onNodeWithTag("unified-icon-selector-list-settings").performScrollToNode(hasTestTag("unified-icon-entry-$secondTarget"))
             composeRule.onNodeWithTag(secondTag).performScrollTo().assertExists().assertIsEnabled().performClick()
-            composeRule.onNodeWithTag("icon-selector-apply-settings").assertExists().assertIsEnabled().performClick()
+            // As above, there is no separate Apply step for this selector route.
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             assertEquals("Selected icon pack follows explicit second choice", secondTarget, IconSelectorStore.selectedId(composeRule.activity))
             if (secondTarget == adwEntry) assertEquals("ADW pack selection persists", adwFixture, IconSelectorStore.selectedAdwPackage(composeRule.activity))
