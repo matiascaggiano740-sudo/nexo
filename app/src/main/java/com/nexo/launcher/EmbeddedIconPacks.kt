@@ -358,7 +358,8 @@ internal fun mappedGlyphBoxFraction(style: EmbeddedIconStyle): Float = when (sty
     EmbeddedIconStyle.GEOMETRIC -> 0.60f
     EmbeddedIconStyle.DARK_GLASS -> 0.82f
     EmbeddedIconStyle.COLOR_FONDO -> 0.78f
-    EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE -> 0.80f
+    EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS -> 0.80f
+    EmbeddedIconStyle.ENAMEL_BLUE -> 0.68f
     else -> 0.66f
 }
 
