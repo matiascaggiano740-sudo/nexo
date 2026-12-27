@@ -297,7 +297,11 @@ fun renderEmbeddedPackIcon(
         chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
         else -> Color.WHITE
     }
-    val tintWhite = style in MONOCHROME_PACKS
+    // Simple Icons' official X artwork is black; keep the mapped brand glyph but recolor only X white on the dark tile.
+    val whiteXOnDark = style == EmbeddedIconStyle.DARK_GLASS && packageName in setOf(
+        "com.twitter.android", "com.x.android", "com.twitter.android.lite"
+    )
+    val tintWhite = style in MONOCHROME_PACKS || whiteXOnDark
     // Version the render key so a renderer change never reuses a stale cached bitmap.
     val cacheKey = if (chosenKey != null) {
         if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
