@@ -1234,7 +1234,8 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
             .onGloballyPositioned { homeSurfaceCoordinates = it }
             .pointerInput(Unit) {
-                awaitEachGesture {
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "rootTrackerStart")
+                try { awaitEachGesture {
                     var sawActiveDrag = false
                     var edgeDirection = 0
                     var edgeSince = 0L
@@ -1246,6 +1247,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             val appDrag = latestDragPreview.value
                             val folderDrag = latestFolderDragPreview.value
                             val active = appDrag != null || folderDrag != null
+                            if (BuildConfig.DEBUG && !sawActiveDrag) android.util.Log.i("NEXO_DRAG_DIAG", "rootEvent pos=${change.position} pressed=${change.pressed} active=$active")
                             if (active) {
                                 if (!sawActiveDrag && BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "rootDragStart changePos=${change.position} surface=${homeSurfaceCoordinates?.size}")
                                 sawActiveDrag = true
@@ -1330,7 +1332,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 break
                             }
                     }
-                }
+                } } finally { if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "rootTrackerStop") }
             }
     ) {
         CompositionLocalProvider(
@@ -2962,6 +2964,12 @@ fun AppIcon(
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
+        .then(if (dragPayload != null && BuildConfig.DEBUG) Modifier.pointerInput(testTag) {
+            awaitPointerEventScope {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                android.util.Log.i("NEXO_DRAG_DIAG", "iconDown tag=$testTag pos=${down.position} consumed=${down.isConsumed}")
+            }
+        } else Modifier)
         .then(if (longPressEnabled) Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,

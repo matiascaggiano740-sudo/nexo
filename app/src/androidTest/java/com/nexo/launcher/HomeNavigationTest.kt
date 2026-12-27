@@ -2304,6 +2304,8 @@ class HomeNavigationTest {
             SystemClock.sleep(700)
             for (step in 1..10) {
                 inject(MotionEvent.ACTION_MOVE, origin + (edge - origin) * (step / 10f))
+                // Real time runs between injected events: pump Compose frames so the drag state reaches the root tracker.
+                composeRule.waitForIdle()
                 SystemClock.sleep(40)
             }
             // Hold the real pointer still at the edge: the page switch must come from the dwell timer alone.
@@ -3486,6 +3488,7 @@ class HomeNavigationTest {
             val origin = memberBounds.center + rootOffset
             val outsideRoot = Offset(homeBounds.left + 24f * density, homeBounds.top + 150f * density)
             val destination = outsideRoot + rootOffset
+            Log.i("NEXO_DRAG_DIAG", "test folder member bounds=$memberBounds rootOffset=$rootOffset origin=$origin destination=$destination")
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val downTime = SystemClock.uptimeMillis()
             fun inject(action: Int, point: Offset) {
@@ -3495,9 +3498,13 @@ class HomeNavigationTest {
             }
             inject(MotionEvent.ACTION_DOWN, origin)
             // Real system input: long press starts the platform drag, then move outside the folder panel.
-            SystemClock.sleep(900)
+            SystemClock.sleep(250)
+            composeRule.waitForIdle()
+            SystemClock.sleep(650)
+            composeRule.waitForIdle()
             for (step in 1..16) {
                 inject(MotionEvent.ACTION_MOVE, origin + (destination - origin) * (step / 16f))
+                if (step <= 2) composeRule.waitForIdle()
                 SystemClock.sleep(35)
             }
             SystemClock.sleep(150)
