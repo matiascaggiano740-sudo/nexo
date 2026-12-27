@@ -2947,28 +2947,30 @@ private fun HomeEditOverview(
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val miniWidth = 82.dp
-                val miniListState = rememberLazyListState()
-                LaunchedEffect(currentPage, pages.size) { miniListState.animateScrollToItem(currentPage.coerceIn(0, pages.lastIndex)) }
-                LazyRow(state = miniListState, modifier = Modifier.fillMaxWidth().height(136.dp).testTag("edit-page-thumbnails"),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                val pageListState = rememberLazyListState()
+                LaunchedEffect(currentPage, pages.size) { pageListState.animateScrollToItem(currentPage.coerceIn(0, pages.lastIndex)) }
+                LazyRow(state = pageListState, modifier = Modifier.fillMaxWidth().height(46.dp).testTag("edit-page-selector"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                     contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    items(pages.size, key = { "edit-mini-page-$it" }) { page ->
-                        HomePageThumbnail(page, page == currentPage, page == primaryPage, pages[page], apps, folders, dockPackages,
-                            widgetIdsByPage[page].orEmpty(), quote.takeIf { page == 0 }.orEmpty(),
-                            modifier = Modifier.width(miniWidth).height(128.dp)
+                    items(pages.size, key = { "edit-page-control-$it" }) { page ->
+                        Surface(color = if (page == currentPage) LocalNexoAccent.current else Color(0xFF29241F),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (page == primaryPage) LocalNexoAccent.current else Cream.copy(alpha = 0.28f)),
+                            modifier = Modifier.size(width = 48.dp, height = 40.dp)
                                 .onGloballyPositioned { onPageBoundsChanged(page, it.boundsInRoot()) }
-                                .testTag("edit-page-thumbnail-$page").clickable { onSelectPage(page) })
+                                .testTag("edit-page-select-$page").clickable { onSelectPage(page) }) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(localizedUiText("${page + 1}${if (page == primaryPage) " ★" else ""}"), color = if (page == currentPage) Color.White else Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
-                    item(key = "edit-add-page-tile") {
-                        Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(20.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFC6A15B)),
-                            modifier = Modifier.width(miniWidth).height(128.dp).semantics { contentDescription = "Agregar página" }
-                                .testTag("add-home-page-tile").clickable(onClick = onAddPage)) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(localizedUiText("+"), color = Color(0xFFC6A15B), fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light)
-                                Spacer(Modifier.height(5.dp))
-                                Text(localizedUiText("Agregar página"), color = Cream, fontSize = 10.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                    item(key = "edit-add-page-control") {
+                        Surface(color = Color(0xFF211D18), shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFC6A15B)),
+                            modifier = Modifier.size(width = 88.dp, height = 40.dp).semantics { contentDescription = "Agregar página" }
+                                .testTag("add-home-page-control").clickable(onClick = onAddPage)) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(localizedUiText("+ Página"), color = Color(0xFFC6A15B), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -3000,49 +3002,36 @@ private fun HomeEditOverview(
                     Box(Modifier.padding(horizontal = 17.dp), contentAlignment = Alignment.Center) { Text(localizedUiText("Listo"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                val cardWidth = minOf(maxWidth * 0.55f, (maxHeight - 12.dp).coerceAtLeast(120.dp) * 0.46f).coerceAtLeast(130.dp)
-                val listState = rememberLazyListState()
-                LaunchedEffect(currentPage) { listState.animateScrollToItem(currentPage.coerceIn(0, pages.lastIndex)) }
-                LazyRow(state = listState, modifier = Modifier.fillMaxSize().testTag("home-page-admin-carousel"),
-                    contentPadding = PaddingValues(horizontal = ((maxWidth - cardWidth) / 2).coerceAtLeast(10.dp)),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    items(pages.size, key = { "home-page-$it" }) { index ->
-                        Box(Modifier.width(cardWidth).aspectRatio(0.46f).animateContentSize(tween(220)).testTag("page-preview-$index")) {
-                            HomePageThumbnail(index, index == currentPage, index == primaryPage, pages[index], apps, folders, dockPackages,
-                                widgetIdsByPage[index].orEmpty(), quote.takeIf { index == 0 }.orEmpty(),
-                                modifier = Modifier.fillMaxSize().clickable { onSelectPage(index) })
-                            if (pages.size > 1) Surface(color = Color(0xFF6F3028), shape = RoundedCornerShape(50), shadowElevation = 5.dp,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(28.dp).testTag("delete-home-page-$index")
-                                    .semantics { contentDescription = localizeUiText("Borrar página ${index + 1}", context) }.clickable { onDeletePage(index) }) {
-                                Box(contentAlignment = Alignment.Center) { Text(localizedUiText("−"), color = Color.White, fontSize = 18.sp, lineHeight = 20.sp) }
-                            }
-                        }
-                    }
-                    item(key = "add-home-page-card") {
-                        Surface(color = Color(0xFF26221D), shape = RoundedCornerShape(25.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, LocalNexoAccent.current.copy(alpha = 0.42f)),
-                            modifier = Modifier.width(cardWidth).aspectRatio(0.46f).testTag("add-home-page-card").clickable(onClick = onAddPage)) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Surface(color = LocalNexoAccent.current.copy(alpha = 0.16f), shape = RoundedCornerShape(50), modifier = Modifier.size(56.dp)) {
-                                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("+"), color = LocalNexoAccent.current, fontSize = 32.sp, lineHeight = 36.sp) }
+            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(localizedUiText("Elegí una página para editarla. Las páginas y su contenido se mantienen en Inicio."),
+                    color = Cream.copy(alpha = 0.72f), fontSize = 13.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp))
+                pages.indices.chunked(4).forEachIndexed { rowIndex, pageRow ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        pageRow.forEach { page ->
+                            Surface(color = if (page == currentPage) LocalNexoAccent.current else Color(0xFF26221D),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.5.dp, if (page == primaryPage) LocalNexoAccent.current else Cream.copy(alpha = 0.24f)),
+                                modifier = Modifier.padding(horizontal = 5.dp).size(width = 62.dp, height = 56.dp)
+                                    .onGloballyPositioned { onPageBoundsChanged(page, it.boundsInRoot()) }
+                                    .testTag("admin-page-select-$page").clickable { onSelectPage(page) }) {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Text(localizedUiText("${page + 1}"), color = if (page == currentPage) Color.White else Cream, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    if (page == primaryPage) Text(localizedUiText("Principal"), color = if (page == currentPage) Color.White else LocalNexoAccent.current, fontSize = 8.sp, maxLines = 1)
                                 }
-                                Spacer(Modifier.height(12.dp)); Text(localizedUiText("Nueva página"), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text(localizedUiText("Vacía y lista para usar"), color = Cream.copy(alpha = 0.62f), fontSize = 10.sp)
                             }
                         }
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                pages.indices.forEach { page ->
-                    Box(Modifier.padding(horizontal = 4.dp).size(if (page == currentPage) 8.dp else 6.dp).clip(RoundedCornerShape(50))
-                        .background(if (page == currentPage) LocalNexoAccent.current else Cream.copy(alpha = 0.4f))
-                        .testTag("edit-select-page-$page").clickable { onSelectPage(page) })
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onAddPage, modifier = Modifier.testTag("add-home-page")) {
+                        Text(localizedUiText("+ Página"), color = LocalNexoAccent.current, fontSize = 13.sp)
+                    }
+                    if (pages.size > 1) TextButton(onClick = { onDeletePage(currentPage) }, modifier = Modifier.testTag("delete-current-home-page")) {
+                        Text(localizedUiText("Eliminar página"), color = Color(0xFFE58A7E), fontSize = 13.sp)
+                    }
                 }
-                TextButton(onClick = onAddPage, modifier = Modifier.testTag("add-home-page"), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(localizedUiText("+ Página"), color = LocalNexoAccent.current, fontSize = 12.sp)
-                }
+                Spacer(Modifier.weight(1f))
             }
             Surface(color = Color(0xFF221E19), shape = RoundedCornerShape(25.dp), shadowElevation = 12.dp,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 78.dp, max = 88.dp).testTag("poco-edit-toolbar")) {
@@ -3219,300 +3208,6 @@ private fun EditToolbarAction(glyph: String, title: String, tag: String, onClick
         Text(localizedUiText(glyph), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp)
         Spacer(Modifier.height(4.dp))
         Text(localizedUiText(title), color = Color.White, fontSize = 11.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun HomePageThumbnail(
-    index: Int, selected: Boolean, primary: Boolean, packages: List<String>, apps: List<AppItem>,
-    folders: List<Pair<String, List<String>>>, dockPackages: List<String>, widgetIds: List<Int>, quote: String, modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val previewWallpaper by remember(context) { mutableStateOf(NexoWallpaperCatalog.selected(context)) }
-    var previewWallpaperBitmap by remember(previewWallpaper) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(previewWallpaper) {
-        previewWallpaperBitmap = if (previewWallpaper.startsWith("nexo:")) withContext(Dispatchers.IO) {
-            runCatching { NexoWallpaperCatalog.load(context, previewWallpaper) }.getOrNull()
-        } else null
-    }
-    val pageSlots = remember(packages, apps, index) {
-        val source = if (packages.isEmpty() && index == 0) List(8) { "-" } + apps.take(8).map { it.pkg } else packages
-        List(HomeGrid.CELL_COUNT) { source.getOrNull(it)?.takeIf(String::isNotBlank) ?: "-" }
-    }
-    val pageSpecs = remember(widgetIds, context, index, quote) {
-        val manager = AppWidgetManager.getInstance(context)
-        val quoteVisible = index == 0 && quote.isNotBlank()
-        widgetIds.take(128).mapNotNull { id ->
-            val info = runCatching { manager.getAppWidgetInfo(id) }.getOrNull() ?: return@mapNotNull null
-            val columns = widgetColumnsForProvider(info, 72f)
-            val rows = widgetRowsForHeight(runCatching { info.minHeight }.getOrDefault(72), 72f)
-            HomeWidgetSpec(id, columns.coerceIn(1, HomeGrid.COLUMN_COUNT), rows.coerceIn(1, HomeGrid.ROW_COUNT), null)
-        }.also { if (quoteVisible) Unit }
-    }
-    val placements = remember(pageSpecs, pageSlots, index, quote) {
-        val occupiedApps = pageSlots.indices.filter { pageSlots[it] != "-" }.toSet()
-        HomeGrid.placeWidgets(pageSpecs, quoteVisible = index == 0 && quote.isNotBlank(), reservedCells = occupiedApps)
-    }
-    val occupied = remember(placements) { placements.flatMapTo(mutableSetOf()) { it.occupiedCells } }
-    val appCells = remember(occupied, index, quote) { HomeGrid.availableAppCells(occupied, quoteVisible = index == 0 && quote.isNotBlank()) }
-    val pageTheme = LocalNexoThemeTokens.current
-    Surface(
-        modifier = modifier
-            .clipToBounds()
-            .semantics {
-                contentDescription = localizeUiText("Página ${index + 1}${if (selected) ", seleccionada" else ""}${if (primary) ", principal" else ""} · ${pageSlots.count { it != "-" }} apps · ${widgetIds.size} widgets", context)
-            },
-        color = Color(0xFF15191F),
-        shape = RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) LocalNexoAccent.current else Cream.copy(alpha = 0.32f)),
-        shadowElevation = if (selected) 8.dp else 3.dp
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF15191F)).testTag("home-page-thumbnail-real-$index")) {
-            val w = maxWidth
-            val h = maxHeight
-            val gap = 8.dp
-            val cellW = ((w - gap * 3) / HomeGrid.COLUMN_COUNT).coerceAtLeast(1.dp)
-            val cellH = homeGridCellHeightDp(h.value, index == 0 && quote.isNotBlank(), gap.value).dp
-            val headerH = maxOf(cellH * 2, h * 0.20f)
-            val scale = (w.value / 390f).coerceAtLeast(0.1f)
-            Box(Modifier.fillMaxSize()) {
-                previewWallpaperBitmap?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
-                Column(Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerH).padding(horizontal = 7.dp, vertical = 3.dp)) {
-                    Text(localizedUiText("23:57"), color = Cream, fontSize = (34f * scale).coerceAtLeast(6f).sp, maxLines = 1, lineHeight = (38f * scale).coerceAtLeast(7f).sp)
-                    Text(localizedUiText("Sábado, 26 de diciembre"), color = Cream.copy(alpha = 0.92f), fontSize = (13f * scale).coerceAtLeast(4f).sp, maxLines = 1, overflow = TextOverflow.Clip)
-                    Spacer(Modifier.height(3.dp))
-                    Box(Modifier.fillMaxWidth().height((30f * scale).coerceAtLeast(7f).dp).clip(RoundedCornerShape(20.dp)).background(Color(0x77211A16)), contentAlignment = Alignment.CenterStart) {
-                        Text(localizedUiText("21°   Despejado · Buenos Aires"), color = Cream, fontSize = (10f * scale).coerceAtLeast(4f).sp, maxLines = 1, modifier = Modifier.padding(horizontal = 7.dp))
-                    }
-                }
-                placements.forEach { placement ->
-                    val row = placement.firstCell / HomeGrid.COLUMN_COUNT
-                    val col = placement.firstCell % HomeGrid.COLUMN_COUNT
-                    val widgetW = cellW * placement.columnSpan + gap * (placement.columnSpan - 1)
-                    val widgetH = widgetSpanHeightDp(placement.rows, cellH.value, gap.value).dp
-                    val label = runCatching { AppWidgetManager.getInstance(context).getAppWidgetInfo(placement.id)?.loadLabel(context.packageManager)?.toString() }.getOrNull().orEmpty()
-                    Box(Modifier.offset(x = (cellW + gap) * col, y = cellH * row + gap * (row - 1)).width(widgetW).height(widgetH)
-                        .clip(RoundedCornerShape(8.dp)).background(Color(0x995E594F)).border(0.5.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                        Text(localizedUiText(label.ifBlank { "▦" }), color = Color.White.copy(alpha = 0.86f), fontSize = (9f * scale).coerceAtLeast(3f).sp, maxLines = 2, textAlign = TextAlign.Center)
-                    }
-                }
-                appCells.filter { it / HomeGrid.COLUMN_COUNT >= HomeGrid.HEADER_ROWS }.forEach { cell ->
-                    val row = cell / HomeGrid.COLUMN_COUNT
-                    val col = cell % HomeGrid.COLUMN_COUNT
-                    val token = pageSlots.getOrNull(cell) ?: "-"
-                    if (token != "-") {
-                        val folderName = token.removePrefix("folder:").takeIf { token.startsWith("folder:") }
-                        val app = if (folderName == null) apps.firstOrNull { it.pkg == token } else null
-                        val folderApps = folderName?.let { name -> folders.firstOrNull { it.first == name }?.second.orEmpty().mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(4) }.orEmpty()
-                        Column(Modifier.offset(x = (cellW + gap) * col, y = cellH * row + gap * (row - 1)).width(cellW).height(cellH).padding(1.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            when {
-                                app != null -> {
-                                    Image(app.icon, contentDescription = app.label, modifier = Modifier.size((cellH.value * 0.44f).coerceIn(4f, 34f).dp), contentScale = ContentScale.Fit)
-                                    Text(localizedUiText(app.label), color = Cream, fontSize = (8f * scale).coerceAtLeast(3f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                folderApps.isNotEmpty() -> Row(Modifier.clip(RoundedCornerShape(5.dp)).background(Cream.copy(alpha = 0.16f)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    folderApps.forEach { item -> Image(item.icon, contentDescription = null, modifier = Modifier.size((cellH.value * 0.19f).coerceIn(3f, 12f).dp), contentScale = ContentScale.Fit) }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (index == 0 && quote.isNotBlank()) {
-                    val quoteRows = HomeGrid.QUOTE_ROWS
-                    val quoteY = cellH * (HomeGrid.ROW_COUNT - quoteRows) + gap * (HomeGrid.ROW_COUNT - quoteRows - 1)
-                    Box(Modifier.offset(y = quoteY).fillMaxWidth().height(cellH * quoteRows).padding(horizontal = 3.dp, vertical = 1.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(Color(0xAA30251F)), contentAlignment = Alignment.Center) {
-                        Text(localizedUiText(quote), color = Color.White, fontSize = (10f * scale).coerceAtLeast(3f).sp, lineHeight = (12f * scale).coerceAtLeast(4f).sp, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
-                    }
-                }
-                Row(Modifier.align(Alignment.BottomCenter).padding(horizontal = 5.dp, vertical = 4.dp).fillMaxWidth().height((12f * scale).coerceAtLeast(4f).dp)
-                    .clip(RoundedCornerShape(20.dp)).background(Color(0xBB28231E)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    dockPackages.take(5).forEach { pkg ->
-                        val app = apps.firstOrNull { it.pkg == pkg }
-                        if (app != null) Image(app.icon, contentDescription = app.label, modifier = Modifier.size((10f * scale).coerceAtLeast(3f).dp), contentScale = ContentScale.Fit)
-                    }
-                }
-                if (primary) Text(localizedUiText("PRINCIPAL"), color = LocalNexoAccent.current, fontSize = (7f * scale).coerceAtLeast(3f).sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
-            }
-        }
-    }
-}
-
-
-@Composable
-private fun HomeMiniPagePreview(
-    index: Int,
-    selected: Boolean,
-    packages: List<String>,
-    apps: List<AppItem>,
-    folders: List<Pair<String, List<String>>>,
-    dockPackages: List<String>,
-    quote: String,
-    timeText: String,
-    dateText: String,
-    weatherText: String,
-    widgetIds: List<Int>,
-    canDelete: Boolean,
-    onDeletePage: () -> Unit,
-    onRemoveApp: (String) -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val outline = if (selected) LocalNexoAccent.current else Color.White.copy(alpha = 0.17f)
-    val context = LocalContext.current
-    val widgetPreviews = remember(widgetIds) {
-        widgetIds.mapNotNull { id ->
-            val info = AppWidgetManager.getInstance(context).getAppWidgetInfo(id) ?: return@mapNotNull null
-            val label = runCatching { info.loadLabel(context.packageManager).toString() }
-                .getOrDefault(info.provider.className.substringAfterLast('.'))
-            val preview = if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
-                info.loadPreviewImage(context, context.resources.displayMetrics.densityDpi)
-                    ?.let { drawable ->
-                        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 480
-                        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 180
-                        val bitmap = android.graphics.Bitmap.createBitmap(width.coerceAtMost(720), height.coerceAtMost(360), android.graphics.Bitmap.Config.ARGB_8888)
-                        android.graphics.Canvas(bitmap).also { canvas ->
-                            drawable.setBounds(0, 0, canvas.width, canvas.height)
-                            drawable.draw(canvas)
-                        }
-                        bitmap.asImageBitmap()
-                    }
-            }.getOrNull() else null
-            label to preview
-        }
-    }
-    Box(modifier.testTag("page-preview-$index")) {
-        Surface(
-            color = Color(0xFF292722), shape = RoundedCornerShape(24.dp),
-            border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, outline),
-            modifier = Modifier.fillMaxSize().semantics {
-                contentDescription = localizeUiText("Página ${index + 1}${if (selected) ", seleccionada" else ""} · ${packages.count { it.isNotBlank() && it != "-" }} apps · ${widgetIds.size} widgets", context)
-            }
-        ) {
-        Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF39352F), Color(0xFF201F1D))))
-                .padding(horizontal = 11.dp, vertical = 9.dp)
-        ) {
-            Text(localizedUiText("Pantalla ${index + 1}"), color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(localizedUiText("$timeText   ·   $dateText"), color = Cream.copy(alpha = 0.7f), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(5.dp))
-            Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().height(27.dp).clickable(onClick = onClick)) {
-                Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(localizedUiText(weatherText), color = Cream, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.height(7.dp))
-            widgetPreviews.forEachIndexed { widgetIndex, (label, preview) ->
-                Surface(
-                    color = Color.White.copy(alpha = 0.10f), shape = RoundedCornerShape(9.dp),
-                    modifier = Modifier.fillMaxWidth().height(34.dp).testTag("page-preview-$index-widget-$widgetIndex").clickable(onClick = onClick)
-                ) {
-                    if (preview != null) {
-                        Image(preview, contentDescription = label, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    } else {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(localizedUiText("▦"), color = Cream, fontSize = 11.sp)
-                            Text(localizedUiText(label), color = Cream, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(3.dp))
-            }
-            Column(Modifier.weight(1f).fillMaxWidth().clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                repeat(if (index == 0) 3 else 5) { row ->
-                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        repeat(4) { column ->
-                            val slot = 8 + row * 4 + column
-                            val token = packages.getOrNull(slot)?.takeIf { it != "-" }
-                            val folderName = token?.removePrefix("folder:")?.takeIf { token.startsWith("folder:") }
-                            val folderApps = folderName?.let { key -> folders.find { it.first == key }?.second.orEmpty() }.orEmpty()
-                            val app = token?.takeUnless { it.startsWith("folder:") }?.let { pkg -> apps.find { it.pkg == pkg } }
-                            Column(
-                                Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                when {
-                                    app != null -> Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                                        Image(
-                                            app.icon, app.label,
-                                            Modifier.size(23.dp).clip(RoundedCornerShape(7.dp)),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                        Box(
-                                            Modifier.align(Alignment.TopEnd).size(24.dp)
-                                                .testTag("remove-home-app-page-$index-${app.pkg}")
-                                                .semantics { contentDescription = localizeUiText("Quitar ${app.label} de la página ${index + 1}", context) }
-                                                .clickable { onRemoveApp(app.pkg) },
-                                            contentAlignment = Alignment.TopEnd
-                                        ) {
-                                            Surface(color = Color(0xFFB3261E), shape = RoundedCornerShape(50), modifier = Modifier.size(15.dp)) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Text(localizedUiText("−"), color = Color.White, fontSize = 11.sp, lineHeight = 11.sp)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    folderName != null -> {
-                                        Column(Modifier.size(23.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-                                            (0 until 3).forEach { rowIndex ->
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                                    (0 until 3).forEach { columnIndex ->
-                                                        val folderPackage = folderApps.getOrNull(rowIndex * 3 + columnIndex)
-                                                        val folderApp = folderPackage?.let { pkg -> apps.find { it.pkg == pkg } }
-                                                        if (folderApp != null) Image(folderApp.icon, null,
-                                                            Modifier.size(6.dp).clip(RoundedCornerShape(1.5.dp)), contentScale = ContentScale.Crop)
-                                                        else Spacer(Modifier.size(6.dp))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    else -> Spacer(Modifier.size(23.dp))
-                                }
-                                if (app != null) Text(localizedUiText(app.label), color = Color.White, fontSize = 5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
-            if (index == 0 && quote.isNotBlank()) {
-                Surface(color = Color.White.copy(alpha = 0.10f), shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Text(localizedUiText(quote), color = Cream, fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
-                }
-            }
-            Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                Surface(color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.width(76.dp).height(20.dp).clickable(onClick = onClick)) {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Text(localizedUiText("⌕"), color = Cream.copy(alpha = 0.9f), fontSize = 10.sp)
-                        Spacer(Modifier.width(3.dp))
-                        Text(localizedUiText("Buscar"), color = Cream.copy(alpha = 0.9f), fontSize = 7.sp)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                repeat(4) { i ->
-                    val app = dockPackages.getOrNull(i)?.let { pkg -> apps.find { it.pkg == pkg } }
-                    if (app != null) Image(app.icon, app.label, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                    else Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.12f)))
-                }
-            }
-        }
-        }
-        if (canDelete) {
-            IconButton(
-                onClick = onDeletePage,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).zIndex(2f)
-                    .testTag("delete-home-page-$index")
-                    .semantics { contentDescription = localizeUiText("Borrar página ${index + 1}", context) }
-            ) {
-                Surface(color = Color(0xFFB3261E), shape = RoundedCornerShape(50), modifier = Modifier.size(28.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Text(localizedUiText("×"), color = Color.White, fontSize = 18.sp, lineHeight = 18.sp) }
-                }
-            }
-        }
     }
 }
 
