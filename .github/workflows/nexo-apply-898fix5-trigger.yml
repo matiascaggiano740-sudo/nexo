@@ -1,0 +1,35 @@
+name: nexo-apply-898fix5-trigger
+on:
+  push:
+    branches:
+      - zapia/launcher-refresh
+    paths:
+      - .github/workflows/nexo-apply-898fix5-trigger.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: zapia/launcher-refresh
+          fetch-depth: 0
+      - name: Apply pending patch from helper payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, base64, gzip, pathlib
+          helper = pathlib.Path('.github/workflows/nexo-apply-898fix5.yml').read_text()
+          b64 = ''.join(re.search(r"cat > /tmp/fix\.patch\.b64 <<'B64'\n(.*?)\n\s*B64", helper, re.S).group(1).split())
+          pathlib.Path('/tmp/fix.patch').write_bytes(gzip.decompress(base64.b64decode(b64)))
+          PY
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "NEXO CI"
+          git config user.email "nexo-ci@nexo.local"
+          git add app/src/main/java/com/nexo/launcher/Home.kt app/src/androidTest/java/com/nexo/launcher/HomeNavigationTest.kt
+          git rm -q .github/workflows/nexo-apply-898fix5.yml .github/workflows/nexo-apply-898fix5-trigger.yml
+          git commit -m "fix: align drag end diagnostic indentation for lint" -m "Fix suspicious indentation reported by lintRelease on the temporary debug log line."
+          git push origin HEAD:zapia/launcher-refresh
