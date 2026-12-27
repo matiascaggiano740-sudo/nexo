@@ -684,7 +684,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         if (destination == null) {
             pages.add(MutableList(HomeGrid.CELL_COUNT) { "-" })
             destinationPage = pages.lastIndex
-            widgetCells[destinationPage] = emptySet<Int>()
+            widgetCells[destinationPage] = mutableSetOf<Int>()
             destination = HomeGrid.availableAppCells(emptySet(), quoteVisible = false)
                 .firstOrNull { pages[destinationPage].getOrNull(it) == "-" }
         }
