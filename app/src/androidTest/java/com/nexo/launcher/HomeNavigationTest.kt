@@ -3638,17 +3638,21 @@ class HomeNavigationTest {
     fun captureActualDrawerScreenshotsForAllFourVisibleIconChoices() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val originalPack = NexoTemasStore.selectedIconPack(context)
+        val originalThemeId = NexoTemasStore.selectedThemeId(context)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val outDir = java.io.File(context.filesDir, "nexo-icon-review").apply { mkdirs() }
         val choices = listOf(
-            "original" to IconTheme.ORIGINAL,
-            "dark" to IconTheme.GLASS_DARK,
-            "white" to IconTheme.GLASS_WHITE,
-            "tinted" to IconTheme.ENAMEL_BLUE,
+            "original" to NexoTema.ORIGINAL,
+            "dark" to NexoTema.NOCHE_CALIDA,
+            "white" to NexoTema.AMANECER,
+            "tinted" to NexoTema.ESMALTE,
         )
         try {
             choices.forEach { (name, theme) ->
-                composeRule.activityRule.scenario.onActivity { activity -> NexoTemasStore.applyIconPackOnly(activity, theme) }
+                composeRule.activityRule.scenario.onActivity { activity ->
+                    assertTrue("${name} treatment applies successfully", NexoTemasStore.applyTheme(activity, theme))
+                    assertEquals("${name} treatment selects its paired icon pack", theme.iconPack, NexoTemasStore.selectedIconPack(activity))
+                }
                 composeRule.activityRule.scenario.recreate()
                 composeRule.waitUntil(15_000) { composeRule.onAllNodesWithTag("home-surface").fetchSemanticsNodes().isNotEmpty() }
                 composeRule.openAppDrawerBySwipeUp()
@@ -3680,7 +3684,10 @@ class HomeNavigationTest {
                 composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
             }
         } finally {
-            composeRule.activityRule.scenario.onActivity { activity -> NexoTemasStore.applyIconPackOnly(activity, originalPack) }
+            composeRule.activityRule.scenario.onActivity { activity ->
+                NexoTema.porId(originalThemeId)?.let { NexoTemasStore.applyTheme(activity, it) }
+                NexoTemasStore.applyIconPackOnly(activity, originalPack)
+            }
             composeRule.activityRule.scenario.recreate()
         }
     }
