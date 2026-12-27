@@ -111,8 +111,8 @@ class IconThemesInstrumentedTest {
         android.graphics.Canvas(chrome).drawCircle(64f,64f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
         val preserved=fallbackThemedIcon(chrome,IconTheme.ENAMEL_BLUE,seed="com.android.chrome".hashCode().toLong(),preserveBrandColor=true)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
         assertEquals(192,preserved.width);assertEquals(192,preserved.height)
-        assertTrue("Chrome keeps its original center color",android.graphics.Color.green(preserved.getPixel(96,96))>200)
-        assertTrue("Chrome keeps the porcelain tile",android.graphics.Color.red(preserved.getPixel(8,96))>235&&android.graphics.Color.green(preserved.getPixel(8,96))>235&&android.graphics.Color.blue(preserved.getPixel(8,96))>235)
+        assertTrue("Chrome keeps its multicolor artwork",android.graphics.Color.green(preserved.getPixel(96,96))>200)
+        assertTrue("Chrome artwork receives the selected porcelain tile",android.graphics.Color.red(preserved.getPixel(8,96))>235&&android.graphics.Color.green(preserved.getPixel(8,96))>235&&android.graphics.Color.blue(preserved.getPixel(8,96))>235)
         chrome.recycle();preserved.recycle()
     }
 

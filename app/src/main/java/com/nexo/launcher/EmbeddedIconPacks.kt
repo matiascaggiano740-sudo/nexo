@@ -289,10 +289,6 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap {
-    // Chrome's four-color mark is an intentional exception in the Esmalte Azul reference.
-    if (style == EmbeddedIconStyle.ENAMEL_BLUE && packageName in setOf("com.android.chrome", "com.google.android.chrome")) {
-        return original.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888).asImageBitmap()
-    }
     val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
     val chosenKey = candidate?.first
     val mapping = candidate?.second

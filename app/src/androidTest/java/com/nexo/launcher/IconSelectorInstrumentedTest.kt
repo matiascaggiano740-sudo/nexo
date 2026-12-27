@@ -381,7 +381,7 @@ class IconSelectorInstrumentedTest {
         }
     }
 
-    @Test fun metaAiAndThreadsKeepPackCoverageAndOriginalFallbackSeparate() {
+    @Test fun metaAiAndThreadsKeepPackCoverageAndStyledOriginalFallback() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val meta = IconPackAssets.mappingFor(context, "com.facebook.stella")
         assertNotNull(meta)
@@ -394,7 +394,9 @@ class IconSelectorInstrumentedTest {
         val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
         val rendered = renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.WHITE_FLAT, "com.facebook.stella", "Meta AI").asAndroidBitmap()
         val expected = original.toBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
-        assertTrue("Meta AI preserves its original icon when Pack 1 lacks a matching glyph", expected.sameAs(rendered))
+        assertTrue("Meta AI keeps the original art while applying the selected Pack 1 tile", !expected.sameAs(rendered))
+        val corner = rendered.getPixel(18, 96)
+        assertTrue("Meta AI receives Pack 1's dark contrast backing", android.graphics.Color.alpha(corner) > 80)
         expected.recycle()
     }
 
@@ -405,7 +407,7 @@ class IconSelectorInstrumentedTest {
         assertEquals("pizza-ready", IconPackAssets.labelMappedName(context, "arc", "Pizza Ready"))
     }
 
-    @Test fun missingArtworkFallsBackToTheOriginalAppIconWithoutRestyling() {
+    @Test fun missingArtworkKeepsOriginalArtInsideEachSelectedPackTreatment() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertNull(IconPackAssets.labelMappedName(context, "arc", "zzzzunknownapplication"))
         assertNull(IconPackAssets.labelMappedName(context, "si", "zzzzunknownapplication"))
@@ -417,7 +419,11 @@ class IconSelectorInstrumentedTest {
         try {
             listOf(EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
                 val rendered = renderEmbeddedPackIcon(context, original, style, "org.example.zzzzunknownapplication", "zzzzunknownapplication").asAndroidBitmap()
-                assertTrue("$style preserves the installed icon when art is missing", expected.sameAs(rendered))
+                assertTrue("$style keeps the installed artwork but applies its tile", !expected.sameAs(rendered))
+                val corner = rendered.getPixel(8, 96)
+                assertTrue("$style has a visible pack tile", android.graphics.Color.alpha(corner) > 80)
+                val center = rendered.getPixel(96, 96)
+                assertTrue("$style preserves visible installed artwork", android.graphics.Color.alpha(center) > 80)
             }
         } finally { expected.recycle(); icon.recycle() }
     }
