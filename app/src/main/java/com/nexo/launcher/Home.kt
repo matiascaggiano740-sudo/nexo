@@ -3228,67 +3228,112 @@ private fun HomePageThumbnail(
     folders: List<Pair<String, List<String>>>, dockPackages: List<String>, widgetIds: List<Int>, quote: String, modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    Surface(modifier = modifier.semantics { contentDescription = localizeUiText("Página ${index + 1}${if (selected) ", seleccionada" else ""}${if (primary) ", principal" else ""} · ${packages.count { it.isNotBlank() && it != "-" }} apps · ${widgetIds.size} widgets", context) },
-        color = Color(0xFF292722), shape = RoundedCornerShape(25.dp),
-        border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) LocalNexoAccent.current else Cream.copy(alpha = 0.20f)),
-        shadowElevation = if (selected) 10.dp else 4.dp) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF39352F), Color(0xFF201F1D))))
-            .padding(horizontal = 8.dp, vertical = 9.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(localizedUiText("PÁGINA ${index + 1}"), color = Cream, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (primary) Text(localizedUiText("PRINCIPAL"), color = LocalNexoAccent.current, fontSize = 6.sp, fontWeight = FontWeight.Bold)
-            }
-            Text(localizedUiText(java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm   ·   d MMM"))), color = Cream.copy(alpha = 0.66f), fontSize = 6.sp)
-            Spacer(Modifier.height(3.dp))
-            Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(7.dp)).background(Cream.copy(alpha = 0.08f)), contentAlignment = Alignment.CenterStart) {
-                Text(localizedUiText("⌕   Buscar"), color = Cream.copy(alpha = 0.72f), fontSize = 7.sp, modifier = Modifier.padding(horizontal = 6.dp))
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth().height(25.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                repeat(4) { col ->
-                    val token = packages.getOrNull(8 + col)?.takeIf { it.isNotBlank() && it != "-" }
-                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(if (token == null) Color.Transparent else Cream.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
-                        token?.let { pkg -> val app = pkg.takeUnless { it.startsWith("folder:") }?.let { value -> apps.find { it.pkg == value } }
-                            if (app != null) Image(app.icon, app.label, Modifier.size(15.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Fit)
-                            else Text(localizedUiText("▦"), color = LocalNexoAccent.current, fontSize = 12.sp) }
+    val previewWallpaper by remember(context) { mutableStateOf(NexoWallpaperCatalog.selected(context)) }
+    var previewWallpaperBitmap by remember(previewWallpaper) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(previewWallpaper) {
+        previewWallpaperBitmap = if (previewWallpaper.startsWith("nexo:")) withContext(Dispatchers.IO) {
+            runCatching { NexoWallpaperCatalog.load(context, previewWallpaper) }.getOrNull()
+        } else null
+    }
+    val pageSlots = remember(packages, apps, index) {
+        val source = if (packages.isEmpty() && index == 0) List(8) { "-" } + apps.take(8).map { it.pkg } else packages
+        List(HomeGrid.CELL_COUNT) { source.getOrNull(it)?.takeIf(String::isNotBlank) ?: "-" }
+    }
+    val pageSpecs = remember(widgetIds, context, index, quote) {
+        val manager = AppWidgetManager.getInstance(context)
+        val quoteVisible = index == 0 && quote.isNotBlank()
+        widgetIds.take(128).mapNotNull { id ->
+            val info = runCatching { manager.getAppWidgetInfo(id) }.getOrNull() ?: return@mapNotNull null
+            val columns = widgetColumnsForProvider(info, 72f)
+            val rows = widgetRowsForHeight(runCatching { info.minHeight }.getOrDefault(72), 72f)
+            HomeWidgetSpec(id, columns.coerceIn(1, HomeGrid.COLUMN_COUNT), rows.coerceIn(1, HomeGrid.ROW_COUNT), null)
+        }.also { if (quoteVisible) Unit }
+    }
+    val placements = remember(pageSpecs, pageSlots, index, quote) {
+        val occupiedApps = pageSlots.indices.filter { pageSlots[it] != "-" }.toSet()
+        HomeGrid.placeWidgets(pageSpecs, quoteVisible = index == 0 && quote.isNotBlank(), reservedCells = occupiedApps)
+    }
+    val occupied = remember(placements) { placements.flatMapTo(mutableSetOf()) { it.occupiedCells } }
+    val appCells = remember(occupied, index, quote) { HomeGrid.availableAppCells(occupied, quoteVisible = index == 0 && quote.isNotBlank()) }
+    val pageTheme = LocalNexoThemeTokens.current
+    Surface(
+        modifier = modifier
+            .clipToBounds()
+            .semantics {
+                contentDescription = localizeUiText("Página ${index + 1}${if (selected) ", seleccionada" else ""}${if (primary) ", principal" else ""} · ${pageSlots.count { it != "-" }} apps · ${widgetIds.size} widgets", context)
+            },
+        color = Color(0xFF15191F),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) LocalNexoAccent.current else Cream.copy(alpha = 0.32f)),
+        shadowElevation = if (selected) 8.dp else 3.dp
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF15191F)).testTag("home-page-thumbnail-real-$index")) {
+            val w = maxWidth
+            val h = maxHeight
+            val gap = 8.dp
+            val cellW = ((w - gap * 3) / HomeGrid.COLUMN_COUNT).coerceAtLeast(1.dp)
+            val cellH = homeGridCellHeightDp(h.value, index == 0 && quote.isNotBlank(), gap.value).dp
+            val headerH = maxOf(cellH * 2, h * 0.20f)
+            val scale = (w.value / 390f).coerceAtLeast(0.1f)
+            Box(Modifier.fillMaxSize()) {
+                previewWallpaperBitmap?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+                Column(Modifier.align(Alignment.TopStart).fillMaxWidth().height(headerH).padding(horizontal = 7.dp, vertical = 3.dp)) {
+                    Text(localizedUiText("23:57"), color = Cream, fontSize = (34f * scale).coerceAtLeast(6f).sp, maxLines = 1, lineHeight = (38f * scale).coerceAtLeast(7f).sp)
+                    Text(localizedUiText("Sábado, 26 de diciembre"), color = Cream.copy(alpha = 0.92f), fontSize = (13f * scale).coerceAtLeast(4f).sp, maxLines = 1, overflow = TextOverflow.Clip)
+                    Spacer(Modifier.height(3.dp))
+                    Box(Modifier.fillMaxWidth().height((30f * scale).coerceAtLeast(7f).dp).clip(RoundedCornerShape(20.dp)).background(Color(0x77211A16)), contentAlignment = Alignment.CenterStart) {
+                        Text(localizedUiText("21°   Despejado · Buenos Aires"), color = Cream, fontSize = (10f * scale).coerceAtLeast(4f).sp, maxLines = 1, modifier = Modifier.padding(horizontal = 7.dp))
                     }
                 }
-            }
-            widgetIds.take(2).forEach { id ->
-                val info = remember(id) { AppWidgetManager.getInstance(context).getAppWidgetInfo(id) }
-                val label = info?.let { runCatching { it.loadLabel(context.packageManager).toString() }.getOrDefault("Widget") } ?: "Widget"
-                Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Cream.copy(alpha = 0.11f)), contentAlignment = Alignment.CenterStart) {
-                    Text(localizedUiText("▦  $label"), color = Cream.copy(alpha = 0.85f), fontSize = 6.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 5.dp))
+                placements.forEach { placement ->
+                    val row = placement.firstCell / HomeGrid.COLUMN_COUNT
+                    val col = placement.firstCell % HomeGrid.COLUMN_COUNT
+                    val widgetW = cellW * placement.columnSpan + gap * (placement.columnSpan - 1)
+                    val widgetH = widgetSpanHeightDp(placement.rows, cellH.value, gap.value).dp
+                    val label = runCatching { AppWidgetManager.getInstance(context).getAppWidgetInfo(placement.id)?.loadLabel(context.packageManager)?.toString() }.getOrNull().orEmpty()
+                    Box(Modifier.offset(x = (cellW + gap) * col, y = cellH * row + gap * (row - 1)).width(widgetW).height(widgetH)
+                        .clip(RoundedCornerShape(8.dp)).background(Color(0x995E594F)).border(0.5.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                        Text(localizedUiText(label.ifBlank { "▦" }), color = Color.White.copy(alpha = 0.86f), fontSize = (9f * scale).coerceAtLeast(3f).sp, maxLines = 2, textAlign = TextAlign.Center)
+                    }
                 }
-            }
-            if (quote.isNotBlank()) Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(15.dp).clip(RoundedCornerShape(5.dp)).background(Cream.copy(alpha = 0.07f)), contentAlignment = Alignment.CenterStart) {
-                Text(localizedUiText(quote), color = Cream.copy(alpha = 0.7f), fontSize = 5.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
-            }
-            Column(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                repeat(5) { row -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                    repeat(4) { col ->
-                        val token = packages.getOrNull(12 + row * 4 + col)?.takeIf { it.isNotBlank() && it != "-" }
-                        val app = token?.takeUnless { it.startsWith("folder:") }?.let { pkg -> apps.find { it.pkg == pkg } }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            if (app != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Image(app.icon, app.label, Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Fit)
-                                Text(localizedUiText(app.label), color = Cream.copy(alpha = 0.9f), fontSize = 4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            } else if (token?.startsWith("folder:") == true) {
-                                val name = token.removePrefix("folder:"); val folderApps = folders.firstOrNull { it.first == name }?.second.orEmpty().take(4)
-                                Surface(color = Cream.copy(alpha = 0.14f), shape = RoundedCornerShape(5.dp)) { Row(Modifier.padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    folderApps.forEach { pkg -> apps.firstOrNull { it.pkg == pkg }?.let { Image(it.icon, null, Modifier.size(6.dp).clip(RoundedCornerShape(1.dp)), contentScale = ContentScale.Crop) } }
-                                } }
+                appCells.filter { it / HomeGrid.COLUMN_COUNT >= HomeGrid.HEADER_ROWS }.forEach { cell ->
+                    val row = cell / HomeGrid.COLUMN_COUNT
+                    val col = cell % HomeGrid.COLUMN_COUNT
+                    val token = pageSlots.getOrNull(cell) ?: "-"
+                    if (token != "-") {
+                        val folderName = token.removePrefix("folder:").takeIf { token.startsWith("folder:") }
+                        val app = if (folderName == null) apps.firstOrNull { it.pkg == token } else null
+                        val folderApps = folderName?.let { name -> folders.firstOrNull { it.first == name }?.second.orEmpty().mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(4) }.orEmpty()
+                        Column(Modifier.offset(x = (cellW + gap) * col, y = cellH * row + gap * (row - 1)).width(cellW).height(cellH).padding(1.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            when {
+                                app != null -> {
+                                    Image(app.icon, contentDescription = app.label, modifier = Modifier.size((cellH.value * 0.44f).coerceIn(4f, 34f).dp), contentScale = ContentScale.Fit)
+                                    Text(localizedUiText(app.label), color = Cream, fontSize = (8f * scale).coerceAtLeast(3f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                folderApps.isNotEmpty() -> Row(Modifier.clip(RoundedCornerShape(5.dp)).background(Cream.copy(alpha = 0.16f)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    folderApps.forEach { item -> Image(item.icon, contentDescription = null, modifier = Modifier.size((cellH.value * 0.19f).coerceIn(3f, 12f).dp), contentScale = ContentScale.Fit) }
+                                }
                             }
                         }
                     }
-                } }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                repeat(4) { col ->
-                    val app = dockPackages.getOrNull(col)?.let { pkg -> apps.firstOrNull { it.pkg == pkg } }
-                    if (app != null) Image(app.icon, app.label, Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Fit)
-                    else Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(Cream.copy(alpha = 0.12f)))
                 }
+                if (index == 0 && quote.isNotBlank()) {
+                    val quoteRows = HomeGrid.QUOTE_ROWS
+                    val quoteY = cellH * (HomeGrid.ROW_COUNT - quoteRows) + gap * (HomeGrid.ROW_COUNT - quoteRows - 1)
+                    Box(Modifier.offset(y = quoteY).fillMaxWidth().height(cellH * quoteRows).padding(horizontal = 3.dp, vertical = 1.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(Color(0xAA30251F)), contentAlignment = Alignment.Center) {
+                        Text(localizedUiText(quote), color = Color.White, fontSize = (10f * scale).coerceAtLeast(3f).sp, lineHeight = (12f * scale).coerceAtLeast(4f).sp, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp))
+                    }
+                }
+                Row(Modifier.align(Alignment.BottomCenter).padding(horizontal = 5.dp, vertical = 4.dp).fillMaxWidth().height((12f * scale).coerceAtLeast(4f).dp)
+                    .clip(RoundedCornerShape(20.dp)).background(Color(0xBB28231E)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    dockPackages.take(5).forEach { pkg ->
+                        val app = apps.firstOrNull { it.pkg == pkg }
+                        if (app != null) Image(app.icon, contentDescription = app.label, modifier = Modifier.size((10f * scale).coerceAtLeast(3f).dp), contentScale = ContentScale.Fit)
+                    }
+                }
+                if (primary) Text(localizedUiText("PRINCIPAL"), color = LocalNexoAccent.current, fontSize = (7f * scale).coerceAtLeast(3f).sp, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
             }
         }
     }
