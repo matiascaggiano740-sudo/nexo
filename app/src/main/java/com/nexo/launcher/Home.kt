@@ -1140,13 +1140,18 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         Modifier.fillMaxSize()
             .testTag("home-surface")
             // Sin translationX acá: solo la grilla se desliza, dock / indicadores / Buscar quedan fijos.
-            .pointerInput(homePages.size, editingHome, drawer, dragPreview, folderDragPreview, transientEmptyPage) {
-                if (!editingHome && !drawer && dragPreview == null && folderDragPreview == null) {
+            .pointerInput(homePages.size, editingHome, drawer, transientEmptyPage) {
+                if (!editingHome && !drawer) {
                     var dragStartTime = 0L
                     var dragStartPage = latestCurrentPageForSwipe.value
+                    var horizontalSwipeActive = false
                     detectHorizontalDragGestures(
-                        onDragStart = { dragStartTime = SystemClock.uptimeMillis(); dragStartPage = latestCurrentPageForSwipe.value },
+                        onDragStart = {
+                            horizontalSwipeActive = latestDragPreview.value == null && latestFolderDragPreview.value == null
+                            dragStartTime = SystemClock.uptimeMillis(); dragStartPage = latestCurrentPageForSwipe.value
+                        },
                         onHorizontalDrag = { change, amount ->
+                            if (!horizontalSwipeActive) return@detectHorizontalDragGestures
                             change.consume()
                             val proposed = pageSwipeX + amount
                             pageSwipeX = when {
@@ -1155,12 +1160,14 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             }
                         },
                         onDragCancel = {
+                            if (!horizontalSwipeActive) return@detectHorizontalDragGestures
                             val dragStart = pageSwipeX
                             pageSwipeScope.launch {
                                 Animatable(dragStart).animateTo(0f, tween(280, easing = LinearOutSlowInEasing)) { pageSwipeX = value }
                             }
                         },
                         onDragEnd = {
+                            if (!horizontalSwipeActive) return@detectHorizontalDragGestures
                             val dragStart = pageSwipeX
                             val width = size.width.toFloat().coerceAtLeast(1f)
                             val elapsed = (SystemClock.uptimeMillis() - dragStartTime).coerceAtLeast(1L)
@@ -1633,6 +1640,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             onPageDrop = { payload, targetIndex -> dropAppOnHomePage(targetIndex, payload) },
                             onDragActiveChange = { active -> activeItemDrag = active },
                             onDragPreview = { item, position ->
+                                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "onDragPreview item=${item?.pkg} pos=$position")
                                 if (item != null && position != null) {
                                     activeHomeDragPayload = "home:${item.pkg}"
                                     lastHomeDragRootPosition.value = position
@@ -2838,9 +2846,16 @@ fun FolderPanel(
     var folderPanelBounds by remember { mutableStateOf<ComposeRect?>(null) }
     val memberDropTarget = remember(onDragOut, folderPanelBounds) {
         object : DragAndDropTarget {
+            override fun onStarted(event: DragAndDropEvent) {
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragStarted")
+            }
+            override fun onEnded(event: DragAndDropEvent) {
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDragEnded")
+            }
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 val androidEvent = event.toAndroidDragEvent()
                 val payload = androidEvent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return false
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDropAttempt payload=$payload point=${androidEvent.x},${androidEvent.y} panel=$folderPanelBounds")
                 if (!payload.startsWith("folder-member:")) return false
                 val dropPoint = ComposeOffset(androidEvent.x, androidEvent.y)
                 if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderDrop payload=$payload point=$dropPoint panel=$folderPanelBounds")
@@ -2956,8 +2971,9 @@ fun AppIcon(
                 if (BuildConfig.DEBUG) android.util.Log.i("NEXO_LAUNCH_DIAG", "iconClick pkg=${app.pkg} launched=$launched intent=${app.intent}")
                 if (launched) onLaunch()
             },
-            onLongClick = {
+                            onLongClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconLongClick tag=$testTag payload=$dragPayload contextMenu=${onContextMenu != null}")
                 if (onContextMenu != null) {
                     onContextMenu.invoke()
                     return@combinedClickable
@@ -2965,12 +2981,18 @@ fun AppIcon(
                 onLongPress?.invoke()
                 if (dragPayload != null) {
                     val clip = ClipData.newPlainText("nexo-app", dragPayload)
-                    dragView.startDragAndDrop(
-                        clip,
-                        AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), (size.value * density).toInt().coerceAtLeast(48)),
-                        dragPayload,
-                        View.DRAG_FLAG_GLOBAL
-                    )
+                    val started = runCatching {
+                        dragView.startDragAndDrop(
+                            clip,
+                            AppIconDragShadowBuilder(dragView, app.icon.asAndroidBitmap(), (size.value * density).toInt().coerceAtLeast(48)),
+                            dragPayload,
+                            View.DRAG_FLAG_GLOBAL
+                        )
+                    }.getOrElse { e ->
+                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragError ${e.message}")
+                        false
+                    }
+                    if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragStart tag=$testTag started=$started")
                 }
             }
         ) else Modifier)
@@ -3594,8 +3616,9 @@ private fun HomeAppCell(
                     if (dragStarted && change.pressed) {
                         var rootPosition = layoutCoordinates?.localToRoot(change.position) ?: change.position
                         if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragStart index=$index payload=$dragPayload rootPos=$rootPosition")
-                        onDragActiveChange(true)
+                                                        onDragActiveChange(true)
                         if (app != null) onDragPreview(app, rootPosition) else if (folderName != null) onFolderDragPreview(folderName, folderApps, rootPosition)
+                        if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "cellDragPreviewSet index=$index pos=$rootPosition")
                         try {
                             drag(down.id) { move ->
                                 move.consume(); rootPosition = layoutCoordinates?.localToRoot(move.position) ?: move.position
