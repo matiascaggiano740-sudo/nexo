@@ -3656,8 +3656,8 @@ class HomeNavigationTest {
                 assertTrue("Open drawer over system wallpaper must be actually blurred, not only flagged: home range=$homeRange drawer range=$drawerRange",
                     drawerRange < homeRange * 0.25f)
             } else {
-                assertTrue("Fallback drawer scrim must dim wallpaper without hiding it: home range=$homeRange drawer range=$drawerRange",
-                    drawerRange > homeRange * 0.10f && drawerRange < homeRange * 0.85f)
+                assertTrue("When blur is unavailable, drawer background must be solid black: range=$drawerRange",
+                    drawerRange < 6f)
             }
         } finally {
             runCatching { wallpaperManager.clear(android.app.WallpaperManager.FLAG_SYSTEM) }
