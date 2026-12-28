@@ -3577,8 +3577,9 @@ class HomeNavigationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(source)
+        canvas.save(); canvas.clipPath(android.graphics.Path().apply { addCircle(64f,64f,52f,android.graphics.Path.Direction.CW) })
         canvas.drawRect(0f, 0f, 64f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.GREEN })
-        canvas.drawRect(64f, 0f, 128f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE })
+        canvas.drawRect(64f, 0f, 128f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE }); canvas.restore()
         val icon = renderEmbeddedPackIcon(context, android.graphics.drawable.BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, "org.test.drawer.parity", "Parity").asAndroidBitmap()
         assertTrue("app green is retained in the selected pack", android.graphics.Color.green(icon.getPixel(56, 96)) > 150)
         assertTrue("app blue is retained in the selected pack", android.graphics.Color.blue(icon.getPixel(136, 96)) > 150)
