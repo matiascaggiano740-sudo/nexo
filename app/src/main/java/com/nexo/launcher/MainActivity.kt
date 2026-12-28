@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.app.role.RoleManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import android.view.WindowManager
@@ -29,6 +30,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
+    val cloudAuthNotice = mutableStateOf<String?>(null)
     val homeIntentGeneration = mutableIntStateOf(0)
     private lateinit var widgetHost: AppWidgetHost
     private val hostedWidgetViews = mutableMapOf<Int, AppWidgetHostView>()
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleCloudAuthCallback(intent)
         // Reparación automática, rápida y silenciosa antes de leer cualquier estado persistido.
         runCatching { RepairEngine.autoRepairOnStartup(applicationContext) }
         val isLauncherEntry = intent?.action == Intent.ACTION_MAIN && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.hasCategory(Intent.CATEGORY_LAUNCHER))
@@ -212,8 +215,26 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleCloudAuthCallback(intent)
         handleHomeIntent(intent)
         applyWallpaperSurface(intent)
+    }
+
+    internal fun handleCloudAuthCallback(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "nexo" || uri.host != "auth" || uri.path != "/callback") return
+        cloudAuthNotice.value = "Verificando la confirmación del correo…"
+        repairScope.launch {
+            cloudAuthNotice.value = try {
+                CloudBackupClient(applicationContext).confirmEmailCallback(uri)
+            } catch (error: Exception) {
+                "No se pudo confirmar el correo: ${error.message ?: "revisá el enlace e intentá otra vez."}"
+            }
+            setIntent(Intent(this@MainActivity, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY.LAUNCHER)
+            })
+        }
     }
 
     internal fun handleHomeIntent(intent: Intent) {
