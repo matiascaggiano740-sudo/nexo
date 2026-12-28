@@ -568,7 +568,49 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
         } else null
     }
-    // The app drawer is an opaque surface; system blur must not reveal Home through it.
+    var crossWindowBlurEnabled by remember { mutableStateOf(false) }
+    DisposableEffect(launcherActivity) {
+        val activity = launcherActivity
+        if (activity == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            crossWindowBlurEnabled = false
+            onDispose { }
+        } else {
+            val windowManager = activity.getSystemService(android.view.WindowManager::class.java)
+            val blurListener = java.util.function.Consumer<Boolean> { enabled -> crossWindowBlurEnabled = enabled }
+            if (windowManager != null) {
+                crossWindowBlurEnabled = windowManager.isCrossWindowBlurEnabled
+                windowManager.addCrossWindowBlurEnabledListener(activity.mainExecutor, blurListener)
+            }
+            onDispose {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    windowManager?.removeCrossWindowBlurEnabledListener(blurListener)
+                }
+            }
+        }
+    }
+    val drawerCanRenderWallpaperBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+        launcherActivity?.window?.decorView?.isHardwareAccelerated == true &&
+        (activeWallpaperId != NexoWallpaperCatalog.SYSTEM_ID || crossWindowBlurEnabled)
+    val systemWallpaperDrawerBlur = drawer && drawerCanRenderWallpaperBlur &&
+        activeWallpaperId == NexoWallpaperCatalog.SYSTEM_ID
+    val drawerFallbackScrim = drawer && !drawerCanRenderWallpaperBlur
+    LaunchedEffect(systemWallpaperDrawerBlur, launcherActivity) {
+        val window = launcherActivity?.window ?: return@LaunchedEffect
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val attributes = window.attributes
+            val hadBlurFlag = attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0
+            if (hadBlurFlag != systemWallpaperDrawerBlur) {
+                attributes.flags = if (systemWallpaperDrawerBlur) {
+                    attributes.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                } else {
+                    attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                }
+            }
+            val desiredBlurRadius = if (systemWallpaperDrawerBlur) with(density) { 30.dp.roundToPx() } else 0
+            if (attributes.blurBehindRadius != desiredBlurRadius) attributes.blurBehindRadius = desiredBlurRadius
+            window.attributes = attributes
+        }
+    }
     val hourNow = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val effectiveDim = wallpaperDim
     LaunchedEffect(homeIntentGeneration) {
@@ -1807,18 +1849,45 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 }
             }
         }
-        if (drawer) {
-            // Opaque black app drawer: never composite the launcher wallpaper or Home behind icons.
-            Box(
-                Modifier.fillMaxSize().zIndex(10f)
-                    .background(Color.Black)
-                    .testTag("drawer-wallpaper-layer")
-            ) {
-                Drawer(
-                    apps = apps,
-                    close = { drawer = false },
-                    onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
-                )
+        AnimatedVisibility(
+            visible = drawer,
+            modifier = Modifier.fillMaxSize().zIndex(10f),
+            enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
+            exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
+        ) {
+            Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer)).testTag("drawer-wallpaper-layer")) {
+                if (!drawerFallbackScrim) {
+                    activeWallpaperBitmap?.let { wallpaper ->
+                        Image(
+                            bitmap = wallpaper,
+                            contentDescription = localizedUiText("Fondo de pantalla desenfocado"),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                                .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
+                                .blur(36.dp)
+                                .testTag("drawer-wallpaper-background")
+                        )
+                    }
+                }
+                Box(Modifier.fillMaxSize()
+                    .then(if (drawerFallbackScrim) Modifier.testTag("drawer-wallpaper-fallback-scrim") else Modifier)
+                    .background(if (drawerFallbackScrim) Color.Black else Color.Black.copy(alpha = 0.18f))) {
+                    if (drawerFallbackScrim) {
+                        Drawer(
+                            apps = apps,
+                            close = { drawer = false },
+                            onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer).copy(alpha = 0.10f))) {
+                            Drawer(
+                                apps = apps,
+                                close = { drawer = false },
+                                onAppContextMenu = { item, bounds -> appContextMenu = item to bounds }
+                            )
+                        }
+                    }
+                }
             }
         }
         AnimatedVisibility(
@@ -4303,7 +4372,22 @@ fun Drawer(
 
     Column(
         Modifier.fillMaxSize()
-            .background(Color.Black)
+            .background(
+                Brush.verticalGradient(
+                    0f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.24f),
+                    0.48f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.30f),
+                    1f to nexoTemaColor(themeTokens.drawer).copy(alpha = 0.36f)
+                )
+            )
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.30f, size.height * 0.14f),
+                        radius = size.maxDimension * 0.76f
+                    )
+                )
+            }
             .statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)
             .pointerInput(drawerListState, imeVisible) {
                 awaitEachGesture {
