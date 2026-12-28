@@ -590,6 +590,35 @@ private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, b
 
 /** Fallback for packages without a bundled icon: restyle the app's own artwork inside the pack, never mixing a raw color tile into a monochrome pack. */
 private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
+    if (style == EmbeddedIconStyle.DARK_GLASS) {
+        // For apps with no bundled pack glyph, retain their own colored artwork as a fallback;
+        // mapped apps never enter this path. Do not strip edge-connected colors from that artwork.
+        val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
+            BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
+        } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
+        val artwork = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+        val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        drawTile(canvas, style)
+        if (isFullBleedArtwork(artwork)) {
+            val box = TILE_SIZE * originalIconMountFraction()
+            val inset = (TILE_SIZE - box) * 0.5f
+            val bounds = RectF(inset, inset, inset + box, inset + box)
+            val radius = box * 0.24f
+            val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = canvas.save(); canvas.clipPath(clip)
+            canvas.drawBitmap(artwork, null, bounds, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x40FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2f
+            })
+        } else {
+            val liftDarkMark = isDarkMonochromeGlyph(artwork)
+            drawGlyph(canvas, style, artwork, mappedGlyphBoxFraction(style), tintWhite = liftDarkMark, tintColor = Color.WHITE)
+        }
+        artwork.recycle()
+        return out.asImageBitmap()
+    }
     val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
         BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
     } else original
