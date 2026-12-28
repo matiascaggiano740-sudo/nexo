@@ -3581,8 +3581,10 @@ class HomeNavigationTest {
         canvas.drawRect(0f, 0f, 64f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.GREEN })
         canvas.drawRect(64f, 0f, 128f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE }); canvas.restore()
         val icon = renderEmbeddedPackIcon(context, android.graphics.drawable.BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, "org.test.drawer.parity", "Parity").asAndroidBitmap()
-        assertTrue("app green is retained in the selected pack", android.graphics.Color.green(icon.getPixel(56, 96)) > 150)
-        assertTrue("app blue is retained in the selected pack", android.graphics.Color.blue(icon.getPixel(136, 96)) > 150)
+        val leftTone=icon.getPixel(56,96);val rightTone=icon.getPixel(136,96)
+        val leftHsv=FloatArray(3);val rightHsv=FloatArray(3);android.graphics.Color.colorToHSV(leftTone,leftHsv);android.graphics.Color.colorToHSV(rightTone,rightHsv)
+        assertTrue("the input brand is normalized to neon",leftHsv[1]>.8f&&leftHsv[2]>.6f)
+        assertTrue("both source regions use the same flat color",kotlin.math.abs(leftHsv[0]-rightHsv[0]).let{minOf(it,360f-it)}<4f)
         assertTrue("selected pack plate remains visible around app art", android.graphics.Color.red(icon.getPixel(8, 96)) < 60)
         icon.recycle(); source.recycle()
     }
@@ -3601,7 +3603,8 @@ class HomeNavigationTest {
         val a = render(circle, "org.example.unmapped.circle")
         val b = render(rect, "org.example.unmapped.rect")
         val center = a.getPixel(96, 96)
-        assertTrue("unmapped app keeps its own colored artwork", android.graphics.Color.green(center) > android.graphics.Color.red(center) + 35)
+        val centerHsv=FloatArray(3);android.graphics.Color.colorToHSV(center,centerHsv)
+        assertTrue("unmapped app artwork is normalized to neon",centerHsv[1]>.8f&&centerHsv[2]>.6f)
         fun signature(bitmap: android.graphics.Bitmap): List<Int> = buildList {
             for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) add(bitmap.getPixel(x, y))
         }
