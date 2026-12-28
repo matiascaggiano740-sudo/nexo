@@ -3563,33 +3563,17 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun darkPackRendersMappedXWhiteAndPreservesOtherPackageGlyphs() {
+    fun darkPackUsesNativeAppColorsInsideTheSelectedPackPlate() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        val packages = listOf(
-            "com.twitter.android" to "X",
-            "com.facebook.katana" to "Facebook",
-            "com.badoo.mobile" to "Badoo",
-            "com.instagram.android" to "Instagram",
-            "com.google.android.apps.messaging" to "Mensajes",
-            "com.google.android.apps.tachyon" to "Meet",
-        )
-        val rendered = packages.associate { (pkg, label) ->
-            pkg to renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.DARK_GLASS, pkg, label)
-                .asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-        }
-        val x = rendered.getValue("com.twitter.android")
-        val whiteX = (0 until x.height).sumOf { y -> (0 until x.width).count { xx ->
-            val c = x.getPixel(xx, y)
-            android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230 && xx in 38..154 && y in 38..154
-        } }
-        assertTrue("Mapped X brand art is visibly white in the actual dark-pack output", whiteX > 350)
-        val signatures = rendered.values.map { bitmap ->
-            val pixels = IntArray(bitmap.width * bitmap.height); bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            pixels.contentHashCode()
-        }
-        assertEquals("X/Facebook/Badoo/Instagram/Messages/Meet keep different rendered marks", packages.size, signatures.distinct().size)
-        rendered.values.forEach { it.recycle() }
+        val source = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(source)
+        canvas.drawRect(0f, 0f, 64f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.GREEN })
+        canvas.drawRect(64f, 0f, 128f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE })
+        val icon = renderEmbeddedPackIcon(context, android.graphics.drawable.BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, "org.test.drawer.parity", "Parity").asAndroidBitmap()
+        assertTrue("app green is retained in the selected pack", android.graphics.Color.green(icon.getPixel(56, 96)) > 150)
+        assertTrue("app blue is retained in the selected pack", android.graphics.Color.blue(icon.getPixel(136, 96)) > 150)
+        assertTrue("selected pack plate remains visible around app art", android.graphics.Color.red(icon.getPixel(8, 96)) < 60)
+        icon.recycle(); source.recycle()
     }
 
     @Test
