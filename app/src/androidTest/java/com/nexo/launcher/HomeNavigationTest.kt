@@ -2358,7 +2358,16 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
         val sourceSize = sourceNode.fetchSemanticsNode().size
         val origin = Offset(sourceSize.width / 2f, sourceSize.height / 2f)
-        val destination = localPointForRootTarget(origin, sourceBounds, targetBounds.center)
+        // Compose test input is expressed in the node's local coordinates, while boundsInRoot
+        // already includes Home's 0.90 edit-mode graphicsLayer scale. Convert back using the
+        // measured scale so the pointer actually reaches the dock in root coordinates.
+        val scaleX = sourceBounds.width / sourceSize.width
+        val scaleY = sourceBounds.height / sourceSize.height
+        assertTrue("Edit-mode transform is measurable", scaleX > 0f && scaleY > 0f)
+        val destination = Offset(
+            origin.x + (targetBounds.center.x - sourceBounds.center.x) / scaleX,
+            origin.y + (targetBounds.center.y - sourceBounds.center.y) / scaleY,
+        )
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
