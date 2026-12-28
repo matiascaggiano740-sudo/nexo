@@ -695,8 +695,9 @@ class HomeNavigationTest {
                 composeRule.onAllNodesWithTag("drawer-recent-app-${availablePackages[5]}").fetchSemanticsNodes().isNotEmpty()
             }
             list.performScrollToIndex(2)
-            composeRule.waitForIdle()
-            composeRule.onAllNodesWithTag("recent-apps-heading").assertCountEquals(0)
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag("recent-apps-heading").fetchSemanticsNodes().isEmpty()
+            }
 
             list.performTouchInput { swipeDown(startY = height * 0.20f, endY = height * 0.95f, durationMillis = 350) }
             composeRule.waitForIdle()
