@@ -2364,16 +2364,11 @@ class HomeNavigationTest {
         assertTrue("The source cell contains the app icon", sourceBounds.contains(iconBounds.center))
         val sourceSize = sourceNode.fetchSemanticsNode().size
         val origin = Offset(sourceSize.width / 2f, sourceSize.height / 2f)
-        // The source cell itself is inside Home's scaled edit-mode graphicsLayer. Convert the
-        // dock center from root space back into this same cell-local coordinate space.
-        val scaleX = sourceBounds.width / sourceSize.width
-        val scaleY = sourceBounds.height / sourceSize.height
-        assertTrue("Edit-mode cell transform is measurable", scaleX > 0f && scaleY > 0f)
-        val destination = Offset(
-            origin.x + (targetBounds.center.x - sourceBounds.center.x) / scaleX,
-            origin.y + (targetBounds.center.y - sourceBounds.center.y) / scaleY,
-        )
-        android.util.Log.i("NEXO_DRAG_DIAG", "dockTest source=$sourceBounds cellSize=$sourceSize icon=$iconBounds target=$targetBounds scale=$scaleX,$scaleY rootDestination=${targetBounds.center}")
+        // performTouchInput transforms injected local coordinates through Compose to root.
+        // Keep the root-to-local delta in this cell's measured bounds; do not divide by the
+        // graphicsLayer scale again, or Compose applies that scale twice.
+        val destination = localPointForRootTarget(origin, sourceBounds, targetBounds.center)
+        android.util.Log.i("NEXO_DRAG_DIAG", "dockTest source=$sourceBounds cellSize=$sourceSize icon=$iconBounds target=$targetBounds localDestination=$destination")
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
