@@ -1756,6 +1756,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
+            .padding(bottom = if (editingHome && !activeItemDrag && !widgetDragging) 108.dp else 0.dp)
             .offset { if (oneHand) androidx.compose.ui.unit.IntOffset(0, 220) else androidx.compose.ui.unit.IntOffset.Zero }
             .graphicsLayer {
                 scaleX = homeEditScale * if (oneHand) 0.92f else 1f
