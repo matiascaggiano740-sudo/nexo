@@ -4272,12 +4272,8 @@ fun Drawer(
     val imeVisible = WindowInsets.isImeVisible
     val themeTokens = LocalNexoThemeTokens.current
     val drawerText = Color.White
-    val originalDrawerApps by produceState(initialValue = emptyMap<String, AppItem>(), apps) {
-        value = withContext(Dispatchers.IO) { loadDrawerColorApps(ctx).associateBy { it.pkg } }
-    }
-    val displayApps = remember(apps, originalDrawerApps) {
-        apps.map { app -> originalDrawerApps[app.pkg]?.let { app.copy(icon = it.icon, usesThemeAsset = false) } ?: app }
-    }
+    // Respect the selected icon pack in the drawer; do not replace it with native app artwork.
+    val displayApps = apps
     LaunchedEffect(q) { drawerListState.scrollToItem(0) }
 
     val visibleApps = remember(displayApps, hiddenPackages) { displayApps.filterNot { it.pkg in hiddenPackages } }
