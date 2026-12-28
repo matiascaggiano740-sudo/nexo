@@ -314,34 +314,76 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap {
-    val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
-        BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
-    } else original
-    val raw = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    drawTile(canvas, style)
-    if (isFullBleedArtwork(raw)) {
-        val box = TILE_SIZE * originalIconMountFraction()
-        val inset = (TILE_SIZE - box) * 0.5f
-        val dst = RectF(inset, inset, inset + box, inset + box)
-        val radius = box * 0.24f
-        val clip = Path().apply { addRoundRect(dst, radius, radius, Path.Direction.CW) }
-        val save = canvas.save()
-        canvas.clipPath(clip)
-        canvas.drawBitmap(raw, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        canvas.restoreToCount(save)
-        canvas.drawRoundRect(dst, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x40FFFFFF
-            this.style = Paint.Style.STROKE
-            strokeWidth = 2f
-        })
-    } else {
-        val liftDarkOnDark = isDarkPackPlate(style) && isDarkMonochromeGlyph(raw)
-        drawGlyph(canvas, style, raw, mappedGlyphBoxFraction(style), tintWhite = liftDarkOnDark, tintColor = Color.WHITE)
+    if (style == EmbeddedIconStyle.DARK_GLASS) {
+        // Brand colors on the existing Dark pack plate: render the installed app icon itself,
+        // not a package mapping or guessed monochrome brand substitute.
+        val cacheKey = "v7:${style.id}:native:$packageName"
+        IconPackAssets.rendered(context, cacheKey)?.let { return it }
+        val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
+            BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
+        } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
+        val artwork = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+        val darkCanvas = Canvas(bitmap)
+        drawTile(darkCanvas, style)
+        if (isFullBleedArtwork(artwork)) {
+            val box = TILE_SIZE * originalIconMountFraction()
+            val inset = (TILE_SIZE - box) * 0.5f
+            val bounds = RectF(inset, inset, inset + box, inset + box)
+            val radius = box * 0.24f
+            val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = darkCanvas.save()
+            darkCanvas.clipPath(clip)
+            darkCanvas.drawBitmap(artwork, null, bounds, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            darkCanvas.restoreToCount(save)
+            darkCanvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x40FFFFFF
+                this.style = Paint.Style.STROKE
+                strokeWidth = 2f
+            })
+        } else {
+            val liftToWhite = isDarkPackPlate(style) && isDarkMonochromeGlyph(artwork)
+            drawGlyph(darkCanvas, style, artwork, mappedGlyphBoxFraction(style), tintWhite = liftToWhite, tintColor = Color.WHITE)
+        }
+        artwork.recycle()
+        val result = bitmap.asImageBitmap()
+        IconPackAssets.putRendered(cacheKey, result)
+        return result
     }
-    raw.recycle()
-    return out.asImageBitmap()
+
+    val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
+    val chosenKey = candidate?.first
+    val mapping = candidate?.second
+    val mappedBitmap = if (chosenKey != null) {
+        val slash = chosenKey.indexOf('/')
+        runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
+    } else null
+    val tintColor = when {
+        style in MONOCHROME_PACKS -> Color.WHITE
+        chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
+        else -> Color.WHITE
+    }
+    // Black monochrome assets vanish on the dark tile. Detect those from the authored pixels,
+    // rather than maintaining a short package allowlist; keep colored logos unchanged.
+    val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && (
+        packageName in DARK_TILE_WHITE_GLYPH_PACKAGES ||
+            (chosenKey?.startsWith("si/") == true && mappedBitmap?.let(::isDarkMonochromeGlyph) == true)
+        )
+    val tintWhite = style in MONOCHROME_PACKS || whiteGlyphOnDark
+    val cacheKey = if (chosenKey != null) {
+        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
+        else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
+    } else null
+    cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
+    val result = if (mappedBitmap != null) {
+        renderDarkBrandColorIcon(style, mappedBitmap, packageName)
+            ?: renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+    } else {
+        // Preserve the installed app's artwork, but keep it inside the selected pack's approved treatment.
+        renderFallbackOwnArtwork(context, original, style)
+    }
+    if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
+    return result
 }
 
 
