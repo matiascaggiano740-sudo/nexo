@@ -254,12 +254,11 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 7
+internal const val ICON_RENDERER_VERSION = 8
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
     "com.instagram.barcelona",
-    "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
 )
 
 /**
@@ -314,39 +313,6 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap {
-    if (style == EmbeddedIconStyle.DARK_GLASS) {
-        // Brand colors on the existing Dark pack plate: render the installed app icon itself,
-        // not a package mapping or guessed monochrome brand substitute.
-        val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
-            BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
-        } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
-        val artwork = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-        val bitmap = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-        val darkCanvas = Canvas(bitmap)
-        drawTile(darkCanvas, style)
-        if (isFullBleedArtwork(artwork)) {
-            val box = TILE_SIZE * originalIconMountFraction()
-            val inset = (TILE_SIZE - box) * 0.5f
-            val bounds = RectF(inset, inset, inset + box, inset + box)
-            val radius = box * 0.24f
-            val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
-            val save = darkCanvas.save()
-            darkCanvas.clipPath(clip)
-            darkCanvas.drawBitmap(artwork, null, bounds, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            darkCanvas.restoreToCount(save)
-            darkCanvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x40FFFFFF
-                this.style = Paint.Style.STROKE
-                strokeWidth = 2f
-            })
-        } else {
-            val liftToWhite = isDarkPackPlate(style) && isDarkMonochromeGlyph(artwork)
-            drawGlyph(darkCanvas, style, artwork, mappedGlyphBoxFraction(style), tintWhite = liftToWhite, tintColor = Color.WHITE)
-        }
-        artwork.recycle()
-        return bitmap.asImageBitmap()
-    }
-
     val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
     val chosenKey = candidate?.first
     val mapping = candidate?.second
@@ -359,27 +325,99 @@ fun renderEmbeddedPackIcon(
         chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
         else -> Color.WHITE
     }
-    // Black monochrome assets vanish on the dark tile. Detect those from the authored pixels,
-    // rather than maintaining a short package allowlist; keep colored logos unchanged.
+    // Keep dark-pack authored white marks (notably X) legible; all other mapped dark glyphs
+    // use their brand palette while preserving the pack glyph's alpha silhouette.
     val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && (
         packageName in DARK_TILE_WHITE_GLYPH_PACKAGES ||
-            (chosenKey?.startsWith("si/") == true && mappedBitmap?.let(::isDarkMonochromeGlyph) == true)
+            (chosenKey?.startsWith("si/") == true && mappedBitmap?.let(::isDarkMonochromeGlyph) == true && mapping?.color == null)
         )
     val tintWhite = style in MONOCHROME_PACKS || whiteGlyphOnDark
+    val hasBrandPalette = mapping?.color != null || packageName in setOf(
+        "com.google.android.apps.maps", "com.google.android.apps.mapslite",
+        "com.google.android.apps.docs", "com.google.android.apps.drive",
+        "com.google.android.apps.photos", "com.google.android.apps.photosgo",
+        "com.android.chrome", "com.google.android.chrome", "com.android.vending", "com.google.android.finsky",
+        "com.google.android.gm", "com.google.android.gm.lite", "com.google.android.apps.tachyon",
+        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+    )
+    val darkBrand = style == EmbeddedIconStyle.DARK_GLASS && !whiteGlyphOnDark && mappedBitmap != null && hasBrandPalette
     val cacheKey = if (chosenKey != null) {
-        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
+        if (darkBrand) "v$ICON_RENDERER_VERSION:${style.id}:brand:$packageName:${mapping?.color?.toUInt()?.toString(16)}"
+        else if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
         else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
     } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val result = if (mappedBitmap != null) {
-        renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+        if (darkBrand) renderDarkBrandColorIcon(style, mappedBitmap, packageName, mapping?.color)
+            ?: renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+        else renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
-        // Preserve the installed app's artwork, but keep it inside the selected pack's approved treatment.
+        // Preserve the installed app's artwork only when this pack has no bundled glyph mapping.
         renderFallbackOwnArtwork(context, original, style)
     }
     if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
     return result
 }
+
+/**
+ * Recolors the bundled pack glyph, never the installed launcher icon. Multi-color brand zones
+ * are clipped to the same glyph draw, so the selected pack silhouette and plate remain unchanged.
+ */
+internal fun renderDarkBrandColorIcon(style: EmbeddedIconStyle, glyph: Bitmap, packageName: String, brandColor: Int?): ImageBitmap? {
+    if (style != EmbeddedIconStyle.DARK_GLASS) return null
+    val maps = packageName in setOf("com.google.android.apps.maps", "com.google.android.apps.mapslite")
+    val drive = packageName in setOf("com.google.android.apps.docs", "com.google.android.apps.drive")
+    val googleMultiColor = packageName in setOf(
+        "com.google.android.apps.photos", "com.google.android.apps.photosgo",
+        "com.android.chrome", "com.google.android.chrome",
+        "com.android.vending", "com.google.android.finsky",
+        "com.google.android.gm", "com.google.android.gm.lite",
+        "com.google.android.apps.tachyon",
+    )
+    val tiktok = packageName in setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
+    val google = listOf(0xFF4285F4.toInt(), 0xFFEA4335.toInt(), 0xFFFBBC05.toInt(), 0xFF34A853.toInt()).map(::neonBrandColor)
+    val palette = when {
+        maps -> listOf(0xFF39FF88.toInt(), 0xFFFFE34D.toInt(), 0xFFFF4D6D.toInt(), 0xFF35CFFF.toInt())
+        drive -> listOf(0xFFFFD83D.toInt(), 0xFF39FF88.toInt(), 0xFF35CFFF.toInt())
+        googleMultiColor -> google
+        tiktok -> listOf(0xFFFF365D.toInt(), 0xFF35E6FF.toInt(), Color.WHITE)
+        brandColor != null -> listOf(neonBrandColor(brandColor))
+        else -> return null
+    }
+    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    drawTile(canvas, style)
+    val zones = when {
+        maps -> listOf(
+            RectF(0f, 0f, TILE_SIZE * .5f, TILE_SIZE * .38f),
+            RectF(TILE_SIZE * .5f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .38f),
+            RectF(0f, TILE_SIZE * .38f, TILE_SIZE.toFloat(), TILE_SIZE * .68f),
+            RectF(0f, TILE_SIZE * .68f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
+        )
+        drive -> listOf(
+            RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .42f),
+            RectF(0f, TILE_SIZE * .42f, TILE_SIZE * .48f, TILE_SIZE.toFloat()),
+            RectF(TILE_SIZE * .48f, TILE_SIZE * .42f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
+        )
+        else -> palette.indices.map { index ->
+            RectF(0f, TILE_SIZE * index / palette.size, TILE_SIZE.toFloat(), TILE_SIZE * (index + 1) / palette.size)
+        }
+    }
+    zones.forEachIndexed { index, zone ->
+        canvas.save()
+        canvas.clipRect(zone)
+        drawGlyph(canvas, style, glyph, mappedGlyphBoxFraction(style), tintWhite = true, tintColor = palette[index])
+        canvas.restore()
+    }
+    return out.asImageBitmap()
+}
+
+/** Brightens a mapped official brand hue for visibility on the dark glass tile without shifting hue. */
+internal fun neonBrandColor(color: Int): Int = Color.rgb(
+    (Color.red(color) * 1.18f + 28f).toInt().coerceAtMost(255),
+    (Color.green(color) * 1.18f + 28f).toInt().coerceAtMost(255),
+    (Color.blue(color) * 1.18f + 28f).toInt().coerceAtMost(255),
+)
 
 
 

@@ -249,6 +249,39 @@ class IconThemesInstrumentedTest {
         black.recycle(); colored.recycle()
     }
 
+    @Test fun darkPackKeepsMappedGlyphSilhouettesWithOfficialMultiColorBrandPalettes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val placeholder = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
+        fun countNear(bitmap: Bitmap, target: Int): Int {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            return pixels.count { px ->
+                android.graphics.Color.alpha(px) > 180 &&
+                    kotlin.math.abs(android.graphics.Color.red(px) - android.graphics.Color.red(target)) < 35 &&
+                    kotlin.math.abs(android.graphics.Color.green(px) - android.graphics.Color.green(target)) < 35 &&
+                    kotlin.math.abs(android.graphics.Color.blue(px) - android.graphics.Color.blue(target)) < 35
+            }
+        }
+        val maps = renderEmbeddedPackIcon(context, placeholder, EmbeddedIconStyle.DARK_GLASS,
+            "com.google.android.apps.maps", "Maps").asAndroidBitmap()
+        val mapPalette = listOf(0xFF39FF88.toInt(), 0xFFFFE34D.toInt(), 0xFFFF4D6D.toInt(), 0xFF35CFFF.toInt())
+        mapPalette.forEach { assertTrue("Maps keeps its mapped pin silhouette with each official brand hue", countNear(maps, it) > 20) }
+        assertTrue("Maps palette does not paint outside the pack glyph", countNear(maps, mapPalette.first()) < maps.width * maps.height / 3)
+
+        val drive = renderEmbeddedPackIcon(context, placeholder, EmbeddedIconStyle.DARK_GLASS,
+            "com.google.android.apps.docs", "Drive").asAndroidBitmap()
+        val drivePalette = listOf(0xFFFFD83D.toInt(), 0xFF39FF88.toInt(), 0xFF35CFFF.toInt())
+        drivePalette.forEach { assertTrue("Drive keeps its mapped ribbon silhouette with its brand colors", countNear(drive, it) > 20) }
+        assertTrue("both use the unchanged dark-glass plate", android.graphics.Color.red(maps.getPixel(8, 96)) < 60 && android.graphics.Color.red(drive.getPixel(8, 96)) < 60)
+
+        val photos = renderEmbeddedPackIcon(context, placeholder, EmbeddedIconStyle.DARK_GLASS,
+            "com.google.android.apps.photos", "Photos").asAndroidBitmap()
+        val googlePalette = listOf(0xFF4285F4.toInt(), 0xFFEA4335.toInt(), 0xFFFBBC05.toInt(), 0xFF34A853.toInt()).map(::neonBrandColor)
+        googlePalette.forEach { assertTrue("Photos uses the official multicolor brand palette inside its mapped glyph", countNear(photos, it) > 20) }
+        assertTrue("multicolor brand paint stays clipped to the icon glyph", countNear(photos, googlePalette.first()) < photos.width * photos.height / 3)
+        maps.recycle(); drive.recycle(); photos.recycle()
+    }
+
     @Test fun allVisibleIconPacksUseTheApprovedLargerOpticalGlyphScale() {
         assertEquals("dark pack glyph uses a larger optical fit", 0.82f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
         assertEquals("white pack glyph uses a larger optical fit", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.WHITE_GLASS), 0.001f)
