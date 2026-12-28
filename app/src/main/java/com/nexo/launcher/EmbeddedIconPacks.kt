@@ -400,7 +400,7 @@ internal fun renderDarkBrandColorIcon(style: EmbeddedIconStyle, glyph: Bitmap, p
             RectF(TILE_SIZE * .48f, TILE_SIZE * .42f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
         )
         else -> palette.indices.map { index ->
-            RectF(0f, TILE_SIZE * index / palette.size, TILE_SIZE.toFloat(), TILE_SIZE * (index + 1) / palette.size)
+            RectF(0f, TILE_SIZE.toFloat() * index / palette.size, TILE_SIZE.toFloat(), TILE_SIZE.toFloat() * (index + 1) / palette.size)
         }
     }
     zones.forEachIndexed { index, zone ->
