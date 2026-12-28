@@ -17,6 +17,9 @@
         android:label="NEXO"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Nexo"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/backup_rules"
         android:usesCleartextTraffic="${nexoAllowTestCleartext}">
         <receiver android:name=".NexoDeviceAdmin" android:permission="android.permission.BIND_DEVICE_ADMIN" android:exported="true">
             <meta-data android:name="android.app.device_admin" android:resource="@xml/nexo_device_admin" />

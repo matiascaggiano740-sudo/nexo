@@ -61,6 +61,8 @@ android {
         manifestPlaceholders["nexoAllowTestCleartext"] = allowTestCleartext
         buildConfigField("String", "NEXO_RELEASES_API_URL", "\"$updaterApiUrl\"")
         buildConfigField("boolean", "NEXO_ALLOW_TEST_LOOPBACK_HTTP", allowTestLoopbackHttp.toString())
+        buildConfigField("String", "NEXO_SUPABASE_URL", "\"https://plakhugiqzbcheeqzqms.supabase.co\"")
+        buildConfigField("String", "NEXO_SUPABASE_PUBLISHABLE_KEY", "\"${providers.gradleProperty("nexo.supabase.publishableKey").orElse("sb_publishable_nS37NCkQMROKUyk7CrQQvA_a_U8UUMW").get()}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

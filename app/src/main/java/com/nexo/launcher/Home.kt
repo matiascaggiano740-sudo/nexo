@@ -320,6 +320,7 @@ fun Home() {
     var showPageManager by remember { mutableStateOf(false) }
     var pagePendingDelete by remember { mutableStateOf<Int?>(null) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    val cloudBackupClient = remember(ctx) { CloudBackupClient(ctx) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showResetLayoutConfirmation by remember { mutableStateOf(false) }
@@ -2376,21 +2377,13 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         confirmButton = { TextButton(modifier = Modifier.testTag("gesture-settings-confirm"), onClick = { showGestureDialog = false }) { Text(localizedUiText("Listo")) } }
     )
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
-    if (showBackupDialog) AlertDialog(
-        onDismissRequest = { showBackupDialog = false },
-        title = { Text(localizedUiText("Respaldo de NEXO")) },
-        text = { Text(localizedUiText("Incluye páginas, posiciones, carpetas, dock, ciudad, frase, imagen, categorías, apps ocultas, separación y gestos. Restaurar reemplaza esos ajustes y la distribución del inicio. Los widgets solo se reasignan si ya existen en este teléfono; los demás hay que agregarlos y configurarlos. El fondo del sistema no se incluye.")) },
-        confirmButton = { TextButton(onClick = {
-            showBackupDialog = false
-            exportBackup.launch("NEXO-respaldo.json")
-        }) { Text(localizedUiText("Exportar archivo")) } },
-        dismissButton = { Row {
-            TextButton(onClick = {
-                showBackupDialog = false
-                importBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
-            }) { Text(localizedUiText("Importar")) }
-            TextButton(onClick = { showBackupDialog = false }) { Text(localizedUiText("Cancelar")) }
-        } }
+    if (showBackupDialog) BackupCloudUi(
+        client = cloudBackupClient,
+        exportCloudJson = { LauncherBackup.export(ctx, launcherActivity) },
+        exportLocalFile = { exportBackup.launch("NEXO-respaldo.json") },
+        importLocalFile = { importBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+        onRestoreRequest = { json -> pendingImportText = json; showBackupDialog = false },
+        onClose = { showBackupDialog = false }
     )
     pendingImportText?.let { backupText ->
         AlertDialog(
