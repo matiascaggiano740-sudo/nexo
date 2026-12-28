@@ -3674,7 +3674,7 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun systemWallpaperDrawerIsSolidBlackAndDoesNotBlurBehind() {
+    fun systemWallpaperDrawerRequestsGlassBlurBehindWhenSupported() {
         val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = targetContext.getSharedPreferences("nexo_appearance", 0)
         val hadWallpaper = prefs.contains("wallpaper_id")
@@ -3724,15 +3724,29 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             val liveActivity = composeRule.activity
             val attributes = liveActivity.window.attributes
-            assertEquals("Opaque app drawer must never request blur-behind",
-                0, attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            assertEquals("Opaque app drawer must leave blur radius cleared", 0, attributes.blurBehindRadius)
-            composeRule.onAllNodesWithTag("drawer-wallpaper-fallback-scrim").assertCountEquals(0)
-            val drawerShot = automation.takeScreenshot()
-            val drawerRange = leftEdgeStripRange(drawerShot)
-            drawerShot.recycle()
-            assertTrue("Open app drawer must be solid black over the system wallpaper: home range=$homeRange drawer range=$drawerRange",
-                drawerRange < 6f)
+            val windowManager = liveActivity.getSystemService(android.view.WindowManager::class.java)
+            val blurSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && windowManager.isCrossWindowBlurEnabled
+            if (blurSupported) {
+                assertTrue("Liquid Glass drawer should request Android blur-behind when available",
+                    attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0)
+                assertTrue("Blur radius should be non-zero while drawer is open", attributes.blurBehindRadius > 0)
+                composeRule.onAllNodesWithTag("drawer-wallpaper-fallback-scrim").assertCountEquals(0)
+                val drawerShot = automation.takeScreenshot()
+                val drawerRange = leftEdgeStripRange(drawerShot)
+                drawerShot.recycle()
+                assertTrue("Drawer should blur the high-contrast wallpaper: home=$homeRange drawer=$drawerRange",
+                    drawerRange < homeRange * 0.5f)
+            } else {
+                assertEquals("Without Android blur, no blur flag should remain", 0,
+                    attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                assertEquals("Without Android blur, radius should be cleared", 0, attributes.blurBehindRadius)
+                composeRule.onNodeWithTag("drawer-wallpaper-fallback-scrim").assertExists()
+                val drawerShot = automation.takeScreenshot()
+                val drawerRange = leftEdgeStripRange(drawerShot)
+                drawerShot.recycle()
+                assertTrue("Fallback should dim but not black out the wallpaper: range=$drawerRange",
+                    drawerRange > 6f && drawerRange < homeRange)
+            }
         } finally {
             runCatching { wallpaperManager.clear(android.app.WallpaperManager.FLAG_SYSTEM) }
             if (hadWallpaper) prefs.edit().putString("wallpaper_id", previous).commit() else prefs.edit().remove("wallpaper_id").commit()
