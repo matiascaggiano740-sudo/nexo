@@ -1854,7 +1854,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
-            Box(Modifier.fillMaxSize().testTag("drawer-wallpaper-layer")) {
+            Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer)).testTag("drawer-wallpaper-layer")) {
                 if (!drawerFallbackScrim) {
                     activeWallpaperBitmap?.let { wallpaper ->
                         Image(
