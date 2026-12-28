@@ -622,34 +622,8 @@ private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, b
 private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
     if (style == EmbeddedIconStyle.DARK_GLASS) return renderDarkNeonFallback(context, original, null, "N")
     val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
-            BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
-        } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
-        val artwork = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-        val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        drawTile(canvas, style)
-        if (isFullBleedArtwork(artwork)) {
-            val box = TILE_SIZE * originalIconMountFraction()
-            val inset = (TILE_SIZE - box) * 0.5f
-            val bounds = RectF(inset, inset, inset + box, inset + box)
-            val radius = box * 0.24f
-            val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
-            val save = canvas.save(); canvas.clipPath(clip)
-            canvas.drawBitmap(artwork, null, bounds, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            canvas.restoreToCount(save)
-            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x40FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 2f
-            })
-        } else {
-            val liftDarkMark = isDarkMonochromeGlyph(artwork)
-            drawGlyph(canvas, style, artwork, mappedGlyphBoxFraction(style), tintWhite = liftDarkMark, tintColor = Color.WHITE)
-        }
-        artwork.recycle()
-        return out.asImageBitmap()
-    }
-    val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
         BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
-    } else original
+    } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
     val rawArtwork = iconArtworkBitmap(source, IconTheme.GLASS_WHITE)
     val artwork = stripFlatEdgeBackground(rawArtwork)
     if (rawArtwork !== artwork) rawArtwork.recycle()
@@ -667,7 +641,6 @@ private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style
         return out.asImageBitmap()
     }
     if (isFullBleedArtwork(artwork)) {
-        // A photo or edge-to-edge logo fills the pack tile itself instead of becoming a small square inside another tile.
         val clip = Path().apply { addRoundRect(RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), TILE_SIZE * 0.25f, TILE_SIZE * 0.25f, Path.Direction.CW) }
         val save = canvas.save(); canvas.clipPath(clip)
         canvas.drawBitmap(artwork, null, RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
