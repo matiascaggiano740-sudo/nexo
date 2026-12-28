@@ -4273,9 +4273,7 @@ fun Drawer(
     val themeTokens = LocalNexoThemeTokens.current
     val drawerText = Color.White
     val originalDrawerApps by produceState(initialValue = emptyMap<String, AppItem>(), apps) {
-        value = withContext(Dispatchers.IO) {
-            loadApps(ctx, IconTheme.ORIGINAL, honorManualSelection = false).associateBy { it.pkg }
-        }
+        value = withContext(Dispatchers.IO) { loadDrawerColorApps(ctx).associateBy { it.pkg } }
     }
     val displayApps = remember(apps, originalDrawerApps) {
         apps.map { app -> originalDrawerApps[app.pkg]?.let { app.copy(icon = it.icon, usesThemeAsset = false) } ?: app }
