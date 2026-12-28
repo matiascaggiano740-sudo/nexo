@@ -74,40 +74,7 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSe
         }
 }
 
-/** Launcher drawer art: preserve the app's native colors, remove adaptive light plates, and fit every mark on one black tile. */
-fun loadDrawerColorApps(ctx: Context): List<AppItem> {
-    val pm = ctx.packageManager
-    val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return pm.queryIntentActivities(main, 0)
-        .asSequence()
-        .filter { it.activityInfo.packageName != ctx.packageName }
-        .distinctBy { it.activityInfo.packageName }
-        .mapNotNull { ri -> runCatching {
-            val pkg = ri.activityInfo.packageName
-            val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
-            val drawable = originalLauncherDrawable(pm, ri.activityInfo)
-            val artwork = iconArtworkBitmap(drawable, IconTheme.GLASS_DARK)
-            val size = 128
-            val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = android.graphics.Canvas(output)
-            val radius = size * 0.25f
-            canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius,
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
-            val maxArtwork = size * 0.68f
-            val scale = minOf(maxArtwork / artwork.width, maxArtwork / artwork.height)
-            val width = artwork.width * scale
-            val height = artwork.height * scale
-            val left = (size - width) * 0.5f
-            val top = (size - height) * 0.5f
-            canvas.drawBitmap(artwork, null, android.graphics.RectF(left, top, left + width, top + height),
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
-            artwork.recycle()
-            AppItem(ri.loadLabel(pm).toString(), pkg, output.asImageBitmap(), launch,
-                ri.activityInfo.applicationInfo.category, usesThemeAsset = false)
-        }.getOrNull() }
-        .sortedBy { it.label.lowercase() }
-        .toList()
-}
+
 
 /** Teléfono, Mensajes y Cámara: las apps predeterminadas del sistema. */
 fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSelection: Boolean = true): List<AppItem?> {
