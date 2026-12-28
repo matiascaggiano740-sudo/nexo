@@ -334,13 +334,68 @@ fun renderEmbeddedPackIcon(
     } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val result = if (mappedBitmap != null) {
-        renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+        renderDarkBrandColorIcon(style, mappedBitmap, packageName)
+            ?: renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
         // Preserve the installed app's artwork, but keep it inside the selected pack's approved treatment.
         renderFallbackOwnArtwork(context, original, style)
     }
     if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
     return result
+}
+
+/**
+ * Keeps the Oscuro pack tile and silhouette, but restores the recognizable Google brand palette
+ * for Maps and Drive. This single renderer feeds both Home and the app drawer through loadApps().
+ */
+internal fun renderDarkBrandColorIcon(style: EmbeddedIconStyle, glyph: Bitmap, packageName: String): ImageBitmap? {
+    if (style != EmbeddedIconStyle.DARK_GLASS) return null
+    val palette = when (packageName) {
+        "com.google.android.apps.maps", "com.google.android.apps.mapslite" -> listOf(
+            0xFF39FF88.toInt(), 0xFFFFE34D.toInt(), 0xFFFF4D6D.toInt(), 0xFF35CFFF.toInt()
+        )
+        "com.google.android.apps.docs" -> listOf(
+            0xFF39FF88.toInt(), 0xFFFFD83D.toInt(), 0xFF35CFFF.toInt()
+        )
+        else -> return null
+    }
+    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    drawTile(canvas, style)
+    val box = TILE_SIZE * mappedGlyphBoxFraction(style)
+    val left = (TILE_SIZE - box) * 0.5f
+    val top = (TILE_SIZE - box) * 0.5f
+    val destination = RectF(left, top, left + box, top + box)
+    val mask = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    Canvas(mask).drawBitmap(glyph, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    })
+    val cuts = if (palette.size == 4) {
+        // Google Maps: small neon color bands clipped to the original map-pin silhouette.
+        listOf(
+            RectF(0f, 0f, TILE_SIZE * .5f, TILE_SIZE * .38f),
+            RectF(TILE_SIZE * .5f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .38f),
+            RectF(0f, TILE_SIZE * .38f, TILE_SIZE.toFloat(), TILE_SIZE * .68f),
+            RectF(0f, TILE_SIZE * .68f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
+        )
+    } else {
+        // Google Drive: yellow crown, green left arm, blue lower/right arm.
+        listOf(
+            RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .42f),
+            RectF(0f, TILE_SIZE * .42f, TILE_SIZE * .48f, TILE_SIZE.toFloat()),
+            RectF(TILE_SIZE * .48f, TILE_SIZE * .42f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
+        )
+    }
+    cuts.forEachIndexed { index, clip ->
+        canvas.save()
+        canvas.clipRect(clip)
+        canvas.drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(palette[index], PorterDuff.Mode.SRC_IN)
+        })
+        canvas.restore()
+    }
+    mask.recycle()
+    return out.asImageBitmap()
 }
 
 /** Draws the pack tile and the mapped glyph (192x192 ARGB bitmap). */
