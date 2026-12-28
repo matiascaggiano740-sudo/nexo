@@ -3,6 +3,7 @@ package com.nexo.launcher
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -320,106 +321,135 @@ fun renderEmbeddedPackIcon(
         val slash = chosenKey.indexOf('/')
         runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
     } else null
+    if (style == EmbeddedIconStyle.DARK_GLASS) {
+        val cacheKey = if (chosenKey != null) "dark-neon-v1:${style.id}:neon:$chosenKey:${mapping?.color?.toUInt()?.toString(16)}"
+            else "dark-neon-v1:${style.id}:neon-fallback:$packageName:$appLabel"
+        IconPackAssets.rendered(context, cacheKey)?.let { return it }
+        val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
+        val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, mapping?.color, appLabel)
+            else renderDarkNeonFallback(context, original, mapping?.color, appLabel)
+        if (cutout != null && cutout !== mappedBitmap) cutout.recycle()
+        IconPackAssets.putRendered(cacheKey, result)
+        return result
+    }
     val tintColor = when {
         style in MONOCHROME_PACKS -> Color.WHITE
         chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
         else -> Color.WHITE
     }
-    // Keep dark-pack authored white marks (notably X) legible; all other mapped dark glyphs
-    // use their brand palette while preserving the pack glyph's alpha silhouette.
-    val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && (
-        packageName in DARK_TILE_WHITE_GLYPH_PACKAGES ||
-            (chosenKey?.startsWith("si/") == true && mappedBitmap?.let(::isDarkMonochromeGlyph) == true && mapping?.color == null)
-        )
-    val tintWhite = style in MONOCHROME_PACKS || whiteGlyphOnDark
-    val hasBrandPalette = mapping?.color != null || packageName in setOf(
-        "com.google.android.apps.maps", "com.google.android.apps.mapslite",
-        "com.google.android.apps.docs", "com.google.android.apps.drive",
-        "com.google.android.apps.photos", "com.google.android.apps.photosgo",
-        "com.android.chrome", "com.google.android.chrome", "com.android.vending", "com.google.android.finsky",
-        "com.google.android.gm", "com.google.android.gm.lite", "com.google.android.apps.tachyon",
-        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
-    )
-    val darkBrand = style == EmbeddedIconStyle.DARK_GLASS && !whiteGlyphOnDark && mappedBitmap != null && hasBrandPalette
+    val tintWhite = style in MONOCHROME_PACKS
     val cacheKey = if (chosenKey != null) {
-        if (darkBrand) "v$ICON_RENDERER_VERSION:${style.id}:brand:$packageName:${mapping?.color?.toUInt()?.toString(16)}"
-        else if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
+        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
         else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
     } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
-    val result = if (mappedBitmap != null) {
-        if (darkBrand) renderDarkBrandColorIcon(style, mappedBitmap, packageName, mapping?.color)
-            ?: renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
-        else renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
-    } else {
-        // Preserve the installed app's artwork only when this pack has no bundled glyph mapping.
-        renderFallbackOwnArtwork(context, original, style)
-    }
+    val result = if (mappedBitmap != null) renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+    else renderFallbackOwnArtwork(context, original, style)
     if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
     return result
 }
 
-/**
- * Recolors the bundled pack glyph, never the installed launcher icon. Multi-color brand zones
- * are clipped to the same glyph draw, so the selected pack silhouette and plate remain unchanged.
- */
-internal fun renderDarkBrandColorIcon(style: EmbeddedIconStyle, glyph: Bitmap, packageName: String, brandColor: Int?): ImageBitmap? {
-    if (style != EmbeddedIconStyle.DARK_GLASS) return null
-    val maps = packageName in setOf("com.google.android.apps.maps", "com.google.android.apps.mapslite")
-    val drive = packageName in setOf("com.google.android.apps.docs", "com.google.android.apps.drive")
-    val googleMultiColor = packageName in setOf(
-        "com.google.android.apps.photos", "com.google.android.apps.photosgo",
-        "com.android.chrome", "com.google.android.chrome",
-        "com.android.vending", "com.google.android.finsky",
-        "com.google.android.gm", "com.google.android.gm.lite",
-        "com.google.android.apps.tachyon",
-    )
-    val tiktok = packageName in setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
-    val google = listOf(0xFF4285F4.toInt(), 0xFFEA4335.toInt(), 0xFFFBBC05.toInt(), 0xFF34A853.toInt()).map(::neonBrandColor)
-    val palette = when {
-        maps -> listOf(0xFF39FF88.toInt(), 0xFFFFE34D.toInt(), 0xFFFF4D6D.toInt(), 0xFF35CFFF.toInt())
-        drive -> listOf(0xFFFFD83D.toInt(), 0xFF39FF88.toInt(), 0xFF35CFFF.toInt())
-        googleMultiColor -> google
-        tiktok -> listOf(0xFFFF365D.toInt(), 0xFF35E6FF.toInt(), Color.WHITE)
-        brandColor != null -> listOf(neonBrandColor(brandColor))
-        else -> return null
-    }
-    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    drawTile(canvas, style)
-    val zones = when {
-        maps -> listOf(
-            RectF(0f, 0f, TILE_SIZE * .5f, TILE_SIZE * .38f),
-            RectF(TILE_SIZE * .5f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .38f),
-            RectF(0f, TILE_SIZE * .38f, TILE_SIZE.toFloat(), TILE_SIZE * .68f),
-            RectF(0f, TILE_SIZE * .68f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
-        )
-        drive -> listOf(
-            RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .42f),
-            RectF(0f, TILE_SIZE * .42f, TILE_SIZE * .48f, TILE_SIZE.toFloat()),
-            RectF(TILE_SIZE * .48f, TILE_SIZE * .42f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
-        )
-        else -> palette.indices.map { index ->
-            RectF(0f, TILE_SIZE.toFloat() * index / palette.size, TILE_SIZE.toFloat(), TILE_SIZE.toFloat() * (index + 1) / palette.size)
-        }
-    }
-    zones.forEachIndexed { index, zone ->
-        canvas.save()
-        canvas.clipRect(zone)
-        drawGlyph(canvas, style, glyph, mappedGlyphBoxFraction(style), tintWhite = true, tintColor = palette[index])
-        canvas.restore()
-    }
-    return out.asImageBitmap()
+/** Uniform dark-neon treatment used only by Oscuro. */
+private const val NEON_SATURATION = 0.96f
+private const val NEON_LIGHTNESS = 0.68f
+private fun isChromatic(color: Int): Boolean {
+    val r=Color.red(color); val g=Color.green(color); val b=Color.blue(color)
+    return maxOf(r,g,b)>42 && maxOf(r,g,b)-minOf(r,g,b)>28
 }
-
-/** Brightens a mapped official brand hue for visibility on the dark glass tile without shifting hue. */
-internal fun neonBrandColor(color: Int): Int = Color.rgb(
-    (Color.red(color) * 1.18f + 28f).toInt().coerceAtMost(255),
-    (Color.green(color) * 1.18f + 28f).toInt().coerceAtMost(255),
-    (Color.blue(color) * 1.18f + 28f).toInt().coerceAtMost(255),
-)
-
-
+private fun hslNeon(hue: Float): Int {
+    val h=((hue%360f)+360f)%360f/360f; val c=(1f-kotlin.math.abs(2f*NEON_LIGHTNESS-1f))*NEON_SATURATION
+    val x=c*(1f-kotlin.math.abs((h*6f)%2f-1f)); val m=NEON_LIGHTNESS-c/2f
+    val (r,g,b)=when((h*6f).toInt()) { 0->Triple(c,x,0f);1->Triple(x,c,0f);2->Triple(0f,c,x);3->Triple(0f,x,c);4->Triple(x,0f,c);else->Triple(c,0f,x) }
+    return Color.rgb(((r+m)*255).toInt(),((g+m)*255).toInt(),((b+m)*255).toInt())
+}
+internal fun neonBrandColor(color: Int): Int {
+    val hsv=FloatArray(3); Color.colorToHSV(color,hsv); return hslNeon(hsv[0])
+}
+private data class NeonTone(val color:Int,val outline:Boolean)
+private fun neonTone(source:Bitmap,preferred:Int?):NeonTone {
+    if(preferred!=null) {
+        if(isChromatic(preferred)) return NeonTone(neonBrandColor(preferred),false)
+        val v=(Color.red(preferred)+Color.green(preferred)+Color.blue(preferred))/3
+        return if(v>=188) NeonTone(Color.WHITE,false) else NeonTone(Color.BLACK,true)
+    }
+    val px=IntArray(source.width*source.height); source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    val hist=FloatArray(360); var light=0; var dark=0; var visible=0
+    for(c in px) if(Color.alpha(c)>48) { visible++; if(isChromatic(c)) { val hsv=FloatArray(3);Color.colorToHSV(c,hsv);hist[hsv[0].toInt().coerceIn(0,359)]+=hsv[1]*(0.35f+hsv[2]) } else { val v=(Color.red(c)+Color.green(c)+Color.blue(c))/3;if(v>190)light++ else if(v<72)dark++ } }
+    val hue=hist.indices.maxByOrNull{hist[it]}
+    if(hue!=null&&hist[hue]>0f)return NeonTone(hslNeon(hue.toFloat()),false)
+    return if(light>dark||visible==0)NeonTone(Color.WHITE,false) else NeonTone(Color.BLACK,true)
+}
+private fun hasUsefulLogoSilhouette(source:Bitmap):Boolean {
+    if(source.width<=0||source.height<=0)return false
+    val px=IntArray(source.width*source.height);source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    val visible=px.count{Color.alpha(it)>28};if(visible<=px.size*.025f||visible>=px.size*.82f)return false
+    var l=source.width;var r=-1;var t=source.height;var b=-1
+    for(i in px.indices)if(Color.alpha(px[i])>28){val x=i%source.width;val y=i/source.width;l=minOf(l,x);r=maxOf(r,x);t=minOf(t,y);b=maxOf(b,y)}
+    val bw=r-l+1;val bh=b-t+1
+    if(bw>0&&bh>0&&bw*bh>px.size*.12f){var rows=0;var cols=0
+        for(y in t..b){var a=source.width;var z=-1;for(x in l..r)if(Color.alpha(px[y*source.width+x])>28){a=minOf(a,x);z=maxOf(z,x)};if(z>=a&&z-a+1>=bw*.90f)rows++}
+        for(x in l..r){var a=source.height;var z=-1;for(y in t..b)if(Color.alpha(px[y*source.width+x])>28){a=minOf(a,y);z=maxOf(z,y)};if(z>=a&&z-a+1>=bh*.90f)cols++}
+        if(rows>=bh*.85f&&cols>=bw*.85f)return false
+    }
+    val bins=HashSet<Int>();for(c in px)if(Color.alpha(c)>28){bins+=((Color.red(c) shr 4) shl 8) or ((Color.green(c) shr 4) shl 4) or (Color.blue(c) shr 4);if(bins.size>900)return false}
+    return true
+}
+private fun croppedMask(source:Bitmap):Bitmap? {
+    val px=IntArray(source.width*source.height);source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    var l=source.width;var t=source.height;var r=-1;var b=-1
+    for(i in px.indices)if(Color.alpha(px[i])>8){val x=i%source.width;val y=i/source.width;l=minOf(l,x);t=minOf(t,y);r=maxOf(r,x);b=maxOf(b,y)}
+    if(r<l||b<t)return null
+    val w=r-l+1;val h=b-t+1;val out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);val dst=IntArray(w*h)
+    for(y in 0 until h)for(x in 0 until w){val a=Color.alpha(px[(t+y)*source.width+l+x]);dst[y*w+x]=Color.argb(a,255,255,255)}
+    out.setPixels(dst,0,w,0,0,w,h);return out
+}
+private fun dilateMask(source:Bitmap,radius:Int):Bitmap {
+    val w=source.width;val h=source.height;val src=IntArray(w*h);source.getPixels(src,0,w,0,0,w,h);val dst=IntArray(src.size)
+    for(y in 0 until h)for(x in 0 until w){var a=0;for(dy in -radius..radius)for(dx in -radius..radius)if(dx*dx+dy*dy<=radius*radius){val xx=x+dx;val yy=y+dy;if(xx in 0 until w&&yy in 0 until h)a=maxOf(a,Color.alpha(src[yy*w+xx]))};dst[y*w+x]=Color.argb(a,255,255,255)}
+    return Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{it.setPixels(dst,0,w,0,0,w,h)}
+}
+private fun drawSolidMask(canvas:Canvas,mask:Bitmap,color:Int,boxFraction:Float){
+    val box=TILE_SIZE*boxFraction;val scale=minOf(box/mask.width,box/mask.height);val w=mask.width*scale;val h=mask.height*scale
+    val dst=RectF((TILE_SIZE-w)/2f,(TILE_SIZE-h)/2f,(TILE_SIZE+w)/2f,(TILE_SIZE+h)/2f)
+    val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)}
+    canvas.drawBitmap(mask,null,dst,paint)
+}
+internal fun renderDarkNeonSilhouette(source:Bitmap,preferredColor:Int?,appLabel:String):ImageBitmap{
+    val out=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888);val canvas=Canvas(out);drawTile(canvas,EmbeddedIconStyle.DARK_GLASS)
+    val mask=croppedMask(source);if(mask==null||!hasUsefulLogoSilhouette(source)){drawNeonInitial(canvas,appLabel,neonTone(source,preferredColor).let{if(it.outline)0xFF37E9FF.toInt() else it.color});mask?.recycle();return out.asImageBitmap()}
+    val tone=neonTone(source,preferredColor)
+    if(tone.outline){val expanded=dilateMask(mask,(minOf(mask.width,mask.height)*.024f).toInt().coerceAtLeast(2));drawSolidMask(canvas,expanded,Color.WHITE,mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS));expanded.recycle()}
+    drawSolidMask(canvas,mask,tone.color,mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS));mask.recycle();return out.asImageBitmap()
+}
+private fun drawNeonInitial(canvas:Canvas,label:String,color:Int){
+    val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply{this.color=color;textAlign=Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)}
+    paint.textSize=112f;val fm=paint.fontMetrics;canvas.drawText(label.trim().firstOrNull()?.uppercaseChar()?.toString()?:"?",TILE_SIZE/2f,TILE_SIZE/2f-(fm.ascent+fm.descent)/2f,paint)
+}
+private fun darkPackForeground(context:Context,drawable:Drawable):Bitmap{
+    val foreground=if(android.os.Build.VERSION.SDK_INT>=26&&drawable is AdaptiveIconDrawable) drawable.foreground?.constantState?.newDrawable(context.resources)?.mutate()?:drawable.foreground?:drawable else drawable.constantState?.newDrawable(context.resources)?.mutate()?:drawable
+    val raw=foreground.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    if(android.os.Build.VERSION.SDK_INT>=26&&drawable is AdaptiveIconDrawable)return raw
+    val cut=stripDarkNeonEdgeBackground(raw);if(cut!==raw)raw.recycle();return cut
+}
+private fun renderDarkNeonFallback(context:Context,drawable:Drawable,preferred:Int?,label:String):ImageBitmap{
+    val fg=darkPackForeground(context,drawable);val out=if(hasUsefulLogoSilhouette(fg))renderDarkNeonSilhouette(fg,preferred,label) else {
+        val tile=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888);val canvas=Canvas(tile);drawTile(canvas,EmbeddedIconStyle.DARK_GLASS)
+        val tone=neonTone(fg,preferred);drawNeonInitial(canvas,label,if(tone.outline)0xFF37E9FF.toInt() else tone.color);tile.asImageBitmap()
+    };fg.recycle();return out
+}
+internal fun stripDarkNeonEdgeBackground(source:Bitmap):Bitmap{
+    val w=source.width;val h=source.height;if(w<=0||h<=0)return source
+    val copy=source.copy(Bitmap.Config.ARGB_8888,true)?:return source;val px=IntArray(w*h);copy.getPixels(px,0,w,0,0,w,h);val counts=HashMap<Int,Int>()
+    val sx=(w/24).coerceAtLeast(1);val sy=(h/24).coerceAtLeast(1)
+    fun sample(x:Int,y:Int){val c=px[y*w+x];if(Color.alpha(c)>110){val bin=(Color.red(c) shr 5 shl 10) or (Color.green(c) shr 5 shl 5) or (Color.blue(c) shr 5);counts[bin]=(counts[bin]?:0)+1}}
+    for(x in 0 until w step sx){sample(x,0);sample(x,h-1)};for(y in 0 until h step sy){sample(0,y);sample(w-1,y)}
+    val bg=counts.entries.sortedByDescending{it.value}.take(8).map{(bin,_)->Color.rgb(((bin shr 10 and 31)*8+4),((bin shr 5 and 31)*8+4),((bin and 31)*8+4))};if(bg.isEmpty())return copy
+    fun near(a:Int,b:Int)=Color.alpha(a)>72&&kotlin.math.abs(Color.red(a)-Color.red(b))+kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))<=54
+    val seen=BooleanArray(px.size);val q=ArrayDeque<Int>();fun seed(i:Int){if(!seen[i]&&bg.any{near(px[i],it)}){seen[i]=true;q.add(i)}}
+    for(x in 0 until w){seed(x);seed((h-1)*w+x)};for(y in 1 until h-1){seed(y*w);seed(y*w+w-1)}
+    while(q.isNotEmpty()){val i=q.removeFirst();px[i]=Color.TRANSPARENT;val x=i%w;val y=i/w;fun visit(n:Int){if(!seen[n]&&bg.any{near(px[n],it)}){seen[n]=true;q.add(n)}};if(x>0)visit(i-1);if(x<w-1)visit(i+1);if(y>0)visit(i-w);if(y<h-1)visit(i+w)}
+    copy.setPixels(px,0,w,0,0,w,h);return copy
+}
 
 /** Draws the pack tile and the mapped glyph (192x192 ARGB bitmap). */
 internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean, tintColor: Int = Color.WHITE): ImageBitmap {
@@ -590,10 +620,8 @@ private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, b
 
 /** Fallback for packages without a bundled icon: restyle the app's own artwork inside the pack, never mixing a raw color tile into a monochrome pack. */
 private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
-    if (style == EmbeddedIconStyle.DARK_GLASS) {
-        // For apps with no bundled pack glyph, retain their own colored artwork as a fallback;
-        // mapped apps never enter this path. Do not strip edge-connected colors from that artwork.
-        val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
+    if (style == EmbeddedIconStyle.DARK_GLASS) return renderDarkNeonFallback(context, original, null, "N")
+    val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
             BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
         } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
         val artwork = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
