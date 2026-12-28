@@ -4271,10 +4271,18 @@ fun Drawer(
     }
     val imeVisible = WindowInsets.isImeVisible
     val themeTokens = LocalNexoThemeTokens.current
-    val drawerText = nexoTemaColor(themeTokens.drawerText)
+    val drawerText = Color.White
+    val originalDrawerApps by produceState(initialValue = emptyMap<String, AppItem>(), apps) {
+        value = withContext(Dispatchers.IO) {
+            loadApps(ctx, IconTheme.ORIGINAL, honorManualSelection = false).associateBy { it.pkg }
+        }
+    }
+    val displayApps = remember(apps, originalDrawerApps) {
+        apps.map { app -> originalDrawerApps[app.pkg]?.let { app.copy(icon = it.icon, usesThemeAsset = false) } ?: app }
+    }
     LaunchedEffect(q) { drawerListState.scrollToItem(0) }
 
-    val visibleApps = remember(apps, hiddenPackages) { apps.filterNot { it.pkg in hiddenPackages } }
+    val visibleApps = remember(displayApps, hiddenPackages) { displayApps.filterNot { it.pkg in hiddenPackages } }
     val appByPackage = remember(visibleApps) { visibleApps.associateBy { it.pkg } }
     val orderedApps = remember(visibleApps, q, recentPackages) {
         rankDrawerAppEntries(
@@ -4580,7 +4588,7 @@ private fun DrawerAppRow(
                                 }
                             }
                         }) {
-                        AppIcon(app, 56.dp, textColor, longPressEnabled = false, dragPayload = null,
+                        AppIcon(app, 52.dp, textColor, longPressEnabled = false, dragPayload = null,
                             testTag = "$tagPrefix-${app.pkg}")
                     }
                 }
