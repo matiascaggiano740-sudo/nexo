@@ -23,13 +23,33 @@ internal class CloudBackupClient(context: Context) {
     fun currentEmail(): String? = readSession()?.email
 
     suspend fun signUp(email: String, password: String): String = withContext(Dispatchers.IO) {
-        val response = request("/auth/v1/signup", "POST", JSONObject().put("email", email).put("password", password))
+        val redirect = java.net.URLEncoder.encode(AUTH_CALLBACK, Charsets.UTF_8.name())
+        val response = request("/auth/v1/signup?redirect_to=$redirect", "POST",
+            JSONObject().put("email", email).put("password", password))
         val access = response.optString("access_token")
         val user = response.optJSONObject("user")
         if (access.isNotBlank() && user != null) {
             saveSession(sessionFrom(response, email))
             "Cuenta creada e iniciada."
         } else "Cuenta creada. Revisá tu correo para confirmar la dirección y después iniciá sesión."
+    }
+
+    /** Validate the post-confirmation access token with Supabase without saving it as a login session. */
+    suspend fun confirmEmailCallback(uri: android.net.Uri): String = withContext(Dispatchers.IO) {
+        val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+        require(error.isNullOrBlank()) { error ?: "No se pudo confirmar el correo." }
+        val fragment = android.net.Uri.parse("https://callback.invalid/?${uri.fragment.orEmpty()}")
+        val type = uri.getQueryParameter("type") ?: fragment.getQueryParameter("type")
+        val accessToken = uri.getQueryParameter("access_token") ?: fragment.getQueryParameter("access_token")
+        require(type == "signup" && !accessToken.isNullOrBlank()) {
+            "El enlace no contiene una confirmación válida. Abrí el enlace más reciente del correo."
+        }
+        val user = request("/auth/v1/user", "GET", token = accessToken)
+        require(!user.optString("email_confirmed_at").isNullOrBlank() || !user.optString("confirmed_at").isNullOrBlank()) {
+            "Supabase todavía no confirma esta dirección de correo."
+        }
+        val email = user.optString("email")
+        "Correo${if (email.isNotBlank()) " $email" else ""} confirmado. Ahora iniciá sesión con tu correo y contraseña."
     }
 
     suspend fun signIn(email: String, password: String) = withContext(Dispatchers.IO) {
@@ -130,5 +150,9 @@ internal class CloudBackupClient(context: Context) {
         } finally { connection.disconnect() }
     }
 
-    companion object { private const val PREFS = "nexo_cloud_backup_session"; private const val KEY_ALIAS = "nexo_cloud_backup_session_v1" }
+    companion object {
+        const val AUTH_CALLBACK = "nexo://auth/callback"
+        private const val PREFS = "nexo_cloud_backup_session"
+        private const val KEY_ALIAS = "nexo_cloud_backup_session_v1"
+    }
 }
