@@ -3603,9 +3603,16 @@ class HomeNavigationTest {
         val a = render(circle, "org.example.unmapped.circle")
         val b = render(rect, "org.example.unmapped.rect")
         val pixels=IntArray(a.width*a.height).also{a.getPixels(it,0,a.width,0,0,a.width,a.height)}
-        val hueBins=pixels.mapNotNull{c->if(android.graphics.Color.alpha(c)<240)null else {val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);if(hsv[1]>.65f&&hsv[2]>.55f)(hsv[0].toInt()/8)*8 else null}}.groupingBy{it}.eachCount()
-        assertTrue("unmapped logo gets a visible saturated mark",hueBins.values.sum()>300)
-        assertTrue("unknown logo uses one flat neon hue",hueBins.values.maxOrNull()!!>=hueBins.values.sum()*.90f)
+        val hueCounts=HashMap<Int,Int>()
+        pixels.forEach { c ->
+            if(android.graphics.Color.alpha(c)>=240) {
+                val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv)
+                if(hsv[1]>.65f&&hsv[2]>.55f) { val bin=(hsv[0].toInt()/8)*8;hueCounts[bin]=(hueCounts[bin]?:0)+1 }
+            }
+        }
+        val totalNeonPixels=hueCounts.values.sum();val mainHuePixels=hueCounts.values.max()?:0
+        assertTrue("unmapped logo gets a visible saturated mark",totalNeonPixels>300)
+        assertTrue("unknown logo uses one flat neon hue",mainHuePixels>=totalNeonPixels*.90f)
         fun signature(bitmap: android.graphics.Bitmap): List<Int> = buildList {
             for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) add(bitmap.getPixel(x, y))
         }
