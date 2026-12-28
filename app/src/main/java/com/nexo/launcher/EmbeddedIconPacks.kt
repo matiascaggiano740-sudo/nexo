@@ -317,8 +317,6 @@ fun renderEmbeddedPackIcon(
     if (style == EmbeddedIconStyle.DARK_GLASS) {
         // Brand colors on the existing Dark pack plate: render the installed app icon itself,
         // not a package mapping or guessed monochrome brand substitute.
-        val cacheKey = "v7:${style.id}:native:$packageName"
-        IconPackAssets.rendered(context, cacheKey)?.let { return it }
         val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
             BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
         } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
@@ -346,9 +344,7 @@ fun renderEmbeddedPackIcon(
             drawGlyph(darkCanvas, style, artwork, mappedGlyphBoxFraction(style), tintWhite = liftToWhite, tintColor = Color.WHITE)
         }
         artwork.recycle()
-        val result = bitmap.asImageBitmap()
-        IconPackAssets.putRendered(cacheKey, result)
-        return result
+        return bitmap.asImageBitmap()
     }
 
     val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
