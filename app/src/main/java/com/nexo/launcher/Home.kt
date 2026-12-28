@@ -3100,7 +3100,7 @@ fun AppIcon(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(size).graphicsLayer { scaleX = pressScale; scaleY = pressScale }) {
-            Image(app.icon, app.label, Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)), contentScale = ContentScale.Fit)
+            Image(app.icon, app.label, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
         if (showLabel) {
             Text(
