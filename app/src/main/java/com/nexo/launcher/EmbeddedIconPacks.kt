@@ -254,7 +254,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 6
+internal const val ICON_RENDERER_VERSION = 7
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -288,6 +288,11 @@ private fun resolveGlyphCandidate(context: Context, style: EmbeddedIconStyle, pa
     return null
 }
 
+internal fun originalIconMountFraction(): Float = 0.80f
+
+internal fun isDarkPackPlate(style: EmbeddedIconStyle): Boolean =
+    style == EmbeddedIconStyle.DARK_GLASS || style == EmbeddedIconStyle.ENAMEL_BLUE
+
 internal fun isDarkMonochromeGlyph(glyph: Bitmap): Boolean {
     if (glyph.isRecycled || glyph.width == 0 || glyph.height == 0) return false
     val pixels = IntArray(glyph.width * glyph.height)
@@ -309,94 +314,37 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap {
-    val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
-    val chosenKey = candidate?.first
-    val mapping = candidate?.second
-    val mappedBitmap = if (chosenKey != null) {
-        val slash = chosenKey.indexOf('/')
-        runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
-    } else null
-    val tintColor = when {
-        style in MONOCHROME_PACKS -> Color.WHITE
-        chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
-        else -> Color.WHITE
-    }
-    // Black monochrome assets vanish on the dark tile. Detect those from the authored pixels,
-    // rather than maintaining a short package allowlist; keep colored logos unchanged.
-    val whiteGlyphOnDark = style == EmbeddedIconStyle.DARK_GLASS && (
-        packageName in DARK_TILE_WHITE_GLYPH_PACKAGES ||
-            (chosenKey?.startsWith("si/") == true && mappedBitmap?.let(::isDarkMonochromeGlyph) == true)
-        )
-    val tintWhite = style in MONOCHROME_PACKS || whiteGlyphOnDark
-    val cacheKey = if (chosenKey != null) {
-        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
-        else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
-    } else null
-    cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
-    val result = if (mappedBitmap != null) {
-        renderDarkBrandColorIcon(style, mappedBitmap, packageName)
-            ?: renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
-    } else {
-        // Preserve the installed app's artwork, but keep it inside the selected pack's approved treatment.
-        renderFallbackOwnArtwork(context, original, style)
-    }
-    if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
-    return result
-}
-
-/**
- * Keeps the Oscuro pack tile and silhouette, but restores the recognizable Google brand palette
- * for Maps and Drive. This single renderer feeds both Home and the app drawer through loadApps().
- */
-internal fun renderDarkBrandColorIcon(style: EmbeddedIconStyle, glyph: Bitmap, packageName: String): ImageBitmap? {
-    if (style != EmbeddedIconStyle.DARK_GLASS) return null
-    val palette = when (packageName) {
-        "com.google.android.apps.maps", "com.google.android.apps.mapslite" -> listOf(
-            0xFF39FF88.toInt(), 0xFFFFE34D.toInt(), 0xFFFF4D6D.toInt(), 0xFF35CFFF.toInt()
-        )
-        "com.google.android.apps.docs" -> listOf(
-            0xFF39FF88.toInt(), 0xFFFFD83D.toInt(), 0xFF35CFFF.toInt()
-        )
-        else -> return null
-    }
+    val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
+        BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
+    } else original
+    val raw = source.toBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, style)
-    val box = TILE_SIZE * mappedGlyphBoxFraction(style)
-    val left = (TILE_SIZE - box) * 0.5f
-    val top = (TILE_SIZE - box) * 0.5f
-    val destination = RectF(left, top, left + box, top + box)
-    val mask = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    Canvas(mask).drawBitmap(glyph, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
-    })
-    val cuts = if (palette.size == 4) {
-        // Google Maps: small neon color bands clipped to the original map-pin silhouette.
-        listOf(
-            RectF(0f, 0f, TILE_SIZE * .5f, TILE_SIZE * .38f),
-            RectF(TILE_SIZE * .5f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .38f),
-            RectF(0f, TILE_SIZE * .38f, TILE_SIZE.toFloat(), TILE_SIZE * .68f),
-            RectF(0f, TILE_SIZE * .68f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
-        )
-    } else {
-        // Google Drive: yellow crown, green left arm, blue lower/right arm.
-        listOf(
-            RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE * .42f),
-            RectF(0f, TILE_SIZE * .42f, TILE_SIZE * .48f, TILE_SIZE.toFloat()),
-            RectF(TILE_SIZE * .48f, TILE_SIZE * .42f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()),
-        )
-    }
-    cuts.forEachIndexed { index, clip ->
-        canvas.save()
-        canvas.clipRect(clip)
-        canvas.drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = PorterDuffColorFilter(palette[index], PorterDuff.Mode.SRC_IN)
+    if (isFullBleedArtwork(raw)) {
+        val box = TILE_SIZE * originalIconMountFraction()
+        val inset = (TILE_SIZE - box) * 0.5f
+        val dst = RectF(inset, inset, inset + box, inset + box)
+        val radius = box * 0.24f
+        val clip = Path().apply { addRoundRect(dst, radius, radius, Path.Direction.CW) }
+        val save = canvas.save()
+        canvas.clipPath(clip)
+        canvas.drawBitmap(raw, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restoreToCount(save)
+        canvas.drawRoundRect(dst, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x40FFFFFF
+            this.style = Paint.Style.STROKE
+            strokeWidth = 2f
         })
-        canvas.restore()
+    } else {
+        val liftDarkOnDark = isDarkPackPlate(style) && isDarkMonochromeGlyph(raw)
+        drawGlyph(canvas, style, raw, mappedGlyphBoxFraction(style), tintWhite = liftDarkOnDark, tintColor = Color.WHITE)
     }
-    mask.recycle()
+    raw.recycle()
     return out.asImageBitmap()
 }
+
+
 
 /** Draws the pack tile and the mapped glyph (192x192 ARGB bitmap). */
 internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean, tintColor: Int = Color.WHITE): ImageBitmap {
