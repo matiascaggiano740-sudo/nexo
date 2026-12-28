@@ -443,7 +443,7 @@ internal fun stripDarkNeonEdgeBackground(source:Bitmap):Bitmap{
     val sx=(w/24).coerceAtLeast(1);val sy=(h/24).coerceAtLeast(1)
     fun sample(x:Int,y:Int){val c=px[y*w+x];if(Color.alpha(c)>110){val bin=(Color.red(c) shr 5 shl 10) or (Color.green(c) shr 5 shl 5) or (Color.blue(c) shr 5);counts[bin]=(counts[bin]?:0)+1}}
     for(x in 0 until w step sx){sample(x,0);sample(x,h-1)};for(y in 0 until h step sy){sample(0,y);sample(w-1,y)}
-    val bg=counts.entries.sortedByDescending{it.value}.take(8).map{(bin,_)->Color.rgb(((bin shr 10 and 31)*8+4),((bin shr 5 and 31)*8+4),((bin and 31)*8+4))};if(bg.isEmpty())return copy
+    val bg=counts.entries.sortedByDescending{it.value}.take(8).map{(bin,_)->Color.rgb(((bin shr 10 and 31)*32+16),((bin shr 5 and 31)*32+16),((bin and 31)*32+16))};if(bg.isEmpty())return copy
     fun near(a:Int,b:Int)=Color.alpha(a)>72&&kotlin.math.abs(Color.red(a)-Color.red(b))+kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))<=54
     val seen=BooleanArray(px.size);val q=ArrayDeque<Int>();fun seed(i:Int){if(!seen[i]&&bg.any{near(px[i],it)}){seen[i]=true;q.add(i)}}
     for(x in 0 until w){seed(x);seed((h-1)*w+x)};for(y in 1 until h-1){seed(y*w);seed(y*w+w-1)}
