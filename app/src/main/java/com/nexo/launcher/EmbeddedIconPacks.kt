@@ -376,8 +376,7 @@ fun renderEmbeddedPackIcon(
     } else null
     cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
     val result = if (mappedBitmap != null) {
-        renderDarkBrandColorIcon(style, mappedBitmap, packageName)
-            ?: renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+        renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
     } else {
         // Preserve the installed app's artwork, but keep it inside the selected pack's approved treatment.
         renderFallbackOwnArtwork(context, original, style)
