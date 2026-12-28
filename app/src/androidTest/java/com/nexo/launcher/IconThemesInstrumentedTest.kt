@@ -255,37 +255,37 @@ class IconThemesInstrumentedTest {
         assertEquals("tinted pack preserves its tested safe fit", 0.68f, mappedGlyphBoxFraction(EmbeddedIconStyle.ENAMEL_BLUE), 0.001f)
     }
 
-    @Test fun darkPackMakesBlackSimpleIconsReadableWithoutCollapsingBrandShapes() {
+    @Test fun darkPackPreservesOriginalBrandColorsAndLiftsOnlyDarkMonochromeGlyphs() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        val cases = listOf(
-            "com.twitter.android" to "X",
-            "com.instagram.barcelona" to "Threads",
-            "com.zhiliaoapp.musically" to "TikTok",
-        )
-        val expectedAssets = mapOf(
-            "com.twitter.android" to "si/x",
-            "com.instagram.barcelona" to "si/threads",
-            "com.zhiliaoapp.musically" to "si/tiktok",
-        )
-        val rendered = cases.associate { (pkg, label) ->
-            val mapping = requireNotNull(IconPackAssets.mappingFor(context, pkg))
-            assertEquals("$pkg keeps its correct Simple Icons source", expectedAssets.getValue(pkg), mappedIconAsset(EmbeddedIconStyle.DARK_GLASS, mapping))
-            pkg to renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.DARK_GLASS, pkg, label)
-                .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        }
-        rendered.forEach { (pkg, bitmap) ->
-            val whitePixels = (0 until bitmap.height).sumOf { y -> (0 until bitmap.width).count { x ->
-                val c = bitmap.getPixel(x, y)
-                Color.alpha(c) > 220 && Color.red(c) > 230 && Color.green(c) > 230 && Color.blue(c) > 230 && x in 38..154 && y in 38..154
-            } }
-            assertTrue("$pkg black source glyph is recolored white and readable on the dark tile ($whitePixels pixels)", whitePixels > 350)
-        }
-        val signatures = rendered.values.map { bitmap ->
-            IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }.contentHashCode()
-        }
-        assertEquals("X, Threads and TikTok retain distinct authored shapes", cases.size, signatures.distinct().size)
-        rendered.values.forEach { it.recycle() }
+        val multi = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(multi)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = android.graphics.Color.RED; canvas.drawRect(0f, 0f, 64f, 64f, paint)
+        paint.color = android.graphics.Color.GREEN; canvas.drawRect(64f, 0f, 128f, 64f, paint)
+        paint.color = android.graphics.Color.BLUE; canvas.drawRect(0f, 64f, 64f, 128f, paint)
+        paint.color = android.graphics.Color.YELLOW; canvas.drawRect(64f, 64f, 128f, 128f, paint)
+        val framed = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, multi), EmbeddedIconStyle.DARK_GLASS, "org.test.multi", "Multi").asAndroidBitmap()
+        assertTrue("red preserved", android.graphics.Color.red(framed.getPixel(58, 58)) > 180)
+        assertTrue("green preserved", android.graphics.Color.green(framed.getPixel(134, 58)) > 180)
+        assertTrue("blue preserved", android.graphics.Color.blue(framed.getPixel(58, 134)) > 180)
+        assertTrue("yellow preserved", android.graphics.Color.red(framed.getPixel(134, 134)) > 180 && android.graphics.Color.green(framed.getPixel(134, 134)) > 180)
+        assertTrue("dark plate remains visible outside the mounted app icon", android.graphics.Color.red(framed.getPixel(8, 96)) < 60)
+        framed.recycle(); multi.recycle()
+
+        val black = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(black).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
+        val dark = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.DARK_GLASS, "org.test.black", "Black").asAndroidBitmap()
+        assertTrue("near-black mark is lifted for contrast on dark pack", dark.getPixel(96, 96).let { android.graphics.Color.red(it) > 230 && android.graphics.Color.green(it) > 230 && android.graphics.Color.blue(it) > 230 })
+        val light = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.WHITE_GLASS, "org.test.black.light", "Black").asAndroidBitmap()
+        assertTrue("white pack keeps the app's black mark black", android.graphics.Color.red(light.getPixel(96, 96)) < 40)
+        dark.recycle(); light.recycle(); black.recycle()
+
+        val green = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(green).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val colored = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, green), EmbeddedIconStyle.DARK_GLASS, "org.test.green", "Green").asAndroidBitmap()
+        val center = colored.getPixel(96, 96)
+        assertTrue("colored monochrome brand mark remains green", android.graphics.Color.green(center) > android.graphics.Color.red(center) + 50)
+        colored.recycle(); green.recycle()
     }
 
     @Test fun sharedGlyphLibraryHasDistinctKnownBrandGlyphsAndCachesResults() {
@@ -392,19 +392,21 @@ class IconThemesInstrumentedTest {
 
 @RunWith(AndroidJUnit4::class)
 class EmbeddedIconPacksInstrumentedTest {
-    @Test fun sixNexoPacksRenderDistinctTilesForSystemApps() {
+    @Test fun visiblePackCatalogKeepsDistinctPlatesAndNativeColoredArtwork() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        assertEquals(6, EmbeddedIconPackCatalog.packs.size)
-        val renders = EmbeddedIconPackCatalog.packs.map { pack ->
-            renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).also { icon ->
-                assertEquals("${pack.style} produces a 192x192 drawable", 192, icon.width)
-                assertEquals(192, icon.height)
-                assertTrue("${pack.style} has visible pixels", visiblePixelCount(icon) > 400)
-            }
+        assertEquals("only the currently visible pack choices are rendered", 3, EmbeddedIconPackCatalog.packs.size)
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val outputs = EmbeddedIconPackCatalog.packs.map { pack ->
+            renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), pack.style, "org.test.visible.${pack.style}", "Green").asAndroidBitmap()
         }
-        assertEquals("every NEXO pack renders a distinct tile", 6, renders.map { pixelSignature(it) }.distinct().size)
-        renders.forEach { it.recycle() }
+        outputs.forEachIndexed { index, icon ->
+            assertEquals(192, icon.width); assertEquals(192, icon.height)
+            val px = icon.getPixel(96, 96)
+            assertTrue("${EmbeddedIconPackCatalog.packs[index].style} keeps the app's green", android.graphics.Color.green(px) > android.graphics.Color.red(px) + 50)
+        }
+        assertEquals("each selected pack keeps its distinct plate", outputs.size, outputs.map { pixelSignature(it) }.distinct().size)
+        outputs.forEach { it.recycle() }; source.recycle()
     }
 
     @Test fun licenseNoticesAreBundledInTheAppAssets() {
@@ -467,14 +469,16 @@ class EmbeddedIconPacksInstrumentedTest {
         }
     }
 
-    @Test fun blackNexoPackUsesWhiteMarkOnDarkGlass() {
+    @Test fun darkPackLiftsOnlyNearBlackMarksAndKeepsTheExistingDarkPlate() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val icon = renderEmbeddedPackIcon(context, context.getDrawable(R.drawable.nexo_launcher_foreground)!!,
-            EmbeddedIconStyle.DARK_GLASS, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val edge = icon.getPixel(184, 96)
-        assertTrue("black NEXO tile is dark", android.graphics.Color.red(edge) < 100 && android.graphics.Color.green(edge) < 100 && android.graphics.Color.blue(edge) < 115)
-        assertTrue("black NEXO tile keeps a substantial white logo", whitePixelCount(icon) > 700)
-        icon.recycle()
+        val black = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(black).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
+        val dark = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.DARK_GLASS, "org.test.black.dark", "Black").asAndroidBitmap()
+        val enamel = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.ENAMEL_BLUE, "org.test.black.enamel", "Black").asAndroidBitmap()
+        assertTrue("black mark lifted on dark glass", android.graphics.Color.red(dark.getPixel(96, 96)) > 230)
+        assertTrue("black mark lifted on dark enamel", android.graphics.Color.red(enamel.getPixel(96, 96)) > 230)
+        assertTrue("dark glass outer rim remains dark", android.graphics.Color.red(dark.getPixel(8, 96)) < 60)
+        dark.recycle(); enamel.recycle(); black.recycle()
     }
 
     @Test fun uncoveredAppsKeepTheirOwnArtworkInsideEveryVisiblePackStyle() {
@@ -498,24 +502,20 @@ class EmbeddedIconPacksInstrumentedTest {
         source.recycle()
     }
 
-    @Test fun monochromePacksRestyleThirdPartyArtIntoWhiteSilhouette() {
+    @Test fun originalBrandColorsSurviveAllVisiblePackTreatments() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
-        val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
-        listOf(EmbeddedIconStyle.WHITE_FLAT, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.GEOMETRIC).forEach { style ->
-            val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            assertEquals(192, icon.width)
-            assertEquals(192, icon.height)
-            val pixels = IntArray(192 * 192)
-            icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
-            val white = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.red(it) > 235 && android.graphics.Color.green(it) > 235 && android.graphics.Color.blue(it) > 235 }
-            val green = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.green(it) > 140 && android.graphics.Color.green(it) > android.graphics.Color.red(it) + 40 && android.graphics.Color.green(it) > android.graphics.Color.blue(it) + 30 }
-            assertTrue("$style paints the app glyph as a white silhouette", white > 800)
-            assertEquals("$style removes the original green color", 0, green)
-            icon.recycle()
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val drawable = BitmapDrawable(context.resources, source)
+        val styles = listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE)
+        val outputs = styles.map { style -> renderEmbeddedPackIcon(context, drawable, style, "org.test.green.$style", "Green").asAndroidBitmap() }
+        outputs.forEachIndexed { index, icon ->
+            val color = icon.getPixel(96, 96)
+            assertTrue("${styles[index]} keeps app green rather than recoloring it white", android.graphics.Color.green(color) > android.graphics.Color.red(color) + 50)
+            assertTrue("${styles[index]} keeps its selected plate", android.graphics.Color.alpha(icon.getPixel(8, 96)) > 200)
         }
-        greenSource.recycle()
+        assertEquals("visible pack treatments retain distinct plates", outputs.size, outputs.map { pixelSignature(it) }.distinct().size)
+        outputs.forEach { it.recycle() }; source.recycle()
     }
 
     @Test fun fullColorPacksKeepWhatsAppGreenOnTheirTile() {
