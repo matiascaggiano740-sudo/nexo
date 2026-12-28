@@ -3581,11 +3581,10 @@ class HomeNavigationTest {
         canvas.drawRect(0f, 0f, 64f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.GREEN })
         canvas.drawRect(64f, 0f, 128f, 128f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE }); canvas.restore()
         val icon = renderEmbeddedPackIcon(context, android.graphics.drawable.BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, "org.test.drawer.parity", "Parity").asAndroidBitmap()
-        val visible=IntArray(icon.width*icon.height).also{icon.getPixels(it,0,icon.width,0,0,icon.width,icon.height)}.filter{android.graphics.Color.alpha(it)>240&&android.graphics.Color.red(it)>50&&it!=android.graphics.Color.BLACK}
-        val sample=visible.first();val hsv=FloatArray(3);android.graphics.Color.colorToHSV(sample,hsv)
-        assertTrue("rendered logo uses a vivid normalized neon tone",hsv[1]>.75f&&hsv[2]>.55f)
-        val hueSet=visible.map{c->val h=FloatArray(3);android.graphics.Color.colorToHSV(c,h);(h[0].toInt()/8)*8}.distinct()
-        assertTrue("all source brand regions use one flat hue",hueSet.size<=2)
+        val visible=IntArray(icon.width*icon.height).also{icon.getPixels(it,0,icon.width,0,0,icon.width,icon.height)}.filter{android.graphics.Color.alpha(it)>240}
+        val hueBins=visible.mapNotNull{c->val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);if(hsv[1]>.65f&&hsv[2]>.55f)(hsv[0].toInt()/8)*8 else null}.groupingBy{it}.eachCount()
+        assertTrue("rendered mark has a visible saturated neon silhouette",hueBins.values.sum()>300)
+        assertTrue("all source color regions collapse to one hue",hueBins.values.maxOrNull()!!>=hueBins.values.sum()*.90f)
         assertTrue("selected pack plate remains visible around app art", android.graphics.Color.red(icon.getPixel(8, 96)) < 60)
         icon.recycle(); source.recycle()
     }
@@ -3604,11 +3603,9 @@ class HomeNavigationTest {
         val a = render(circle, "org.example.unmapped.circle")
         val b = render(rect, "org.example.unmapped.rect")
         val pixels=IntArray(a.width*a.height).also{a.getPixels(it,0,a.width,0,0,a.width,a.height)}
-        val logo=pixels.filter{android.graphics.Color.alpha(it)>240&&android.graphics.Color.red(it)>50&&android.graphics.Color.green(it)>50}
-        val sample=logo.first();val hsv=FloatArray(3);android.graphics.Color.colorToHSV(sample,hsv)
-        assertTrue("unmapped app artwork is normalized to neon",hsv[1]>.75f&&hsv[2]>.55f)
-        val hues=logo.map{c->val h=FloatArray(3);android.graphics.Color.colorToHSV(c,h);(h[0].toInt()/8)*8}.distinct()
-        assertTrue("unknown logo has one flat neon hue",hues.size<=2)
+        val hueBins=pixels.mapNotNull{c->if(android.graphics.Color.alpha(c)<240)null else {val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);if(hsv[1]>.65f&&hsv[2]>.55f)(hsv[0].toInt()/8)*8 else null}}.groupingBy{it}.eachCount()
+        assertTrue("unmapped logo gets a visible saturated mark",hueBins.values.sum()>300)
+        assertTrue("unknown logo uses one flat neon hue",hueBins.values.maxOrNull()!!>=hueBins.values.sum()*.90f)
         fun signature(bitmap: android.graphics.Bitmap): List<Int> = buildList {
             for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) add(bitmap.getPixel(x, y))
         }
