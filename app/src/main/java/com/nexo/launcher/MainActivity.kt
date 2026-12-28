@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
             }
             setIntent(Intent(this@MainActivity, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
-                addCategory(Intent.CATEGORY.LAUNCHER)
+                addCategory(Intent.CATEGORY_LAUNCHER)
             })
         }
     }
