@@ -2377,6 +2377,19 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         } },
         confirmButton = { TextButton(modifier = Modifier.testTag("gesture-settings-confirm"), onClick = { showGestureDialog = false }) { Text(localizedUiText("Listo")) } }
     )
+    val cloudAuthNotice = launcherActivity?.cloudAuthNotice?.value
+    if (!cloudAuthNotice.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = { launcherActivity?.cloudAuthNotice?.value = null },
+            title = { Text(localizedUiText("Confirmación de correo")) },
+            text = { Text(localizedUiText(cloudAuthNotice)) },
+            confirmButton = { TextButton(onClick = {
+                launcherActivity?.cloudAuthNotice?.value = null
+                showBackupDialog = true
+            }) { Text(localizedUiText("Iniciar sesión")) } },
+            dismissButton = { TextButton(onClick = { launcherActivity?.cloudAuthNotice?.value = null }) { Text(localizedUiText("Cerrar")) } }
+        )
+    }
     if (showUpdateDialog) UpdateDialog(onDismiss = { showUpdateDialog = false })
     if (showBackupDialog) BackupCloudUi(
         client = cloudBackupClient,
