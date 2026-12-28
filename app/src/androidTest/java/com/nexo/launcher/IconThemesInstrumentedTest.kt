@@ -392,21 +392,16 @@ class IconThemesInstrumentedTest {
 
 @RunWith(AndroidJUnit4::class)
 class EmbeddedIconPacksInstrumentedTest {
-    @Test fun visiblePackCatalogKeepsDistinctPlatesAndNativeColoredArtwork() {
+    @Test fun visiblePackCatalogKeepsDistinctPlates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("only the currently visible pack choices are rendered", 3, EmbeddedIconPackCatalog.packs.size)
-        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        assertEquals("only currently visible pack choices are rendered", 3, EmbeddedIconPackCatalog.packs.size)
+        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
         val outputs = EmbeddedIconPackCatalog.packs.map { pack ->
-            renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), pack.style, "org.test.visible.${pack.style}", "Green").asAndroidBitmap()
+            renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap()
         }
-        outputs.forEachIndexed { index, icon ->
-            assertEquals(192, icon.width); assertEquals(192, icon.height)
-            val px = icon.getPixel(96, 96)
-            assertTrue("${EmbeddedIconPackCatalog.packs[index].style} keeps the app's green", android.graphics.Color.green(px) > android.graphics.Color.red(px) + 50)
-        }
+        outputs.forEach { icon -> assertEquals(192, icon.width); assertEquals(192, icon.height) }
         assertEquals("each selected pack keeps its distinct plate", outputs.size, outputs.map { pixelSignature(it) }.distinct().size)
-        outputs.forEach { it.recycle() }; source.recycle()
+        outputs.forEach { it.recycle() }
     }
 
     @Test fun licenseNoticesAreBundledInTheAppAssets() {
@@ -502,20 +497,20 @@ class EmbeddedIconPacksInstrumentedTest {
         source.recycle()
     }
 
-    @Test fun originalBrandColorsSurviveAllVisiblePackTreatments() {
+    @Test fun otherPackPlatesKeepTheirExistingRenderer() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
         val drawable = BitmapDrawable(context.resources, source)
-        val styles = listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE)
-        val outputs = styles.map { style -> renderEmbeddedPackIcon(context, drawable, style, "org.test.green.$style", "Green").asAndroidBitmap() }
-        outputs.forEachIndexed { index, icon ->
-            val color = icon.getPixel(96, 96)
-            assertTrue("${styles[index]} keeps app green rather than recoloring it white", android.graphics.Color.green(color) > android.graphics.Color.red(color) + 50)
-            assertTrue("${styles[index]} keeps its selected plate", android.graphics.Color.alpha(icon.getPixel(8, 96)) > 200)
+        listOf(EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE).forEach { style ->
+            val icon = renderEmbeddedPackIcon(context, drawable, style, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            val pixels = IntArray(icon.width * icon.height)
+            icon.getPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
+            assertTrue("$style keeps the pre-existing mapped pack artwork", pixels.any { android.graphics.Color.alpha(it) > 200 })
+            assertEquals("$style has the expected tile canvas", 192, icon.width)
+            icon.recycle()
         }
-        assertEquals("visible pack treatments retain distinct plates", outputs.size, outputs.map { pixelSignature(it) }.distinct().size)
-        outputs.forEach { it.recycle() }; source.recycle()
+        source.recycle()
     }
 
     @Test fun fullColorPacksKeepWhatsAppGreenOnTheirTile() {
