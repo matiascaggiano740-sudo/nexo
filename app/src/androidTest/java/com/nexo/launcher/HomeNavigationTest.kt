@@ -2344,10 +2344,15 @@ class HomeNavigationTest {
         composeRule.onAllNodesWithTag("home-trash-target").assertCountEquals(0)
         composeRule.onAllNodesWithTag("home-trash-hint").assertCountEquals(0)
         composeRule.onAllNodesWithTag("dock-container").assertCountEquals(1)
-        val sourceNode = composeRule.onNodeWithTag("home-page-app")
+        val iconNode = composeRule.onNodeWithTag("home-page-app")
+        // Inject through the cell that owns the long-press/drag pointerInput. The tagged icon is
+        // a child and is scaled; using it as the input node while treating its origin as the
+        // pointer handler's local origin causes a systematic root-coordinate offset.
+        val sourceNode = composeRule.onNodeWithTag("home-cell-8", useUnmergedTree = true)
         // Let the edit overview scale settle before measuring either target.
         composeRule.mainClock.advanceTimeBy(320)
         composeRule.waitForIdle()
+        val iconBounds = iconNode.fetchSemanticsNode().boundsInRoot
         val sourceBounds = sourceNode.fetchSemanticsNode().boundsInRoot
         val dockBounds = composeRule.onNodeWithTag("dock-container", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val targetBounds = composeRule.onNodeWithTag("dock-cell-0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -2356,18 +2361,19 @@ class HomeNavigationTest {
         assertTrue("Dock target is inside its container", dockBounds.contains(targetBounds.center))
         assertTrue("Home and dock are distinct targets", sourceBounds.center != targetBounds.center)
         composeRule.onAllNodesWithTag("finish-home-edit").assertCountEquals(1)
+        assertTrue("The source cell contains the app icon", sourceBounds.contains(iconBounds.center))
         val sourceSize = sourceNode.fetchSemanticsNode().size
         val origin = Offset(sourceSize.width / 2f, sourceSize.height / 2f)
-        // Compose test input is expressed in the node's local coordinates, while boundsInRoot
-        // already includes Home's 0.90 edit-mode graphicsLayer scale. Convert back using the
-        // measured scale so the pointer actually reaches the dock in root coordinates.
+        // The source cell itself is inside Home's scaled edit-mode graphicsLayer. Convert the
+        // dock center from root space back into this same cell-local coordinate space.
         val scaleX = sourceBounds.width / sourceSize.width
         val scaleY = sourceBounds.height / sourceSize.height
-        assertTrue("Edit-mode transform is measurable", scaleX > 0f && scaleY > 0f)
+        assertTrue("Edit-mode cell transform is measurable", scaleX > 0f && scaleY > 0f)
         val destination = Offset(
             origin.x + (targetBounds.center.x - sourceBounds.center.x) / scaleX,
             origin.y + (targetBounds.center.y - sourceBounds.center.y) / scaleY,
         )
+        android.util.Log.i("NEXO_DRAG_DIAG", "dockTest source=$sourceBounds cellSize=$sourceSize icon=$iconBounds target=$targetBounds scale=$scaleX,$scaleY rootDestination=${targetBounds.center}")
         assertTrue("Dock target starts outside the source icon bounds", !sourceBounds.contains(targetBounds.center))
         sourceNode.performTouchInput {
             down(origin)
