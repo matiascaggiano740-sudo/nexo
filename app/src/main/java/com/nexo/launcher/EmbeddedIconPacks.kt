@@ -610,7 +610,7 @@ private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style
             canvas.drawBitmap(artwork, null, bounds, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             canvas.restoreToCount(save)
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x40FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2f
+                color = 0x40FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 2f
             })
         } else {
             val liftDarkMark = isDarkMonochromeGlyph(artwork)
