@@ -3872,7 +3872,9 @@ class HomeNavigationTest {
                     ViewGroup.LayoutParams((64 * density).toInt(), (64 * density).toInt()))
             }
             composeRule.waitForIdle()
-            captured = runBlocking { layerRef.get().toImageBitmap().asAndroidBitmap() }
+            val hardwareCapture = runBlocking { layerRef.get().toImageBitmap().asAndroidBitmap() }
+            captured = hardwareCapture.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                ?: error("Could not copy recorded graphics layer to a readable ARGB bitmap")
             assertEquals("recorded layer is square", captured.width, captured.height)
             val red = android.graphics.Color.RED
             val inset = (captured.width * 0.03f).toInt().coerceAtLeast(2)
@@ -3880,6 +3882,7 @@ class HomeNavigationTest {
             for ((x, y) in listOf(inset to inset, far to inset, inset to far, far to far)) {
                 assertEquals("opaque factory square corner remains red at ($x,$y)", red, captured.getPixel(x, y))
             }
+            captured.recycle()
         } finally {
             composeRule.runOnUiThread { (isolated.parent as? ViewGroup)?.removeView(isolated) }
             bitmap.recycle()
