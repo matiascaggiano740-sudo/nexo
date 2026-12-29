@@ -2171,12 +2171,14 @@ class HomeNavigationTest {
 
 
     @Test
-    fun swipeDownFromDrawerBodyClosesWhenListIsAtTop() {
+    fun swipeDownFromDrawerBodyDoesNotDismissDrawer() {
         composeRule.openAppDrawerBySwipeUp()
         composeRule.onNodeWithTag("app-drawer-surface").performTouchInput {
             swipeDown(startY = height * 0.42f, endY = height * 0.82f, durationMillis = 420)
         }
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("app-drawer-surface").fetchSemanticsNodes().isEmpty() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("app-drawer-surface").assertExists()
+        composeRule.onNodeWithTag("home-surface").assertExists()
     }
 
     @Test
@@ -3496,6 +3498,16 @@ class HomeNavigationTest {
                 event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
                 try { check(instrumentation.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
             }
+            // A brief vertical scroll motion must not arm a folder-member drag or move its parent.
+            inject(MotionEvent.ACTION_DOWN, origin)
+            SystemClock.sleep(100)
+            inject(MotionEvent.ACTION_MOVE, origin + Offset(0f, 20f * density))
+            SystemClock.sleep(80)
+            inject(MotionEvent.ACTION_UP, origin + Offset(0f, 20f * density))
+            composeRule.waitForIdle()
+            composeRule.onAllNodesWithTag("folder-dragging-preview", useUnmergedTree = true).assertCountEquals(0)
+            assertTrue("Casual folder movement must not relocate its parent folder", prefs.getString("pages", "").orEmpty().contains("folder:ExtractAudit"))
+
             fun assertDragPreviewTracks(screenPoint: Offset, label: String) {
                 composeRule.waitUntil(5_000) {
                     composeRule.onAllNodesWithTag("folder-dragging-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

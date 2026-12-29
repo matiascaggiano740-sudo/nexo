@@ -2941,6 +2941,7 @@ fun FolderPanel(
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
                                     labelTopGap = (labelTopGapDp * scaleFactor).dp,
                                     dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}", startDragOnMove = true,
+                                    dragStartOutside = folderPanelBounds,
                                     onDragMove = { point ->
                                         folderDragPreview = if (point == null) null else app to point
                                     },
@@ -3004,6 +3005,7 @@ fun AppIcon(
     longPressEnabled: Boolean = true,
     expandLabelToConstraints: Boolean = false,
     startDragOnMove: Boolean = false,
+    dragStartOutside: ComposeRect? = null,
     onDragRelease: ((ComposeOffset) -> Unit)? = null,
     onDragMove: ((ComposeOffset?) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -3031,7 +3033,7 @@ fun AppIcon(
     val iconModifier = modifier
         .then(if (expandLabelToConstraints) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp))
         .then(if (testTag == null) Modifier else Modifier.testTag(testTag))
-        .then(if (startDragOnMove && dragPayload != null) Modifier.onGloballyPositioned { iconRootTopLeft = it.boundsInRoot().topLeft }.pointerInput(testTag, dragPayload) {
+        .then(if (startDragOnMove && dragPayload != null) Modifier.onGloballyPositioned { iconRootTopLeft = it.boundsInRoot().topLeft }.pointerInput(testTag, dragPayload, dragStartOutside) {
             val viewConfiguration = this.viewConfiguration
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -3042,7 +3044,10 @@ fun AppIcon(
                     change = event.changes.firstOrNull { it.id == down.id } ?: break
                     val elapsed = change.uptimeMillis - down.uptimeMillis
                     val distance = (change.position - down.position).getDistance()
-                    if (!dragging && change.pressed && distance > viewConfiguration.touchSlop && elapsed >= viewConfiguration.longPressTimeoutMillis) {
+                    val intentionalDragSlop = maxOf(viewConfiguration.touchSlop * 2.0f, 16f * density)
+                    val pointerInRoot = ComposeOffset(iconRootTopLeft.x + change.position.x, iconRootTopLeft.y + change.position.y)
+                    val allowedStart = dragStartOutside?.let { !it.contains(pointerInRoot) } ?: true
+                    if (!dragging && change.pressed && distance > intentionalDragSlop && elapsed >= viewConfiguration.longPressTimeoutMillis + 120L && allowedStart) {
                         dragging = true
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                         if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "iconDragStart tag=$testTag composeDrag=true")
@@ -4411,6 +4416,8 @@ fun Drawer(
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var lastPosition = down.position
                     val startedAtListTop = drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0
+                    // Dismiss only when the gesture starts in the top 18% (header/top edge), never from a row.
+                    val startedInDismissZone = down.position.y <= size.height * 0.18f
                     var downwardDistance = 0f
                     var horizontalDistance = 0f
                     var finished = false
@@ -4419,18 +4426,17 @@ fun Drawer(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val delta = change.position - lastPosition
                         lastPosition = change.position
-                        if (startedAtListTop && delta.y > 0f && !imeVisible) {
+                        if (startedAtListTop && startedInDismissZone && delta.y > 0f && !imeVisible) {
                             downwardDistance += delta.y
                             horizontalDistance += kotlin.math.abs(delta.x)
-                            val intentionalVertical = downwardDistance > maxOf(viewConfiguration.touchSlop * 2f, horizontalDistance * 1.25f)
-                            // At the top, take ownership of a deliberate downward gesture before LazyColumn
-                            // turns it into a scroll. A scrolled list is never intercepted and can return to top.
+                            val intentionalVertical = downwardDistance > maxOf(viewConfiguration.touchSlop * 2.5f, horizontalDistance * 1.6f)
+                            // Claim only a deliberate top-edge pull; ordinary list motion remains owned by LazyColumn.
                             if (intentionalVertical) change.consume()
                         }
                         if (!change.pressed) finished = true
                     }
-                    val intentionalVertical = downwardDistance > maxOf(with(density) { 220.dp.toPx() }, horizontalDistance * 1.25f)
-                    if (startedAtListTop && intentionalVertical && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
+                    val intentionalVertical = downwardDistance > maxOf(with(density) { 220.dp.toPx() }, horizontalDistance * 1.6f)
+                    if (startedAtListTop && startedInDismissZone && intentionalVertical && drawerListState.firstVisibleItemIndex == 0 && drawerListState.firstVisibleItemScrollOffset == 0 && !imeVisible) close()
                 }
             }
             .testTag("app-drawer-surface")
