@@ -626,7 +626,7 @@ fun renderEmbeddedPackIcon(
 
 /** Uniform dark-neon treatment used only by Oscuro. */
 private const val NEON_SATURATION = 0.96f
-private const val NEON_LIGHTNESS = 0.68f
+private const val NEON_LIGHTNESS = 0.56f
 private fun isChromatic(color: Int): Boolean {
     val r=Color.red(color); val g=Color.green(color); val b=Color.blue(color)
     return maxOf(r,g,b)>42 && maxOf(r,g,b)-minOf(r,g,b)>28
