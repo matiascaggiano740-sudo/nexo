@@ -684,17 +684,25 @@ internal fun dominantInstalledNeonTone(source: Bitmap): Int? {
 
 private data class NeonTone(val color:Int,val outline:Boolean)
 private fun neonTone(source:Bitmap,preferred:Int?):NeonTone {
+    val px=IntArray(source.width*source.height); source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    var chromatic=0; var light=0; var dark=0; var visible=0
+    val hist=FloatArray(360)
+    for(c in px) if(Color.alpha(c)>48) {
+        visible++
+        if(isChromatic(c)) { chromatic++; val hsv=FloatArray(3);Color.colorToHSV(c,hsv);hist[hsv[0].toInt().coerceIn(0,359)]+=hsv[1]*(0.35f+hsv[2]) }
+        else { val v=(Color.red(c)+Color.green(c)+Color.blue(c))/3; if(v>190)light++ else if(v<72)dark++ }
+    }
+    // A real black/white mark must not inherit a chromatic table default: give it the
+    // requested white edge and preserve the dark center instead of hiding it on the tile.
+    if(chromatic < maxOf(8,(visible*.03f).toInt()) && dark>maxOf(8,light)) return NeonTone(Color.BLACK,true)
     if(preferred!=null) {
         if(isChromatic(preferred)) return NeonTone(neonBrandColor(preferred),false)
         val v=(Color.red(preferred)+Color.green(preferred)+Color.blue(preferred))/3
         return if(v>=188) NeonTone(Color.WHITE,false) else NeonTone(Color.BLACK,true)
     }
-    val px=IntArray(source.width*source.height); source.getPixels(px,0,source.width,0,0,source.width,source.height)
-    val hist=FloatArray(360); var light=0; var dark=0; var visible=0
-    for(c in px) if(Color.alpha(c)>48) { visible++; if(isChromatic(c)) { val hsv=FloatArray(3);Color.colorToHSV(c,hsv);hist[hsv[0].toInt().coerceIn(0,359)]+=hsv[1]*(0.35f+hsv[2]) } else { val v=(Color.red(c)+Color.green(c)+Color.blue(c))/3;if(v>190)light++ else if(v<72)dark++ } }
     val hue=hist.indices.maxByOrNull{hist[it]}
     if(hue!=null&&hist[hue]>0f)return NeonTone(hslNeon(hue.toFloat()),false)
-    return if(light>dark||visible==0)NeonTone(Color.WHITE,false) else NeonTone(Color.BLACK,true)
+    return if(light>dark||visible==0)NeonTone(Color.WHITE,false)else NeonTone(Color.BLACK,true)
 }
 private fun hasUsefulLogoSilhouette(source:Bitmap):Boolean {
     if(source.width<=0||source.height<=0)return false

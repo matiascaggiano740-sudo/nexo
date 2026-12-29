@@ -350,13 +350,14 @@ class IconThemesInstrumentedTest {
         listOf("com.google.android.apps.maps" to "Maps","com.google.android.apps.docs" to "Drive","com.google.android.apps.photos" to "Photos","com.android.chrome" to "Chrome","com.instagram.android" to "Instagram").forEach{(pkg,label)->
             val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
             val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-            val visibleHues=pixels.filter{android.graphics.Color.alpha(it)>230}.mapNotNull{c->val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}
-            val neutralOutlinePixels=pixels.count{c->
-                if(android.graphics.Color.alpha(c)<=230) false else {
+            val visibleHues=pixels.mapIndexedNotNull{index,c->val x=index%out.width;val y=index/out.width;if(x !in 30..161 || y !in 30..161 || android.graphics.Color.alpha(c)<=230) null else {val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}}
+            val neutralOutlinePixels=pixels.mapIndexedNotNull{index,c->
+                val x=index%out.width;val y=index/out.width
+                if(x !in 30..161 || y !in 30..161 || android.graphics.Color.alpha(c)<=230) null else {
                     val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv)
-                    hsv[1]<.12f && hsv[2]>.88f
+                    (hsv[1]<.12f && hsv[2]>.88f).takeIf{it}
                 }
-            }
+            }.count{it}
             assertTrue("$label has a substantial one-tone glyph or monochrome outline; saturated=${visibleHues.size}, outline=$neutralOutlinePixels",visibleHues.size>250 || neutralOutlinePixels>250)
             if(visibleHues.size>250) {
                 val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
