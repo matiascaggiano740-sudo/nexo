@@ -3006,7 +3006,8 @@ fun AppIcon(
     startDragOnMove: Boolean = false,
     onDragRelease: ((ComposeOffset) -> Unit)? = null,
     onDragMove: ((ComposeOffset?) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pressScaleEnabled: Boolean = true,
 ) {
     val ctx = LocalContext.current
     val dragView = LocalView.current
@@ -3023,7 +3024,7 @@ fun AppIcon(
             }
         }
     }
-    val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "nexo-press")
+    val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressScaleEnabled && pressed) 0.92f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "nexo-press")
     var iconRootTopLeft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(ComposeOffset.Zero) }
     val latestOnDragRelease by androidx.compose.runtime.rememberUpdatedState(onDragRelease)
     val latestOnDragMove by androidx.compose.runtime.rememberUpdatedState(onDragMove)

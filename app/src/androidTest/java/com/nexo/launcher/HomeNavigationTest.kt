@@ -3854,6 +3854,7 @@ class HomeNavigationTest {
                     AppIcon(
                         app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
                         showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
+                        pressScaleEnabled = false,
                     )
                 }
             }
