@@ -255,7 +255,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 8
+internal const val ICON_RENDERER_VERSION = 9
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -461,6 +461,21 @@ private fun drawCreamPlushTile(canvas: Canvas) {
     canvas.drawBitmap(tile,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG)); tile.recycle()
 }
 
+/** Apply Instagram's brand gradient only inside the authored camera-mark alpha. */
+private fun instagramGradientArtwork(source: Bitmap): Bitmap {
+    val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    canvas.drawRect(RectF(0f, 0f, source.width.toFloat(), source.height.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, source.height.toFloat(), source.width.toFloat(), 0f,
+            intArrayOf(0xFF833AB4.toInt(), 0xFFE1306C.toInt(), 0xFFF77737.toInt(), 0xFFFFDC80.toInt()),
+            floatArrayOf(0f, 0.42f, 0.74f, 1f), Shader.TileMode.CLAMP)
+    })
+    canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    })
+    return out
+}
+
 private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
     val content = plushContentBounds(logo); val fur = plushFurSet()
     val shadow = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
@@ -538,10 +553,17 @@ internal fun renderWhitePlushIcon(context: Context, original: Drawable, packageN
     val artKey=WHITE_PLUSH_CURATED_ART[packageName]
     val cached=artKey?.let { key -> runCatching { IconPackAssets.glyph(context,key.substringBefore('/'),key.substringAfter('/')) }.getOrNull() }
     var ownsArtwork=false
-    val artwork=cached ?: run {
-        val extracted=iconArtworkBitmap(original,IconTheme.GLASS_WHITE)
-        if(extracted.alphaPixelCountForPlush()>=200) { ownsArtwork=true; extracted }
-        else { extracted.recycle(); ownsArtwork=true; original.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888) }
+    val artwork=when {
+        cached != null && packageName == "com.instagram.android" -> {
+            ownsArtwork=true
+            instagramGradientArtwork(cached)
+        }
+        cached != null -> cached
+        else -> {
+            val extracted=iconArtworkBitmap(original,IconTheme.GLASS_WHITE)
+            if(extracted.alphaPixelCountForPlush()>=200) { ownsArtwork=true; extracted }
+            else { extracted.recycle(); ownsArtwork=true; original.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888) }
+        }
     }
     drawGenericPlushLogo(canvas,artwork,plushFitRect(plushContentBounds(artwork),TILE_SIZE*0.58f))
     if(ownsArtwork)artwork.recycle()
@@ -670,9 +692,15 @@ private fun drawNeonInitial(canvas:Canvas,label:String,color:Int){
     paint.textSize=112f;val fm=paint.fontMetrics;canvas.drawText(label.trim().firstOrNull()?.uppercaseChar()?.toString()?:"?",TILE_SIZE/2f,TILE_SIZE/2f-(fm.ascent+fm.descent)/2f,paint)
 }
 private fun darkPackForeground(context:Context,drawable:Drawable):Bitmap{
-    val foreground=if(android.os.Build.VERSION.SDK_INT>=26&&drawable is AdaptiveIconDrawable) drawable.foreground?.constantState?.newDrawable(context.resources)?.mutate()?:drawable.foreground?:drawable else drawable.constantState?.newDrawable(context.resources)?.mutate()?:drawable
-    val raw=foreground.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
-    if(android.os.Build.VERSION.SDK_INT>=26&&drawable is AdaptiveIconDrawable)return raw
+    val isAdaptive = android.os.Build.VERSION.SDK_INT>=26 && drawable is AdaptiveIconDrawable
+    val foreground=if(isAdaptive) drawable.foreground?.constantState?.newDrawable(context.resources)?.mutate()?:drawable.foreground?:drawable else drawable.constantState?.newDrawable(context.resources)?.mutate()?:drawable
+    val rendered=foreground.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    // Drawable.toBitmap may return a BitmapDrawable's original bitmap; never recycle caller-owned input.
+    val raw=rendered.copy(Bitmap.Config.ARGB_8888,true) ?: Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888).also {
+        Canvas(it).drawBitmap(rendered,null,RectF(0f,0f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat()),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    }
+    if(rendered!==raw && rendered!==((drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap)) rendered.recycle()
+    if(isAdaptive)return raw
     val cut=stripDarkNeonEdgeBackground(raw);if(cut!==raw)raw.recycle();return cut
 }
 private fun renderDarkNeonFallback(context:Context,drawable:Drawable,preferred:Int?,label:String):ImageBitmap{
