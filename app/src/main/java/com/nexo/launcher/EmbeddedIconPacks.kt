@@ -322,14 +322,10 @@ fun renderEmbeddedPackIcon(
         runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
     } else null
     if (style == EmbeddedIconStyle.DARK_GLASS) {
-        val cacheKey = if (chosenKey != null) "dark-neon-v1:${style.id}:neon:$chosenKey:${mapping?.color?.toUInt()?.toString(16)}"
-            else "dark-neon-v1:${style.id}:neon-fallback:$packageName:$appLabel"
-        IconPackAssets.rendered(context, cacheKey)?.let { return it }
         val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
         val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, mapping?.color, appLabel)
             else renderDarkNeonFallback(context, original, mapping?.color, appLabel)
         if (cutout != null && cutout !== mappedBitmap) cutout.recycle()
-        IconPackAssets.putRendered(cacheKey, result)
         return result
     }
     val tintColor = when {
