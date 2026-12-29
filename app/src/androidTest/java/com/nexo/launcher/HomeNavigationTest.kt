@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -3848,37 +3849,33 @@ class HomeNavigationTest {
             label = "Corner test", pkg = "fixture.original.icon",
             icon = bitmap.asImageBitmap(), intent = Intent(Intent.ACTION_MAIN),
         )
-        val view = ComposeView(composeRule.activity).apply {
-            setContent {
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(64.dp).testTag("original-icon-corner-host")) {
-                    AppIcon(
-                        app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
-                        showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
-                        pressScaleEnabled = false,
-                    )
-                }
+        var recordedLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+        composeRule.setContent {
+            val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+            recordedLayer = layer
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.size(64.dp).drawWithContent {
+                    layer.record { this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                }.testTag("original-icon-corner-host")
+            ) {
+                AppIcon(
+                    app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
+                    showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
+                )
             }
-        }
-        val density = composeRule.activity.resources.displayMetrics.density
-        composeRule.runOnUiThread {
-            composeRule.activity.addContentView(view, ViewGroup.LayoutParams((80 * density).toInt(), (80 * density).toInt()))
         }
         try {
             composeRule.waitForIdle()
-            composeRule.mainClock.advanceTimeBy(1_000)
-            composeRule.waitForIdle()
-            val captured = composeRule.onNodeWithTag("original-factory-corner-icon-image").captureToImage().asAndroidBitmap()
-            assertTrue("Compose image capture has a usable square", captured.width > 8 && captured.height > 8)
+            val captured = requireNotNull(recordedLayer).toImageBitmap().asAndroidBitmap()
+            assertEquals("recorded AppIcon layer has expected width", 64, captured.width)
+            assertEquals("recorded AppIcon layer has expected height", 64, captured.height)
             val red = android.graphics.Color.RED
-            val insetX = (captured.width * 0.03f).toInt().coerceAtLeast(1)
-            val insetY = (captured.height * 0.03f).toInt().coerceAtLeast(1)
-            for ((x, y) in listOf(insetX to insetY, captured.width - insetX - 1 to insetY,
-                insetX to captured.height - insetY - 1, captured.width - insetX - 1 to captured.height - insetY - 1)) {
+            for ((x, y) in listOf(2 to 2, captured.width - 3 to 2, 2 to captured.height - 3,
+                captured.width - 3 to captured.height - 3)) {
                 assertEquals("opaque factory square corner remains red at ($x,$y)", red, captured.getPixel(x, y))
             }
         } finally {
-            composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
-            composeRule.waitForIdle()
             bitmap.recycle()
         }
     }
