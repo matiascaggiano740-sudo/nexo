@@ -641,7 +641,7 @@ internal fun neonBrandColor(color: Int): Int {
     val hsv=FloatArray(3); Color.colorToHSV(color,hsv); return hslNeon(hsv[0])
 }
 /** Extract a detached, logo-only working bitmap without letting pack processing recycle OEM-owned pixels. */
-private fun installedArtworkForNeon(context: Context, drawable: Drawable): Bitmap {
+internal fun installedArtworkForNeon(context: Context, drawable: Drawable): Bitmap {
     // Read color from the source art itself. The previous WHITE-pack extraction intentionally
     // removes color, which made red/green brands incorrectly fall back to shared mapping hues.
     val adaptive = android.os.Build.VERSION.SDK_INT >= 26 && drawable is AdaptiveIconDrawable

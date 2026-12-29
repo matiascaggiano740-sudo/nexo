@@ -316,8 +316,20 @@ class IconThemesInstrumentedTest {
                 hsv[1] > 0.7f && hueDelta < 5f
             }
         }
-        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue", redHuePixels > 250)
+        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue; redPixels=$redHuePixels", redHuePixels > 250)
         out.recycle(); source.recycle()
+    }
+
+    @Test fun darkNeonKeepsInstalledRedThroughDrawableExtraction() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val extracted = installedArtworkForNeon(context, BitmapDrawable(context.resources, source))
+        val tone = dominantInstalledNeonTone(extracted)
+        assertNotNull("red drawable survives source-art extraction", tone)
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(requireNotNull(tone), hsv)
+        assertTrue("extracted tone remains red: hue=${hsv[0]} saturation=${hsv[1]}", minOf(hsv[0],360f-hsv[0])<5f)
+        extracted.recycle(); source.recycle()
     }
 
     @Test fun darkNeonExtractsDominantRedBrandToneFromLogoArtwork() {
@@ -345,7 +357,7 @@ class IconThemesInstrumentedTest {
                     hsv[1]<.12f && hsv[2]>.88f
                 }
             }
-            assertTrue("$label has a substantial one-tone glyph or monochrome outline",visibleHues.size>250 || neutralOutlinePixels>250)
+            assertTrue("$label has a substantial one-tone glyph or monochrome outline; saturated=${visibleHues.size}, outline=$neutralOutlinePixels",visibleHues.size>250 || neutralOutlinePixels>250)
             if(visibleHues.size>250) {
                 val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
                 val dominant=hueBins.maxByOrNull{it.value}!!
