@@ -1,725 +1,1001 @@
 package com.nexo.launcher
 
+import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.ColorDrawable
+import android.graphics.BitmapFactory
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
-import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertNotSame
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.json.JSONObject
+import kotlin.math.min
 
-@RunWith(AndroidJUnit4::class)
-class IconThemesInstrumentedTest {
+/** Bundled icon collections with open licenses. */
+enum class IconPackSource(val collection: String, val license: String) {
+    ARCTICONS("arc", "Arcticons · CC BY-SA 4.0"),
+    SIMPLE_ICONS("si", "Simple Icons · CC0 1.0"),
+    SVG_LOGOS("logo", "SVG Logos (Gil Barba) · CC0 1.0"),
+}
 
+enum class ThirdPartyIconPolicy { ARCTICONS_LINE, SIMPLE_ICONS_COLOR, SVG_LOGOS_FULL_COLOR }
 
+/** Three visible reference treatments; historic IDs remain to migrate saved preferences. */
+enum class EmbeddedIconStyle(
+    val id: String,
+    val title: String,
+    val source: IconPackSource,
+    val thirdPartyPolicy: ThirdPartyIconPolicy,
+) {
+    WHITE_FLAT("white_flat", "Blanco plano · legado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    SOFT_SQUIRCLE("soft_squircle", "Soft Squircle · legado", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    ENAMEL_BLUE("enamel_blue_embedded", "Tintado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    DARK_GLASS("dark_glass_embedded", "Oscuro", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    WHITE_GLASS("white_glass", "Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
+    GEOMETRIC("vector_geometric", "Vector Geométrico · legado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    COLOR_ORIGINAL("color_original", "Pack 7 · Color Original", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    COLOR_PORCELANA("color_porcelana", "Pack 8 · Color Porcelana", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    COLOR_CREMA("color_crema", "Pack 9 · Color Crema", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    COLOR_HIELO("color_hielo", "Pack 10 · Color Hielo", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    COLOR_VIDRIO("color_vidrio", "Pack 11 · Color Vidrio", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+    COLOR_FONDO("color_fondo", "Pack 12 · Color sin Placa", IconPackSource.SVG_LOGOS, ThirdPartyIconPolicy.SVG_LOGOS_FULL_COLOR),
+}
 
+data class EmbeddedIconPack(
+    val style: EmbeddedIconStyle,
+    val description: String,
+    val license: String = "${style.source.license} · arte recoloreado y montado sobre placas NEXO",
+)
 
-    @Test fun originalBitmapPathPreservesExactShapeColorsAndTransparentCorners() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val source = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(source)
-        canvas.drawCircle(96f, 96f, 72f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(30, 90, 220) })
-        canvas.drawCircle(96f, 96f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(235, 110, 40) })
-        val input = source.copy(Bitmap.Config.ARGB_8888, false)
-        val result = originalBitmapFromDrawable(BitmapDrawable(context.resources, input))
-        try {
-            for ((x, y) in listOf(0 to 0, 191 to 0, 0 to 191, 191 to 191)) {
-                assertEquals("factory icon transparent corner remains transparent", 0, Color.alpha(result.getPixel(x, y)))
-            }
-            val expected = Color.rgb(235, 110, 40)
-            val actual = result.getPixel(96, 96)
-            assertTrue("red preserved", kotlin.math.abs(Color.red(actual) - Color.red(expected)) <= 2)
-            assertTrue("green preserved", kotlin.math.abs(Color.green(actual) - Color.green(expected)) <= 2)
-            assertTrue("blue preserved", kotlin.math.abs(Color.blue(actual) - Color.blue(expected)) <= 2)
-            var intersection = 0
-            var union = 0
-            for (y in 0 until 192) for (x in 0 until 192) {
-                val a = Color.alpha(source.getPixel(x, y)) > 0
-                val b = Color.alpha(result.getPixel(x, y)) > 0
-                if (a && b) intersection++
-                if (a || b) union++
-            }
-            assertTrue("alpha silhouette IoU must be at least 0.99", intersection.toDouble() / union >= 0.99)
-        } finally { source.recycle(); input.recycle(); result.recycle() }
+object EmbeddedIconPackCatalog {
+    // La referencia vigente expone Original del teléfono + Oscuro, Blanco y Tintado.
+    // Los estilos/IDs previos siguen en el enum solo para migrar preferencias guardadas.
+    val packs: List<EmbeddedIconPack> = listOf(
+        EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Tratamiento oscuro con el arte del pack"),
+        EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Tratamiento blanco con el arte del pack"),
+        EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Tratamiento tintado azul con glifo claro"),
+    )
+
+    fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
+    fun find(id: String?): EmbeddedIconPack? = packs.firstOrNull { it.style.id == id }
+}
+
+/** Conserva selecciones antiguas al plegar las variantes retiradas dentro de los seis packs vigentes. */
+internal fun canonicalNexoPackStyle(id: String?): EmbeddedIconStyle? = when (id) {
+    "system" -> null
+    EmbeddedIconStyle.ENAMEL_BLUE.id -> EmbeddedIconStyle.ENAMEL_BLUE
+    EmbeddedIconStyle.DARK_GLASS.id -> EmbeddedIconStyle.DARK_GLASS
+    EmbeddedIconStyle.WHITE_GLASS.id, "white_glass_embedded", EmbeddedIconStyle.WHITE_FLAT.id,
+    EmbeddedIconStyle.SOFT_SQUIRCLE.id, EmbeddedIconStyle.GEOMETRIC.id,
+    EmbeddedIconStyle.COLOR_ORIGINAL.id, EmbeddedIconStyle.COLOR_PORCELANA.id,
+    EmbeddedIconStyle.COLOR_CREMA.id, EmbeddedIconStyle.COLOR_HIELO.id,
+    EmbeddedIconStyle.COLOR_VIDRIO.id, EmbeddedIconStyle.COLOR_FONDO.id -> EmbeddedIconStyle.WHITE_GLASS
+    else -> null
+}
+
+/** Historic setting mapping into the current reference treatments; Original remains native. */
+fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (theme) {
+    IconTheme.ORIGINAL -> null
+    IconTheme.GLASS_WHITE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO, IconTheme.GEOMETRIC,
+    IconTheme.COLOR_ORIGINAL, IconTheme.COLOR_PORCELANA, IconTheme.COLOR_CREMA,
+    IconTheme.COLOR_HIELO, IconTheme.COLOR_VIDRIO, IconTheme.COLOR_FONDO -> EmbeddedIconStyle.WHITE_GLASS
+    IconTheme.GLASS_DARK -> EmbeddedIconStyle.DARK_GLASS
+    IconTheme.ENAMEL_BLUE -> EmbeddedIconStyle.ENAMEL_BLUE
+}
+
+/** Each visible embedded pack belongs to one visible NEXO theme; the selector shows that theme name. */
+fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? = when (style) {
+    EmbeddedIconStyle.DARK_GLASS -> NexoTema.NOCHE_CALIDA
+    EmbeddedIconStyle.WHITE_GLASS -> NexoTema.AMANECER
+    EmbeddedIconStyle.ENAMEL_BLUE -> NexoTema.ESMALTE
+    else -> null
+}
+
+internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
+
+/** Corrections for packages whose filter entry points at a blank or missing glyph. */
+private val PACKAGE_MAPPING_OVERRIDES = mapOf(
+    "com.facebook.stella" to PackMapping(arc = null, simple = "metaai", logo = "meta-ai", color = 0xFF9844FF.toInt()),
+    "com.meta.ai" to PackMapping(arc = null, simple = "metaai", logo = "meta-ai", color = 0xFF9844FF.toInt()),
+)
+
+/** Selects the real glyph from the collection declared by this pack, never a different set's tile/logo artwork. */
+internal fun mappedIconAsset(style: EmbeddedIconStyle, mapping: PackMapping): String? = when (style.source) {
+    IconPackSource.ARCTICONS -> mapping.arc?.let { "arc/$it" }
+    IconPackSource.SIMPLE_ICONS -> mapping.simple?.let { "si/$it" }
+    IconPackSource.SVG_LOGOS -> mapping.logo?.let { "logo/$it" }
+}
+
+/** Reads the bundled package to icon mapping and decodes the mapped WebP artworks on demand. */
+internal object IconPackAssets {
+    private val mappingCache = LruCache<String, PackMapping>(2048)
+    // LruCache sizes are bytes, not item counts: keep decoded and rendered artwork within a
+    // predictable memory budget on devices with different icon densities and heap limits.
+    private val glyphCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount.takeIf { it > 0 } ?: value.byteCount).coerceAtLeast(1)
     }
-
-    @Test fun originalModeNeverResolvesAnEmbeddedRendererForSystemSelection() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs = context.getSharedPreferences("nexo_icon_selector", android.content.Context.MODE_PRIVATE)
-        val hadEmbedded = prefs.contains("selected_embedded_style")
-        val previousEmbedded = prefs.getString("selected_embedded_style", null)
-        val hadAdw = prefs.contains("selected_adw_package")
-        val previousAdw = prefs.getString("selected_adw_package", null)
-        try {
-            prefs.edit().putString("selected_embedded_style", "system").remove("selected_adw_package").commit()
-            assertNull("system Original resolves no embedded renderer", resolveEmbeddedStyleForSelection(context, IconTheme.ORIGINAL))
-            assertNull("system ID canonicalizes to no embedded selection", IconSelectorStore.selectedEmbeddedId(context))
-        } finally {
-            prefs.edit().apply {
-                if (hadEmbedded) putString("selected_embedded_style", previousEmbedded) else remove("selected_embedded_style")
-                if (hadAdw) putString("selected_adw_package", previousAdw) else remove("selected_adw_package")
-            }.commit()
-        }
+    private val renderedCache = object : LruCache<String, ImageBitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.asAndroidBitmap().allocationByteCount.takeIf { it > 0 } ?: value.asAndroidBitmap().byteCount).coerceAtLeast(1)
     }
+    @Volatile private var mapLoaded = false
+    private val mapping = HashMap<String, PackMapping>(38000)
 
-    @Test fun uniformBackgroundRemovalKeepsLogoButMakesAdaptiveTileTransparent() {
-        val source=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
-        source.eraseColor(android.graphics.Color.WHITE)
-        android.graphics.Canvas(source).drawCircle(32f,32f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-        removeUniformEdgeBackground(source)
-        assertEquals(android.graphics.Color.TRANSPARENT,source.getPixel(0,0))
-        assertTrue("center logo remains intact",android.graphics.Color.red(source.getPixel(32,32))>200)
-    }
-
-
-    @Test fun adaptiveWhiteTileIsRemovedBeforeRenderingGlassPacks() {
-        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-        source.eraseColor(android.graphics.Color.WHITE)
-        android.graphics.Canvas(source).drawCircle(64f,64f,26f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLUE})
-        removeUniformEdgeBackground(source)
-        assertEquals(android.graphics.Color.TRANSPARENT,source.getPixel(0,0))
-        assertTrue("logo remains after tile removal",android.graphics.Color.blue(source.getPixel(64,64))>200)
-        val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val dark=fallbackThemedIcon(source,IconTheme.GLASS_DARK)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        assertTrue(android.graphics.Color.red(white.getPixel(16,96))>230)
-        assertTrue(android.graphics.Color.red(dark.getPixel(16,128))<25)
-    }
-
-    @Test fun adaptiveForegroundWithTransparentPaddingIsTrimmedForBothGlassPacks() {
-        val padded=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(padded).drawCircle(64f,64f,28f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-        val trimmed=trimTransparentLogo(padded)
-        assertTrue("trimmed icon should exclude the wide transparent safety margin", trimmed.width < padded.width && trimmed.height < padded.height)
-        val white=fallbackThemedIcon(trimmed,IconTheme.GLASS_WHITE)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val dark=fallbackThemedIcon(trimmed,IconTheme.GLASS_DARK)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        assertTrue(android.graphics.Color.red(white.getPixel(16,96))>230)
-        assertTrue(android.graphics.Color.red(dark.getPixel(16,128)) < 25)
-        padded.recycle();if(trimmed!==padded)trimmed.recycle()
-    }
-
-    @Test fun whiteGlassHasBlueWhiteCornerAndColoredSilhouetteHalo() {
-        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(64f,64f,32f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(30,170,80)})
-        val result=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.gm".hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        assertEquals(192,result.width);assertEquals(192,result.height)
-        assertTrue("white-glass tile and colored halo satisfy the rendered pixel contract", whiteGlassPixelContract(result))
-        source.recycle();result.recycle()
-    }
-
-    @Test fun whiteAndDarkGlassUseSameOriginalLogoOnDifferentSharedTiles() {
-        val src=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-        val canvas=android.graphics.Canvas(src)
-        canvas.drawCircle(64f,64f,36f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
-        val white=fallbackThemedIcon(src,IconTheme.GLASS_WHITE)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val dark=fallbackThemedIcon(src,IconTheme.GLASS_DARK)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        assertEquals(192,white.width);assertEquals(192,white.height);assertEquals(192,dark.width);assertEquals(192,dark.height)
-        assertTrue("white-glass tile and halo satisfy the rendered pixel contract",whiteGlassPixelContract(white))
-        assertTrue("dark-glass tile and neon halo satisfy the rendered pixel contract",neonPixelContract(dark))
-        assertTrue("white-glass renderer satisfies its tile and halo pixel contract",whiteGlassPixelContract(white))
-        assertTrue("dark-glass renderer satisfies its tile and halo pixel contract",neonPixelContract(dark))
-    }
-
-    @Test fun darkThemeKeepsColoredSourceLogoAndProducesNeonGlowOnSharedBlackTile() {
-        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(source)
-        c.drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.rgb(20,180,70) })
-        val result = fallbackThemedIcon(source, IconTheme.GLASS_DARK)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        assertEquals(192,result.width); assertEquals(192,result.height)
-        assertTrue("dark-glass tile and neon halo satisfy the rendered pixel contract", neonPixelContract(result))
-        assertTrue("source logo stays green and becomes more vibrant", android.graphics.Color.green(result.getPixel(96,96)) > android.graphics.Color.red(result.getPixel(96,96)))
-        assertTrue("dark-glass tile and neon glow satisfy pixel contract", neonPixelContract(result))
-    }
-
-    @Test fun enamelBlueUsesADeepGradientPillAndBoldWhiteNativeGlyphsWithoutTintingOriginals() {
-        val packages=listOf("com.google.android.apps.photos","com.google.android.apps.youtube.music","com.google.android.apps.maps","com.google.android.apps.messaging","com.google.android.youtube","com.google.android.apps.docs","com.google.android.gm","com.google.android.calendar")
-        packages.forEach { pkg ->
-            val original=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-            android.graphics.Canvas(original).drawCircle(64f,64f,38f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-            val icon=fallbackThemedIcon(original,IconTheme.ENAMEL_BLUE,seed=pkg.hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            assertEquals(192,icon.width);assertEquals(192,icon.height)
-            assertTrue("$pkg keeps the porcelain-white tile",android.graphics.Color.red(icon.getPixel(8,96))>235&&android.graphics.Color.green(icon.getPixel(8,96))>235&&android.graphics.Color.blue(icon.getPixel(8,96))>235)
-            assertTrue("$pkg rendered enamel satisfies its pixel contract",enamelBluePixelContract(icon))
-            val whitePixels=(48..144 step 2).sumOf{y->(48..144 step 2).count{x->val c=icon.getPixel(x,y);android.graphics.Color.red(c)>235&&android.graphics.Color.green(c)>235&&android.graphics.Color.blue(c)>235}}
-            assertTrue("$pkg must have a substantial white glyph",whitePixels>24)
-            original.recycle();icon.recycle()
-        }
-        val chrome=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-        chrome.eraseColor(android.graphics.Color.TRANSPARENT)
-        android.graphics.Canvas(chrome).drawCircle(64f,64f,30f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-        android.graphics.Canvas(chrome).drawCircle(64f,64f,18f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
-        val preserved=fallbackThemedIcon(chrome,IconTheme.ENAMEL_BLUE,seed="com.android.chrome".hashCode().toLong(),preserveBrandColor=true)!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        assertEquals(192,preserved.width);assertEquals(192,preserved.height)
-        assertTrue("Chrome keeps its multicolor artwork",android.graphics.Color.green(preserved.getPixel(96,96))>200)
-        assertTrue("Chrome artwork receives the selected porcelain tile",android.graphics.Color.red(preserved.getPixel(8,96))>235&&android.graphics.Color.green(preserved.getPixel(8,96))>235&&android.graphics.Color.blue(preserved.getPixel(8,96))>235)
-        chrome.recycle();preserved.recycle()
-    }
-
-    @Test fun marinoPacksUseExactFlatTilesLargeGlyphsAndThreeConsistentCremaBlues() {
-        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
-        val packages = listOf("com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.google.android.apps.maps", "com.google.android.youtube")
-        listOf(IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO).forEach { theme ->
-            packages.forEach { pkg ->
-                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
-                assertEquals(192, icon.width); assertEquals(192, icon.height)
-                assertTrue("${theme.key}/$pkg pixel contract", marinoPixelContract(icon, theme))
-                val tile = if (theme == IconTheme.AZUL_MARINO) 0xFF2F4672.toInt() else 0xFFFDFAF3.toInt()
-                assertEquals(tile, icon.getPixel(0, 0)); assertEquals(tile, icon.getPixel(191, 191))
-                if (theme == IconTheme.CREMA_MARINO) {
-                    val blues = setOf(0xFF0B2259.toInt(), 0xFF2F4672.toInt(), 0xFF637AA7.toInt())
-                    assertEquals("$pkg has all three exact diagonal blues", blues, (20..180 step 3).map { marinoStripePixelColor(it, 60) }.toSet())
-                    assertEquals("$pkg has one diagonal direction", marinoStripePixelColor(60, 61), marinoStripePixelColor(61, 60))
-                } else {
-                    val whitePixels = (24 until 168).sumOf { y -> (24 until 168).count { x ->
-                        val c = icon.getPixel(x, y)
-                        android.graphics.Color.red(c) > 230 && android.graphics.Color.green(c) > 230 && android.graphics.Color.blue(c) > 230
-                    } }
-                    assertTrue("$pkg has a large legible white logo", whitePixels > 1200)
-                }
-                val cached = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap()
-                assertSame("${theme.key}/$pkg final bitmap is cached", icon, cached)
+    @Synchronized
+    private fun ensureMap(context: Context) {
+        if (mapLoaded) return
+        runCatching {
+            val json = context.assets.open("iconpacks/map.json").bufferedReader().use { it.readText() }
+            val root = JSONObject(json)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next()
+                val o = root.optJSONObject(pkg) ?: continue
+                val hex = o.optString("c", "").trim().removePrefix("#")
+                val color = runCatching { Color.parseColor("#$hex") }.getOrNull()?.takeIf { hex.length == 6 }
+                mapping[pkg] = PackMapping(
+                    arc = o.optString("a", "").takeIf { it.isNotBlank() },
+                    simple = o.optString("s", "").takeIf { it.isNotBlank() },
+                    logo = o.optString("l", "").takeIf { it.isNotBlank() },
+                    color = color,
+                )
             }
         }
-        source.recycle()
+        mapLoaded = true
     }
 
-    @Test fun photosAndYoutubeMusicGlyphsAreDistinctReadableBrandMarksAcrossPacks() {
-        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
-        val photosPkg = "com.google.android.apps.photos"
-        val musicPkg = "com.google.android.apps.youtube.music"
-        val photos = IconGlyphLibrary.glyph(source, photosPkg)
-        val music = IconGlyphLibrary.glyph(source, musicPkg)
-        assertNotSame("Photos and YT Music have separate paths", photos, music)
-        fun whiteCount(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Int {
-            var n = 0
-            for (y in top until bottom) for (x in left until right) if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 200) n++
-            return n
+    fun mappingFor(context: Context, packageName: String): PackMapping? {
+        mappingCache.get(packageName)?.let { return it }
+        ensureMap(context)
+        val found = PACKAGE_MAPPING_OVERRIDES[packageName] ?: mapping[packageName] ?: return null
+        mappingCache.put(packageName, found)
+        return found
+    }
+
+    private val labelIndexes = HashMap<String, Map<String, String>>()
+
+    private fun normalizeAssetName(value: String): String =
+        java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").lowercase().filter { it.isLetterOrDigit() }
+
+    @Synchronized
+    private fun labelIndex(context: Context, collection: String): Map<String, String> {
+        labelIndexes[collection]?.let { return it }
+        val files = runCatching { context.assets.list("iconpacks/$collection")?.toList().orEmpty() }.getOrDefault(emptyList())
+        val index = HashMap<String, String>(files.size)
+        for (file in files) if (file.endsWith(".webp")) {
+            val name = file.removeSuffix(".webp")
+            val key = normalizeAssetName(name)
+            if (key.isNotEmpty()) index.putIfAbsent(key, name)
         }
-        val center = photos.getPixel(96, 96)
-        assertEquals("Photos center remains a separated white hub", 0, android.graphics.Color.alpha(center))
-        assertTrue("Photos has four substantial separated petals", listOf(photos.getPixel(96, 34), photos.getPixel(158, 96), photos.getPixel(96, 158), photos.getPixel(34, 96)).count { android.graphics.Color.alpha(it) > 200 } == 4)
-        assertTrue("YT Music outer rim remains substantial", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200)
-        assertEquals("YT Music's inner ring is a true transparent cutout", 0, android.graphics.Color.alpha(music.getPixel(96, 41)))
-        assertTrue("YT Music center disk remains visible around the play", android.graphics.Color.alpha(music.getPixel(96, 60)) > 200)
-        assertEquals("YT Music play is cut through the silhouette", 0, android.graphics.Color.alpha(music.getPixel(104, 96)))
-        assertTrue("YT Music retains substantial authored geometry", whiteCount(music, 78, 55, 145, 138) > 600)
-        val outerRing = listOf(music.getPixel(167,96), music.getPixel(166,96), music.getPixel(96,167), music.getPixel(96,166), music.getPixel(25,96), music.getPixel(26,96))
-        assertTrue("YT Music outer ring has a continuous sampled band", outerRing.count { android.graphics.Color.alpha(it) > 200 } >= 4)
-        val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
-        expectedThemes.forEach { theme ->
-            listOf(photosPkg, musicPkg).forEach { pkg ->
-                val rendered = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-                assertEquals("${theme.key}/$pkg bitmap size", 192, rendered.width)
-                val bounds = IntArray(rendered.width * rendered.height)
-                rendered.getPixels(bounds, 0, rendered.width, 0, 0, rendered.width, rendered.height)
-                assertTrue("${theme.key}/$pkg has visible logo pixels", bounds.count { android.graphics.Color.alpha(it) > 200 } > 900)
-                rendered.recycle()
+        labelIndexes[collection] = index
+        return index
+    }
+
+    /** Finds a bundled glyph by app label when the Android package filter has no entry. */
+    fun labelMappedName(context: Context, collection: String, label: String): String? {
+        val target = normalizeAssetName(label)
+        if (target.length < 3) return null
+        val index = labelIndex(context, collection)
+        index[target]?.let { return it }
+        for (suffix in listOf("hd", "pro", "lite", "free", "app", "game")) {
+            if (target.endsWith(suffix) && target.length - suffix.length >= 4) {
+                index[target.removeSuffix(suffix)]?.let { return it }
             }
         }
-        source.recycle()
-    }
-
-    @Test fun glassPacksPreserveOriginalLogoPixelsRatherThanTintingTheLogo() {
-        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(64f,64f,34f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,180,70)})
-        val white=fallbackThemedIcon(source,IconTheme.GLASS_WHITE,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val black=fallbackThemedIcon(source,IconTheme.GLASS_DARK,seed="com.google.android.apps.maps".hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val wc=white.getPixel(96,96);val bc=black.getPixel(128,128)
-        assertTrue("Blanco Relieve uses a brand-color gel rather than raw source pixels",android.graphics.Color.green(wc)>android.graphics.Color.red(wc))
-        assertTrue("Negro Neón preserves the multicolor original logo",android.graphics.Color.green(bc)>android.graphics.Color.red(bc)*2)
-        source.recycle();white.recycle();black.recycle()
-    }
-
-    @Test fun retiredPackPreferencesMigrateToGlassWhiteWithoutChangingOtherSettings() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs = context.getSharedPreferences("nexo_icon_settings_migration_test", 0)
-        try {
-            listOf("cra" + "yon", "liq" + "uid", "liq" + "uid" + "_glass").forEach { old ->
-                prefs.edit().putString("theme", old).commit()
-                assertEquals(IconTheme.GLASS_WHITE, savedIconThemeForTest(prefs))
-                assertEquals("glass_white", prefs.getString("theme", null))
-            }
-        } finally { prefs.edit().clear().commit() }
-    }
-
-    @Test fun recognizableBrandDetailsAreTransparentCutoutsNotSameColorMarks() {
-        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f,
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
-        fun alpha(packageName: String, x: Int, y: Int) =
-            android.graphics.Color.alpha(IconGlyphLibrary.glyph(source, packageName).getPixel(x, y))
-
-        assertEquals("YouTube play is a real transparent cutout", 0, alpha("com.google.android.youtube", 104, 96))
-        assertEquals("YT Music play is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 104, 96))
-        assertEquals("YT Music brand ring is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 96, 42))
-        assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
-        assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
-        assertEquals("Spotify top wave is cut out of its disc", 0, alpha("com.spotify.music", 96, 57))
-        source.recycle()
-    }
-
-    @Test fun marinoRenderersPreserveCutoutDetailsAsTheirOwnTileColor() {
-        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(48f, 48f, 36f,
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
-        listOf(IconTheme.AZUL_MARINO to 0xFF2F4672.toInt(), IconTheme.CREMA_MARINO to 0xFFFDFAF3.toInt()).forEach { (theme, tile) ->
-            listOf(Triple("com.google.android.youtube", 104, 96),
-                Triple("com.google.android.apps.youtube.music", 104, 96),
-                Triple("com.google.android.apps.maps", 96, 68)).forEach { (pkg, x, y) ->
-                val icon = fallbackThemedIcon(source, theme, pkg.hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-                assertEquals("${theme.key}/$pkg detail is cut out to the tile", tile, icon.getPixel(x, y))
-                icon.recycle()
-            }
+        if (target.length >= 6) {
+            index.entries.firstOrNull { (key, _) -> key.length >= 6 && (target.startsWith(key) || key.startsWith(target)) }?.let { return it.value }
         }
-        source.recycle()
+        return null
     }
 
-
-    @Test fun darkMonochromeDetectionSeparatesBlackMarksFromColoredBrandArtwork() {
-        fun bitmap(color: Int): Bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).also { b ->
-            Canvas(b).drawCircle(16f, 16f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-        }
-        val black = bitmap(Color.BLACK)
-        val colored = bitmap(Color.rgb(20, 130, 240))
-        assertTrue("authored black glyph should be made visible on the dark plate", isDarkMonochromeGlyph(black))
-        assertTrue("colored brand logo should keep its native colors", !isDarkMonochromeGlyph(colored))
-        black.recycle(); colored.recycle()
-    }
-
-    @Test fun darkNeonMappedBrandIconsUseFlatNormalizedHues() {
-        val context=InstrumentationRegistry.getInstrumentation().targetContext
-        val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        listOf("com.google.android.apps.maps" to "Maps","com.google.android.apps.docs" to "Drive","com.google.android.apps.photos" to "Photos","com.android.chrome" to "Chrome","com.instagram.android" to "Instagram").forEach{(pkg,label)->
-            val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
-            val mapping=IconPackAssets.mappingFor(context,pkg)?:error("$label needs mapping")
-            val expected=neonBrandColor(mapping.color?:error("$label needs brand color"))
-            val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-            assertTrue("$label uses a solid normalized neon hue",pixels.count{android.graphics.Color.alpha(it)>230&&kotlin.math.abs(android.graphics.Color.red(it)-android.graphics.Color.red(expected))<5&&kotlin.math.abs(android.graphics.Color.green(it)-android.graphics.Color.green(expected))<5&&kotlin.math.abs(android.graphics.Color.blue(it)-android.graphics.Color.blue(expected))<5}>250)
-            val hsvExpected=FloatArray(3);android.graphics.Color.colorToHSV(expected,hsvExpected)
-            val unrelatedColorPixels=pixels.count { c ->
-                if(android.graphics.Color.alpha(c)<245) false else {
-                    val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv)
-                    val hueDelta=kotlin.math.abs(hsv[0]-hsvExpected[0]).let{minOf(it,360f-it)}
-                    hsv[1]>.45f && hueDelta>28f
-                }
-            }
-            assertTrue("$label has no multicolor brand fragments",unrelatedColorPixels<40)
-            assertTrue("dark plate is unchanged",android.graphics.Color.red(out.getPixel(8,96))<60);out.recycle()
+    fun mappedName(context: Context, style: EmbeddedIconStyle, packageName: String): String? {
+        val m = mappingFor(context, packageName) ?: return null
+        return when (style.source) {
+            IconPackSource.ARCTICONS -> m.arc
+            IconPackSource.SIMPLE_ICONS -> m.simple
+            IconPackSource.SVG_LOGOS -> m.logo
         }
     }
 
-    @Test fun darkNeonBlackGlyphGetsTightWhiteOutlineAndKeepsHoles() {
-        val black=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);val c=Canvas(black);val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.BLACK};c.drawCircle(64f,64f,40f,paint);paint.xfermode=android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR);c.drawCircle(64f,64f,15f,paint)
-        val out=renderDarkNeonSilhouette(black,0xFF181717.toInt(),"GitHub").asAndroidBitmap();val px=IntArray(out.width*out.height);out.getPixels(px,0,out.width,0,0,out.width,out.height)
-        assertTrue("black mark remains black",px.count{android.graphics.Color.alpha(it)>220&&android.graphics.Color.red(it)<35&&android.graphics.Color.green(it)<35&&android.graphics.Color.blue(it)<35}>500)
-        assertTrue("white outline is tight to mark, not a tile frame",px.count{android.graphics.Color.red(it)>235&&android.graphics.Color.green(it)>235&&android.graphics.Color.blue(it)>235} in 20..2500)
-        assertTrue("logo hole shows dark tile",android.graphics.Color.red(out.getPixel(96,96))<60);assertTrue("tile outside outline is dark",android.graphics.Color.red(out.getPixel(8,96))<60);out.recycle();black.recycle()
+    fun bundledIconName(context: Context, style: EmbeddedIconStyle, packageName: String): String? = mappedName(context, style, packageName)
+
+    fun glyph(context: Context, collection: String, name: String): Bitmap? {
+        val key = "$collection/$name"
+        glyphCache.get(key)?.takeUnless { it.isRecycled }?.let { return it }
+        val bitmap = runCatching {
+            context.assets.open("iconpacks/$collection/$name.webp").use { BitmapFactory.decodeStream(it) }
+        }.getOrNull() ?: return null
+        glyphCache.put(key, bitmap)
+        return bitmap
     }
 
-    @Test fun darkNeonAdaptiveUsesOnlyForegroundAndOldSquareDropsEdgeBackground() {
-        val context=InstrumentationRegistry.getInstrumentation().targetContext;val logo=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas(logo).drawCircle(64f,64f,38f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(20,120,240)})
-        val adaptive=android.graphics.drawable.AdaptiveIconDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.MAGENTA),BitmapDrawable(context.resources,logo));val out=renderEmbeddedPackIcon(context,adaptive,EmbeddedIconStyle.DARK_GLASS,"org.test.adaptive","Adaptive").asAndroidBitmap();val p=IntArray(out.width*out.height);out.getPixels(p,0,out.width,0,0,out.width,out.height)
-        assertTrue("adaptive icon background is absent",p.none{android.graphics.Color.red(it)>200&&android.graphics.Color.blue(it)>200&&android.graphics.Color.green(it)<80});out.recycle();logo.recycle()
-        val square=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);square.eraseColor(android.graphics.Color.WHITE);Canvas(square).drawRect(38f,26f,90f,102f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.rgb(24,88,188)});val cut=stripDarkNeonEdgeBackground(square)
-        assertEquals("old square background removed from edge",android.graphics.Color.TRANSPARENT,cut.getPixel(2,64));assertTrue("logo remains",android.graphics.Color.alpha(cut.getPixel(60,64))>200);cut.recycle();square.recycle()
-    }
+    fun rendered(context: Context, key: String): ImageBitmap? = renderedCache.get(key)?.takeUnless { it.asAndroidBitmap().isRecycled }
 
-    @Test fun darkNeonFallsBackToInitialForPhotoAndKeepsGithubKimiLuziaNexoVisible() {
-        val context=InstrumentationRegistry.getInstrumentation().targetContext;val photo=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);for(y in 0 until 128)for(x in 0 until 128){val v=(x*3+y*2)%255;photo.setPixel(x,y,android.graphics.Color.rgb(v,(v*2)%255,(v*3)%255))}
-        val photoOut=renderEmbeddedPackIcon(context,BitmapDrawable(context.resources,photo),EmbeddedIconStyle.DARK_GLASS,"org.test.photo","Luzia").asAndroidBitmap();val pp=IntArray(photoOut.width*photoOut.height);photoOut.getPixels(pp,0,photoOut.width,0,0,photoOut.width,photoOut.height);assertTrue("photo is not preserved as a tile image",pp.none{android.graphics.Color.red(it) in 15..25&&android.graphics.Color.green(it) in 170..190});photoOut.recycle();photo.recycle()
-        val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!;listOf("com.github.android" to "GitHub","com.moonshot.kimichat" to "Kimi","co.thewordlab.luzia" to "Luzia","com.nexo.launcher" to "Nexo").forEach{(pkg,label)->val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap();val px=IntArray(out.width*out.height);out.getPixels(px,0,out.width,0,0,out.width,out.height);assertTrue("$label has visible logo or initial",px.count{android.graphics.Color.alpha(it)>220&&android.graphics.Color.red(it)>70}>350);out.recycle()}
-    }
+    fun putRendered(key: String, bitmap: ImageBitmap) { renderedCache.put(key, bitmap) }
 
-    @Test fun allVisibleIconPacksUseTheApprovedLargerOpticalGlyphScale() {
-        assertEquals("dark pack glyph uses a larger optical fit", 0.82f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
-        assertEquals("white pack glyph uses a larger optical fit", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.WHITE_GLASS), 0.001f)
-        assertEquals("tinted pack preserves its tested safe fit", 0.68f, mappedGlyphBoxFraction(EmbeddedIconStyle.ENAMEL_BLUE), 0.001f)
-    }
-
-    @Test fun darkPackPreservesOriginalBrandColorsAndLiftsOnlyDarkMonochromeGlyphs() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val multi = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(multi)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = android.graphics.Color.RED; canvas.drawRect(0f, 0f, 64f, 64f, paint)
-        paint.color = android.graphics.Color.GREEN; canvas.drawRect(64f, 0f, 128f, 64f, paint)
-        paint.color = android.graphics.Color.BLUE; canvas.drawRect(0f, 64f, 64f, 128f, paint)
-        paint.color = android.graphics.Color.YELLOW; canvas.drawRect(64f, 64f, 128f, 128f, paint)
-        val framed = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, multi), EmbeddedIconStyle.DARK_GLASS, "org.test.multi", "Multi").asAndroidBitmap()
-        val samples=listOf(framed.getPixel(50,50),framed.getPixel(140,50),framed.getPixel(50,140),framed.getPixel(140,140))
-        val firstHsv=FloatArray(3);android.graphics.Color.colorToHSV(samples.first(),firstHsv)
-        samples.forEach { color -> val hsv=FloatArray(3);android.graphics.Color.colorToHSV(color,hsv);assertTrue("all original color quadrants collapse to one hue",kotlin.math.abs(hsv[0]-firstHsv[0]).let{minOf(it,360f-it)}<4f) }
-        assertTrue("dark plate remains visible outside the mounted app icon", android.graphics.Color.red(framed.getPixel(8, 96)) < 60)
-        framed.recycle(); multi.recycle()
-
-        val black = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(black).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
-        val dark = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.DARK_GLASS, "org.test.black", "Black").asAndroidBitmap()
-        assertTrue("near-black brand mark stays black", dark.getPixel(96, 96).let { android.graphics.Color.red(it) < 40 && android.graphics.Color.green(it) < 40 && android.graphics.Color.blue(it) < 40 })
-        val light = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.WHITE_GLASS, "org.test.black.light", "Black").asAndroidBitmap()
-        assertTrue("white pack keeps the app's black mark black", android.graphics.Color.red(light.getPixel(96, 96)) < 40)
-        dark.recycle(); light.recycle(); black.recycle()
-
-        val green = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(green).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
-        val colored = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, green), EmbeddedIconStyle.DARK_GLASS, "org.test.green", "Green").asAndroidBitmap()
-        val center = colored.getPixel(96, 96)
-        assertTrue("colored monochrome brand mark uses vivid green tone", android.graphics.Color.green(center) > android.graphics.Color.red(center) + 50)
-        colored.recycle(); green.recycle()
-    }
-
-    @Test fun sharedGlyphLibraryHasDistinctKnownBrandGlyphsAndCachesResults() {
-        val required = listOf(
-            "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.chrome",
-            "com.google.android.apps.maps", "com.google.android.apps.messaging", "com.google.android.youtube", "com.google.android.apps.docs",
-            "com.google.android.gm", "com.whatsapp", "com.whatsapp.w4b", "com.instagram.android", "org.telegram.messenger",
-            "com.spotify.music", "com.google.android.calendar", "com.android.calendar", "com.google.android.dialer", "com.android.phone",
-            "com.google.android.GoogleCamera", "com.android.camera2", "com.android.vending", "com.google.android.finsky",
-            "com.twitter.android", "com.x.android", "com.twitter.android.lite", "com.instagram.android.lite",
-            "com.google.android.apps.tachyon", "com.facebook.orca", "com.facebook.katana", "com.badoo.mobile",
-            "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
-        )
-        val input=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(input).drawCircle(32f,32f,24f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-        required.forEach { pkg ->
-            assertTrue("$pkg has an authored glyph",IconGlyphLibrary.hasOwnGlyph(pkg))
-            val glyph=IconGlyphLibrary.glyph(input,pkg)
-            assertEquals(192,glyph.width);assertEquals(192,glyph.height)
-            val pixels=IntArray(glyph.width*glyph.height);glyph.getPixels(pixels,0,glyph.width,0,0,glyph.width,glyph.height)
-            assertTrue("$pkg glyph contains visible pixels",pixels.any{android.graphics.Color.alpha(it)>20})
-            assertSame("$pkg glyph is cached",glyph,IconGlyphLibrary.glyph(input,pkg))
-        }
-        val gmail=IconGlyphLibrary.glyph(input,"com.google.android.gm")
-        val photos=IconGlyphLibrary.glyph(input,"com.google.android.apps.photos")
-        assertNotSame("known apps have different paths",gmail,photos)
-        val pixels=IntArray(gmail.width*gmail.height);gmail.getPixels(pixels,0,gmail.width,0,0,gmail.width,gmail.height)
-        assertTrue("known glyph contains no original red artwork",pixels.all{android.graphics.Color.alpha(it)==0||(android.graphics.Color.red(it)==255&&android.graphics.Color.green(it)==255&&android.graphics.Color.blue(it)==255)})
-        input.recycle()
-    }
-
-    @Test fun keySocialAndMessagingPackagesHaveTheirOwnReadableGlyphsAndXIsWhiteOnBlack() {
-        val input = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(input).drawCircle(32f, 32f, 24f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
-        val packages = listOf("com.facebook.katana", "com.badoo.mobile", "com.instagram.android", "com.google.android.apps.tachyon", "com.google.android.apps.messaging", "com.facebook.orca", "com.twitter.android", "com.x.android")
-        val glyphs = packages.associateWith { pkg ->
-            assertTrue("$pkg has its authored brand glyph", IconGlyphLibrary.hasOwnGlyph(pkg))
-            IconGlyphLibrary.glyph(input, pkg)
-        }
-        for (i in packages.indices) for (j in i + 1 until packages.size) {
-            assertNotSame("${packages[i]} and ${packages[j]} must not share a generic mark", glyphs.getValue(packages[i]), glyphs.getValue(packages[j]))
-        }
-        val x = glyphs.getValue("com.x.android")
-        val white = (0 until x.height).sumOf { y -> (0 until x.width).count { xx ->
-            val c = x.getPixel(xx, y); android.graphics.Color.alpha(c) > 240 && android.graphics.Color.red(c) > 245 && android.graphics.Color.green(c) > 245 && android.graphics.Color.blue(c) > 245
-        } }
-        assertTrue("X brand mark is authored white and remains legible on the dark glass tile", white > 1_500)
-        val rendered = fallbackThemedIcon(input, IconTheme.GLASS_DARK, "com.x.android".hashCode().toLong())!!.asAndroidBitmap()
-        val whiteOnDark = (0 until rendered.height).sumOf { y -> (0 until rendered.width).count { xx ->
-            val c = rendered.getPixel(xx, y); android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 220 && android.graphics.Color.green(c) > 220 && android.graphics.Color.blue(c) > 220 && xx in 42..150 && y in 42..150
-        } }
-        assertTrue("dark pack keeps a visible white X core", whiteOnDark > 250)
-        input.recycle()
-    }
-
-    @Test fun sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt() {
-        val first=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(first).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-        val second=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(second).drawRoundRect(13f,8f,51f,56f,3f,3f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
-        val pkgA="org.example.unknown.alpha".hashCode();val pkgB="org.example.unknown.beta".hashCode()
-        assertTrue(!IconGlyphLibrary.hasOwnGlyph("org.example.unknown.alpha"));assertTrue(!IconGlyphLibrary.hasOwnGlyph("org.example.unknown.beta"))
-        val a=IconGlyphLibrary.glyph(first,"org.example.unknown.alpha");val b=IconGlyphLibrary.glyph(second,"org.example.unknown.beta")
-        assertSame(a,IconGlyphLibrary.glyph(first,"org.example.unknown.alpha"));assertNotSame("unknown apps do not share a generic glyph",a,b)
-        fun bounds(bitmap:Bitmap):IntArray {
-            var left=bitmap.width;var top=bitmap.height;var right=-1;var bottom=-1
-            for(y in 0 until bitmap.height)for(x in 0 until bitmap.width)if(android.graphics.Color.alpha(bitmap.getPixel(x,y))>24){left=minOf(left,x);top=minOf(top,y);right=maxOf(right,x);bottom=maxOf(bottom,y)}
-            return intArrayOf(left,top,right,bottom)
-        }
-        val circleBounds=bounds(a);val roundedRectBounds=bounds(b)
-        val circleAspect=(circleBounds[2]-circleBounds[0]).toFloat()/(circleBounds[3]-circleBounds[1]).coerceAtLeast(1)
-        val roundedRectAspect=(roundedRectBounds[2]-roundedRectBounds[0]).toFloat()/(roundedRectBounds[3]-roundedRectBounds[1]).coerceAtLeast(1)
-        assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
-        assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
-        assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(6,IconGlyphLibrary.VERSION)
-        first.recycle();second.recycle()
-    }
-
-    @Test fun unknownAppsKeepDistinctNonEmptyRenderedFallbacksInAllGeneratedPacks() {
-        val circle = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(circle).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
-        val square = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(square).drawRoundRect(10f,8f,54f,56f,4f,4f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.GREEN})
-        val a="org.example.unknown.alpha";val b="org.example.unknown.beta"
-        listOf(IconTheme.GLASS_WHITE,IconTheme.GLASS_DARK,IconTheme.ENAMEL_BLUE,IconTheme.AZUL_MARINO,IconTheme.CREMA_MARINO).forEach { theme ->
-            val ia=fallbackThemedIcon(circle,theme,a.hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            val ib=fallbackThemedIcon(square,theme,b.hashCode().toLong())!!.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            assertEquals("${theme.key} unknown fallback dimensions",ia.width,ib.width)
-            assertTrue("${theme.key} fallback A contains visible silhouette",IntArray(ia.width*ia.height).also{ia.getPixels(it,0,ia.width,0,0,ia.width,ia.height)}.count{android.graphics.Color.alpha(it)>32}>500)
-            val pa=IntArray(ia.width*ia.height);val pb=IntArray(ib.width*ib.height);ia.getPixels(pa,0,ia.width,0,0,ia.width,ia.height);ib.getPixels(pb,0,ib.width,0,0,ib.width,ib.height)
-            assertTrue("${theme.key} unknown silhouettes differ",pa.indices.any{pa[it]!=pb[it]})
-            ia.recycle();ib.recycle()
-        }
-        circle.recycle();square.recycle()
-    }
-
-    private fun savedIconThemeForTest(prefs: android.content.SharedPreferences): IconTheme {
-        if (IconThemeMigration.migrateRetiredPack(prefs)) return IconTheme.GLASS_WHITE
-        return IconTheme.fromKey(prefs.getString("theme", null))
+    fun clear() {
+        renderedCache.evictAll()
+        glyphCache.evictAll()
+        mappingCache.evictAll()
     }
 }
 
+private val MONOCHROME_PACKS = setOf(
+    EmbeddedIconStyle.WHITE_FLAT,
+    EmbeddedIconStyle.ENAMEL_BLUE,
+    EmbeddedIconStyle.GEOMETRIC,
+)
 
-@RunWith(AndroidJUnit4::class)
-class EmbeddedIconPacksInstrumentedTest {
-    @Test fun visiblePackCatalogKeepsDistinctPlates() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("only currently visible pack choices are rendered", 3, EmbeddedIconPackCatalog.packs.size)
-        val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        val outputs = EmbeddedIconPackCatalog.packs.map { pack ->
-            renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap()
+private val SIMPLE_COLOR_PACKS = setOf(
+    EmbeddedIconStyle.SOFT_SQUIRCLE,
+    EmbeddedIconStyle.WHITE_GLASS,
+)
+
+private val FULL_COLOR_PACKS = setOf(
+    EmbeddedIconStyle.COLOR_ORIGINAL,
+    EmbeddedIconStyle.COLOR_PORCELANA,
+    EmbeddedIconStyle.COLOR_CREMA,
+    EmbeddedIconStyle.COLOR_HIELO,
+    EmbeddedIconStyle.COLOR_VIDRIO,
+    EmbeddedIconStyle.COLOR_FONDO,
+)
+
+private const val TILE_SIZE = 192
+internal const val ICON_RENDERER_VERSION = 8
+
+private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
+    "com.twitter.android", "com.x.android", "com.twitter.android.lite",
+    "com.instagram.barcelona",
+)
+
+/**
+ * Renders the selected pack for any launcher icon.
+ * Uses the bundled real icon mapped for the package (Arcticons, Simple Icons or SVG Logos).
+ * Apps without a bundled icon keep their own installed artwork restyled for the pack; no generic symbol is used.
+ */
+/** Picks artwork only from the pack's declared collection; absent coverage falls back to the installed app icon. */
+private fun resolveGlyphCandidate(context: Context, style: EmbeddedIconStyle, packageName: String, appLabel: String): Pair<String, PackMapping?>? {
+    val mapping = runCatching { IconPackAssets.mappingFor(context, packageName) }.getOrNull()
+    mapping?.let { mappedIconAsset(style, it) }?.let { return it to mapping }
+    when (style.source) {
+        IconPackSource.ARCTICONS -> {
+            mapping?.arc?.let { return "arc/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "arc", appLabel)?.let { return "arc/$it" to mapping }
         }
-        outputs.forEach { icon -> assertEquals(192, icon.width); assertEquals(192, icon.height) }
-        assertEquals("each selected pack keeps its distinct plate", outputs.size, outputs.map { pixelSignature(it) }.distinct().size)
-        outputs.forEach { it.recycle() }
-    }
-
-    @Test fun licenseNoticesAreBundledInTheAppAssets() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        listOf("Material-Design-Icons-Apache-2.0.txt", "Arcticons-CC-BY-SA-4.0.txt", "Simple-Icons-CC0-1.0.txt", "SVG-Logos-CC0-1.0.txt", "Lawnicons-Apache-2.0.txt").forEach { file ->
-            val text = context.assets.open("licenses/$file").bufferedReader().use { it.readText() }
-            assertTrue("$file mentions a license", text.contains("License") || text.contains("CC"))
+        IconPackSource.SIMPLE_ICONS -> {
+            mapping?.simple?.let { return "si/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "si", appLabel)?.let { return "si/$it" to mapping }
+        }
+        IconPackSource.SVG_LOGOS -> {
+            mapping?.logo?.let { return "logo/$it" to mapping }
+            IconPackAssets.labelMappedName(context, "logo", appLabel)?.let { return "logo/$it" to mapping }
         }
     }
+    return null
+}
 
-    @Test fun embeddedIconCachesAreBoundedByDecodedBytes() {
-        val fields = IconPackAssets::class.java.declaredFields.associateBy { it.name }
-        val glyphCache = fields.getValue("glyphCache").apply { isAccessible = true }.get(IconPackAssets) as android.util.LruCache<*, *>
-        val renderedCache = fields.getValue("renderedCache").apply { isAccessible = true }.get(IconPackAssets) as android.util.LruCache<*, *>
-        assertTrue("Decoded glyph cache is capped at 8 MiB", glyphCache.maxSize() <= 8 * 1024 * 1024)
-        assertTrue("Rendered icon cache is capped at 12 MiB", renderedCache.maxSize() <= 12 * 1024 * 1024)
-        assertTrue("Cache byte sizes remain non-negative", glyphCache.size() >= 0 && renderedCache.size() >= 0)
+internal fun originalIconMountFraction(): Float = 0.80f
+
+internal fun isDarkPackPlate(style: EmbeddedIconStyle): Boolean =
+    style == EmbeddedIconStyle.DARK_GLASS || style == EmbeddedIconStyle.ENAMEL_BLUE
+
+internal fun isDarkMonochromeGlyph(glyph: Bitmap): Boolean {
+    if (glyph.isRecycled || glyph.width == 0 || glyph.height == 0) return false
+    val pixels = IntArray(glyph.width * glyph.height)
+    glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+    var visible = 0
+    var darkNeutral = 0
+    for (c in pixels) if (Color.alpha(c) > 32) {
+        visible++
+        val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
+        if (maxOf(r, g, b) < 80 && maxOf(r, g, b) - minOf(r, g, b) < 22) darkNeutral++
     }
+    return visible > 64 && darkNeutral.toFloat() / visible >= 0.82f
+}
 
-    @Test fun iconAssetManifestMapsEveryWebpToSourceCommitLicenseAndRendererVersion() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val manifest = context.assets.open("iconpacks/manifest.json").bufferedReader().use { org.json.JSONObject(it.readText()) }
-        assertEquals(2, manifest.getInt("schema"))
-        assertEquals(ICON_RENDERER_VERSION, manifest.getInt("rendererVersion"))
-        val collections = manifest.getJSONObject("collections")
-        var mappedFiles = 0
-        val assetFiles = listOf("arc", "si", "logo").flatMap { collection ->
-            context.assets.list("iconpacks/$collection").orEmpty().map { "$collection/$it" }
-        }.toSet()
-        collections.keys().forEach { collection ->
-            val meta = collections.getJSONObject(collection)
-            listOf("source", "repo", "commit", "package", "license", "notice").forEach { field ->
-                assertTrue("$collection manifest has $field", meta.optString(field).isNotBlank())
+// ===================== BLANCO PELUCHE 3D (WHITE_GLASS) =====================
+private val WHITE_PLUSH_CURATED_ART: Map<String, String> = mapOf(
+    "com.android.chrome" to "logo/chrome",
+    "com.google.android.youtube" to "logo/youtube-icon",
+    "com.google.android.gm" to "logo/google-gmail-2020",
+    "com.google.android.apps.photos" to "logo/google-photos-2020",
+    "com.google.android.apps.maps" to "logo/google-maps",
+    "com.whatsapp" to "logo/whatsapp-icon",
+    "com.facebook.katana" to "logo/facebook",
+    "com.discord" to "logo/discord-icon",
+    "com.spotify.music" to "logo/spotify-icon",
+    "org.telegram.messenger" to "logo/telegram",
+    "com.twitter.android" to "logo/twitter",
+    "com.x.android" to "logo/twitter",
+    "com.twitch.android.app" to "logo/twitch",
+    "com.netflix.mediaclient" to "logo/netflix-icon",
+)
+private val WHITE_PLUSH_TIKTOK_PACKAGES = setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
+private data class PlushFurSet(val dark: Bitmap, val light: Bitmap)
+@Volatile private var plushFurShared: PlushFurSet? = null
+private val WHITE_PLUSH_FUR_LOCK = Any()
+
+/** Shared deterministic felt texture tiles. Never exposed for recycling by a rendered icon. */
+private fun plushFurSet(): PlushFurSet {
+    plushFurShared?.let { return it }
+    synchronized(WHITE_PLUSH_FUR_LOCK) {
+        plushFurShared?.let { return it }
+        val random = java.util.Random(20261229L)
+        fun tile(light: Boolean): Bitmap {
+            val size = 96
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val field = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+            for (y in 0 until 24) for (x in 0 until 24) {
+                val a = random.nextInt(24) + 8
+                field.setPixel(x, y, if (light) Color.argb(a, 255, 255, 255) else Color.argb(a, 10, 10, 12))
             }
-            val files = meta.getJSONArray("files")
-            for (index in 0 until files.length()) {
-                val record = files.getJSONObject(index)
-                val fileName = record.getString("name")
-                val file = "$collection/$fileName"
-                assertTrue("Manifest file exists as asset: $file", file in assetFiles)
-                assertTrue("Digest is recorded for $file", record.getString("sha256").matches(Regex("[A-F0-9]{64}")))
-                mappedFiles++
+            canvas.drawBitmap(field, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), paint)
+            field.recycle()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 0.85f
+            repeat(1200) {
+                val x = random.nextFloat() * size; val y = random.nextFloat() * size
+                val angle = random.nextFloat() * 6.2831855f; val length = 1.1f + random.nextFloat() * 2.5f
+                val alpha = if (light) random.nextInt(38) + 16 else random.nextInt(36) + 12
+                paint.color = if (light) Color.argb(alpha, 255, 255, 255) else Color.argb(alpha, 8, 8, 10)
+                canvas.drawLine(x, y, x + kotlin.math.cos(angle) * length, y + kotlin.math.sin(angle) * length, paint)
             }
+            return out
         }
-        assertEquals("Manifest covers every bundled WebP", assetFiles.size, mappedFiles)
-        // Recompute representative bytes from each source collection, not just the manifest syntax.
-        listOf("arc", "si", "logo").forEach { collection ->
-            val record = collections.getJSONObject(collection).getJSONArray("files").getJSONObject(0)
-            val digest = context.assets.open("iconpacks/$collection/${record.getString("name")}").use { input ->
-                val md = java.security.MessageDigest.getInstance("SHA-256")
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    md.update(buffer, 0, count)
+        return PlushFurSet(tile(false), tile(true)).also { plushFurShared = it }
+    }
+}
+
+/** Two separable sliding-window max filters; O(width*height) alpha dilation. */
+private fun dilatePlushAlpha(src: Bitmap, radius: Int): Bitmap {
+    val w = src.width; val h = src.height
+    val pixels = IntArray(w * h); src.getPixels(pixels, 0, w, 0, 0, w, h)
+    val input = IntArray(pixels.size) { Color.alpha(pixels[it]) }
+    fun pass(data: IntArray, horizontal: Boolean): IntArray {
+        val lineCount = if (horizontal) h else w
+        val lineLength = if (horizontal) w else h
+        val result = IntArray(data.size)
+        for (line in 0 until lineCount) {
+            val deque = IntArray(lineLength)
+            var head = 0; var tail = 0; var added = -1
+            for (pos in 0 until lineLength) {
+                val right = (pos + radius).coerceAtMost(lineLength - 1)
+                while (added < right) {
+                    added++
+                    val index = if (horizontal) line * w + added else added * w + line
+                    while (tail > head) {
+                        val last = deque[tail - 1]
+                        val lastIndex = if (horizontal) line * w + last else last * w + line
+                        if (data[lastIndex] > data[index]) break
+                        tail--
+                    }
+                    deque[tail++] = added
                 }
-                md.digest().joinToString("") { "%02X".format(it) }
+                val left = (pos - radius).coerceAtLeast(0)
+                while (tail > head && deque[head] < left) head++
+                val best = deque[head]
+                val sourceIndex = if (horizontal) line * w + best else best * w + line
+                val targetIndex = if (horizontal) line * w + pos else pos * w + line
+                result[targetIndex] = data[sourceIndex]
             }
-            assertEquals("Manifest digest matches exact packaged $collection asset bytes", record.getString("sha256"), digest)
+        }
+        return result
+    }
+    val expanded = pass(pass(input, horizontal = true), horizontal = false)
+    val outPixels = IntArray(expanded.size) { Color.argb(expanded[it], 255, 255, 255) }
+    return Bitmap.createBitmap(outPixels, w, h, Bitmap.Config.ARGB_8888)
+}
+
+private fun plushContentBounds(src: Bitmap): android.graphics.Rect {
+    val w = src.width; val h = src.height
+    val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
+    var l = w; var t = h; var r = -1; var b = -1
+    for (i in px.indices) if (Color.alpha(px[i]) > 12) {
+        val x = i % w; val y = i / w
+        if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y
+    }
+    return if (r < l || b < t) android.graphics.Rect(0, 0, w, h) else android.graphics.Rect(l, t, r + 1, b + 1)
+}
+
+private fun plushFitRect(content: android.graphics.Rect, maxBox: Float, centerY: Float = 95f): RectF {
+    val scale = minOf(maxBox / content.width().toFloat(), maxBox / content.height().toFloat())
+    val w = content.width() * scale; val h = content.height() * scale
+    return RectF(96f - w / 2f, centerY - h / 2f, 96f + w / 2f, centerY + h / 2f)
+}
+
+private fun drawPlushSource(layer: Canvas, src: Bitmap, content: android.graphics.Rect, dst: RectF, filter: android.graphics.ColorFilter? = null) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    if (filter != null) paint.colorFilter = filter
+    layer.drawBitmap(src, content, dst, paint)
+}
+
+private fun drawCreamPlushTile(canvas: Canvas) {
+    val size = TILE_SIZE.toFloat(); val bounds = RectF(10f, 9f, 182f, 183f); val radius = 50f
+    canvas.drawRoundRect(RectF(11f, 13f, 181f, 185f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(64, 96, 78, 60)
+        maskFilter = android.graphics.BlurMaskFilter(9f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    })
+    val tile = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val layer = Canvas(tile)
+    layer.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, 0f, size, size,
+            intArrayOf(Color.rgb(249, 246, 240), Color.rgb(238, 232, 222), Color.rgb(222, 213, 199)),
+            floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
+    })
+    val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+    val save = layer.save(); layer.clipPath(clip)
+    layer.drawRect(RectF(0f, 0f, size, 75f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, 8f, 0f, 75f, Color.argb(150,255,255,255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+    })
+    layer.drawRect(RectF(0f, 138f, size, size), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, 138f, 0f, 183f, Color.TRANSPARENT, Color.argb(30,135,115,90), Shader.TileMode.CLAMP)
+    })
+    layer.restoreToCount(save)
+    layer.drawRoundRect(RectF(11.5f,10.5f,180.5f,181.5f),48.5f,48.5f,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2.4f; color = Color.argb(150,255,255,255)
+    })
+    val fur = plushFurSet()
+    layer.drawRect(bounds, Paint().apply {
+        shader = android.graphics.BitmapShader(fur.light, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP); alpha = 70
+    })
+    canvas.drawBitmap(tile,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG)); tile.recycle()
+}
+
+private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
+    val content = plushContentBounds(logo); val fur = plushFurSet()
+    val shadow = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    drawPlushSource(Canvas(shadow),logo,content,dst,PorterDuffColorFilter(Color.rgb(72,56,42),PorterDuff.Mode.SRC_IN))
+    canvas.drawBitmap(shadow,0f,6.2f,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        maskFilter = android.graphics.BlurMaskFilter(8f,android.graphics.BlurMaskFilter.Blur.NORMAL); alpha = 165
+    }); shadow.recycle()
+    val depth = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    val matrix = android.graphics.ColorMatrix(floatArrayOf(
+        0.62f,0f,0f,0f,0f, 0f,0.62f,0f,0f,0f, 0f,0f,0.62f,0f,0f, 0f,0f,0f,1f,0f
+    ))
+    val depthPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(matrix) }
+    drawPlushSource(Canvas(depth),logo,content,dst,depthPaint.colorFilter)
+    for (i in 3 downTo 1) canvas.drawBitmap(depth,0f,i*1.35f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha=180 })
+    depth.recycle()
+    val logoLayer = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    val lc = Canvas(logoLayer); drawPlushSource(lc,logo,content,dst)
+    // Texturing/gloss is clipped by SRC_ATOP to the full-color logo alpha only.
+    lc.drawRect(RectF(0f,0f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat()),Paint().apply {
+        shader = android.graphics.BitmapShader(fur.dark,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
+        xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP); alpha=105
+    })
+    lc.drawRect(RectF(dst.left,dst.top,dst.right,dst.centerY()),Paint().apply {
+        shader = LinearGradient(dst.left,dst.top,dst.left,dst.centerY(),Color.argb(45,255,255,255),Color.TRANSPARENT,Shader.TileMode.CLAMP)
+        xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+    })
+    canvas.drawBitmap(logoLayer,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG)); logoLayer.recycle()
+}
+
+private fun renderTikTokPlush(canvas: Canvas, source: Bitmap) {
+    val alphaMask = Bitmap.createBitmap(source.width,source.height,Bitmap.Config.ARGB_8888)
+    val pixels=IntArray(source.width*source.height);source.getPixels(pixels,0,source.width,0,0,source.width,source.height)
+    val white=IntArray(pixels.size){ Color.argb(Color.alpha(pixels[it]),255,255,255) }
+    alphaMask.setPixels(white,0,source.width,0,0,source.width,source.height)
+    val dst=plushFitRect(plushContentBounds(alphaMask),TILE_SIZE*0.56f)
+    val maskLayer=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    drawPlushSource(Canvas(maskLayer),alphaMask,plushContentBounds(alphaMask),dst)
+    val expanded=dilatePlushAlpha(maskLayer,3)
+    fun drawRim(color:Int,dx:Float,dy:Float) {
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN) }
+        canvas.drawBitmap(expanded,dx,dy,p)
+    }
+    // Warm contact shadow from the same authored note silhouette.
+    val shadow=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    val brown=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter=PorterDuffColorFilter(Color.rgb(78,58,44),PorterDuff.Mode.SRC_IN) }
+    Canvas(shadow).drawBitmap(maskLayer,0f,0f,brown)
+    canvas.drawBitmap(shadow,0f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter=android.graphics.BlurMaskFilter(6f,android.graphics.BlurMaskFilter.Blur.NORMAL);alpha=170 });shadow.recycle()
+    drawRim(Color.rgb(166,214,211),-2.4f,-2.4f)
+    drawRim(Color.rgb(232,174,183),2.4f,2.4f)
+    val body=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    val bodyPaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter=PorterDuffColorFilter(Color.rgb(26,26,29),PorterDuff.Mode.SRC_IN) }
+    Canvas(body).drawBitmap(maskLayer,0f,0f,bodyPaint)
+    val fur=plushFurSet()
+    Canvas(body).drawRect(RectF(0f,0f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat()),Paint().apply {
+        shader=android.graphics.BitmapShader(fur.dark,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
+        xfermode=android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP);alpha=150
+    })
+    canvas.drawBitmap(body,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG));body.recycle();expanded.recycle();maskLayer.recycle();alphaMask.recycle()
+}
+
+/** WHITE_GLASS renderer. Returns a fresh bitmap; the caller may freely recycle its Android copy. */
+internal fun renderWhitePlushIcon(context: Context, original: Drawable, packageName: String): ImageBitmap {
+    val out=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888);val canvas=Canvas(out)
+    drawCreamPlushTile(canvas)
+    if(packageName in WHITE_PLUSH_TIKTOK_PACKAGES) {
+        val tiktok=runCatching { IconPackAssets.glyph(context,"logo","tiktok-icon") }.getOrNull()
+        if(tiktok!=null) renderTikTokPlush(canvas,tiktok) else {
+            val own=iconArtworkBitmap(original,IconTheme.GLASS_WHITE)
+            val chosen=if(own.alphaPixelCountForPlush()>=200) own else original.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+            drawGenericPlushLogo(canvas,chosen,plushFitRect(plushContentBounds(chosen),TILE_SIZE*0.58f))
+            if(chosen!==own)chosen.recycle();own.recycle()
+        }
+        return out.asImageBitmap()
+    }
+    val artKey=WHITE_PLUSH_CURATED_ART[packageName]
+    val cached=artKey?.let { key -> runCatching { IconPackAssets.glyph(context,key.substringBefore('/'),key.substringAfter('/')) }.getOrNull() }
+    var ownsArtwork=false
+    val artwork=cached ?: run {
+        val extracted=iconArtworkBitmap(original,IconTheme.GLASS_WHITE)
+        if(extracted.alphaPixelCountForPlush()>=200) { ownsArtwork=true; extracted }
+        else { extracted.recycle(); ownsArtwork=true; original.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888) }
+    }
+    drawGenericPlushLogo(canvas,artwork,plushFitRect(plushContentBounds(artwork),TILE_SIZE*0.58f))
+    if(ownsArtwork)artwork.recycle()
+    return out.asImageBitmap()
+}
+
+private fun Bitmap.alphaPixelCountForPlush():Int {
+    val p=IntArray(width*height);getPixels(p,0,width,0,0,width,height);return p.count{Color.alpha(it)>200}
+}
+
+
+
+fun renderEmbeddedPackIcon(
+    context: Context,
+    original: Drawable,
+    style: EmbeddedIconStyle,
+    packageName: String,
+    appLabel: String,
+): ImageBitmap {
+    if (style == EmbeddedIconStyle.WHITE_GLASS) return renderWhitePlushIcon(context, original, packageName)
+    val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
+    val chosenKey = candidate?.first
+    val mapping = candidate?.second
+    val mappedBitmap = if (chosenKey != null) {
+        val slash = chosenKey.indexOf('/')
+        runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
+    } else null
+    if (style == EmbeddedIconStyle.DARK_GLASS) {
+        val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
+        val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, mapping?.color, appLabel)
+            else renderDarkNeonFallback(context, original, mapping?.color, appLabel)
+        if (cutout != null && cutout !== mappedBitmap) cutout.recycle()
+        return result
+    }
+    val tintColor = when {
+        style in MONOCHROME_PACKS -> Color.WHITE
+        chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
+        else -> Color.WHITE
+    }
+    val tintWhite = style in MONOCHROME_PACKS
+    val cacheKey = if (chosenKey != null) {
+        if (tintWhite || chosenKey.startsWith("si/") || chosenKey.startsWith("logo/")) "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey"
+        else "v$ICON_RENDERER_VERSION:${style.id}:$chosenKey:${tintColor.toUInt().toString(16)}"
+    } else null
+    cacheKey?.let { key -> IconPackAssets.rendered(context, key)?.let { return it } }
+    val result = if (mappedBitmap != null) renderMappedBitmap(style, mappedBitmap, tintWhite = tintWhite, tintColor = tintColor)
+    else renderFallbackOwnArtwork(context, original, style)
+    if (cacheKey != null) IconPackAssets.putRendered(cacheKey, result)
+    return result
+}
+
+/** Uniform dark-neon treatment used only by Oscuro. */
+private const val NEON_SATURATION = 0.96f
+private const val NEON_LIGHTNESS = 0.68f
+private fun isChromatic(color: Int): Boolean {
+    val r=Color.red(color); val g=Color.green(color); val b=Color.blue(color)
+    return maxOf(r,g,b)>42 && maxOf(r,g,b)-minOf(r,g,b)>28
+}
+private fun hslNeon(hue: Float): Int {
+    val h=((hue%360f)+360f)%360f/360f; val c=(1f-kotlin.math.abs(2f*NEON_LIGHTNESS-1f))*NEON_SATURATION
+    val x=c*(1f-kotlin.math.abs((h*6f)%2f-1f)); val m=NEON_LIGHTNESS-c/2f
+    val (r,g,b)=when((h*6f).toInt()) { 0->Triple(c,x,0f);1->Triple(x,c,0f);2->Triple(0f,c,x);3->Triple(0f,x,c);4->Triple(x,0f,c);else->Triple(c,0f,x) }
+    return Color.rgb(((r+m)*255).toInt(),((g+m)*255).toInt(),((b+m)*255).toInt())
+}
+internal fun neonBrandColor(color: Int): Int {
+    val hsv=FloatArray(3); Color.colorToHSV(color,hsv); return hslNeon(hsv[0])
+}
+private data class NeonTone(val color:Int,val outline:Boolean)
+private fun neonTone(source:Bitmap,preferred:Int?):NeonTone {
+    if(preferred!=null) {
+        if(isChromatic(preferred)) return NeonTone(neonBrandColor(preferred),false)
+        val v=(Color.red(preferred)+Color.green(preferred)+Color.blue(preferred))/3
+        return if(v>=188) NeonTone(Color.WHITE,false) else NeonTone(Color.BLACK,true)
+    }
+    val px=IntArray(source.width*source.height); source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    val hist=FloatArray(360); var light=0; var dark=0; var visible=0
+    for(c in px) if(Color.alpha(c)>48) { visible++; if(isChromatic(c)) { val hsv=FloatArray(3);Color.colorToHSV(c,hsv);hist[hsv[0].toInt().coerceIn(0,359)]+=hsv[1]*(0.35f+hsv[2]) } else { val v=(Color.red(c)+Color.green(c)+Color.blue(c))/3;if(v>190)light++ else if(v<72)dark++ } }
+    val hue=hist.indices.maxByOrNull{hist[it]}
+    if(hue!=null&&hist[hue]>0f)return NeonTone(hslNeon(hue.toFloat()),false)
+    return if(light>dark||visible==0)NeonTone(Color.WHITE,false) else NeonTone(Color.BLACK,true)
+}
+private fun hasUsefulLogoSilhouette(source:Bitmap):Boolean {
+    if(source.width<=0||source.height<=0)return false
+    val px=IntArray(source.width*source.height);source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    val visible=px.count{Color.alpha(it)>28};if(visible<=px.size*.025f||visible>=px.size*.82f)return false
+    var l=source.width;var r=-1;var t=source.height;var b=-1
+    for(i in px.indices)if(Color.alpha(px[i])>28){val x=i%source.width;val y=i/source.width;l=minOf(l,x);r=maxOf(r,x);t=minOf(t,y);b=maxOf(b,y)}
+    val bw=r-l+1;val bh=b-t+1
+    if(bw>0&&bh>0&&bw*bh>px.size*.12f){var rows=0;var cols=0
+        for(y in t..b){var a=source.width;var z=-1;for(x in l..r)if(Color.alpha(px[y*source.width+x])>28){a=minOf(a,x);z=maxOf(z,x)};if(z>=a&&z-a+1>=bw*.90f)rows++}
+        for(x in l..r){var a=source.height;var z=-1;for(y in t..b)if(Color.alpha(px[y*source.width+x])>28){a=minOf(a,y);z=maxOf(z,y)};if(z>=a&&z-a+1>=bh*.90f)cols++}
+        if(rows>=bh*.85f&&cols>=bw*.85f)return false
+    }
+    val bins=HashSet<Int>();for(c in px)if(Color.alpha(c)>28){bins+=((Color.red(c) shr 4) shl 8) or ((Color.green(c) shr 4) shl 4) or (Color.blue(c) shr 4);if(bins.size>900)return false}
+    return true
+}
+private fun croppedMask(source:Bitmap):Bitmap? {
+    val px=IntArray(source.width*source.height);source.getPixels(px,0,source.width,0,0,source.width,source.height)
+    var l=source.width;var t=source.height;var r=-1;var b=-1
+    for(i in px.indices)if(Color.alpha(px[i])>8){val x=i%source.width;val y=i/source.width;l=minOf(l,x);t=minOf(t,y);r=maxOf(r,x);b=maxOf(b,y)}
+    if(r<l||b<t)return null
+    val w=r-l+1;val h=b-t+1;val out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);val dst=IntArray(w*h)
+    for(y in 0 until h)for(x in 0 until w){val a=Color.alpha(px[(t+y)*source.width+l+x]);dst[y*w+x]=Color.argb(a,255,255,255)}
+    out.setPixels(dst,0,w,0,0,w,h);return out
+}
+private fun dilateMask(source:Bitmap,radius:Int):Bitmap {
+    val w=source.width;val h=source.height;val src=IntArray(w*h);source.getPixels(src,0,w,0,0,w,h);val dst=IntArray(src.size)
+    for(y in 0 until h)for(x in 0 until w){var a=0;for(dy in -radius..radius)for(dx in -radius..radius)if(dx*dx+dy*dy<=radius*radius){val xx=x+dx;val yy=y+dy;if(xx in 0 until w&&yy in 0 until h)a=maxOf(a,Color.alpha(src[yy*w+xx]))};dst[y*w+x]=Color.argb(a,255,255,255)}
+    return Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{it.setPixels(dst,0,w,0,0,w,h)}
+}
+private fun drawSolidMask(canvas:Canvas,mask:Bitmap,color:Int,boxFraction:Float){
+    val box=TILE_SIZE*boxFraction;val scale=minOf(box/mask.width,box/mask.height);val w=mask.width*scale;val h=mask.height*scale
+    val dst=RectF((TILE_SIZE-w)/2f,(TILE_SIZE-h)/2f,(TILE_SIZE+w)/2f,(TILE_SIZE+h)/2f)
+    val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)}
+    canvas.drawBitmap(mask,null,dst,paint)
+}
+internal fun renderDarkNeonSilhouette(source:Bitmap,preferredColor:Int?,appLabel:String):ImageBitmap{
+    val out=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888);val canvas=Canvas(out);drawTile(canvas,EmbeddedIconStyle.DARK_GLASS)
+    val mask=croppedMask(source);if(mask==null||!hasUsefulLogoSilhouette(source)){drawNeonInitial(canvas,appLabel,neonTone(source,preferredColor).let{if(it.outline)0xFF37E9FF.toInt() else it.color});mask?.recycle();return out.asImageBitmap()}
+    val tone=neonTone(source,preferredColor)
+    if(tone.outline){val expanded=dilateMask(mask,(minOf(mask.width,mask.height)*.024f).toInt().coerceAtLeast(2));drawSolidMask(canvas,expanded,Color.WHITE,mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS));expanded.recycle()}
+    drawSolidMask(canvas,mask,tone.color,mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS));mask.recycle();return out.asImageBitmap()
+}
+private fun drawNeonInitial(canvas:Canvas,label:String,color:Int){
+    val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply{this.color=color;textAlign=Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)}
+    paint.textSize=112f;val fm=paint.fontMetrics;canvas.drawText(label.trim().firstOrNull()?.uppercaseChar()?.toString()?:"?",TILE_SIZE/2f,TILE_SIZE/2f-(fm.ascent+fm.descent)/2f,paint)
+}
+private fun darkPackForeground(context:Context,drawable:Drawable):Bitmap{
+    val foreground=if(android.os.Build.VERSION.SDK_INT>=26&&drawable is AdaptiveIconDrawable) drawable.foreground?.constantState?.newDrawable(context.resources)?.mutate()?:drawable.foreground?:drawable else drawable.constantState?.newDrawable(context.resources)?.mutate()?:drawable
+    val raw=foreground.toBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
+    if(android.os.Build.VERSION.SDK_INT>=26&&drawable is AdaptiveIconDrawable)return raw
+    val cut=stripDarkNeonEdgeBackground(raw);if(cut!==raw)raw.recycle();return cut
+}
+private fun renderDarkNeonFallback(context:Context,drawable:Drawable,preferred:Int?,label:String):ImageBitmap{
+    val fg=darkPackForeground(context,drawable);val out=if(hasUsefulLogoSilhouette(fg))renderDarkNeonSilhouette(fg,preferred,label) else {
+        val tile=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888);val canvas=Canvas(tile);drawTile(canvas,EmbeddedIconStyle.DARK_GLASS)
+        val tone=neonTone(fg,preferred);drawNeonInitial(canvas,label,if(tone.outline)0xFF37E9FF.toInt() else tone.color);tile.asImageBitmap()
+    };fg.recycle();return out
+}
+internal fun stripDarkNeonEdgeBackground(source:Bitmap):Bitmap{
+    val w=source.width;val h=source.height;if(w<=0||h<=0)return source
+    val copy=source.copy(Bitmap.Config.ARGB_8888,true)?:return source;val px=IntArray(w*h);copy.getPixels(px,0,w,0,0,w,h);val counts=HashMap<Int,Int>()
+    val sx=(w/24).coerceAtLeast(1);val sy=(h/24).coerceAtLeast(1)
+    fun sample(x:Int,y:Int){val c=px[y*w+x];if(Color.alpha(c)>110){val bin=(Color.red(c) shr 5 shl 10) or (Color.green(c) shr 5 shl 5) or (Color.blue(c) shr 5);counts[bin]=(counts[bin]?:0)+1}}
+    for(x in 0 until w step sx){sample(x,0);sample(x,h-1)};for(y in 0 until h step sy){sample(0,y);sample(w-1,y)}
+    val bg=counts.entries.sortedByDescending{it.value}.take(8).map{(bin,_)->Color.rgb(((bin shr 10 and 31)*32+16),((bin shr 5 and 31)*32+16),((bin and 31)*32+16))};if(bg.isEmpty())return copy
+    fun near(a:Int,b:Int)=Color.alpha(a)>72&&kotlin.math.abs(Color.red(a)-Color.red(b))+kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))<=54
+    val seen=BooleanArray(px.size);val q=ArrayDeque<Int>();fun seed(i:Int){if(!seen[i]&&bg.any{near(px[i],it)}){seen[i]=true;q.add(i)}}
+    for(x in 0 until w){seed(x);seed((h-1)*w+x)};for(y in 1 until h-1){seed(y*w);seed(y*w+w-1)}
+    while(q.isNotEmpty()){val i=q.removeFirst();px[i]=Color.TRANSPARENT;val x=i%w;val y=i/w;fun visit(n:Int){if(!seen[n]&&bg.any{near(px[n],it)}){seen[n]=true;q.add(n)}};if(x>0)visit(i-1);if(x<w-1)visit(i+1);if(y>0)visit(i-w);if(y<h-1)visit(i+w)}
+    copy.setPixels(px,0,w,0,0,w,h);return copy
+}
+
+/** Draws the pack tile and the mapped glyph (192x192 ARGB bitmap). */
+internal fun renderMappedBitmap(style: EmbeddedIconStyle, glyph: Bitmap, tintWhite: Boolean, tintColor: Int = Color.WHITE): ImageBitmap {
+    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    drawTile(canvas, style)
+    val boxFraction = mappedGlyphBoxFraction(style)
+    drawGlyph(canvas, style, glyph, boxFraction, tintWhite, tintColor)
+    return out.asImageBitmap()
+}
+
+internal fun mappedGlyphBoxFraction(style: EmbeddedIconStyle): Float = when (style) {
+    EmbeddedIconStyle.WHITE_FLAT -> 0.70f
+    EmbeddedIconStyle.GEOMETRIC -> 0.60f
+    EmbeddedIconStyle.DARK_GLASS -> 0.82f
+    EmbeddedIconStyle.COLOR_FONDO -> 0.78f
+    EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS -> 0.80f
+    EmbeddedIconStyle.ENAMEL_BLUE -> 0.68f
+    else -> 0.66f
+}
+
+/** Tile backgrounds matching the approved previews. */
+private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
+    val size = TILE_SIZE.toFloat()
+    val bounds = RectF(0f, 0f, size, size)
+    val radius = size * 0.25f
+    val stroke2 = 2.4f
+    when (style) {
+        EmbeddedIconStyle.WHITE_FLAT -> {
+            // Soft dark backing keeps the unchanged white glyph readable on light wallpaper areas.
+            val inset = size * 0.075f
+            canvas.drawRoundRect(RectF(inset, inset, size - inset, size - inset), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x990C1424.toInt()
+            })
+        }
+        EmbeddedIconStyle.COLOR_FONDO -> Unit
+        EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.COLOR_ORIGINAL -> {
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x385A78AA })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, intArrayOf(0xFFFFFFFF.toInt(), 0xFFF8FAFC.toInt(), 0xFFE8EFF7.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(2.2f, 2.2f, 189.8f, 189.8f), radius * 0.95f, radius * 0.95f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xA6FFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            })
+        }
+        EmbeddedIconStyle.DARK_GLASS -> {
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x70000000 })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, intArrayOf(0xFF252B35.toInt(), 0xFF171B22.toInt(), 0xFF0D1015.toInt()), floatArrayOf(0f, 0.58f, 1f), Shader.TileMode.CLAMP)
+            })
+            val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = canvas.save(); canvas.clipPath(clip)
+            canvas.drawRect(RectF(0f, 0f, size, size * 0.42f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, 0f, size * 0.42f, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            })
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(RectF(1.6f, 1.6f, 190.4f, 190.4f), radius * 0.97f, radius * 0.97f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x553C4A5D; this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            })
+        }
+        EmbeddedIconStyle.ENAMEL_BLUE -> {
+            // Deep, dimensional enamel: a rich blue base, a soft crown of light, and a restrained polished rim.
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x590A1B35 })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, size * 0.18f, size,
+                    intArrayOf(0xFF3D78C2.toInt(), 0xFF2C61A8.toInt(), 0xFF193E78.toInt()),
+                    floatArrayOf(0f, 0.44f, 1f), Shader.TileMode.CLAMP,
+                )
+            })
+            val enamelClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = canvas.save()
+            canvas.clipPath(enamelClip)
+            canvas.drawRect(RectF(0f, 0f, size, size * 0.68f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, size * 0.68f,
+                    intArrayOf(0x2EFFFFFF, 0x12FFFFFF, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+                )
+            })
+            // A compact reflected highlight reads as polished enamel without the oversized flat oval.
+            canvas.drawOval(RectF(42f, 18f, 151f, 43f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF })
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(RectF(2.2f, 2.2f, 189.8f, 189.8f), radius * 0.96f, radius * 0.96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x52C9E1FF; this.style = Paint.Style.STROKE; strokeWidth = 1.8f
+            })
+        }
+        EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.COLOR_VIDRIO -> {
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x405A78AA })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, 0xFFFFFFFF.toInt(), 0xFFF4F7FB.toInt(), Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(1.2f, 1.2f, 190.8f, 190.8f), radius * 0.98f, radius * 0.98f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFC7D2E0.toInt(); this.style = Paint.Style.STROKE; strokeWidth = stroke2 + 0.3f
+            })
+        }
+        EmbeddedIconStyle.GEOMETRIC -> {
+            // Pack 6 has a rounded blue tile; the icon itself stays the pack's mapped glyph.
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x590A1B35 })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, 0xFF3D5F9E.toInt(), 0xFF142D62.toInt(), Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), radius * 0.96f, radius * 0.96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x663C5E9D; this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            })
+        }
+        EmbeddedIconStyle.COLOR_PORCELANA -> {
+            canvas.drawRoundRect(RectF(5f, 7f, 187f, 189f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x225A78AA })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawRoundRect(RectF(1.4f, 1.4f, 190.6f, 190.6f), radius * 0.97f, radius * 0.97f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFE3EAF3.toInt(); this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            })
+        }
+        EmbeddedIconStyle.COLOR_CREMA -> {
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x407A5C2E })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, 0xFFFBF6EC.toInt(), 0xFFEFE4CF.toInt(), Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(1.8f, 1.8f, 190.2f, 190.2f), radius * 0.96f, radius * 0.96f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xB3FFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = stroke2 + 0.4f
+            })
+        }
+        EmbeddedIconStyle.COLOR_HIELO -> {
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x305A78AA })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size, 0xFFF3F8FF.toInt(), 0xFFDDEBFF.toInt(), Shader.TileMode.CLAMP)
+            })
+            canvas.drawRoundRect(RectF(1.6f, 1.6f, 190.4f, 190.4f), radius * 0.97f, radius * 0.97f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFC7D8F2.toInt(); this.style = Paint.Style.STROKE; strokeWidth = stroke2
+            })
         }
     }
+}
 
-    @Test fun darkPackLiftsOnlyNearBlackMarksAndKeepsTheExistingDarkPlate() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val black = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(black).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
-        val dark = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.DARK_GLASS, "org.test.black.dark", "Black").asAndroidBitmap()
-        val enamel = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.ENAMEL_BLUE, "org.test.black.enamel", "Black").asAndroidBitmap()
-        assertTrue("black mark stays black on dark glass", android.graphics.Color.red(dark.getPixel(96, 96)) < 40)
-        assertTrue("black mark lifted on dark enamel", android.graphics.Color.red(enamel.getPixel(96, 96)) > 230)
-        assertTrue("dark glass outer rim remains dark", android.graphics.Color.red(dark.getPixel(8, 96)) < 60)
-        dark.recycle(); enamel.recycle(); black.recycle()
-    }
-
-    @Test fun uncoveredAppsKeepTheirOwnArtworkInsideEveryVisiblePackStyle() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val source = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(source).drawCircle(64f, 64f, 38f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(24, 176, 72)
-        })
-        val original = android.graphics.drawable.BitmapDrawable(context.resources, source)
-        val styles = listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE)
-        val rendered = styles.map { style ->
-            renderEmbeddedPackIcon(context, original, style, "org.example.unmapped.user.app", "Aplicación sin mapeo")
-                .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).also { icon ->
-                    assertEquals("$style keeps the standard pack canvas", 192, icon.width)
-                    assertEquals(192, icon.height)
-                    assertTrue("$style includes the approved tile treatment", visiblePixelCount(icon) > 1_000)
-                }
+private fun drawGlyph(canvas: Canvas, style: EmbeddedIconStyle, glyph: Bitmap, boxFraction: Float, tintWhite: Boolean, tintColor: Int = Color.WHITE) {
+    val size = TILE_SIZE.toFloat()
+    val box = size * boxFraction
+    val source = when (style) {
+        // Preserve authored geometry and pixel contract for Esmalte Azul.
+        EmbeddedIconStyle.ENAMEL_BLUE -> android.graphics.Rect(0, 0, glyph.width, glyph.height)
+        else -> {
+            val pixels = IntArray(glyph.width * glyph.height)
+            glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+            var left = glyph.width; var top = glyph.height; var right = -1; var bottom = -1
+            for (index in pixels.indices) if (Color.alpha(pixels[index]) > 8) {
+                val x = index % glyph.width; val y = index / glyph.width
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+            if (right < left || bottom < top) return
+            android.graphics.Rect(left, top, right + 1, bottom + 1)
         }
-        assertEquals("unmapped apps are styled by all visible packs", styles.size, rendered.map { pixelSignature(it) }.distinct().size)
-        rendered.forEach { it.recycle() }
-        source.recycle()
     }
+    val sourceWidth = source.width().toFloat(); val sourceHeight = source.height().toFloat()
+    val scale = minOf(box / sourceWidth, box / sourceHeight)
+    val fittedWidth = sourceWidth * scale; val fittedHeight = sourceHeight * scale
+    val dx = (size - fittedWidth) / 2f; val dy = (size - fittedHeight) / 2f
+    val dst = RectF(dx, dy, dx + fittedWidth, dy + fittedHeight)
+    val shadow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    if (tintWhite) shadow.colorFilter = PorterDuffColorFilter(0x70000000, PorterDuff.Mode.SRC_IN)
+    if (style == EmbeddedIconStyle.WHITE_FLAT) canvas.drawBitmap(glyph, source, RectF(dst.left, dst.top + size * 0.018f, dst.right, dst.bottom + size * 0.018f), shadow)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    if (tintWhite) paint.colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
+    canvas.drawBitmap(glyph, source, dst, paint)
+}
 
-    @Test fun otherPackPlatesKeepTheirExistingRenderer() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
-        val drawable = BitmapDrawable(context.resources, source)
-        listOf(EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE).forEach { style ->
-            val icon = renderEmbeddedPackIcon(context, drawable, style, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            val pixels = IntArray(icon.width * icon.height)
-            icon.getPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)
-            assertTrue("$style keeps the pre-existing mapped pack artwork", pixels.any { android.graphics.Color.alpha(it) > 200 })
-            assertEquals("$style has the expected tile canvas", 192, icon.width)
-            icon.recycle()
+/** Fallback for packages without a bundled icon: restyle the app's own artwork inside the pack, never mixing a raw color tile into a monochrome pack. */
+private fun renderFallbackOwnArtwork(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
+    if (style == EmbeddedIconStyle.DARK_GLASS) return renderDarkNeonFallback(context, original, null, "N")
+    val source: Drawable = if (original is BitmapDrawable && original.bitmap != null) {
+        BitmapDrawable(context.resources, original.bitmap.copy(Bitmap.Config.ARGB_8888, true))
+    } else original.constantState?.newDrawable(context.resources)?.mutate() ?: original.mutate()
+    val rawArtwork = iconArtworkBitmap(source, IconTheme.GLASS_WHITE)
+    val artwork = stripFlatEdgeBackground(rawArtwork)
+    if (rawArtwork !== artwork) rawArtwork.recycle()
+    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    drawTile(canvas, style)
+    if (style in MONOCHROME_PACKS) {
+        val glyph = extractMonochromeGlyph(artwork)
+        if (glyph != null) {
+            val box = if (style == EmbeddedIconStyle.WHITE_FLAT) 0.62f else if (style == EmbeddedIconStyle.GEOMETRIC) 0.5f else 0.62f
+            drawGlyph(canvas, style, glyph, box, tintWhite = false)
+            glyph.recycle()
         }
-        source.recycle()
+        artwork.recycle()
+        return out.asImageBitmap()
     }
+    if (isFullBleedArtwork(artwork)) {
+        val clip = Path().apply { addRoundRect(RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), TILE_SIZE * 0.25f, TILE_SIZE * 0.25f, Path.Direction.CW) }
+        val save = canvas.save(); canvas.clipPath(clip)
+        canvas.drawBitmap(artwork, null, RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restoreToCount(save)
+    } else {
+        drawGlyph(canvas, style, artwork, if (style == EmbeddedIconStyle.COLOR_FONDO) 0.78f else 0.58f, tintWhite = false)
+    }
+    artwork.recycle()
+    return out.asImageBitmap()
+}
 
-    @Test fun fullColorPacksKeepWhatsAppGreenOnTheirTile() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
-        val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
-        listOf(EmbeddedIconStyle.COLOR_ORIGINAL, EmbeddedIconStyle.COLOR_PORCELANA, EmbeddedIconStyle.COLOR_FONDO).forEach { style ->
-            val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            assertEquals(192, icon.width)
-            assertEquals(192, icon.height)
-            val pixels = IntArray(192 * 192)
-            icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
-            val green = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.green(it) > 140 && android.graphics.Color.green(it) > android.graphics.Color.red(it) + 40 && android.graphics.Color.green(it) > android.graphics.Color.blue(it) + 30 }
-            assertTrue("$style paints the original WhatsApp artwork on its tile", green > 800)
-            icon.recycle()
+/** Removes a flat or gradient tile background connected to the outer edge, keeping enclosed logo details. */
+private fun stripFlatEdgeBackground(source: Bitmap): Bitmap {
+    val w = source.width; val h = source.height
+    if (w <= 0 || h <= 0) return source
+    val copy = source.copy(Bitmap.Config.ARGB_8888, true) ?: return source
+    val pixels = IntArray(w * h)
+    copy.getPixels(pixels, 0, w, 0, 0, w, h)
+    val corners = listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1)
+        .map { (x, y) -> pixels[y * w + x] }.filter { Color.alpha(it) > 100 }
+    if (corners.isEmpty()) return copy
+    fun near(a: Int, b: Int): Boolean = Color.alpha(a) > 80 &&
+        kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b)) <= 72
+    val visited = BooleanArray(pixels.size)
+    val queue = ArrayDeque<Int>()
+    fun seed(i: Int) {
+        if (visited[i]) return
+        if (corners.any { near(pixels[i], it) }) { visited[i] = true; queue.add(i) }
+    }
+    for (x in 0 until w) { seed(x); seed((h - 1) * w + x) }
+    for (y in 1 until h - 1) { seed(y * w); seed(y * w + w - 1) }
+    while (queue.isNotEmpty()) {
+        val i = queue.removeFirst()
+        pixels[i] = Color.TRANSPARENT
+        val x = i % w; val y = i / w
+        fun visit(n: Int) {
+            if (visited[n]) return
+            if (corners.any { near(pixels[n], it) }) { visited[n] = true; queue.add(n) }
         }
-        greenSource.recycle()
+        if (x > 0) visit(i - 1); if (x < w - 1) visit(i + 1)
+        if (y > 0) visit(i - w); if (y < h - 1) visit(i + w)
     }
+    copy.setPixels(pixels, 0, w, 0, 0, w, h)
+    return copy
+}
 
-    @Test fun simpleColorPacksKeepOriginalThirdPartyArtworkOnTheirTile() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val greenSource = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(greenSource).drawCircle(64f, 64f, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
-        val original = android.graphics.drawable.BitmapDrawable(context.resources, greenSource)
-        listOf(EmbeddedIconStyle.SOFT_SQUIRCLE, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
-            val icon = renderEmbeddedPackIcon(context, original, style, "com.whatsapp", "WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            assertEquals(192, icon.width)
-            assertEquals(192, icon.height)
-            val pixels = IntArray(192 * 192)
-            icon.getPixels(pixels, 0, 192, 0, 0, 192, 192)
-            val green = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.green(it) > 140 && android.graphics.Color.green(it) > android.graphics.Color.red(it) + 40 && android.graphics.Color.green(it) > android.graphics.Color.blue(it) + 30 }
-            val lightTile = pixels.count { android.graphics.Color.alpha(it) > 200 && android.graphics.Color.red(it) > 230 && android.graphics.Color.green(it) > 230 && android.graphics.Color.blue(it) > 230 }
-            assertTrue("$style paints the original artwork on its tile", green > 800)
-            assertTrue("$style paints a light pack tile around the artwork", lightTile > 4000)
-            icon.recycle()
-        }
-        greenSource.recycle()
-    }
+private fun extractMonochromeGlyph(artwork: Bitmap): Bitmap? =
+    monochromeSilhouette(artwork, Color.WHITE) ?: monochromeDetail(artwork, Color.WHITE)
 
-    @Test fun realMappedIconsAreUsedForWhatsApp() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.COLOR_ORIGINAL, "com.whatsapp"))
-        assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.SOFT_SQUIRCLE, "com.whatsapp"))
-    }
+private fun isFullBleedArtwork(bitmap: Bitmap): Boolean {
+    val w = bitmap.width; val h = bitmap.height
+    if (w <= 0 || h <= 0) return false
+    val pixels = IntArray(w * h); bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+    val opaque = pixels.count { Color.alpha(it) > 200 }
+    if (opaque < pixels.size * 0.82f) return false
+    var border = 0; var borderOpaque = 0
+    fun count(x: Int, y: Int) { border++; if (Color.alpha(pixels[y * w + x]) > 200) borderOpaque++ }
+    for (x in 0 until w) { count(x, 0); count(x, h - 1) }
+    for (y in 1 until h - 1) { count(0, y); count(w - 1, y) }
+    return borderOpaque > border * 0.5f
+}
 
-    @Test fun whitePlushUsesWarmIvoryTileAndKeepsColoredLogoWithVisibleFiberTexture() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 180, 70) })
-        val drawable = BitmapDrawable(context.resources, source)
-        val out = renderEmbeddedPackIcon(context, drawable, EmbeddedIconStyle.WHITE_GLASS, "org.test.white.plush", "Test")
-            .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val top = out.getPixel(96, 24); val center = out.getPixel(28, 96); val lower = out.getPixel(160, 150)
-        assertTrue("tile top is warm ivory, not blue-white", Color.red(top) - Color.blue(top) >= 14)
-        assertTrue("tile center remains warm ivory", Color.red(center) - Color.blue(center) >= 14)
-        assertTrue("lower tile shading remains warm", Color.red(lower) - Color.blue(lower) >= 10)
-        val px = IntArray(out.width * out.height); out.getPixels(px, 0, out.width, 0, 0, out.width, out.height)
-        val greenPixels = px.count { Color.alpha(it) > 180 && Color.green(it) > Color.red(it) + 45 && Color.green(it) > Color.blue(it) + 35 }
-        assertTrue("full-color green mark survives plush treatment", greenPixels > 500)
-        val logoColors = HashSet<Int>()
-        for (y in 62..128 step 2) for (x in 62..130 step 2) {
-            val c = out.getPixel(x,y)
-            if (Color.alpha(c) > 220 && Color.green(c) > Color.red(c) + 40) logoColors += c and 0x00FFFFFF
-        }
-        assertTrue("SRC_ATOP fibers create measurable color variation inside logo alpha", logoColors.size > 5)
-        assertEquals("renderer returns the requested launcher tile size", 192, out.width)
-        out.recycle(); source.recycle()
+/** For photos or gradients that cannot be cut out: white edge lines of the app's own artwork. */
+private fun monochromeDetail(source: Bitmap, color: Int): Bitmap? {
+    val w = source.width; val h = source.height
+    if (w < 3 || h < 3) return null
+    val pixels = IntArray(w * h); source.getPixels(pixels, 0, w, 0, 0, w, h)
+    val lum = FloatArray(w * h)
+    for (i in pixels.indices) {
+        val c = pixels[i]; val a = Color.alpha(c) / 255f
+        lum[i] = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) * a
     }
+    val out = IntArray(w * h)
+    var count = 0
+    for (y in 1 until h - 1) for (x in 1 until w - 1) {
+        val i = y * w + x
+        val gx = lum[i + 1] - lum[i - 1]
+        val gy = lum[i + w] - lum[i - w]
+        if (kotlin.math.sqrt(gx * gx + gy * gy) > 42f) { out[i] = color; count++ }
+    }
+    if (count < 24) return null
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    bitmap.setPixels(out, 0, w, 0, 0, w, h)
+    return bitmap
+}
 
-    @Test fun whitePlushCuratedBrandAssetKeepsItsOriginalColorAndNeverUsesMonochromeMapping() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = ColorDrawable(Color.BLACK)
-        val mapping = IconPackAssets.mappingFor(context, "com.whatsapp")
-        assertNotNull(mapping)
-        assertEquals("legacy helper continues to use its unchanged declared collection", "si/${mapping!!.simple}", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
-        val out = renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.WHITE_GLASS, "com.whatsapp", "WhatsApp")
-            .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val px = IntArray(out.width * out.height); out.getPixels(px,0,out.width,0,0,out.width,out.height)
-        val green = px.count { Color.alpha(it) > 170 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
-        assertTrue("curated color WhatsApp mark renders without requiring original drawable", green > 100)
-        out.recycle()
+/** Converts the app's own artwork into a single-color silhouette, preserving its alpha shape. */
+private fun monochromeSilhouette(source: Bitmap, color: Int): Bitmap? {
+    val w = source.width
+    val h = source.height
+    if (w <= 0 || h <= 0) return null
+    val pixels = IntArray(w * h)
+    source.getPixels(pixels, 0, w, 0, 0, w, h)
+    var visible = 0
+    var opaque = 0
+    for (p in pixels) {
+        val a = Color.alpha(p)
+        if (a > 20) visible++
+        if (a > 200) opaque++
     }
-
-    @Test fun whitePlushTikTokHasCharcoalBodyAndTwoOffsetPastelFuzzyRims() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.TRANSPARENT), EmbeddedIconStyle.WHITE_GLASS,
-            "com.zhiliaoapp.musically", "TikTok").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val pixels = IntArray(out.width * out.height); out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-        val charcoal = pixels.count { Color.alpha(it) > 200 && Color.red(it) in 17..60 && Color.green(it) in 17..60 && Color.blue(it) in 18..65 }
-        val cyan = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 145 && Color.blue(it) > 145 && Color.red(it) in 110..205 && Color.green(it) - Color.red(it) > 25 }
-        val pink = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 170 && Color.blue(it) > 145 && Color.red(it) - Color.green(it) > 20 }
-        assertTrue("TikTok note has a charcoal plush core", charcoal > 150)
-        assertTrue("TikTok note has a distinct cyan upper-left rim", cyan > 8)
-        assertTrue("TikTok note has a distinct pink lower-right rim", pink > 8)
-        assertTrue("warm ivory plate remains visible", Color.red(out.getPixel(96, 30)) - Color.blue(out.getPixel(96,30)) >= 14)
-        out.recycle()
+    if (visible < (w * h) * 0.04f) return null
+    var border = 0
+    var borderOpaque = 0
+    fun countBorder(x: Int, y: Int) {
+        border++
+        if (Color.alpha(pixels[y * w + x]) > 200) borderOpaque++
     }
-
-    private fun whitePixelCount(bitmap: android.graphics.Bitmap): Int {
-        var count = 0
-        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
-            val c = bitmap.getPixel(x, y)
-            if (android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 225 && android.graphics.Color.green(c) > 225 && android.graphics.Color.blue(c) > 225) count++
-        }
-        return count
+    for (x in 0 until w) { countBorder(x, 0); countBorder(x, h - 1) }
+    for (y in 1 until h - 1) { countBorder(0, y); countBorder(w - 1, y) }
+    if (opaque > visible * 0.82f && borderOpaque > border * 0.5f) return null
+    val tinted = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
     }
-
-    private fun visiblePixelCount(bitmap: android.graphics.Bitmap): Int {
-        var visible = 0
-        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 0) visible++
-        return visible
-    }
-
-    private fun pixelSignature(bitmap: android.graphics.Bitmap): List<Int> {
-        val values = ArrayList<Int>(bitmap.width * bitmap.height / 13)
-        for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) values.add(bitmap.getPixel(x, y))
-        return values
-    }
+    Canvas(tinted).drawBitmap(source, 0f, 0f, paint)
+    return tinted
 }
