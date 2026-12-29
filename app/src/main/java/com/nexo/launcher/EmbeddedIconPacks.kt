@@ -592,9 +592,15 @@ fun renderEmbeddedPackIcon(
         runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
     } else null
     if (style == EmbeddedIconStyle.DARK_GLASS) {
+        // The map table intentionally repeats Google's blue for many packages. Prefer the app's
+        // own actual chromatic artwork; use mapping.color only when that artwork is monochrome.
+        val originalArtwork = runCatching { iconArtworkBitmap(original, IconTheme.GLASS_WHITE) }.getOrNull()
+        val installedTone = originalArtwork?.let(::dominantInstalledNeonTone)
+        originalArtwork?.recycle()
+        val brandTone = installedTone ?: mapping?.color
         val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
-        val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, mapping?.color, appLabel)
-            else renderDarkNeonFallback(context, original, mapping?.color, appLabel)
+        val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, brandTone, appLabel)
+            else renderDarkNeonFallback(context, original, brandTone, appLabel)
         if (cutout != null && cutout !== mappedBitmap) cutout.recycle()
         return result
     }
@@ -631,6 +637,19 @@ private fun hslNeon(hue: Float): Int {
 internal fun neonBrandColor(color: Int): Int {
     val hsv=FloatArray(3); Color.colorToHSV(color,hsv); return hslNeon(hsv[0])
 }
+private fun dominantInstalledNeonTone(source: Bitmap): Int? {
+    val pixels = IntArray(source.width * source.height)
+    source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+    var visible = 0
+    var chromatic = 0
+    for (color in pixels) if (Color.alpha(color) > 48) {
+        visible++
+        if (isChromatic(color)) chromatic++
+    }
+    if (chromatic < maxOf(24, (visible * 0.035f).toInt())) return null
+    return neonTone(source, null).color
+}
+
 private data class NeonTone(val color:Int,val outline:Boolean)
 private fun neonTone(source:Bitmap,preferred:Int?):NeonTone {
     if(preferred!=null) {

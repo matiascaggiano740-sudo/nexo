@@ -298,6 +298,28 @@ class IconThemesInstrumentedTest {
         black.recycle(); colored.recycle()
     }
 
+    @Test fun darkNeonMappedGlyphUsesInstalledBrandHueInsteadOfSharedBlueMapping() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val mapping = requireNotNull(IconPackAssets.mappingFor(context, "com.google.android.apps.maps"))
+        val mappedBlue = neonBrandColor(requireNotNull(mapping.color))
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS,
+            "com.google.android.apps.maps", "Maps").asAndroidBitmap()
+        val expected = neonBrandColor(android.graphics.Color.RED)
+        assertTrue("the fixture distinguishes installed red from the shared blue mapping", mappedBlue != expected)
+        val pixels = IntArray(out.width * out.height); out.getPixels(pixels, 0, out.width, 0, 0, out.width, out.height)
+        val redHuePixels = pixels.count { color ->
+            if (android.graphics.Color.alpha(color) < 230) false else {
+                val hsv = FloatArray(3); android.graphics.Color.colorToHSV(color, hsv)
+                val hueDelta = kotlin.math.abs(hsv[0] - 0f).let { minOf(it, 360f - it) }
+                hsv[1] > 0.7f && hueDelta < 5f
+            }
+        }
+        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue", redHuePixels > 250)
+        out.recycle(); source.recycle()
+    }
+
     @Test fun darkNeonMappedBrandIconsUseFlatNormalizedHues() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!
