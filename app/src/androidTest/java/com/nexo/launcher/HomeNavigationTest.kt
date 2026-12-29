@@ -3847,37 +3847,40 @@ class HomeNavigationTest {
     @Test fun appIconDoesNotClipOpaqueFactoryIconCorners() {
         val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(android.graphics.Color.RED)
-        val app = AppItem(
-            label = "Corner test", pkg = "fixture.original.icon",
-            icon = bitmap.asImageBitmap(), intent = Intent(Intent.ACTION_MAIN),
-        )
-        var recordedLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
-        composeRule.setContent {
-            val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            recordedLayer = layer
-            androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier.size(64.dp).drawWithContent {
-                    layer.record { this@drawWithContent.drawContent() }
-                    drawLayer(layer)
-                }.testTag("original-icon-corner-host")
-            ) {
-                AppIcon(
-                    app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
-                    showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
-                )
+        val app = AppItem("Corner test", "fixture.original.icon", bitmap.asImageBitmap(), Intent(Intent.ACTION_MAIN))
+        val layerRef = java.util.concurrent.atomic.AtomicReference<androidx.compose.ui.graphics.layer.GraphicsLayer>()
+        val isolated = ComposeView(composeRule.activity).apply {
+            setContent {
+                val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+                layerRef.set(layer)
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.size(64.dp).drawWithContent {
+                        layer.record { this@drawWithContent.drawContent() }
+                        drawLayer(layer)
+                    }
+                ) {
+                    AppIcon(app, 64.dp, androidx.compose.ui.graphics.Color.White,
+                        showLabel = false, longPressEnabled = false, testTag = "isolated-original-corner-icon")
+                }
             }
         }
+        val density = composeRule.activity.resources.displayMetrics.density
+        val captured: android.graphics.Bitmap
         try {
+            composeRule.runOnUiThread {
+                composeRule.activity.addContentView(isolated,
+                    ViewGroup.LayoutParams((64 * density).toInt(), (64 * density).toInt()))
+            }
             composeRule.waitForIdle()
-            val captured = runBlocking { requireNotNull(recordedLayer).toImageBitmap().asAndroidBitmap() }
+            captured = runBlocking { layerRef.get().toImageBitmap().asAndroidBitmap() }
             assertEquals("recorded AppIcon layer has expected width", 64, captured.width)
             assertEquals("recorded AppIcon layer has expected height", 64, captured.height)
             val red = android.graphics.Color.RED
-            for ((x, y) in listOf(2 to 2, captured.width - 3 to 2, 2 to captured.height - 3,
-                captured.width - 3 to captured.height - 3)) {
+            for ((x, y) in listOf(2 to 2, 61 to 2, 2 to 61, 61 to 61)) {
                 assertEquals("opaque factory square corner remains red at ($x,$y)", red, captured.getPixel(x, y))
             }
         } finally {
+            composeRule.runOnUiThread { (isolated.parent as? ViewGroup)?.removeView(isolated) }
             bitmap.recycle()
         }
     }
