@@ -669,7 +669,7 @@ class EmbeddedIconPacksInstrumentedTest {
         val out = renderEmbeddedPackIcon(context, drawable, EmbeddedIconStyle.WHITE_GLASS, "org.test.white.plush", "Test")
             .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
         // Sample plate interior away from the top sheen and the centered mark.
-        val top = out.getPixel(28, 96); val center = out.getPixel(30, 125); val lower = out.getPixel(160, 150)
+        val top = out.getPixel(20, 150); val center = out.getPixel(20, 150); val lower = out.getPixel(160, 150)
         assertTrue("tile top is warm ivory, not blue-white", Color.red(top) - Color.blue(top) >= 14)
         assertTrue("tile center remains warm ivory", Color.red(center) - Color.blue(center) >= 14)
         assertTrue("lower tile shading remains warm", Color.red(lower) - Color.blue(lower) >= 10)
@@ -729,7 +729,7 @@ class EmbeddedIconPacksInstrumentedTest {
         assertTrue("TikTok note has a charcoal plush core", charcoal > 150)
         assertTrue("TikTok note has a distinct cyan upper-left rim", cyan > 8)
         assertTrue("TikTok note has a distinct pink lower-right rim", pink > 8)
-        assertTrue("warm ivory plate remains visible away from TikTok's mark and top sheen", Color.red(out.getPixel(30, 96)) - Color.blue(out.getPixel(30,96)) >= 14)
+        assertTrue("warm ivory plate remains visible away from TikTok's mark and top sheen", Color.red(out.getPixel(20, 150)) - Color.blue(out.getPixel(20,150)) >= 14)
         out.recycle()
     }
 

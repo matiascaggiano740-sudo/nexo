@@ -80,9 +80,14 @@ fun decodeThemeIcon(context: Context, resourceId: Int): ImageBitmap? = runCatchi
 internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
     val packArtwork = theme != IconTheme.ORIGINAL
     val adaptive = packArtwork && drawable is AdaptiveIconDrawable
-    val bitmap = if (adaptive) (drawable as AdaptiveIconDrawable).foreground.toBitmap(128,128,Bitmap.Config.ARGB_8888)
+    val decoded = if (adaptive) (drawable as AdaptiveIconDrawable).foreground.toBitmap(128,128,Bitmap.Config.ARGB_8888)
         else drawable.toBitmap(128,128,Bitmap.Config.ARGB_8888)
-    if (!packArtwork) return bitmap
+    if (!packArtwork) return decoded
+    // Android Drawable.toBitmap may hand back BitmapDrawable.bitmap itself when dimensions match.
+    // Pack processing below mutates/recycles its working bitmap, so always detach it from the OEM owner.
+    val bitmap = decoded.copy(Bitmap.Config.ARGB_8888, true)
+        ?: Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(decoded, null, android.graphics.Rect(0,0,128,128), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)) }
+    if (decoded !== (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap && decoded !== bitmap) decoded.recycle()
     val original=bitmap.copy(Bitmap.Config.ARGB_8888,false)
     val originalCount=bitmap.alphaPixelCount()
     removeUniformEdgeBackground(bitmap)
