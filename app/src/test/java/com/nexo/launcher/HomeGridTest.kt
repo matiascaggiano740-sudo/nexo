@@ -8,6 +8,11 @@ class HomeGridTest {
     private fun visibleTokens(pages: List<List<String>>) = pages.flatten().filter { it != "-" }
 
     @Test
+    fun dockUsesOneOpticalIconSizeForEveryOccupiedSlotCount() {
+        assertEquals(48f, DOCK_APP_ICON_SIZE_DP, 0f)
+    }
+
+    @Test
     fun noActiveDragNeverDimsAppsFoldersOrEmptyCells() {
         assertTrue(!isHomeItemDragged("com.example.app", null, null, null))
         assertTrue(!isHomeItemDragged(null, "Social", null, null))

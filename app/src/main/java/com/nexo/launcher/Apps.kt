@@ -5,6 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -48,6 +52,24 @@ private fun loadFactoryLauncherDrawable(
 /** Original bitmap: pure system drawable scaled uniformly, zero masking, zero tinting, zero background removal. */
 internal fun originalBitmapFromDrawable(drawable: android.graphics.drawable.Drawable): Bitmap =
     drawable.toBitmap(192, 192, Bitmap.Config.ARGB_8888)
+
+/** Camera's OEM drawable is kept untouched in Original everywhere except its system dock slot. */
+internal fun roundDockCameraIcon(source: Bitmap): Bitmap {
+    val width = source.width.coerceAtLeast(1)
+    val height = source.height.coerceAtLeast(1)
+    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val insetX = width * 0.04f
+    val insetY = height * 0.04f
+    val tile = RectF(insetX, insetY, width - insetX, height - insetY)
+    val radius = minOf(tile.width(), tile.height()) * 0.23f
+    val clip = Path().apply { addRoundRect(tile, radius, radius, Path.Direction.CW) }
+    canvas.save()
+    canvas.clipPath(clip)
+    canvas.drawBitmap(source, null, tile, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    canvas.restore()
+    return out
+}
 
 private fun loadOriginalAppBitmap(
     ctx: android.content.Context,
@@ -99,7 +121,7 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorMa
         Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
     )
     // Keep the dialer/messages/camera positions stable even when a device has no handler for one.
-    return intents.map { intent -> runCatching {
+    return intents.mapIndexed { dockPosition, intent -> runCatching {
         val ri = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return@runCatching null
         val info = ri.activityInfo
         val label = info.loadLabel(pm).toString()
@@ -108,12 +130,14 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorMa
             if (adwSelected) null else selectedEmbeddedStyle(ctx, theme)
         } else embeddedStyleForLegacyPack(theme)
         val sourceDrawable = if (adwSelected || embedded != null) loadFactoryLauncherDrawable(ctx, pm, info) else null
-        val icon = when {
+        val renderedIcon = when {
             adwSelected -> resolveSelectedAdwIcon(ctx, intent, requireNotNull(sourceDrawable)).first
                 ?: originalBitmapFromDrawable(requireNotNull(sourceDrawable)).asImageBitmap()
             embedded != null -> renderEmbeddedPackIcon(ctx, requireNotNull(sourceDrawable), embedded, info.packageName, label)
             else -> loadOriginalAppBitmap(ctx, pm, info).asImageBitmap()
         }
+        // The system camera can expose a sharp-corner OEM tile; clip only its dock output.
+        val icon = if (dockPosition == 2) roundDockCameraIcon(renderedIcon.asAndroidBitmap()).asImageBitmap() else renderedIcon
         AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = embedded != null || adwSelected)
     }.getOrNull() }
 }

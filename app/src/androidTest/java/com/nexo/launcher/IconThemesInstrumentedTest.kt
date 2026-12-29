@@ -649,6 +649,18 @@ class EmbeddedIconPacksInstrumentedTest {
         assertNotNull(IconPackAssets.bundledIconName(context, EmbeddedIconStyle.SOFT_SQUIRCLE, "com.whatsapp"))
     }
 
+    @Test fun originalDockCameraIconIsInsetAndRoundedWithoutChangingItsCenterArtwork() {
+        val source = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val rounded = roundDockCameraIcon(source)
+        assertEquals(192, rounded.width)
+        assertEquals(192, rounded.height)
+        assertEquals("camera tile corners are transparent after dock-only rounding", 0, Color.alpha(rounded.getPixel(0, 0)))
+        assertEquals("camera tile has optical inset", 0, Color.alpha(rounded.getPixel(2, 96)))
+        assertTrue("camera artwork remains visible at its center", Color.alpha(rounded.getPixel(96, 96)) > 240)
+        assertEquals(Color.RED, rounded.getPixel(96, 96))
+        rounded.recycle(); source.recycle()
+    }
+
     @Test fun whitePlushUsesWarmIvoryTileAndKeepsColoredLogoWithVisibleFiberTexture() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
@@ -685,6 +697,24 @@ class EmbeddedIconPacksInstrumentedTest {
         val green = px.count { Color.alpha(it) > 170 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
         assertTrue("curated color WhatsApp mark renders without requiring original drawable", green > 100)
         out.recycle()
+    }
+
+    @Test fun whitePlushUsesCuratedColorMarksForInstagramPinterestAndWhatsAppBusiness() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cases = listOf(
+            "com.instagram.android" to "instagram-icon",
+            "com.pinterest" to "pinterest",
+            "com.whatsapp.w4b" to "whatsapp-icon",
+        )
+        for ((pkg, asset) in cases) {
+            assertNotNull("$pkg has its curated color logo", IconPackAssets.glyph(context, "logo", asset))
+            val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.BLACK), EmbeddedIconStyle.WHITE_GLASS, pkg, pkg)
+                .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            val pixels = IntArray(out.width * out.height); out.getPixels(pixels, 0, out.width, 0, 0, out.width, out.height)
+            val chromatic = pixels.count { Color.alpha(it) > 160 && maxOf(Color.red(it), Color.green(it), Color.blue(it)) - minOf(Color.red(it), Color.green(it), Color.blue(it)) > 45 }
+            assertTrue("$pkg keeps a colored authored mark instead of the pale OEM fallback", chromatic > 350)
+            out.recycle()
+        }
     }
 
     @Test fun whitePlushTikTokHasCharcoalBodyAndTwoOffsetPastelFuzzyRims() {

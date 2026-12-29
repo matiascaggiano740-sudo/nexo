@@ -60,6 +60,9 @@ internal fun folderPreviewSlots(appCount: Int): List<Int> = when (appCount.coerc
 
 internal const val HOME_GRID_GAP_DP = 8f
 
+/** One optical icon size across all occupied dock slots. */
+internal const val DOCK_APP_ICON_SIZE_DP = 48f
+
 /** Derive widget row occupancy from the live measured launcher grid, never an assumed 100dp cell. */
 @Suppress("UNUSED_PARAMETER")
 internal fun homeGridCellHeightDp(availableHeightDp: Float, firstPage: Boolean, gapDp: Float = HOME_GRID_GAP_DP): Float {

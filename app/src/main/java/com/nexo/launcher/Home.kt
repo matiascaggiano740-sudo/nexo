@@ -1820,7 +1820,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                             DockCell(
                                 modifier = Modifier.width(cellWidth).fillMaxHeight(),
                                 app = dockApp,
-                                iconSize = (if (visibleDockEntries.size >= 5) 44f else 52f + 12f * homeIconScale).dp,
+                                iconSize = DOCK_APP_ICON_SIZE_DP.dp,
                                 showLabel = false,
                                 index = dockIndex,
                                 editing = false,
