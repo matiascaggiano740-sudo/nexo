@@ -175,7 +175,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         if (::widgetHost.isInitialized) widgetHost.stopListening()
-        runCatching { CrashRecovery.saveLastGoodSnapshot(applicationContext) }
+        // Write the recovery snapshot off the main thread so Recents and app switches do not wait for disk I/O.
+        val appContext = applicationContext
+        repairScope.launch(Dispatchers.IO) { runCatching { CrashRecovery.saveLastGoodSnapshot(appContext) } }
         super.onStop()
     }
 

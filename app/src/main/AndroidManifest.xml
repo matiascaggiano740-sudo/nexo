@@ -17,6 +17,7 @@
         android:label="NEXO"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Nexo"
+        android:enableOnBackInvokedCallback="false"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/backup_rules"
