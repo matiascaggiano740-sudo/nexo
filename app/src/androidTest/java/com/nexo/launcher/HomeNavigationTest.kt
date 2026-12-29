@@ -3863,6 +3863,8 @@ class HomeNavigationTest {
         }
         try {
             composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(1_000)
+            composeRule.waitForIdle()
             val captured = composeRule.onNodeWithTag("original-factory-corner-icon-image").captureToImage().asAndroidBitmap()
             val red = android.graphics.Color.RED
             assertTrue("Compose must return a usable image capture", captured.width > 8 && captured.height > 8)
