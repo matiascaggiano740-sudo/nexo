@@ -17,4 +17,12 @@ class DrawerIconParityTest {
         assertFalse(isDarkPackPlate(EmbeddedIconStyle.WHITE_GLASS))
         assertFalse(isDarkPackPlate(EmbeddedIconStyle.WHITE_FLAT))
     }
+    @Test fun systemSelectorIdIsNotAnEmbeddedPack() {
+        assertEquals(null, canonicalNexoPackStyle("system"))
+    }
+
+    @Test fun legacyOriginalThemeNeverResolvesToAnEmbeddedPack() {
+        assertEquals(null, embeddedStyleForLegacyPack(IconTheme.ORIGINAL))
+    }
+
 }

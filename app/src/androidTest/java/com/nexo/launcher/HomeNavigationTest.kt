@@ -1,5 +1,6 @@
 package com.nexo.launcher
 
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -10,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
@@ -3834,6 +3836,54 @@ class HomeNavigationTest {
         } finally {
             restorePreferences(prefs, original)
             composeRule.activityRule.scenario.recreate()
+        }
+    }
+
+    @Test fun appIconDoesNotClipOpaqueFactoryIconCorners() {
+        val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.RED)
+        val app = AppItem(
+            label = "Corner test", pkg = "fixture.original.icon",
+            icon = androidx.compose.ui.graphics.asImageBitmap(bitmap),
+            intent = Intent(Intent.ACTION_MAIN),
+        )
+        val view = ComposeView(composeRule.activity).apply {
+            setContent {
+                AppIcon(
+                    app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
+                    showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
+                    modifier = androidx.compose.ui.Modifier.width(64.dp),
+                )
+            }
+        }
+        val density = composeRule.activity.resources.displayMetrics.density
+        composeRule.runOnUiThread {
+            composeRule.activity.addContentView(view, ViewGroup.LayoutParams((80 * density).toInt(), (80 * density).toInt()))
+        }
+        try {
+            composeRule.waitForIdle()
+            val captured = composeRule.onNodeWithTag("original-factory-corner-icon").captureToImage().asAndroidBitmap()
+            val red = android.graphics.Color.RED
+            var left = captured.width; var top = captured.height; var right = -1; var bottom = -1
+            for (y in 0 until captured.height) for (x in 0 until captured.width) {
+                val pixel = captured.getPixel(x, y)
+                if (android.graphics.Color.alpha(pixel) > 245 && android.graphics.Color.red(pixel) > 245 &&
+                    android.graphics.Color.green(pixel) < 10 && android.graphics.Color.blue(pixel) < 10) {
+                    left = minOf(left, x); top = minOf(top, y); right = maxOf(right, x); bottom = maxOf(bottom, y)
+                }
+            }
+            val expectedPixels = (64 * density).toInt()
+            assertTrue("unclipped image keeps its full square bounds", right - left + 1 >= expectedPixels - 2 && bottom - top + 1 >= expectedPixels - 2)
+            val inset = (2 * density).toInt().coerceAtLeast(1)
+            for ((x, y) in listOf(left + inset to top + inset, right - inset to top + inset,
+                left + inset to bottom - inset, right - inset to bottom - inset)) {
+                val pixel = captured.getPixel(x, y)
+                assertEquals("factory image corner stays exactly red at ($x,$y)", red, pixel)
+            }
+        } finally {
+            composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
+            composeRule.waitForIdle()
+            bitmap.recycle()
         }
     }
 

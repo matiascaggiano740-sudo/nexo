@@ -21,30 +21,39 @@ internal object LauncherBitmapAudit {
     @Volatile var imageBitmapBytes: Long = 0L
 }
 
-/** Read the package's declared launcher resource directly, bypassing system monochrome/themed-icon substitution. */
-private fun originalLauncherDrawable(pm: PackageManager, info: android.content.pm.ActivityInfo): android.graphics.drawable.Drawable {
-    val resources=runCatching { pm.getResourcesForApplication(info.applicationInfo) }.getOrNull()
-    val ids=listOf(info.icon,info.applicationInfo.icon).distinct().filter{it!=0}
-    val original=ids.firstNotNullOfOrNull { id -> runCatching { resources?.getDrawable(id,null) }.getOrNull() }
-        ?: info.loadIcon(pm)
-    if(info.packageName!="com.android.chrome" || resources==null)return original
-    fun chroma(drawable:android.graphics.drawable.Drawable):Int=runCatching {
-        val sample=if(drawable is android.graphics.drawable.AdaptiveIconDrawable) drawable.foreground.toBitmap(96,96) else drawable.toBitmap(96,96)
-        val pixels=IntArray(sample.width*sample.height);sample.getPixels(pixels,0,sample.width,0,0,sample.width,sample.height)
-        pixels.count{c->android.graphics.Color.alpha(c)>80 && maxOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))-minOf(android.graphics.Color.red(c),android.graphics.Color.green(c),android.graphics.Color.blue(c))>28}
-    }.getOrDefault(0)
-    var best=original;var bestScore=chroma(original)
-    // Android may expose Chrome's monochrome themed icon as the activity icon; probe only named launcher alternatives.
-    val candidates=listOf("ic_launcher","ic_launcher_round","app_icon","chrome_app_icon","ic_launcher_product_logo","ic_launcher_color")
-    for(name in candidates) for(type in listOf("mipmap","drawable")) {
-        val id=runCatching{resources.getIdentifier(name,type,info.packageName)}.getOrDefault(0)
-        if(id==0||id in ids)continue
-        val candidate=runCatching{resources.getDrawable(id,null)}.getOrNull()?:continue
-        val score=chroma(candidate)
-        if(score>bestScore){best=candidate;bestScore=score}
+/** Exact factory/OEM launcher icon as provided by the system launcher service (MIUI/HyperOS/OneUI/Pixel). */
+private fun loadFactoryLauncherDrawable(
+    ctx: android.content.Context,
+    pm: android.content.pm.PackageManager,
+    info: android.content.pm.ActivityInfo,
+): android.graphics.drawable.Drawable {
+    val component = android.content.ComponentName(info.packageName, info.name)
+    val launcherApps = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
+    if (launcherApps != null) {
+        val match = runCatching {
+            launcherApps.getActivityList(null, android.os.Process.myUserHandle())
+                .firstOrNull { it.componentName == component }
+        }.getOrNull()
+        if (match != null) {
+            val icon = runCatching {
+                match.getIcon(ctx.resources.displayMetrics.densityDpi)
+            }.getOrNull()
+            if (icon != null) return icon
+        }
     }
-    return best
+    // Standard PackageManager fallback (with system theme; never getDrawable(id, null)).
+    return runCatching { pm.getActivityIcon(component) }.getOrNull() ?: info.loadIcon(pm)
 }
+
+/** Original bitmap: pure system drawable scaled uniformly, zero masking, zero tinting, zero background removal. */
+internal fun originalBitmapFromDrawable(drawable: android.graphics.drawable.Drawable): Bitmap =
+    drawable.toBitmap(192, 192, Bitmap.Config.ARGB_8888)
+
+private fun loadOriginalAppBitmap(
+    ctx: android.content.Context,
+    pm: android.content.pm.PackageManager,
+    info: android.content.pm.ActivityInfo,
+): Bitmap = originalBitmapFromDrawable(loadFactoryLauncherDrawable(ctx, pm, info))
 
 fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSelection: Boolean = true): List<AppItem> {
     val pm = ctx.packageManager
@@ -57,14 +66,19 @@ fun loadApps(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorManualSe
         .mapNotNull { ri -> runCatching {
             val pkg = ri.activityInfo.packageName
             val launch = pm.getLaunchIntentForPackage(pkg) ?: return@runCatching null
-            val originalDrawable = originalLauncherDrawable(pm, ri.activityInfo)
-            val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
-            val external = if (honorManualSelection) resolveSelectedAdwIcon(ctx, launch, originalDrawable) else null to false
+            val adwSelected = honorManualSelection && IconSelectorStore.selectedAdwPackage(ctx) != null
             val embedded = if (honorManualSelection) {
-                if (external.second) null else selectedEmbeddedStyle(ctx, theme)
+                if (adwSelected) null else selectedEmbeddedStyle(ctx, theme)
             } else embeddedStyleForLegacyPack(theme)
-            val icon = external.first ?: embedded?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, pkg, ri.loadLabel(pm).toString()) } ?: originalBitmap.asImageBitmap()
-            AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, theme != IconTheme.ORIGINAL)
+            // Original never enters a pack renderer; decode its factory drawable once at the final 192px size.
+            val sourceDrawable = if (adwSelected || embedded != null) loadFactoryLauncherDrawable(ctx, pm, ri.activityInfo) else null
+            val icon = when {
+                adwSelected -> resolveSelectedAdwIcon(ctx, launch, requireNotNull(sourceDrawable)).first
+                    ?: originalBitmapFromDrawable(requireNotNull(sourceDrawable)).asImageBitmap()
+                embedded != null -> renderEmbeddedPackIcon(ctx, requireNotNull(sourceDrawable), embedded, pkg, ri.loadLabel(pm).toString())
+                else -> loadOriginalAppBitmap(ctx, pm, ri.activityInfo).asImageBitmap()
+            }
+            AppItem(ri.loadLabel(pm).toString(), pkg, icon, launch, ri.activityInfo.applicationInfo.category, embedded != null || adwSelected)
         }.getOrNull() }
         .sortedBy { it.label.lowercase() }
         .toList()
@@ -88,15 +102,19 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorMa
     return intents.map { intent -> runCatching {
         val ri = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) ?: return@runCatching null
         val info = ri.activityInfo
-        val originalDrawable = originalLauncherDrawable(pm, info)
         val label = info.loadLabel(pm).toString()
-        val originalBitmap = iconArtworkBitmap(originalDrawable, IconTheme.ORIGINAL)
-        val external = if (honorManualSelection) resolveSelectedAdwIcon(ctx, intent, originalDrawable) else null to false
+        val adwSelected = honorManualSelection && IconSelectorStore.selectedAdwPackage(ctx) != null
         val embedded = if (honorManualSelection) {
-            if (external.second) null else selectedEmbeddedStyle(ctx, theme)
+            if (adwSelected) null else selectedEmbeddedStyle(ctx, theme)
         } else embeddedStyleForLegacyPack(theme)
-        val icon = external.first ?: embedded?.let { renderEmbeddedPackIcon(ctx, originalDrawable, it, info.packageName, label) } ?: originalBitmap.asImageBitmap()
-        AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = theme != IconTheme.ORIGINAL)
+        val sourceDrawable = if (adwSelected || embedded != null) loadFactoryLauncherDrawable(ctx, pm, info) else null
+        val icon = when {
+            adwSelected -> resolveSelectedAdwIcon(ctx, intent, requireNotNull(sourceDrawable)).first
+                ?: originalBitmapFromDrawable(requireNotNull(sourceDrawable)).asImageBitmap()
+            embedded != null -> renderEmbeddedPackIcon(ctx, requireNotNull(sourceDrawable), embedded, info.packageName, label)
+            else -> loadOriginalAppBitmap(ctx, pm, info).asImageBitmap()
+        }
+        AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = embedded != null || adwSelected)
     }.getOrNull() }
 }
 
@@ -173,13 +191,13 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
     }.getOrDefault(emptyList())
     val samples = activities.mapNotNull { info -> runCatching {
         val intent = pm.getLaunchIntentForPackage(info.activityInfo.packageName) ?: return@runCatching null
-        val original = originalLauncherDrawable(pm, info.activityInfo)
+        val original = loadFactoryLauncherDrawable(context, pm, info.activityInfo)
         SelectorSample(info.activityInfo.packageName, info.loadLabel(pm).toString(), intent, original)
     }.getOrNull() }
     val guaranteedSamples = (samples + listOfNotNull(
-        knownSelectorSample(pm, "com.android.settings", "Configuración"),
-        knownSelectorSample(pm, "com.android.dialer", "Teléfono"),
-        knownSelectorSample(pm, "com.android.camera2", "Cámara"),
+        knownSelectorSample(context, pm, "com.android.settings", "Configuración"),
+        knownSelectorSample(context, pm, "com.android.dialer", "Teléfono"),
+        knownSelectorSample(context, pm, "com.android.camera2", "Cámara"),
     )).distinctBy { it.packageName }.take(12)
     val fallbackOriginal = runCatching { context.getDrawable(R.drawable.nexo_launcher_foreground) }.getOrNull()
         ?: android.graphics.drawable.ColorDrawable(android.graphics.Color.DKGRAY)
@@ -224,10 +242,12 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
 
 private data class SelectorSample(val packageName: String, val label: String, val intent: Intent, val original: android.graphics.drawable.Drawable)
 
-private fun knownSelectorSample(pm: PackageManager, packageName: String, fallbackLabel: String): SelectorSample? = runCatching {
+private fun knownSelectorSample(context: Context, pm: PackageManager, packageName: String, fallbackLabel: String): SelectorSample? = runCatching {
     val appInfo = pm.getApplicationInfo(packageName, 0)
     val launch = pm.getLaunchIntentForPackage(packageName) ?: return@runCatching null
-    val drawable = pm.getApplicationIcon(appInfo)
+    val launcherInfo = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        .firstOrNull { it.activityInfo.packageName == packageName }?.activityInfo ?: return@runCatching null
+    val drawable = loadFactoryLauncherDrawable(context, pm, launcherInfo)
     val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault(fallbackLabel)
     SelectorSample(packageName, label, launch, drawable)
 }.getOrNull()
@@ -266,8 +286,14 @@ fun legacyThemeForEmbeddedStyle(style: EmbeddedIconStyle): IconTheme = when (sty
 }
 
 
+internal fun resolveEmbeddedStyleForSelection(context: Context, theme: IconTheme): EmbeddedIconStyle? =
+    selectedEmbeddedStyle(context, theme)
+
 private fun selectedEmbeddedStyle(context: Context, legacy: IconTheme): EmbeddedIconStyle? {
-    val external = IconSelectorStore.selectedAdwPackage(context)
+    val explicitAdw = IconSelectorStore.selectedAdwPackage(context)
+    // Original means the system icon unless a different embedded pack or ADW is explicitly selected.
+    if (legacy == IconTheme.ORIGINAL && IconSelectorStore.selectedEmbeddedId(context) == null) return null
+    val external = explicitAdw
     if (external != null) {
         val available = IconPackRepository(context.packageManager).installedPacks().any { it.packageName == external }
         if (available) return null

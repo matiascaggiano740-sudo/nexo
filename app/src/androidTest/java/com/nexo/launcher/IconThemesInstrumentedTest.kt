@@ -24,6 +24,54 @@ class IconThemesInstrumentedTest {
 
 
 
+    @Test fun originalBitmapPathPreservesExactShapeColorsAndTransparentCorners() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(source)
+        canvas.drawCircle(96f, 96f, 72f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(30, 90, 220) })
+        canvas.drawCircle(96f, 96f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(235, 110, 40) })
+        val input = source.copy(Bitmap.Config.ARGB_8888, false)
+        val result = originalBitmapFromDrawable(BitmapDrawable(context.resources, input))
+        try {
+            for ((x, y) in listOf(0 to 0, 191 to 0, 0 to 191, 191 to 191)) {
+                assertEquals("factory icon transparent corner remains transparent", 0, Color.alpha(result.getPixel(x, y)))
+            }
+            val expected = Color.rgb(235, 110, 40)
+            val actual = result.getPixel(96, 96)
+            assertTrue("red preserved", kotlin.math.abs(Color.red(actual) - Color.red(expected)) <= 2)
+            assertTrue("green preserved", kotlin.math.abs(Color.green(actual) - Color.green(expected)) <= 2)
+            assertTrue("blue preserved", kotlin.math.abs(Color.blue(actual) - Color.blue(expected)) <= 2)
+            var intersection = 0
+            var union = 0
+            for (y in 0 until 192) for (x in 0 until 192) {
+                val a = Color.alpha(source.getPixel(x, y)) > 0
+                val b = Color.alpha(result.getPixel(x, y)) > 0
+                if (a && b) intersection++
+                if (a || b) union++
+            }
+            assertTrue("alpha silhouette IoU must be at least 0.99", intersection.toDouble() / union >= 0.99)
+        } finally { source.recycle(); input.recycle(); result.recycle() }
+    }
+
+    @Test fun originalModeNeverResolvesAnEmbeddedRendererForSystemSelection() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("nexo_icon_selector", android.content.Context.MODE_PRIVATE)
+        val hadEmbedded = prefs.contains("selected_embedded_style")
+        val previousEmbedded = prefs.getString("selected_embedded_style", null)
+        val hadAdw = prefs.contains("selected_adw_package")
+        val previousAdw = prefs.getString("selected_adw_package", null)
+        try {
+            prefs.edit().putString("selected_embedded_style", "system").remove("selected_adw_package").commit()
+            assertNull("system Original resolves no embedded renderer", resolveEmbeddedStyleForSelection(context, IconTheme.ORIGINAL))
+            assertNull("system ID canonicalizes to no embedded selection", IconSelectorStore.selectedEmbeddedId(context))
+        } finally {
+            prefs.edit().apply {
+                if (hadEmbedded) putString("selected_embedded_style", previousEmbedded) else remove("selected_embedded_style")
+                if (hadAdw) putString("selected_adw_package", previousAdw) else remove("selected_adw_package")
+            }.commit()
+        }
+    }
+
     @Test fun uniformBackgroundRemovalKeepsLogoButMakesAdaptiveTileTransparent() {
         val source=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
         source.eraseColor(android.graphics.Color.WHITE)

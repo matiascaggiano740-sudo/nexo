@@ -2228,7 +2228,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }
             if (applied) {
                 selectedSelectorId = entry.id
-                iconTheme = NexoTemasStore.selectedIconPack(ctx)
+                iconTheme = if (entry.id == "system") IconTheme.ORIGINAL else NexoTemasStore.selectedIconPack(ctx)
                 iconReloadKey++
                 CrashRecovery.saveLastGoodSnapshot(ctx)
                 showIconPackChoices = false
@@ -2841,7 +2841,8 @@ fun FolderIcon(
                                 val slot = rowIndex * 3 + columnIndex
                                 val item = if (slot in previewSlots) previewItemsBySlot[slot] else null
                                 if (item != null) Image(item.icon, null,
-                                    Modifier.size(previewIconSize).clip(RoundedCornerShape(previewIconSize * 0.24f))
+                                    Modifier.size(previewIconSize)
+                                        .then(if (item.usesThemeAsset) Modifier.clip(RoundedCornerShape(previewIconSize * 0.24f)) else Modifier)
                                         .testTag("folder-preview-$name-$slot"), contentScale = ContentScale.Fit)
                                 else Spacer(Modifier.size(previewIconSize).testTag("folder-preview-empty-$name-$slot"))
                             }
@@ -3172,14 +3173,16 @@ private fun HomeDragPreviewLayer(
         Image(
             bitmap = item.icon,
             contentDescription = localizeUiText("Moviendo ${item.label}"),
-            modifier = Modifier.size(60.dp).clip(RoundedCornerShape(18.dp)).graphicsLayer {
-                val position = pointerPosition.value ?: ComposeOffset.Zero
-                translationX = position.x - with(density) { 30.dp.toPx() }
-                translationY = position.y - with(density) { 30.dp.toPx() }
-                alpha = 0.88f; shadowElevation = 14.dp.toPx()
-            }
+            modifier = Modifier.size(60.dp)
+                .then(if (item.usesThemeAsset) Modifier.clip(RoundedCornerShape(18.dp)) else Modifier)
+                .graphicsLayer {
+                    val position = pointerPosition.value ?: ComposeOffset.Zero
+                    translationX = position.x - with(density) { 30.dp.toPx() }
+                    translationY = position.y - with(density) { 30.dp.toPx() }
+                    alpha = 0.88f; shadowElevation = 14.dp.toPx()
+                }
                 .zIndex(30f).testTag("dragging-app-preview"),
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Fit
         )
     }
     folder?.let { (name, items) ->
