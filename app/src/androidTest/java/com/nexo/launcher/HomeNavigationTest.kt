@@ -3847,13 +3847,21 @@ class HomeNavigationTest {
             label = "Corner test", pkg = "fixture.original.icon",
             icon = bitmap.asImageBitmap(), intent = Intent(Intent.ACTION_MAIN),
         )
-        try {
-            composeRule.setContent {
-                AppIcon(
-                    app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
-                    showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
-                )
+        val view = ComposeView(composeRule.activity).apply {
+            setContent {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(64.dp).testTag("original-icon-corner-host")) {
+                    AppIcon(
+                        app = app, size = 64.dp, textColor = androidx.compose.ui.graphics.Color.White,
+                        showLabel = false, longPressEnabled = false, testTag = "original-factory-corner-icon",
+                    )
+                }
             }
+        }
+        val density = composeRule.activity.resources.displayMetrics.density
+        composeRule.runOnUiThread {
+            composeRule.activity.addContentView(view, ViewGroup.LayoutParams((80 * density).toInt(), (80 * density).toInt()))
+        }
+        try {
             composeRule.waitForIdle()
             composeRule.mainClock.advanceTimeBy(1_000)
             composeRule.waitForIdle()
@@ -3866,7 +3874,11 @@ class HomeNavigationTest {
                 insetX to captured.height - insetY - 1, captured.width - insetX - 1 to captured.height - insetY - 1)) {
                 assertEquals("opaque factory square corner remains red at ($x,$y)", red, captured.getPixel(x, y))
             }
-        } finally { bitmap.recycle() }
+        } finally {
+            composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
+            composeRule.waitForIdle()
+            bitmap.recycle()
+        }
     }
 
 }
