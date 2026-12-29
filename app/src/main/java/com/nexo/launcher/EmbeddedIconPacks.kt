@@ -597,7 +597,9 @@ fun renderEmbeddedPackIcon(
         val originalArtwork = runCatching { installedArtworkForNeon(context, original) }.getOrNull()
         val installedTone = originalArtwork?.let(::dominantInstalledNeonTone)
         originalArtwork?.recycle()
-        val brandTone = installedTone ?: mapping?.color
+        val mappedTone = mappedBitmap?.let(::dominantInstalledNeonTone)
+        // Prefer the mapped app logo when it carries real color; otherwise use the installed mark.
+        val brandTone = mappedTone ?: installedTone ?: mapping?.color
         val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
         val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, brandTone, appLabel)
             else renderDarkNeonFallback(context, original, brandTone, appLabel)
