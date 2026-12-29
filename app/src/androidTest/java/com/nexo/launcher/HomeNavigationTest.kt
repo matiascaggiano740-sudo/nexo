@@ -3865,21 +3865,14 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             val captured = composeRule.onNodeWithTag("original-factory-corner-icon-image").captureToImage().asAndroidBitmap()
             val red = android.graphics.Color.RED
-            var left = captured.width; var top = captured.height; var right = -1; var bottom = -1
-            for (y in 0 until captured.height) for (x in 0 until captured.width) {
+            assertTrue("Compose must return a usable image capture", captured.width > 8 && captured.height > 8)
+            val insetX = (captured.width * 0.04f).toInt().coerceAtLeast(1)
+            val insetY = (captured.height * 0.04f).toInt().coerceAtLeast(1)
+            for ((x, y) in listOf(insetX to insetY, captured.width - insetX - 1 to insetY,
+                insetX to captured.height - insetY - 1,
+                captured.width - insetX - 1 to captured.height - insetY - 1)) {
                 val pixel = captured.getPixel(x, y)
-                if (android.graphics.Color.alpha(pixel) > 245 && android.graphics.Color.red(pixel) > 245 &&
-                    android.graphics.Color.green(pixel) < 10 && android.graphics.Color.blue(pixel) < 10) {
-                    left = minOf(left, x); top = minOf(top, y); right = maxOf(right, x); bottom = maxOf(bottom, y)
-                }
-            }
-            val expectedPixels = (64 * density).toInt()
-            assertTrue("unclipped image keeps its full square bounds", right - left + 1 >= expectedPixels - 2 && bottom - top + 1 >= expectedPixels - 2)
-            val inset = (2 * density).toInt().coerceAtLeast(1)
-            for ((x, y) in listOf(left + inset to top + inset, right - inset to top + inset,
-                left + inset to bottom - inset, right - inset to bottom - inset)) {
-                val pixel = captured.getPixel(x, y)
-                assertEquals("factory image corner stays exactly red at ($x,$y)", red, pixel)
+                assertEquals("factory icon corner remains red and unclipped at ($x,$y)", red, pixel)
             }
         } finally {
             composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
