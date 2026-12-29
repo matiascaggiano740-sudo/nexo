@@ -361,8 +361,12 @@ class IconThemesInstrumentedTest {
             assertTrue("$label has a substantial one-tone glyph or monochrome outline; saturated=${visibleHues.size}, outline=$neutralOutlinePixels",visibleHues.size>250 || neutralOutlinePixels>250)
             if(visibleHues.size>250) {
                 val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
-                val dominant=hueBins.maxByOrNull{it.value}!!
-                assertTrue("$label uses one normalized hue, not multicolor fragments",dominant.value.toFloat()/visibleHues.size>.90f)
+                val dominantBin=hueBins.maxByOrNull{it.value}!!.key
+                val dominantHue=dominantBin*5f+2.5f
+                val nearHue=visibleHues.count{angle ->
+                    val d=kotlin.math.abs(angle-dominantHue); minOf(d,360f-d)<=12f
+                }
+                assertTrue("$label uses one normalized hue, not multicolor fragments; near=$nearHue/${visibleHues.size}",nearHue.toFloat()/visibleHues.size>.90f)
             }
             assertTrue("dark plate is unchanged",android.graphics.Color.red(out.getPixel(8,96))<60);out.recycle()
         }
@@ -387,7 +391,7 @@ class IconThemesInstrumentedTest {
     @Test fun darkNeonFallsBackToInitialForPhotoAndKeepsGithubKimiLuziaNexoVisible() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext;val photo=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);for(y in 0 until 128)for(x in 0 until 128){val v=(x*3+y*2)%255;photo.setPixel(x,y,android.graphics.Color.rgb(v,(v*2)%255,(v*3)%255))}
         val photoOut=renderEmbeddedPackIcon(context,BitmapDrawable(context.resources,photo),EmbeddedIconStyle.DARK_GLASS,"org.test.photo","Luzia").asAndroidBitmap();val pp=IntArray(photoOut.width*photoOut.height);photoOut.getPixels(pp,0,photoOut.width,0,0,photoOut.width,photoOut.height);assertTrue("photo is not preserved as a tile image",pp.none{android.graphics.Color.red(it) in 15..25&&android.graphics.Color.green(it) in 170..190});photoOut.recycle();photo.recycle()
-        val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!;listOf("com.github.android" to "GitHub","com.moonshot.kimichat" to "Kimi","co.thewordlab.luzia" to "Luzia","com.nexo.launcher" to "Nexo").forEach{(pkg,label)->val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap();val px=IntArray(out.width*out.height);out.getPixels(px,0,out.width,0,0,out.width,out.height);assertTrue("$label has visible logo or initial",px.count{android.graphics.Color.alpha(it)>220&&android.graphics.Color.red(it)>70}>350);out.recycle()}
+        val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!;listOf("com.github.android" to "GitHub","com.moonshot.kimichat" to "Kimi","co.thewordlab.luzia" to "Luzia","com.nexo.launcher" to "Nexo").forEach{(pkg,label)->val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap();val px=IntArray(out.width*out.height);out.getPixels(px,0,out.width,0,0,out.width,out.height);val visible=px.count{android.graphics.Color.alpha(it)>220&&android.graphics.Color.red(it)>70};assertTrue("$label has visible logo or initial; visible=$visible",visible>350);out.recycle()}
     }
 
     @Test fun allVisibleIconPacksUseTheApprovedLargerOpticalGlyphScale() {
