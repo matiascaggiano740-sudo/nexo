@@ -350,8 +350,8 @@ class IconThemesInstrumentedTest {
         listOf("com.google.android.apps.maps" to "Maps","com.google.android.apps.docs" to "Drive","com.google.android.apps.photos" to "Photos","com.android.chrome" to "Chrome","com.instagram.android" to "Instagram").forEach{(pkg,label)->
             val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
             val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-            val visibleHues=pixels.mapIndexedNotNull{index,c->val x=index%out.width;val y=index/out.width;if(x !in 30..161 || y !in 30..161 || android.graphics.Color.alpha(c)<=230) null else {val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}}
-            val neutralOutlinePixels=pixels.mapIndexedNotNull{index,c->
+            val visibleHues=pixels.indices.mapNotNull{index->val c=pixels[index];val x=index%out.width;val y=index/out.width;if(x !in 30..161 || y !in 30..161 || android.graphics.Color.alpha(c)<=230) null else {val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}}
+            val neutralOutlinePixels=pixels.indices.mapNotNull{index->val c=pixels[index];
                 val x=index%out.width;val y=index/out.width
                 if(x !in 30..161 || y !in 30..161 || android.graphics.Color.alpha(c)<=230) null else {
                     val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv)
