@@ -642,14 +642,20 @@ internal fun neonBrandColor(color: Int): Int {
 }
 /** Extract a detached, logo-only working bitmap without letting pack processing recycle OEM-owned pixels. */
 private fun installedArtworkForNeon(context: Context, drawable: Drawable): Bitmap {
-    val rawDrawable = if (android.os.Build.VERSION.SDK_INT >= 26 && drawable is AdaptiveIconDrawable) drawable.foreground else drawable
+    // Read color from the source art itself. The previous WHITE-pack extraction intentionally
+    // removes color, which made red/green brands incorrectly fall back to shared mapping hues.
+    val adaptive = android.os.Build.VERSION.SDK_INT >= 26 && drawable is AdaptiveIconDrawable
+    val rawDrawable = if (adaptive) drawable.foreground else drawable
     val rendered = rawDrawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
     val detached = rendered.copy(Bitmap.Config.ARGB_8888, true)
         ?: Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).also {
             Canvas(it).drawBitmap(rendered, null, RectF(0f, 0f, 128f, 128f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         }
     if (rendered !== detached && rendered !== (rawDrawable as? android.graphics.drawable.BitmapDrawable)?.bitmap) rendered.recycle()
-    return iconArtworkBitmap(android.graphics.drawable.BitmapDrawable(context.resources, detached), IconTheme.GLASS_WHITE)
+    if (adaptive) return detached
+    val cutout = stripDarkNeonEdgeBackground(detached)
+    if (cutout !== detached) detached.recycle()
+    return cutout
 }
 
 internal fun dominantInstalledNeonTone(source: Bitmap): Int? {
