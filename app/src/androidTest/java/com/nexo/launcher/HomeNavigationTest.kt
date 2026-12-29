@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import kotlinx.coroutines.runBlocking
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
@@ -3867,7 +3869,7 @@ class HomeNavigationTest {
         }
         try {
             composeRule.waitForIdle()
-            val captured = requireNotNull(recordedLayer).toImageBitmap().asAndroidBitmap()
+            val captured = runBlocking { requireNotNull(recordedLayer).toImageBitmap().asAndroidBitmap() }
             assertEquals("recorded AppIcon layer has expected width", 64, captured.width)
             assertEquals("recorded AppIcon layer has expected height", 64, captured.height)
             val red = android.graphics.Color.RED
