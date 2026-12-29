@@ -325,19 +325,12 @@ class IconThemesInstrumentedTest {
         val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!
         listOf("com.google.android.apps.maps" to "Maps","com.google.android.apps.docs" to "Drive","com.google.android.apps.photos" to "Photos","com.android.chrome" to "Chrome","com.instagram.android" to "Instagram").forEach{(pkg,label)->
             val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
-            val mapping=IconPackAssets.mappingFor(context,pkg)?:error("$label needs mapping")
-            val expected=neonBrandColor(mapping.color?:error("$label needs brand color"))
             val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-            assertTrue("$label uses a solid normalized neon hue",pixels.count{android.graphics.Color.alpha(it)>230&&kotlin.math.abs(android.graphics.Color.red(it)-android.graphics.Color.red(expected))<5&&kotlin.math.abs(android.graphics.Color.green(it)-android.graphics.Color.green(expected))<5&&kotlin.math.abs(android.graphics.Color.blue(it)-android.graphics.Color.blue(expected))<5}>250)
-            val hsvExpected=FloatArray(3);android.graphics.Color.colorToHSV(expected,hsvExpected)
-            val unrelatedColorPixels=pixels.count { c ->
-                if(android.graphics.Color.alpha(c)<245) false else {
-                    val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv)
-                    val hueDelta=kotlin.math.abs(hsv[0]-hsvExpected[0]).let{minOf(it,360f-it)}
-                    hsv[1]>.45f && hueDelta>28f
-                }
-            }
-            assertTrue("$label has no multicolor brand fragments",unrelatedColorPixels<40)
+            val visibleHues=pixels.filter{android.graphics.Color.alpha(it)>230}.mapNotNull{c->val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}
+            assertTrue("$label has a substantial normalized neon silhouette",visibleHues.size>250)
+            val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
+            val dominant=hueBins.maxByOrNull{it.value}!!
+            assertTrue("$label uses one normalized hue, not multicolor fragments",dominant.value.toFloat()/visibleHues.size>.90f)
             assertTrue("dark plate is unchanged",android.graphics.Color.red(out.getPixel(8,96))<60);out.recycle()
         }
     }

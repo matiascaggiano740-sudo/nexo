@@ -594,7 +594,7 @@ fun renderEmbeddedPackIcon(
     if (style == EmbeddedIconStyle.DARK_GLASS) {
         // The map table intentionally repeats Google's blue for many packages. Prefer the app's
         // own actual chromatic artwork; use mapping.color only when that artwork is monochrome.
-        val originalArtwork = runCatching { iconArtworkBitmap(original, IconTheme.GLASS_WHITE) }.getOrNull()
+        val originalArtwork = runCatching { installedArtworkForNeon(context, original) }.getOrNull()
         val installedTone = originalArtwork?.let(::dominantInstalledNeonTone)
         originalArtwork?.recycle()
         val brandTone = installedTone ?: mapping?.color
@@ -637,6 +637,18 @@ private fun hslNeon(hue: Float): Int {
 internal fun neonBrandColor(color: Int): Int {
     val hsv=FloatArray(3); Color.colorToHSV(color,hsv); return hslNeon(hsv[0])
 }
+/** Extract a detached, logo-only working bitmap without letting pack processing recycle OEM-owned pixels. */
+private fun installedArtworkForNeon(context: Context, drawable: Drawable): Bitmap {
+    val rawDrawable = if (android.os.Build.VERSION.SDK_INT >= 26 && drawable is AdaptiveIconDrawable) drawable.foreground else drawable
+    val rendered = rawDrawable.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
+    val detached = rendered.copy(Bitmap.Config.ARGB_8888, true)
+        ?: Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawBitmap(rendered, null, RectF(0f, 0f, 128f, 128f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        }
+    if (rendered !== detached && rendered !== (rawDrawable as? android.graphics.drawable.BitmapDrawable)?.bitmap) rendered.recycle()
+    return iconArtworkBitmap(android.graphics.drawable.BitmapDrawable(context.resources, detached), IconTheme.GLASS_WHITE)
+}
+
 private fun dominantInstalledNeonTone(source: Bitmap): Int? {
     val pixels = IntArray(source.width * source.height)
     source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
@@ -647,7 +659,18 @@ private fun dominantInstalledNeonTone(source: Bitmap): Int? {
         if (isChromatic(color)) chromatic++
     }
     if (chromatic < maxOf(24, (visible * 0.035f).toInt())) return null
-    return neonTone(source, null).color
+    // Estimate tone from colored logo pixels only; neutral adaptive plate/shadow must not bias hue.
+    val hueHistogram = FloatArray(360)
+    val saturationHistogram = FloatArray(360)
+    for (color in pixels) if (Color.alpha(color) > 64 && isChromatic(color)) {
+        val hsv = FloatArray(3); Color.colorToHSV(color, hsv)
+        val hue = hsv[0].toInt().coerceIn(0,359)
+        val weight = hsv[1] * (0.25f + hsv[2])
+        hueHistogram[hue] += weight
+        saturationHistogram[hue] += hsv[1]
+    }
+    val hue = hueHistogram.indices.maxByOrNull { hueHistogram[it] } ?: return null
+    return hslNeon(hue.toFloat())
 }
 
 private data class NeonTone(val color:Int,val outline:Boolean)
@@ -718,7 +741,7 @@ private fun darkPackForeground(context:Context,drawable:Drawable):Bitmap{
     val raw=rendered.copy(Bitmap.Config.ARGB_8888,true) ?: Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888).also {
         Canvas(it).drawBitmap(rendered,null,RectF(0f,0f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat()),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
-    if(rendered!==raw && rendered!==((drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap)) rendered.recycle()
+    if(rendered!==raw && rendered!==((foreground as? android.graphics.drawable.BitmapDrawable)?.bitmap)) rendered.recycle()
     if(isAdaptive)return raw
     val cut=stripDarkNeonEdgeBackground(raw);if(cut!==raw)raw.recycle();return cut
 }
