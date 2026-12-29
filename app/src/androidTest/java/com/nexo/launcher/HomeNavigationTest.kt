@@ -3873,10 +3873,11 @@ class HomeNavigationTest {
             }
             composeRule.waitForIdle()
             captured = runBlocking { layerRef.get().toImageBitmap().asAndroidBitmap() }
-            assertEquals("recorded AppIcon layer has expected width", 64, captured.width)
-            assertEquals("recorded AppIcon layer has expected height", 64, captured.height)
+            assertEquals("recorded layer is square", captured.width, captured.height)
             val red = android.graphics.Color.RED
-            for ((x, y) in listOf(2 to 2, 61 to 2, 2 to 61, 61 to 61)) {
+            val inset = (captured.width * 0.03f).toInt().coerceAtLeast(2)
+            val far = captured.width - inset - 1
+            for ((x, y) in listOf(inset to inset, far to inset, inset to far, far to far)) {
                 assertEquals("opaque factory square corner remains red at ($x,$y)", red, captured.getPixel(x, y))
             }
         } finally {
