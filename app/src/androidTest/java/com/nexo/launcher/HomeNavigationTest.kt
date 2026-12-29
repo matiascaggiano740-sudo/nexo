@@ -16,6 +16,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
