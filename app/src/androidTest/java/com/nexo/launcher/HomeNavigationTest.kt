@@ -620,10 +620,11 @@ class HomeNavigationTest {
     @Test
     fun drawerSearchFiltersAsYouTypeAndKeepsPartialRowsLeftAligned() {
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val loadedPackages = loadApps(composeRule.activity).map { it.pkg }.toSet()
         val targets = composeRule.activity.packageManager.queryIntentActivities(launchIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            .filter { it.activityInfo.packageName != composeRule.activity.packageName }
+            .filter { it.activityInfo.packageName != composeRule.activity.packageName && it.activityInfo.packageName in loadedPackages }
             .distinctBy { it.activityInfo.packageName }
-        assertTrue("The emulator must expose at least two launchable apps", targets.size >= 2)
+        assertTrue("The emulator must expose at least two launchable apps that the drawer loader can render", targets.size >= 2)
         val recentPackage = targets[0].activityInfo.packageName
         val target = targets.first { it.activityInfo.packageName != recentPackage }
         val appPackage = target.activityInfo.packageName
@@ -3862,7 +3863,7 @@ class HomeNavigationTest {
         }
         try {
             composeRule.waitForIdle()
-            val captured = composeRule.onNodeWithTag("original-factory-corner-icon").captureToImage().asAndroidBitmap()
+            val captured = composeRule.onNodeWithTag("original-factory-corner-icon-image").captureToImage().asAndroidBitmap()
             val red = android.graphics.Color.RED
             var left = captured.width; var top = captured.height; var right = -1; var bottom = -1
             for (y in 0 until captured.height) for (x in 0 until captured.width) {

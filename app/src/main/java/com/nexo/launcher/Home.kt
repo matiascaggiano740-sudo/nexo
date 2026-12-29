@@ -3101,7 +3101,7 @@ fun AppIcon(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(size).graphicsLayer { scaleX = pressScale; scaleY = pressScale }) {
-            Image(app.icon, app.label, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            Image(app.icon, app.label, Modifier.fillMaxSize().then(if (testTag == null) Modifier else Modifier.testTag("$testTag-image")), contentScale = ContentScale.Fit)
         }
         if (showLabel) {
             Text(
