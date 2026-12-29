@@ -3844,7 +3844,7 @@ class HomeNavigationTest {
         bitmap.eraseColor(android.graphics.Color.RED)
         val app = AppItem(
             label = "Corner test", pkg = "fixture.original.icon",
-            icon = androidx.compose.ui.graphics.asImageBitmap(bitmap),
+            icon = bitmap.asImageBitmap(),
             intent = Intent(Intent.ACTION_MAIN),
         )
         val view = ComposeView(composeRule.activity).apply {
