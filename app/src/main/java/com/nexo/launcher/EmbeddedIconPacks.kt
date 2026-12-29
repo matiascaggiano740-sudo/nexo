@@ -649,7 +649,7 @@ private fun installedArtworkForNeon(context: Context, drawable: Drawable): Bitma
     return iconArtworkBitmap(android.graphics.drawable.BitmapDrawable(context.resources, detached), IconTheme.GLASS_WHITE)
 }
 
-private fun dominantInstalledNeonTone(source: Bitmap): Int? {
+internal fun dominantInstalledNeonTone(source: Bitmap): Int? {
     val pixels = IntArray(source.width * source.height)
     source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
     var visible = 0

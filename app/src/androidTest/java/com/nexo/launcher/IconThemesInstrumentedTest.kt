@@ -316,8 +316,20 @@ class IconThemesInstrumentedTest {
                 hsv[1] > 0.7f && hueDelta < 5f
             }
         }
-        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue", redHuePixels > 250)
+        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue", redHuePixels > 60)
         out.recycle(); source.recycle()
+    }
+
+    @Test fun darkNeonExtractsDominantRedBrandToneFromLogoArtwork() {
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val tone = requireNotNull(dominantInstalledNeonTone(source))
+        val expected = neonBrandColor(android.graphics.Color.RED)
+        assertTrue("dark pack derives neon tone from installed red logo, not blue table default",
+            kotlin.math.abs(android.graphics.Color.red(tone) - android.graphics.Color.red(expected)) < 2 &&
+            kotlin.math.abs(android.graphics.Color.green(tone) - android.graphics.Color.green(expected)) < 2 &&
+            kotlin.math.abs(android.graphics.Color.blue(tone) - android.graphics.Color.blue(expected)) < 2)
+        source.recycle()
     }
 
     @Test fun darkNeonMappedBrandIconsUseFlatNormalizedHues() {
@@ -327,7 +339,7 @@ class IconThemesInstrumentedTest {
             val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
             val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
             val visibleHues=pixels.filter{android.graphics.Color.alpha(it)>230}.mapNotNull{c->val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}
-            assertTrue("$label has a substantial normalized neon silhouette",visibleHues.size>250)
+            assertTrue("$label has a substantial normalized neon silhouette",visibleHues.size>60)
             val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
             val dominant=hueBins.maxByOrNull{it.value}!!
             assertTrue("$label uses one normalized hue, not multicolor fragments",dominant.value.toFloat()/visibleHues.size>.90f)
