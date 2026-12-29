@@ -420,7 +420,7 @@ class IconSelectorInstrumentedTest {
             listOf(EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS).forEach { style ->
                 val rendered = renderEmbeddedPackIcon(context, original, style, "org.example.zzzzunknownapplication", "zzzzunknownapplication").asAndroidBitmap()
                 assertTrue("$style keeps the installed artwork but applies its tile", !expected.sameAs(rendered))
-                val tileProbe = if (style == EmbeddedIconStyle.WHITE_GLASS) rendered.getPixel(24, 96) else rendered.getPixel(8, 96)
+                val tileProbe = if (style == EmbeddedIconStyle.WHITE_GLASS) rendered.getPixel(96, 24) else rendered.getPixel(8, 96)
                 assertTrue("$style has a visible pack tile at an interior probe", android.graphics.Color.alpha(tileProbe) > 80)
                 if (style == EmbeddedIconStyle.WHITE_GLASS) {
                     assertTrue("Blanco uses the warm ivory cushion surface", android.graphics.Color.red(tileProbe) - android.graphics.Color.blue(tileProbe) >= 14)
