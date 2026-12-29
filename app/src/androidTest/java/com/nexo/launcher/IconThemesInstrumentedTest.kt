@@ -316,7 +316,7 @@ class IconThemesInstrumentedTest {
                 hsv[1] > 0.7f && hueDelta < 5f
             }
         }
-        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue", redHuePixels > 20)
+        assertTrue("mapped Dark glyph follows installed brand red rather than Google mapping blue", redHuePixels > 250)
         out.recycle(); source.recycle()
     }
 
@@ -339,10 +339,18 @@ class IconThemesInstrumentedTest {
             val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
             val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
             val visibleHues=pixels.filter{android.graphics.Color.alpha(it)>230}.mapNotNull{c->val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}
-            assertTrue("$label has a substantial normalized neon silhouette",visibleHues.size>20)
-            val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
-            val dominant=hueBins.maxByOrNull{it.value}!!
-            assertTrue("$label uses one normalized hue, not multicolor fragments",dominant.value.toFloat()/visibleHues.size>.82f)
+            val neutralOutlinePixels=pixels.count{c->
+                if(android.graphics.Color.alpha(c)<=230) false else {
+                    val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv)
+                    hsv[1]<.12f && hsv[2]>.88f
+                }
+            }
+            assertTrue("$label has a substantial one-tone glyph or monochrome outline",visibleHues.size>250 || neutralOutlinePixels>250)
+            if(visibleHues.size>250) {
+                val hueBins=visibleHues.map{(it/5f).toInt()}.groupingBy{it}.eachCount()
+                val dominant=hueBins.maxByOrNull{it.value}!!
+                assertTrue("$label uses one normalized hue, not multicolor fragments",dominant.value.toFloat()/visibleHues.size>.90f)
+            }
             assertTrue("dark plate is unchanged",android.graphics.Color.red(out.getPixel(8,96))<60);out.recycle()
         }
     }
