@@ -134,8 +134,10 @@ internal object IconPackAssets {
             (value.allocationByteCount.takeIf { it > 0 } ?: value.byteCount).coerceAtLeast(1)
     }
     private val renderedCache = object : LruCache<String, ImageBitmap>(12 * 1024 * 1024) {
+        // The allocationByteCount can change after a consumer recycles a returned bitmap;
+        // LruCache requires a stable weight for each key across put/get/trim operations.
         override fun sizeOf(key: String, value: ImageBitmap): Int =
-            (value.asAndroidBitmap().allocationByteCount.takeIf { it > 0 } ?: value.asAndroidBitmap().byteCount).coerceAtLeast(1)
+            (value.width * value.height * 4).coerceAtLeast(1)
     }
     @Volatile private var mapLoaded = false
     private val mapping = HashMap<String, PackMapping>(38000)
