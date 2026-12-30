@@ -3878,8 +3878,11 @@ class HomeNavigationTest {
             composeRule.waitForIdle()
             val normalCapture = composeRule.onNodeWithTag("dock-normal-camera-test-image").captureToImage().asAndroidBitmap()
             val cameraCapture = composeRule.onNodeWithTag("dock-camera-only-test-image").captureToImage().asAndroidBitmap()
-            assertTrue("non-camera icon keeps opaque factory square corner", android.graphics.Color.alpha(normalCapture.getPixel(1, 1)) > 240 && android.graphics.Color.red(normalCapture.getPixel(1, 1)) > 240)
-            assertEquals("camera gets rounded transparent corner only in dock", 0, android.graphics.Color.alpha(cameraCapture.getPixel(1, 1)))
+            val edgeX = (normalCapture.width * 0.04f).toInt().coerceAtLeast(1)
+            val edgeY = (normalCapture.height * 0.04f).toInt().coerceAtLeast(1)
+            val normalEdge = normalCapture.getPixel(edgeX, edgeY)
+            assertTrue("non-camera icon keeps opaque factory square corner", android.graphics.Color.alpha(normalEdge) > 240 && android.graphics.Color.red(normalEdge) > 240)
+            assertEquals("camera gets rounded transparent corner only in dock", 0, android.graphics.Color.alpha(cameraCapture.getPixel(edgeX, edgeY)))
             assertTrue("camera center artwork remains red", android.graphics.Color.red(cameraCapture.getPixel(cameraCapture.width / 2, cameraCapture.height / 2)) > 240)
             normalCapture.recycle(); cameraCapture.recycle()
         } finally {

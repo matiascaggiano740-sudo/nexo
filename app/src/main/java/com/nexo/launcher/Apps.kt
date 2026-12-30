@@ -255,7 +255,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         val thumbnails = previewSamples.map { app ->
             renderEmbeddedPackIcon(context, app.original, pack.style, app.packageName, app.label)
         }
-        val subtitle = if (matchingTheme == null) "Pack de íconos independiente · no cambia el tema activo"
+        val subtitle = if (matchingTheme == null) "Liquid Glass · pack de íconos independiente; no cambia el tema activo"
             else "Integrado en NEXO · tema asociado: ${matchingTheme.titulo}"
         IconSelectorEntry(
             id = pack.style.id, title = pack.style.title, subtitle = subtitle,
