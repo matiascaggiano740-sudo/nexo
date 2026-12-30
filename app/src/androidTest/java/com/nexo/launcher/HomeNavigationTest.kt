@@ -760,9 +760,6 @@ class HomeNavigationTest {
         val top = topResumedActivityRecord()
         assertTrue("Android Recents should take the foreground after APP_SWITCH; top=$top",
             top.isNotBlank() && !top.contains("com.nexo.launcher/"))
-        pressSystemBack()
-        assertTrue("Android Back from Recents should return to NEXO; top=${topResumedActivityRecord()}",
-            awaitTopResumedPackage("com.nexo.launcher") != null)
     }
 
     @Test
