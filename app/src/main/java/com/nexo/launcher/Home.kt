@@ -1857,9 +1857,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 18 },
             exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 24 }
         ) {
-            Box(Modifier.fillMaxSize().background(nexoTemaColor(LocalNexoThemeTokens.current.drawer)).testTag("drawer-wallpaper-layer")) {
-                if (!drawerFallbackScrim) {
-                    activeWallpaperBitmap?.let { wallpaper ->
+            Box(Modifier.fillMaxSize()
+                .background(if (drawerFallbackScrim) Color.Transparent else nexoTemaColor(LocalNexoThemeTokens.current.drawer))
+                .testTag("drawer-wallpaper-layer")) {
+                activeWallpaperBitmap?.let { wallpaper ->
                         Image(
                             bitmap = wallpaper,
                             contentDescription = localizedUiText("Fondo de pantalla desenfocado"),
@@ -1869,11 +1870,10 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                                 .blur(36.dp)
                                 .testTag("drawer-wallpaper-background")
                         )
-                    }
                 }
                 Box(Modifier.fillMaxSize()
                     .then(if (drawerFallbackScrim) Modifier.testTag("drawer-wallpaper-fallback-scrim") else Modifier)
-                    .background(if (drawerFallbackScrim) Color.Black else Color.Black.copy(alpha = 0.18f))) {
+                    .background(if (drawerFallbackScrim) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.18f))) {
                     if (drawerFallbackScrim) {
                         Drawer(
                             apps = apps,

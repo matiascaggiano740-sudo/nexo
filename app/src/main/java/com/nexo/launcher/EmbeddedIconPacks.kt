@@ -264,7 +264,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 12
+internal const val ICON_RENDERER_VERSION = 13
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -699,15 +699,20 @@ internal fun preferredDarkBrandTone(packageName: String, installedTone: Int?, ma
         "com.google.android.apps.maps" -> Color.rgb(234, 67, 53)
         "com.google.android.apps.docs" -> Color.rgb(52, 168, 83)
         "com.google.android.apps.photos" -> Color.rgb(251, 188, 4)
+        "com.google.android.keep" -> Color.rgb(255, 187, 0)
+        "com.google.ar.lens" -> Color.rgb(66, 133, 244)
+        "com.google.android.apps.tachyon" -> Color.rgb(0, 137, 123)
+        "com.google.android.videos" -> Color.rgb(161, 66, 244)
+        "com.google.android.apps.docs.editors.docs" -> Color.rgb(66, 133, 244)
+        "com.google.android.apps.docs.editors.sheets" -> Color.rgb(52, 168, 83)
+        "com.google.android.apps.docs.editors.slides" -> Color.rgb(251, 188, 4)
         "com.android.chrome", "com.google.android.chrome" -> Color.rgb(251, 188, 4)
         "com.twitter.android", "com.x.android" -> Color.WHITE
         else -> null
     }
     if (brand == null) return installedTone ?: mappedTone ?: mappedColor
-    // Keep an actual distinct installed brand tone (including controlled CI fixtures), but replace
-    // a repeated shared mapping tone with the per-app brand accent above.
-    val mappedNeon = mappedColor?.let(::neonBrandColor)
-    if (installedTone != null && (mappedNeon == null || rgbColorDistance(installedTone, mappedNeon) > 24f)) return installedTone
+    // Known brands must not inherit a launcher/OEM themed-monochrome tint (often the same blue
+    // for every app). Use the curated brand accent so the pack keeps distinct, recognizable hues.
     return if (isChromatic(brand)) neonBrandColor(brand) else Color.WHITE
 }
 

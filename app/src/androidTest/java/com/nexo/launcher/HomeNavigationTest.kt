@@ -106,6 +106,19 @@ class HomeNavigationTest {
         }
     }
 
+    /** Physical three-button Recents is delivered by Android as KEYCODE_APP_SWITCH (not NEXO). */
+    private fun pressSystemRecentsButton() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        val down = android.view.KeyEvent(downTime, downTime, android.view.KeyEvent.ACTION_DOWN,
+            android.view.KeyEvent.KEYCODE_APP_SWITCH, 0).apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+        check(instrumentation.uiAutomation.injectInputEvent(down, true)) { "System input did not deliver APP_SWITCH DOWN" }
+        SystemClock.sleep(120)
+        val up = android.view.KeyEvent(downTime, SystemClock.uptimeMillis(), android.view.KeyEvent.ACTION_UP,
+            android.view.KeyEvent.KEYCODE_APP_SWITCH, 0).apply { source = android.view.InputDevice.SOURCE_KEYBOARD }
+        check(instrumentation.uiAutomation.injectInputEvent(up, true)) { "System input did not deliver APP_SWITCH UP" }
+    }
+
     /** System BACK via UiAutomation, for the IME or another resumed app. */
     private fun pressSystemBack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -734,6 +747,22 @@ class HomeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app-drawer-surface").assertExists()
         composeRule.onNodeWithTag("home-surface").assertExists()
+    }
+
+    @Test
+    fun systemRecentsButtonOpensAndroidOverviewWithoutNexoHandlingIt() {
+        composeRule.onNodeWithTag("home-surface").assertExists()
+        pressSystemRecentsButton()
+        composeRule.waitUntil(5_000) {
+            val top = topResumedActivityRecord()
+            top.isNotBlank() && !top.contains("com.nexo.launcher/")
+        }
+        val top = topResumedActivityRecord()
+        assertTrue("Android Recents should take the foreground after APP_SWITCH; top=$top",
+            top.isNotBlank() && !top.contains("com.nexo.launcher/"))
+        pressSystemBack()
+        assertTrue("Android Back from Recents should return to NEXO; top=${topResumedActivityRecord()}",
+            awaitTopResumedPackage("com.nexo.launcher") != null)
     }
 
     @Test

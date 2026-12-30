@@ -348,7 +348,11 @@ class IconThemesInstrumentedTest {
     @Test fun darkNeonMappedBrandIconsUseFlatNormalizedHues() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val placeholder=context.getDrawable(R.drawable.nexo_launcher_foreground)!!
-        listOf("com.google.android.apps.maps" to "Maps","com.google.android.apps.docs" to "Drive","com.google.android.apps.photos" to "Photos","com.android.chrome" to "Chrome","com.instagram.android" to "Instagram").forEach{(pkg,label)->
+        listOf("com.google.android.apps.maps" to "Maps","com.google.android.apps.docs" to "Drive","com.google.android.apps.photos" to "Photos","com.android.chrome" to "Chrome","com.instagram.android" to "Instagram","com.google.android.keep" to "Keep","com.google.ar.lens" to "Lens","com.google.android.apps.tachyon" to "Meet","com.google.android.videos" to "Google TV").forEach{(pkg,label)->
+            val mapping=requireNotNull(IconPackAssets.mappingFor(context,pkg)) { "$label must have its package mapping" }
+            val asset=requireNotNull(mappedIconAsset(EmbeddedIconStyle.DARK_GLASS,mapping)) { "$label must resolve a glyph from the Dark pack collection" }
+            context.assets.open("iconpacks/$asset.webp").use { stream -> assertNotNull("$label mapped glyph asset must exist", android.graphics.BitmapFactory.decodeStream(stream)) }
+
             val out=renderEmbeddedPackIcon(context,placeholder,EmbeddedIconStyle.DARK_GLASS,pkg,label).asAndroidBitmap()
             val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
             val visibleHues=pixels.indices.mapNotNull{index->val c=pixels[index];val x=index%out.width;val y=index/out.width;if(x !in 30..161 || y !in 30..161 || android.graphics.Color.alpha(c)<=230) null else {val hsv=FloatArray(3);android.graphics.Color.colorToHSV(c,hsv);hsv.takeIf{it[1]>.75f}?.get(0)}}
@@ -853,13 +857,23 @@ class EmbeddedIconPacksInstrumentedTest {
         return values
     }
 
-    @Test fun darkBrandTonesDoNotCollapseGoogleAppsAndXUsesItsCurrentMonochromeBrandTone() {
-        val maps = preferredDarkBrandTone("com.google.android.apps.maps", null, null, 0xFF4285F4.toInt())!!
-        val drive = preferredDarkBrandTone("com.google.android.apps.docs", null, null, 0xFF4285F4.toInt())!!
-        val chrome = preferredDarkBrandTone("com.android.chrome", null, null, 0xFF4285F4.toInt())!!
-        val x = preferredDarkBrandTone("com.x.android", null, null, 0xFF000000.toInt())!!
-        assertTrue("Maps, Drive and Chrome must not all use one shared blue", maps != drive && drive != chrome && maps != chrome)
-        assertEquals("X is a white single-color mark, not Twitter bird blue", Color.WHITE, x)
+    @Test fun darkBrandTonesIgnoreSharedOemBlueForKnownAppsAndKeepDistinctAccents() {
+        val sharedOemBlue = neonBrandColor(0xFF4285F4.toInt())
+        val maps = preferredDarkBrandTone("com.google.android.apps.maps", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val drive = preferredDarkBrandTone("com.google.android.apps.docs", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val photos = preferredDarkBrandTone("com.google.android.apps.photos", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val keep = preferredDarkBrandTone("com.google.android.keep", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val meet = preferredDarkBrandTone("com.google.android.apps.tachyon", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val tv = preferredDarkBrandTone("com.google.android.videos", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val chrome = preferredDarkBrandTone("com.android.chrome", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        val x = preferredDarkBrandTone("com.x.android", sharedOemBlue, sharedOemBlue, 0xFF4285F4.toInt())!!
+        assertEquals("Maps uses curated accent, not OEM blue", neonBrandColor(Color.rgb(234, 67, 53)), maps)
+        assertEquals("Drive uses curated accent, not OEM blue", neonBrandColor(Color.rgb(52, 168, 83)), drive)
+        assertEquals("Photos uses its curated accent, not OEM blue", neonBrandColor(Color.rgb(251, 188, 4)), photos)
+        assertEquals("Chrome uses its curated accent, not OEM blue", neonBrandColor(Color.rgb(251, 188, 4)), chrome)
+        assertEquals("X is a white single-color mark", Color.WHITE, x)
+        assertTrue("Known apps must not collapse to one shared blue",
+            maps != drive && maps != photos && maps != chrome && drive != photos && drive != chrome)
     }
 
     @Test fun whitePlushWhiteLogoGetsThinWarmContrastAndFineWhiteOuterEdge() {
