@@ -55,7 +55,7 @@ class IconThemesTest {
 
     @Test fun fourIconTreatmentsKeepRealOpenLicensedArtworkAndOldKeysRemainReadable() {
         assertEquals(4, EmbeddedIconPackCatalog.packs.size)
-        assertEquals(listOf("dark_glass_embedded", "white_glass", "enamel_blue_embedded", "liquid_glass_icons"), EmbeddedIconPackCatalog.packs.map { it.style.id })
+        assertEquals(listOf("liquid_glass_icons", "dark_glass_embedded", "white_glass", "enamel_blue_embedded"), EmbeddedIconPackCatalog.packs.map { it.style.id })
         assertEquals(4, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
         assertNull(EmbeddedIconPackCatalog.find("white_flat"))
         assertNull(EmbeddedIconPackCatalog.find("color_original"))
