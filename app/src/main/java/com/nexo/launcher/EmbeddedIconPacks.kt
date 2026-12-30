@@ -866,7 +866,7 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF })
             canvas.restoreToCount(save)
             canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), radius * 0.97f, radius * 0.97f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8EAF7FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.2f })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8EAF7FF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.2f })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
             // Deep, dimensional enamel: a rich blue base, a soft crown of light, and a restrained polished rim.
