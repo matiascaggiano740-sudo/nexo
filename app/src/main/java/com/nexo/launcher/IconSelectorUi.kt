@@ -159,7 +159,7 @@ fun IconSelectorDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(items = entries.filter { it.adwPack == null }, key = { it.id },
-                            span = { entry -> if (entry.id == "system") GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { entry ->
+                            span = { entry -> if (entry.id == "system" || entry.id == "liquid_glass_icons") GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { entry ->
                             IconSelectorEntryCard(entry, pendingId, selectedId, routeTag) { pendingId = entry.id }
                         }
                         if (entries.any { it.adwPack != null }) item(key = "external-adw-heading", span = { GridItemSpan(maxLineSpan) }) {
@@ -206,7 +206,7 @@ private fun IconSelectorEntryCard(
     val selected = pendingId == entry.id
     val applied = appliedId == entry.id
     val accent = LocalNexoAccent.current
-    val wide = entry.id == "system" || entry.adwPack != null
+    val wide = entry.id == "system" || entry.id == "liquid_glass_icons" || entry.adwPack != null
     val thumbSize = if (wide) 38.dp else 26.dp
     val previewColumns = if (wide) 5 else 3
     val previews = entry.thumbnails.take(10).withIndex().toList()

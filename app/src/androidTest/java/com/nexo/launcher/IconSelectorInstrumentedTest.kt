@@ -31,12 +31,22 @@ class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test fun selectorIncludesLiquidGlassAsASeparateIconPack() {
-        assertEquals(listOf("original", "glass_dark", "glass_white", "enamel_blue", "liquid_glass_icons"), IconTheme.visibleChoices.map { it.key })
-        assertEquals(listOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded", "liquid_glass_icons"),
+        assertEquals(listOf("original", "liquid_glass_icons", "glass_dark", "glass_white", "enamel_blue"), IconTheme.visibleChoices.map { it.key })
+        assertEquals(listOf("system", "liquid_glass_icons", "dark_glass_embedded", "white_glass", "enamel_blue_embedded"),
             loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext).take(5).map { it.id })
         assertEquals(NexoTema.NOCHE_CALIDA, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.DARK_GLASS))
         assertEquals(NexoTema.AMANECER, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.WHITE_GLASS))
         assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
+    }
+
+    @Test fun currentXLogoAssetIsNotTheRetiredTwitterBird() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val currentX = requireNotNull(IconPackAssets.glyph(context, "logo", "x"))
+        val retiredBird = requireNotNull(IconPackAssets.glyph(context, "logo", "twitter"))
+        fun signature(bitmap: android.graphics.Bitmap): List<Int> = (0 until bitmap.height step 4).flatMap { y ->
+            (0 until bitmap.width step 4).map { x -> bitmap.getPixel(x, y) }
+        }
+        assertTrue("X uses its current X glyph, not the legacy Twitter bird", signature(currentX) != signature(retiredBird))
     }
 
     @Test fun liquidGlassSelectorPersistsSeparateIconIdWithoutThemeAssociation() {
@@ -103,7 +113,7 @@ class IconSelectorInstrumentedTest {
 
     @Test fun fourIconTreatmentsAreListedAndOldIdsNormalize() {
         val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
-        assertEquals(listOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded", "liquid_glass_icons"), entries.take(5).map { it.id })
+        assertEquals(listOf("system", "liquid_glass_icons", "dark_glass_embedded", "white_glass", "enamel_blue_embedded"), entries.take(5).map { it.id })
         assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("white_flat"))
         assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("soft_squircle"))
         assertEquals(EmbeddedIconStyle.WHITE_GLASS, canonicalNexoPackStyle("color_original"))

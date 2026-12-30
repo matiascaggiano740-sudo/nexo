@@ -31,7 +31,7 @@ enum class IconTheme(val key: String, val title: String) {
 
     companion object {
         /** Reference selector: phone Original plus the three approved treatments. */
-        val visibleChoices: List<IconTheme> = listOf(ORIGINAL, GLASS_DARK, GLASS_WHITE, ENAMEL_BLUE, LIQUID_GLASS)
+        val visibleChoices: List<IconTheme> = listOf(ORIGINAL, LIQUID_GLASS, GLASS_DARK, GLASS_WHITE, ENAMEL_BLUE)
         fun fromKey(key: String?): IconTheme = entries.firstOrNull { it.key == key } ?: ORIGINAL
     }
 }

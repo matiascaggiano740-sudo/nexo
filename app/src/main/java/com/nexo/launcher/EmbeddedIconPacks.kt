@@ -64,10 +64,11 @@ object EmbeddedIconPackCatalog {
     // Selector: Original del teléfono + Oscuro, Blanco, Tintado y Liquid Glass.
     // Los estilos/IDs previos siguen en el enum solo para migrar preferencias guardadas.
     val packs: List<EmbeddedIconPack> = listOf(
+        // Put Liquid Glass first so it is visible immediately below Original in the selector.
+        EmbeddedIconPack(EmbeddedIconStyle.LIQUID_GLASS, "Liquid Glass · placa translúcida, brillo y logo a color; se elige aparte del tema"),
         EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Tratamiento oscuro con el arte del pack"),
         EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Tratamiento blanco con el arte del pack"),
         EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Tratamiento tintado azul con glifo claro"),
-        EmbeddedIconPack(EmbeddedIconStyle.LIQUID_GLASS, "Liquid Glass · placa translúcida, brillo y logo a color; se elige aparte del tema"),
     )
 
     fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
@@ -261,7 +262,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 10
+internal const val ICON_RENDERER_VERSION = 11
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -328,8 +329,8 @@ private val WHITE_PLUSH_CURATED_ART: Map<String, String> = mapOf(
     "com.discord" to "logo/discord-icon",
     "com.spotify.music" to "logo/spotify-icon",
     "org.telegram.messenger" to "logo/telegram",
-    "com.twitter.android" to "logo/twitter",
-    "com.x.android" to "logo/twitter",
+    "com.twitter.android" to "logo/x",
+    "com.x.android" to "logo/x",
     "com.twitch.android.app" to "logo/twitch",
     "com.netflix.mediaclient" to "logo/netflix-icon",
 )
@@ -482,6 +483,31 @@ private fun instagramGradientArtwork(source: Bitmap): Bitmap {
     return out
 }
 
+private fun drawWhiteMarkOutlineIfNeeded(canvas: Canvas, logo: Bitmap, content: android.graphics.Rect, dst: RectF) {
+    val mask = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    drawPlushSource(Canvas(mask), logo, content, dst)
+    val px = IntArray(mask.width * mask.height); mask.getPixels(px, 0, mask.width, 0, 0, mask.width, mask.height)
+    var visible = 0; var nearWhite = 0
+    for (c in px) if (Color.alpha(c) > 48) {
+        visible++
+        if (Color.red(c) >= 226 && Color.green(c) >= 226 && Color.blue(c) >= 226) nearWhite++
+    }
+    if (visible > 80 && nearWhite.toFloat() / visible >= 0.72f) {
+        val inner = dilatePlushAlpha(mask, 2)
+        val outer = dilatePlushAlpha(mask, 3)
+        val warm = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(Color.rgb(122, 103, 82), PorterDuff.Mode.SRC_IN)
+        }
+        val white = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+        }
+        canvas.drawBitmap(outer, 0f, 0f, warm)
+        canvas.drawBitmap(inner, 0f, 0f, white)
+        inner.recycle(); outer.recycle()
+    }
+    mask.recycle()
+}
+
 private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
     val content = plushContentBounds(logo); val fur = plushFurSet()
     val shadow = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
@@ -497,6 +523,7 @@ private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
     drawPlushSource(Canvas(depth),logo,content,dst,depthPaint.colorFilter)
     for (i in 3 downTo 1) canvas.drawBitmap(depth,0f,i*1.35f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha=180 })
     depth.recycle()
+    drawWhiteMarkOutlineIfNeeded(canvas, logo, content, dst)
     val logoLayer = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
     val lc = Canvas(logoLayer); drawPlushSource(lc,logo,content,dst)
     // Texturing/gloss is clipped by SRC_ATOP to the full-color logo alpha only.
@@ -606,7 +633,7 @@ fun renderEmbeddedPackIcon(
         val mappedTone = mappedBitmap?.let(::dominantInstalledNeonTone)
         // Prefer the installed app artwork; mapped assets are a fallback when the installed mark
         // is monochrome, then use the curated mapping color as the final fallback.
-        val brandTone = installedTone ?: mappedTone ?: mapping?.color
+        val brandTone = preferredDarkBrandTone(packageName, installedTone, mappedTone, mapping?.color)
         val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
         val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, brandTone, appLabel)
             else renderDarkNeonFallback(context, original, brandTone, appLabel)
@@ -645,6 +672,36 @@ private fun hslNeon(hue: Float): Int {
 }
 internal fun neonBrandColor(color: Int): Int {
     val hsv=FloatArray(3); Color.colorToHSV(color,hsv); return hslNeon(hsv[0])
+}
+
+/** Known brand accents prevent unrelated mapped icons from inheriting one shared Google-blue hue. */
+internal fun preferredDarkBrandTone(packageName: String, installedTone: Int?, mappedTone: Int?, mappedColor: Int?): Int? {
+    val brand = when (packageName) {
+        "com.whatsapp", "com.whatsapp.w4b" -> Color.rgb(0, 205, 95)
+        "com.facebook.katana", "com.facebook.orca" -> Color.rgb(8, 102, 255)
+        "com.instagram.android" -> Color.rgb(225, 48, 108)
+        "com.pinterest" -> Color.rgb(230, 0, 35)
+        "org.telegram.messenger" -> Color.rgb(38, 165, 228)
+        "com.google.android.gm" -> Color.rgb(234, 67, 53)
+        "com.google.android.youtube", "com.google.android.apps.youtube.music" -> Color.rgb(255, 35, 48)
+        "com.google.android.apps.maps" -> Color.rgb(234, 67, 53)
+        "com.google.android.apps.docs" -> Color.rgb(52, 168, 83)
+        "com.google.android.apps.photos" -> Color.rgb(251, 188, 4)
+        "com.android.chrome", "com.google.android.chrome" -> Color.rgb(251, 188, 4)
+        "com.twitter.android", "com.x.android" -> Color.WHITE
+        else -> null
+    }
+    if (brand == null) return installedTone ?: mappedTone ?: mappedColor
+    // Keep an actual distinct installed brand tone (including controlled CI fixtures), but replace
+    // a repeated shared mapping tone with the per-app brand accent above.
+    val mappedNeon = mappedColor?.let(::neonBrandColor)
+    if (installedTone != null && (mappedNeon == null || rgbColorDistance(installedTone, mappedNeon) > 24f)) return installedTone
+    return if (isChromatic(brand)) neonBrandColor(brand) else Color.WHITE
+}
+
+private fun rgbColorDistance(a: Int, b: Int): Float {
+    val dr = Color.red(a) - Color.red(b); val dg = Color.green(a) - Color.green(b); val db = Color.blue(a) - Color.blue(b)
+    return kotlin.math.sqrt((dr * dr + dg * dg + db * db).toFloat())
 }
 /** Extract a detached, logo-only working bitmap without letting pack processing recycle OEM-owned pixels. */
 internal fun installedArtworkForNeon(context: Context, drawable: Drawable): Bitmap {

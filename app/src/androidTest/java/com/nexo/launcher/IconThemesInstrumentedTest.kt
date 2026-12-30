@@ -852,4 +852,31 @@ class EmbeddedIconPacksInstrumentedTest {
         for (y in 0 until bitmap.height step 3) for (x in 0 until bitmap.width step 4) values.add(bitmap.getPixel(x, y))
         return values
     }
+
+    @Test fun darkBrandTonesDoNotCollapseGoogleAppsAndXUsesItsCurrentMonochromeBrandTone() {
+        val maps = preferredDarkBrandTone("com.google.android.apps.maps", null, null, 0xFF4285F4.toInt())!!
+        val drive = preferredDarkBrandTone("com.google.android.apps.docs", null, null, 0xFF4285F4.toInt())!!
+        val chrome = preferredDarkBrandTone("com.android.chrome", null, null, 0xFF4285F4.toInt())!!
+        val x = preferredDarkBrandTone("com.x.android", null, null, 0xFF000000.toInt())!!
+        assertTrue("Maps, Drive and Chrome must not all use one shared blue", maps != drive && drive != chrome && maps != chrome)
+        assertEquals("X is a white single-color mark, not Twitter bird blue", Color.WHITE, x)
+    }
+
+    @Test fun whitePlushWhiteLogoGetsThinWarmContrastAndFineWhiteOuterEdge() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.WHITE_GLASS,
+            "org.test.white-logo-outline", "White").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        var warmOutline = 0; var whiteEdge = 0
+        for (y in 28..164) for (x in 28..164) {
+            val c = out.getPixel(x, y)
+            if (Color.alpha(c) > 180 && Color.red(c) in 95..190 && Color.green(c) in 75..170 && Color.blue(c) in 55..145) warmOutline++
+            if (Color.alpha(c) > 200 && Color.red(c) > 245 && Color.green(c) > 245 && Color.blue(c) > 245) whiteEdge++
+        }
+        assertTrue("white logo remains outlined with a thin warm contrasting edge", warmOutline in 20..1800)
+        assertTrue("fine white outside hairline remains visible", whiteEdge > 100)
+        out.recycle(); source.recycle()
+    }
+
 }
