@@ -18,6 +18,7 @@ enum class IconTheme(val key: String, val title: String) {
     AZUL_MARINO("azul_marino", "Azul Marino"),
     GLASS_WHITE("glass_white", "Blanco"),
     ENAMEL_BLUE("enamel_blue", "Tintado"),
+    LIQUID_GLASS("liquid_glass_icons", "Liquid Glass"),
     GLASS_DARK("glass_dark", "Oscuro"),
     CREMA_MARINO("crema_marino", "Crema Marino"),
     GEOMETRIC("vector_geometric", "Vector Geométrico"),
@@ -30,7 +31,7 @@ enum class IconTheme(val key: String, val title: String) {
 
     companion object {
         /** Reference selector: phone Original plus the three approved treatments. */
-        val visibleChoices: List<IconTheme> = listOf(ORIGINAL, GLASS_DARK, GLASS_WHITE, ENAMEL_BLUE)
+        val visibleChoices: List<IconTheme> = listOf(ORIGINAL, GLASS_DARK, GLASS_WHITE, ENAMEL_BLUE, LIQUID_GLASS)
         fun fromKey(key: String?): IconTheme = entries.firstOrNull { it.key == key } ?: ORIGINAL
     }
 }
@@ -38,13 +39,14 @@ enum class IconTheme(val key: String, val title: String) {
 /** Every user-provided artwork file bundled for a pack. */
 internal fun bundledIconAssets(theme: IconTheme): IntArray = when (theme) {
     IconTheme.ORIGINAL, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO -> intArrayOf()
-    IconTheme.ENAMEL_BLUE, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.GEOMETRIC,
+    IconTheme.ENAMEL_BLUE, IconTheme.LIQUID_GLASS, IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.GEOMETRIC,
     IconTheme.COLOR_ORIGINAL, IconTheme.COLOR_PORCELANA, IconTheme.COLOR_CREMA, IconTheme.COLOR_HIELO,
     IconTheme.COLOR_VIDRIO, IconTheme.COLOR_FONDO -> intArrayOf()
 }
 
 /** Reconstruye la caché de iconos (revisión manual profunda); se regenera al dibujar cada icono. */
 internal fun clearIconThemeCaches() {
+    liquidGlassBitmapCache.evictAll()
     neonBitmapCache.evictAll()
     whiteGlassBitmapCache.evictAll()
     enamelBitmapCache.evictAll()
@@ -56,6 +58,7 @@ internal fun clearIconThemeCaches() {
 /** Exact byte and entry counts for theme artwork retained by process-wide LRU caches. */
 internal fun iconThemeCacheDiagnostics(): String = listOf(
     "neon=${neonBitmapCache.size()}kb/${neonBitmapCache.snapshot().size}entries",
+    "liquid=${liquidGlassBitmapCache.size()}kb/${liquidGlassBitmapCache.snapshot().size}entries",
     "white=${whiteGlassBitmapCache.size()}kb/${whiteGlassBitmapCache.snapshot().size}entries",
     "enamel=${enamelBitmapCache.size()}kb/${enamelBitmapCache.snapshot().size}entries",
     "marino=${marinoBitmapCache.size()}kb/${marinoBitmapCache.snapshot().size}entries",
@@ -146,6 +149,48 @@ internal fun trimTransparentLogo(source: Bitmap, alphaThreshold: Int = 20, margi
     return Bitmap.createBitmap(source,l,t,r-l,b-t)
 }
 
+
+/** Cached icon-only Liquid Glass renderer. The app's own pixels stay in brand color. */
+private val liquidGlassBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(4 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+}
+
+private fun liquidGlassIcon(original: Bitmap, packageHash: Int): ImageBitmap {
+    val key = "liquid-glass-v1:${IconGlyphLibrary.VERSION}:$packageHash"
+    liquidGlassBitmapCache.get(key)?.takeUnless { it.isRecycled }?.let { return it.asImageBitmap() }
+    val size = 192
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val full = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
+    val radius = size * 0.25f
+    canvas.drawRoundRect(full, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(),
+            intArrayOf(0xFFB8D7E8.toInt(), 0xFF7898AF.toInt(), 0xFF354B5C.toInt()),
+            floatArrayOf(0f, 0.52f, 1f), android.graphics.Shader.TileMode.CLAMP)
+    })
+    val margin = size * 0.20f
+    val logoRect = android.graphics.RectF(margin, margin, size - margin, size - margin)
+    val logo = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(logo).drawBitmap(original, null, logoRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val clip = android.graphics.Path().apply { addRoundRect(full, radius, radius, android.graphics.Path.Direction.CW) }
+    canvas.save(); canvas.clipPath(clip)
+    val halo = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    Canvas(halo).drawBitmap(logo, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        colorFilter = android.graphics.PorterDuffColorFilter(0x88D7F3FF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)
+    })
+    val softHalo = boxBlur(halo, 13)
+    canvas.drawBitmap(softHalo, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 72 })
+    canvas.drawBitmap(logo, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    canvas.drawOval(android.graphics.RectF(size * 0.10f, size * 0.045f, size * 0.90f, size * 0.21f),
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.LinearGradient(0f, size * 0.04f, 0f, size * 0.22f,
+            0x48FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP) })
+    canvas.drawRoundRect(android.graphics.RectF(2f, 2f, size - 2f, size - 2f), radius * 0.96f, radius * 0.96f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; color = 0xB8F3FBFF.toInt() })
+    canvas.restore()
+    logo.recycle(); halo.recycle(); softHalo.recycle()
+    liquidGlassBitmapCache.put(key, out)
+    return out.asImageBitmap()
+}
 
 /** Negro Neón renderer v2: dark glass tile and cached package-specific neon tube silhouette. */
 private val neonBitmapCache = object : androidx.collection.LruCache<String, Bitmap>(4 * 1024) {
@@ -676,6 +721,7 @@ internal fun marinoPixelContract(bitmap: Bitmap, theme: IconTheme): Boolean {
 fun fallbackThemedIcon(original: Bitmap, theme: IconTheme, seed: Long = 0L, preserveBrandColor: Boolean = false): ImageBitmap? {
     if (theme == IconTheme.ORIGINAL) return null
     val size = 128
+    if (theme == IconTheme.LIQUID_GLASS) return runCatching { liquidGlassIcon(original, seed.toInt()) }.getOrNull()
     if (theme == IconTheme.GLASS_DARK) return runCatching { neonGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.GLASS_WHITE) return runCatching { whiteGlassIcon(original, brandColorFor(seed), seed.toInt()) }.getOrNull()
     if (theme == IconTheme.ENAMEL_BLUE) return runCatching { enamelBlueIcon(original, seed, preserveBrandColor) }.getOrNull()

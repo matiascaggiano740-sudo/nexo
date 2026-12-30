@@ -3010,6 +3010,7 @@ fun AppIcon(
     onDragMove: ((ComposeOffset?) -> Unit)? = null,
     modifier: Modifier = Modifier,
     pressScaleEnabled: Boolean = true,
+    dockCameraShape: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val dragView = LocalView.current
@@ -3107,7 +3108,8 @@ fun AppIcon(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(size).graphicsLayer { scaleX = pressScale; scaleY = pressScale }) {
-            Image(app.icon, app.label, Modifier.fillMaxSize().then(if (testTag == null) Modifier else Modifier.testTag("$testTag-image")), contentScale = ContentScale.Fit)
+            val cameraImageModifier = if (dockCameraShape) Modifier.padding(size * 0.04f).clip(RoundedCornerShape(size * 0.24f)) else Modifier
+            Image(app.icon, app.label, Modifier.fillMaxSize().then(cameraImageModifier).then(if (testTag == null) Modifier else Modifier.testTag("$testTag-image")), contentScale = ContentScale.Fit)
         }
         if (showLabel) {
             Text(
@@ -3541,6 +3543,7 @@ private fun DockCell(
     ), contentAlignment = Alignment.Center) {
         if (app != null) AppIcon(app, iconSize, Cream, showLabel = showLabel,
             labelFontSize = 10.sp, labelTopGap = 3.dp, expandLabelToConstraints = true,
+            dockCameraShape = isDockCameraIcon(app.pkg, app.label),
             dragPayload = "dock:${app.pkg}", testTag = "dock-app-${app.pkg}")
         if (editing && app != null) Surface(color = Color(0xFFE5E8EF), shape = RoundedCornerShape(50),
             modifier = Modifier.align(Alignment.TopEnd).size(20.dp).clickable { onRemove() }) {

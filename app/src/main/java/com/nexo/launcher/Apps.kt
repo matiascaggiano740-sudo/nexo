@@ -53,6 +53,14 @@ private fun loadFactoryLauncherDrawable(
 internal fun originalBitmapFromDrawable(drawable: android.graphics.drawable.Drawable): Bitmap =
     drawable.toBitmap(192, 192, Bitmap.Config.ARGB_8888)
 
+/** Identify only the Camera shortcut when it is rendered in a dock slot. */
+internal fun isDockCameraIcon(packageName: String, label: String): Boolean {
+    val pkg = packageName.lowercase()
+    val normalizedLabel = label.trim().lowercase()
+    return pkg in setOf("com.android.camera", "com.android.camera2", "com.google.android.googlecamera", "com.google.android.camera", "com.miui.camera") ||
+        normalizedLabel.contains("cámara") || normalizedLabel.contains("camera")
+}
+
 /** Camera's OEM drawable is kept untouched in Original everywhere except its system dock slot. */
 internal fun roundDockCameraIcon(source: Bitmap): Bitmap {
     val width = source.width.coerceAtLeast(1)
@@ -137,7 +145,9 @@ fun loadSystemDock(ctx: Context, theme: IconTheme = savedIconTheme(ctx), honorMa
             else -> loadOriginalAppBitmap(ctx, pm, info).asImageBitmap()
         }
         // The system camera can expose a sharp-corner OEM tile; clip only its dock output.
-        val icon = if (dockPosition == 2) roundDockCameraIcon(renderedIcon.asAndroidBitmap()).asImageBitmap() else renderedIcon
+        val icon = if (dockPosition == 2 && embedded == null && !adwSelected)
+            roundDockCameraIcon(renderedIcon.asAndroidBitmap()).asImageBitmap()
+        else renderedIcon
         AppItem(label, info.packageName, icon, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), usesThemeAsset = embedded != null || adwSelected)
     }.getOrNull() }
 }
@@ -159,7 +169,7 @@ object IconSelectorStore {
     private const val PREFS = "nexo_icon_selector"
     private const val KEY_EMBEDDED = "selected_embedded_style"
     private const val KEY_ADW = "selected_adw_package"
-    /** Persists phone Original, one of three reference treatments, or an installed ADW pack. */
+    /** Persists phone Original, one of four embedded icon treatments, or an installed ADW pack. */
     fun selectedId(context: Context): String? {
         selectedAdwPackage(context)?.let { return "adw:$it" }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -241,13 +251,14 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
     val bundled = EmbeddedIconPackCatalog.packs.map { pack ->
         val theme = legacyThemeForEmbeddedStyle(pack.style)
         val matchingTheme = nexoThemeForEmbeddedStyle(pack.style)
-        val themeTitle = matchingTheme?.titulo ?: theme.title
+        val themeTitle = matchingTheme?.titulo
         val thumbnails = previewSamples.map { app ->
             renderEmbeddedPackIcon(context, app.original, pack.style, app.packageName, app.label)
         }
+        val subtitle = if (matchingTheme == null) "Pack de íconos independiente · no cambia el tema activo"
+            else "Integrado en NEXO · tema asociado: ${matchingTheme.titulo}"
         IconSelectorEntry(
-            id = pack.style.id, title = pack.style.title,
-            subtitle = "Integrado en NEXO · tema asociado: $themeTitle",
+            id = pack.style.id, title = pack.style.title, subtitle = subtitle,
             embeddedStyle = pack.style, legacyTheme = theme, themeTitle = themeTitle,
             thumbnails = thumbnails.ifEmpty { systemEntry.thumbnails }
         )
@@ -305,6 +316,7 @@ fun resolveSelectorThumbnail(
 
 fun legacyThemeForEmbeddedStyle(style: EmbeddedIconStyle): IconTheme = when (style) {
     EmbeddedIconStyle.ENAMEL_BLUE -> IconTheme.ENAMEL_BLUE
+    EmbeddedIconStyle.LIQUID_GLASS -> IconTheme.LIQUID_GLASS
     EmbeddedIconStyle.DARK_GLASS -> IconTheme.GLASS_DARK
     else -> IconTheme.GLASS_WHITE
 }

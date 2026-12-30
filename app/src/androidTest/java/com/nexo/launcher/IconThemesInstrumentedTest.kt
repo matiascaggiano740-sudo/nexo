@@ -1,5 +1,6 @@
 package com.nexo.launcher
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
@@ -538,7 +539,7 @@ class IconThemesInstrumentedTest {
 class EmbeddedIconPacksInstrumentedTest {
     @Test fun visiblePackCatalogKeepsDistinctPlates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("only currently visible pack choices are rendered", 3, EmbeddedIconPackCatalog.packs.size)
+        assertEquals("four embedded icon pack choices are rendered", 4, EmbeddedIconPackCatalog.packs.size)
         val original = context.getDrawable(R.drawable.nexo_launcher_foreground)!!
         val outputs = EmbeddedIconPackCatalog.packs.map { pack ->
             renderEmbeddedPackIcon(context, original, pack.style, "com.android.settings", "Configuración").asAndroidBitmap()
@@ -546,6 +547,51 @@ class EmbeddedIconPacksInstrumentedTest {
         outputs.forEach { icon -> assertEquals(192, icon.width); assertEquals(192, icon.height) }
         assertEquals("each selected pack keeps its distinct plate", outputs.size, outputs.map { pixelSignature(it) }.distinct().size)
         outputs.forEach { it.recycle() }
+    }
+
+    @Test fun liquidGlassCanBeSelectedWithoutReplacingOriginalTheme() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE)
+        val selectorPrefs = context.getSharedPreferences("nexo_icon_selector", Context.MODE_PRIVATE)
+        val iconPrefs = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
+        val oldTheme = themePrefs.getString(NexoTemasStore.KEY_THEME, null)
+        val oldPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
+        val hadSelector = selectorPrefs.contains("selected_embedded_style")
+        val oldSelector = selectorPrefs.getString("selected_embedded_style", null)
+        val hadAdw = selectorPrefs.contains("selected_adw_package")
+        val oldAdw = selectorPrefs.getString("selected_adw_package", null)
+        val oldLegacy = iconPrefs.getString("theme", null)
+        try {
+            assertTrue(NexoTemasStore.applyTheme(context, NexoTema.ORIGINAL))
+            assertTrue(IconSelectorStore.selectEmbedded(context, EmbeddedIconStyle.LIQUID_GLASS, IconTheme.LIQUID_GLASS))
+            assertEquals("original", NexoTemasStore.selectedThemeId(context))
+            assertEquals(IconTheme.LIQUID_GLASS, NexoTemasStore.selectedIconPack(context))
+            assertEquals("liquid_glass_icons", IconSelectorStore.selectedEmbeddedId(context))
+        } finally {
+            themePrefs.edit().apply {
+                if (oldTheme == null) remove(NexoTemasStore.KEY_THEME) else putString(NexoTemasStore.KEY_THEME, oldTheme)
+                if (oldPack == null) remove(NexoTemasStore.KEY_PACK) else putString(NexoTemasStore.KEY_PACK, oldPack)
+            }.commit()
+            selectorPrefs.edit().apply {
+                if (hadSelector) putString("selected_embedded_style", oldSelector) else remove("selected_embedded_style")
+                if (hadAdw) putString("selected_adw_package", oldAdw) else remove("selected_adw_package")
+            }.commit()
+            iconPrefs.edit().putString("theme", oldLegacy).commit()
+        }
+    }
+
+    @Test fun liquidGlassPackUsesReflectivePlateAndPreservesLogoBrandColor() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(20, 180, 70) })
+        val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.LIQUID_GLASS,
+            "org.test.liquid.glass", "Liquid Glass").asAndroidBitmap()
+        assertEquals(192, out.width); assertEquals(192, out.height)
+        assertTrue("liquid-glass tile is opaque against dark drawer background", android.graphics.Color.alpha(out.getPixel(12, 96)) > 240)
+        val pixels = IntArray(out.width * out.height); out.getPixels(pixels, 0, out.width, 0, 0, out.width, out.height)
+        val green = pixels.count { c -> android.graphics.Color.alpha(c) > 220 && android.graphics.Color.green(c) > 120 && android.graphics.Color.green(c) > android.graphics.Color.red(c) + 35 }
+        assertTrue("source brand color remains visible through glass finish", green > 300)
+        out.recycle(); source.recycle()
     }
 
     @Test fun licenseNoticesAreBundledInTheAppAssets() {

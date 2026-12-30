@@ -42,6 +42,7 @@ enum class EmbeddedIconStyle(
     WHITE_FLAT("white_flat", "Blanco plano · legado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
     SOFT_SQUIRCLE("soft_squircle", "Soft Squircle · legado", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     ENAMEL_BLUE("enamel_blue_embedded", "Tintado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
+    LIQUID_GLASS("liquid_glass_icons", "Liquid Glass", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     DARK_GLASS("dark_glass_embedded", "Oscuro", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     WHITE_GLASS("white_glass", "Blanco", IconPackSource.SIMPLE_ICONS, ThirdPartyIconPolicy.SIMPLE_ICONS_COLOR),
     GEOMETRIC("vector_geometric", "Vector Geométrico · legado", IconPackSource.ARCTICONS, ThirdPartyIconPolicy.ARCTICONS_LINE),
@@ -60,12 +61,13 @@ data class EmbeddedIconPack(
 )
 
 object EmbeddedIconPackCatalog {
-    // La referencia vigente expone Original del teléfono + Oscuro, Blanco y Tintado.
+    // Selector: Original del teléfono + Oscuro, Blanco, Tintado y Liquid Glass.
     // Los estilos/IDs previos siguen en el enum solo para migrar preferencias guardadas.
     val packs: List<EmbeddedIconPack> = listOf(
         EmbeddedIconPack(EmbeddedIconStyle.DARK_GLASS, "Tratamiento oscuro con el arte del pack"),
         EmbeddedIconPack(EmbeddedIconStyle.WHITE_GLASS, "Tratamiento blanco con el arte del pack"),
         EmbeddedIconPack(EmbeddedIconStyle.ENAMEL_BLUE, "Tratamiento tintado azul con glifo claro"),
+        EmbeddedIconPack(EmbeddedIconStyle.LIQUID_GLASS, "Liquid Glass · placa translúcida, brillo y logo a color; se elige aparte del tema"),
     )
 
     fun byStyle(style: EmbeddedIconStyle): EmbeddedIconPack? = packs.firstOrNull { it.style == style }
@@ -76,6 +78,7 @@ object EmbeddedIconPackCatalog {
 internal fun canonicalNexoPackStyle(id: String?): EmbeddedIconStyle? = when (id) {
     "system" -> null
     EmbeddedIconStyle.ENAMEL_BLUE.id -> EmbeddedIconStyle.ENAMEL_BLUE
+    EmbeddedIconStyle.LIQUID_GLASS.id -> EmbeddedIconStyle.LIQUID_GLASS
     EmbeddedIconStyle.DARK_GLASS.id -> EmbeddedIconStyle.DARK_GLASS
     EmbeddedIconStyle.WHITE_GLASS.id, "white_glass_embedded", EmbeddedIconStyle.WHITE_FLAT.id,
     EmbeddedIconStyle.SOFT_SQUIRCLE.id, EmbeddedIconStyle.GEOMETRIC.id,
@@ -93,13 +96,15 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.COLOR_HIELO, IconTheme.COLOR_VIDRIO, IconTheme.COLOR_FONDO -> EmbeddedIconStyle.WHITE_GLASS
     IconTheme.GLASS_DARK -> EmbeddedIconStyle.DARK_GLASS
     IconTheme.ENAMEL_BLUE -> EmbeddedIconStyle.ENAMEL_BLUE
+    IconTheme.LIQUID_GLASS -> EmbeddedIconStyle.LIQUID_GLASS
 }
 
-/** Each visible embedded pack belongs to one visible NEXO theme; the selector shows that theme name. */
+/** Theme-linked packs follow their NEXO theme; Liquid Glass remains a manual icon-only choice. */
 fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? = when (style) {
     EmbeddedIconStyle.DARK_GLASS -> NexoTema.NOCHE_CALIDA
     EmbeddedIconStyle.WHITE_GLASS -> NexoTema.AMANECER
     EmbeddedIconStyle.ENAMEL_BLUE -> NexoTema.ESMALTE
+    EmbeddedIconStyle.LIQUID_GLASS -> null
     else -> null
 }
 
@@ -243,6 +248,7 @@ private val MONOCHROME_PACKS = setOf(
 private val SIMPLE_COLOR_PACKS = setOf(
     EmbeddedIconStyle.SOFT_SQUIRCLE,
     EmbeddedIconStyle.WHITE_GLASS,
+    EmbeddedIconStyle.LIQUID_GLASS,
 )
 
 private val FULL_COLOR_PACKS = setOf(
@@ -255,7 +261,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 9
+internal const val ICON_RENDERER_VERSION = 10
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -840,6 +846,27 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             canvas.drawRoundRect(RectF(1.6f, 1.6f, 190.4f, 190.4f), radius * 0.97f, radius * 0.97f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0x553C4A5D; this.style = Paint.Style.STROKE; strokeWidth = stroke2
             })
+        }
+        EmbeddedIconStyle.LIQUID_GLASS -> {
+            // Cool glass tile with layered reflections. The mapped logo is drawn in its own color.
+            canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553D5870 })
+            canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size, size,
+                    intArrayOf(0xFFB8D7E8.toInt(), 0xFF7898AF.toInt(), 0xFF354B5C.toInt()),
+                    floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
+            })
+            val glassClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+            val save = canvas.save(); canvas.clipPath(glassClip)
+            canvas.drawRect(RectF(0f, 0f, size, size * 0.54f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, 0f, size * 0.54f,
+                    intArrayOf(0x70FFFFFF, 0x24FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
+            })
+            canvas.drawOval(RectF(size * 0.17f, size * 0.06f, size * 0.80f, size * 0.18f),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF })
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), radius * 0.97f, radius * 0.97f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8EAF7FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.2f })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
             // Deep, dimensional enamel: a rich blue base, a soft crown of light, and a restrained polished rim.

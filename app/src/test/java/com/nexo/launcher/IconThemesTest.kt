@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IconThemesTest {
-    @Test fun retiredThemeIdsRemainReadableButOnlyFourThemeChoicesAreOffered() {
+    @Test fun retiredThemeIdsRemainReadableAndLiquidGlassIsAnIconChoice() {
         assertEquals(listOf("original", "noche_calida", "amanecer", "esmalte"), NexoTema.orden.map { it.id })
         assertEquals(IconTheme.COLOR_ORIGINAL, IconTheme.fromKey("color_original"))
         assertEquals("Azul Marino", IconTheme.AZUL_MARINO.title)
@@ -29,6 +29,21 @@ class IconThemesTest {
         assertEquals(0, bundledIconAssets(IconTheme.ENAMEL_BLUE).size)
     }
 
+    @Test fun liquidGlassHasUniqueIdAndLeavesOriginalNative() {
+        assertEquals("liquid_glass_icons", IconTheme.LIQUID_GLASS.key)
+        assertEquals(EmbeddedIconStyle.LIQUID_GLASS, canonicalNexoPackStyle("liquid_glass_icons"))
+        assertNull("retired liquid preference is not the new icon pack", canonicalNexoPackStyle("liquid_glass"))
+        assertNull(embeddedStyleForLegacyPack(IconTheme.ORIGINAL))
+        assertNull(nexoThemeForEmbeddedStyle(EmbeddedIconStyle.LIQUID_GLASS))
+    }
+
+    @Test fun dockCameraIdentificationDoesNotRoundOtherApps() {
+        assertTrue(isDockCameraIcon("com.android.camera", "Cámara"))
+        assertTrue(isDockCameraIcon("com.google.android.GoogleCamera", "Camera"))
+        assertTrue(isDockCameraIcon("com.miui.camera", "Camera"))
+        assertTrue(!isDockCameraIcon("com.android.chrome", "Chrome"))
+    }
+
     @Test fun allThemesUseTheSharedRenderedPackPathInsteadOfBundledGenericGlyphs() {
         IconTheme.entries.forEach { theme ->
             assertNull("$theme does not substitute generic bundled artwork", themedIconResource(theme, "com.google.android.apps.photos"))
@@ -38,10 +53,10 @@ class IconThemesTest {
         assertNull(themedIconResource(IconTheme.ORIGINAL, "com.whatsapp"))
     }
 
-    @Test fun threeReferenceTreatmentsKeepRealOpenLicensedArtworkAndOldKeysRemainReadable() {
-        assertEquals(3, EmbeddedIconPackCatalog.packs.size)
-        assertEquals(listOf("dark_glass_embedded", "white_glass", "enamel_blue_embedded"), EmbeddedIconPackCatalog.packs.map { it.style.id })
-        assertEquals(3, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
+    @Test fun fourIconTreatmentsKeepRealOpenLicensedArtworkAndOldKeysRemainReadable() {
+        assertEquals(4, EmbeddedIconPackCatalog.packs.size)
+        assertEquals(listOf("dark_glass_embedded", "white_glass", "enamel_blue_embedded", "liquid_glass_icons"), EmbeddedIconPackCatalog.packs.map { it.style.id })
+        assertEquals(4, EmbeddedIconPackCatalog.packs.map { it.style.id }.distinct().size)
         assertNull(EmbeddedIconPackCatalog.find("white_flat"))
         assertNull(EmbeddedIconPackCatalog.find("color_original"))
         assertNull(EmbeddedIconPackCatalog.find("not-a-pack"))
@@ -51,9 +66,12 @@ class IconThemesTest {
         assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.DARK_GLASS.source)
         assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.WHITE_GLASS.source)
         assertEquals(IconPackSource.ARCTICONS, EmbeddedIconStyle.ENAMEL_BLUE.source)
+        assertEquals(IconPackSource.SIMPLE_ICONS, EmbeddedIconStyle.LIQUID_GLASS.source)
         assertTrue(EmbeddedIconPackCatalog.packs.all { it.license.contains("CC0") || it.license.contains("CC BY-SA 4.0") })
         assertEquals("Blanco", EmbeddedIconPackCatalog.find("white_glass")?.style?.title)
+        assertEquals("Liquid Glass", EmbeddedIconPackCatalog.find("liquid_glass_icons")?.style?.title)
         assertEquals(IconTheme.GLASS_WHITE, IconTheme.fromKey("glass_white"))
+        assertEquals(IconTheme.LIQUID_GLASS, IconTheme.fromKey("liquid_glass_icons"))
     }
 
     @Test fun embeddedPackPoliciesMatchTheirIconSource() {
@@ -74,7 +92,7 @@ class IconThemesTest {
         assertTrue(bundledIconAssets(IconTheme.CREMA_MARINO).isEmpty())
     }
 
-    @Test fun originalAndThreeReferenceTreatmentsHaveOneAssociatedTheme() {
+    @Test fun originalAndThreeThemeTreatmentsStayLinkedAndLiquidGlassIsIconOnly() {
         val models = nexoTemaCardModels(null)
         assertEquals(4, NexoTema.orden.size)
         assertEquals(IconTheme.ORIGINAL, models.first().tema.iconPack)
@@ -97,6 +115,7 @@ class IconThemesTest {
         assertEquals(NexoTema.NOCHE_CALIDA, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.DARK_GLASS))
         assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
         assertEquals(3, EmbeddedIconPackCatalog.packs.mapNotNull { nexoThemeForEmbeddedStyle(it.style) }.distinct().size)
+        assertNull(nexoThemeForEmbeddedStyle(EmbeddedIconStyle.LIQUID_GLASS))
         assertNull(nexoThemeForEmbeddedStyle(EmbeddedIconStyle.GEOMETRIC))
     }
 

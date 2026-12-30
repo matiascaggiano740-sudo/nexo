@@ -71,6 +71,7 @@ internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardMode
             IconTheme.GLASS_DARK -> "Oscuro"
             IconTheme.GLASS_WHITE -> "Blanco"
             IconTheme.ENAMEL_BLUE -> "Tintado"
+            IconTheme.LIQUID_GLASS -> "Liquid Glass"
             else -> "Blanco"
         }
         NexoTemaCardModel(tema, tema.titulo, packTitulo, tema.id == selectedThemeId)
@@ -78,7 +79,7 @@ internal fun nexoTemaCardModels(selectedThemeId: String?): List<NexoTemaCardMode
 
 internal fun nexoTemaColor(argb: Long): Color = Color(argb.toInt())
 
-private fun modelChipLabel(tema: NexoTema): String = when (tema.iconPack) { IconTheme.ORIGINAL -> "Original"; IconTheme.GLASS_DARK -> "Oscuro"; IconTheme.GLASS_WHITE -> "Blanco"; IconTheme.ENAMEL_BLUE -> "Tintado"; else -> tema.iconPack.title }
+private fun modelChipLabel(tema: NexoTema): String = when (tema.iconPack) { IconTheme.ORIGINAL -> "Original"; IconTheme.GLASS_DARK -> "Oscuro"; IconTheme.GLASS_WHITE -> "Blanco"; IconTheme.ENAMEL_BLUE -> "Tintado"; IconTheme.LIQUID_GLASS -> "Liquid Glass"; else -> tema.iconPack.title }
 
 /** Vista real del usuario para la mini y la gran vista previa. Solo se lee. */
 internal data class NexoTemaPreviewData(
