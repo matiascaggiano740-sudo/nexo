@@ -1106,10 +1106,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         LauncherBitmapAudit.photo = bitmap?.let { "${it.width}x${it.height}/${it.byteCount}bytes" } ?: "none"
     }
 
-    // Keep the HOME activity alive at its root; Back closes the drawer only after the IME hides.
-    BackHandler((drawer && !WindowInsets.isImeVisible) || (!drawer && openFolder == null && !editingHome)) {
-        if (drawer) drawer = false
-    }
+    // Intercept system Back only while NEXO has a transient surface to dismiss.
+    // At the launcher root, leave Back to Android so app/task navigation remains normal.
+    BackHandler(drawer && !WindowInsets.isImeVisible) { drawer = false }
     BackHandler(openFolder != null) { openFolder = null }
     BackHandler(showPageManager && editingHome) { showPageManager = false }
     BackHandler(editingHome && !drawer && openFolder == null) { exitHomeEditMode() }

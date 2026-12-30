@@ -737,16 +737,15 @@ class HomeNavigationTest {
     }
 
     @Test
-    fun backFromHomeKeepsLauncherOpen() {
+    fun backFromHomeRootIsLeftToAndroidSystemNavigation() {
         val activity = composeRule.activity
         composeRule.onNodeWithTag("home-surface").assertExists()
 
         pressBackInNexo()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(5_000) { activity.isFinishing || activity.isDestroyed }
 
-        assertTrue("Back on the launcher root must not finish the HOME activity", !activity.isFinishing)
-        composeRule.onNodeWithTag("home-surface").assertExists()
-        composeRule.onAllNodesWithTag("app-drawer-surface").assertCountEquals(0)
+        assertTrue("Back at the launcher root must not be swallowed by a no-op NEXO handler",
+            activity.isFinishing || activity.isDestroyed)
     }
 
     @Test
