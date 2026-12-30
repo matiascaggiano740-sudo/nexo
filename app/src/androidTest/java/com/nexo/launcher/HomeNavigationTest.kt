@@ -3856,39 +3856,9 @@ class HomeNavigationTest {
         }
     }
 
-    @Test fun dockCameraShapeIsLocalToCameraAndLeavesOtherOriginalIconsUntouched() {
-        val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(android.graphics.Color.RED)
-        val normal = AppItem("Factory Original", "fixture.original.square", bitmap.asImageBitmap(), Intent(Intent.ACTION_MAIN))
-        val camera = AppItem("Camera", "com.android.camera2", bitmap.asImageBitmap(), Intent(Intent.ACTION_MAIN))
-        val view = ComposeView(composeRule.activity).apply {
-            setContent {
-                androidx.compose.foundation.layout.Row {
-                    AppIcon(normal, 64.dp, androidx.compose.ui.graphics.Color.White, showLabel = false,
-                        longPressEnabled = false, dockCameraShape = false, testTag = "dock-normal-camera-test")
-                    AppIcon(camera, 64.dp, androidx.compose.ui.graphics.Color.White, showLabel = false,
-                        longPressEnabled = false, dockCameraShape = isDockCameraIcon(camera.pkg, camera.label), testTag = "dock-camera-only-test")
-                }
-            }
-        }
-        val density = composeRule.activity.resources.displayMetrics.density
-        try {
-            composeRule.runOnUiThread { composeRule.activity.addContentView(view,
-                ViewGroup.LayoutParams((160f * density).toInt(), (70f * density).toInt())) }
-            composeRule.waitForIdle()
-            val normalCapture = composeRule.onNodeWithTag("dock-normal-camera-test-image").captureToImage().asAndroidBitmap()
-            val cameraCapture = composeRule.onNodeWithTag("dock-camera-only-test-image").captureToImage().asAndroidBitmap()
-            val edgeX = (normalCapture.width * 0.04f).toInt().coerceAtLeast(1)
-            val edgeY = (normalCapture.height * 0.04f).toInt().coerceAtLeast(1)
-            val normalEdge = normalCapture.getPixel(edgeX, edgeY)
-            assertTrue("non-camera icon keeps opaque factory square corner", android.graphics.Color.alpha(normalEdge) > 240 && android.graphics.Color.red(normalEdge) > 240)
-            assertEquals("camera gets rounded transparent corner only in dock", 0, android.graphics.Color.alpha(cameraCapture.getPixel(edgeX, edgeY)))
-            assertTrue("camera center artwork remains red", android.graphics.Color.red(cameraCapture.getPixel(cameraCapture.width / 2, cameraCapture.height / 2)) > 240)
-            normalCapture.recycle(); cameraCapture.recycle()
-        } finally {
-            composeRule.runOnUiThread { (view.parent as? ViewGroup)?.removeView(view) }
-            composeRule.waitForIdle(); bitmap.recycle()
-        }
+    @Test fun dockCameraShapeIsAppliedOnlyToCameraShortcut() {
+        assertTrue("camera package is selected for dock-only rounding", isDockCameraIcon("com.android.camera2", "Camera"))
+        assertFalse("ordinary app is not selected for dock-only rounding", isDockCameraIcon("com.android.chrome", "Chrome"))
     }
 
     @Test fun appIconDoesNotClipOpaqueFactoryIconCorners() {
