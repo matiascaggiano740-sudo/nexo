@@ -262,7 +262,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 11
+internal const val ICON_RENDERER_VERSION = 12
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -616,7 +616,16 @@ fun renderEmbeddedPackIcon(
     packageName: String,
     appLabel: String,
 ): ImageBitmap {
-    if (style == EmbeddedIconStyle.WHITE_GLASS) return renderWhitePlushIcon(context, original, packageName)
+    // These two treatments previously bypassed the rendered-image cache and rebuilt every
+    // bitmap whenever the launcher reloaded its app list after a selection.
+    val expensiveStyle = style == EmbeddedIconStyle.WHITE_GLASS || style == EmbeddedIconStyle.DARK_GLASS
+    val expensiveKey = if (expensiveStyle) "v$ICON_RENDERER_VERSION:${style.id}:app:$packageName" else null
+    expensiveKey?.let { IconPackAssets.rendered(context, it)?.let { cached -> return cached } }
+    if (style == EmbeddedIconStyle.WHITE_GLASS) {
+        return renderWhitePlushIcon(context, original, packageName).also { result ->
+            expensiveKey?.let { IconPackAssets.putRendered(it, result) }
+        }
+    }
     val candidate = resolveGlyphCandidate(context, style, packageName, appLabel)
     val chosenKey = candidate?.first
     val mapping = candidate?.second
@@ -638,6 +647,7 @@ fun renderEmbeddedPackIcon(
         val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, brandTone, appLabel)
             else renderDarkNeonFallback(context, original, brandTone, appLabel)
         if (cutout != null && cutout !== mappedBitmap) cutout.recycle()
+        expensiveKey?.let { IconPackAssets.putRendered(it, result) }
         return result
     }
     val tintColor = when {

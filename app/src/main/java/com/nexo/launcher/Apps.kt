@@ -213,11 +213,19 @@ object IconSelectorStore {
     }
 }
 
+/** Selector previews are expensive; keep the built catalog for this process and invalidate on package changes. */
+private object IconSelectorEntriesCache {
+    @Volatile var entries: List<IconSelectorEntry>? = null
+}
+
+internal fun invalidateIconSelectorEntriesCache() { IconSelectorEntriesCache.entries = null }
+
 /** Load real examples for every embedded and installed ADW entry; no empty tile placeholders. */
 fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
+    IconSelectorEntriesCache.entries?.let { return it }
     val pm = context.packageManager
     val adwRepository = IconPackRepository(pm)
-    val installedAdw = adwRepository.installedPacks(forceReload = true)
+    val installedAdw = adwRepository.installedPacks()
     val activities = runCatching {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .asSequence().filter { it.activityInfo.packageName != context.packageName }
@@ -240,7 +248,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         listOf(SelectorSample("android", "Android", systemIntent, fallbackOriginal))
     }
     // Every pack always exposes five preview icons, as required by the selector contract.
-    val previewSamples = baseSamples.take(10).let { samples ->
+    val previewSamples = baseSamples.take(8).let { samples ->
         if (samples.size >= 8) samples else List(8) { index -> samples[index % samples.size] }
     }
     val systemEntry = IconSelectorEntry(
@@ -272,7 +280,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         IconSelectorEntry(pack.id, pack.name, "Pack ADW instalado · ${pack.packageName}", adwPack = pack,
             thumbnails = images.ifEmpty { listOf(fallbackOriginal.toBitmap(96,96,Bitmap.Config.ARGB_8888).asImageBitmap()) })
     }
-    return listOf(systemEntry) + bundled + external
+    return (listOf(systemEntry) + bundled + external).also { IconSelectorEntriesCache.entries = it }
 }
 
 private data class SelectorSample(val packageName: String, val label: String, val intent: Intent, val original: android.graphics.drawable.Drawable)

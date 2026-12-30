@@ -1032,6 +1032,9 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                IconPackRepository.invalidateInstalledPacksCache()
+                invalidateIconSelectorEntriesCache()
+                clearIconThemeCaches()
                 val changedPackage = intent?.data?.schemeSpecificPart
                 val removed = intent?.let { it.action == Intent.ACTION_PACKAGE_REMOVED && !it.getBooleanExtra(Intent.EXTRA_REPLACING, false) } == true
                 val requestedTheme = savedIconTheme(ctx)
@@ -2865,8 +2868,8 @@ fun FolderPanel(
     onEdit: (() -> Unit)? = null,
     onDragOut: (String) -> Unit = {}
 ) {
-    val glassColor = if (folderGlass == NexoFolderGlass.OSCURO) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.35f)
-    val glassBorderAlpha = if (folderGlass == NexoFolderGlass.OSCURO) 0.10f else 0.60f
+    val glassColor = if (folderGlass == NexoFolderGlass.OSCURO) Color(0xFF16191D).copy(alpha = 0.38f) else Color.White.copy(alpha = 0.35f)
+    val glassBorderAlpha = if (folderGlass == NexoFolderGlass.OSCURO) 0.22f else 0.60f
     var folderPanelBounds by remember { mutableStateOf<ComposeRect?>(null) }
     var folderOriginInRoot by remember { mutableStateOf(ComposeOffset.Zero) }
     var folderDragPreview by remember { mutableStateOf<Pair<AppItem, ComposeOffset>?>(null) }
@@ -2907,7 +2910,7 @@ fun FolderPanel(
         }
     }
     Box(
-        Modifier.fillMaxSize().onGloballyPositioned { folderOriginInRoot = it.positionInRoot(); if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderTargetBounds=${it.boundsInRoot()}") }.background(Color(0x99201810)).pointerInput(Unit) { detectTapGestures { close() } }
+        Modifier.fillMaxSize().onGloballyPositioned { folderOriginInRoot = it.positionInRoot(); if (BuildConfig.DEBUG) android.util.Log.i("NEXO_DRAG_DIAG", "folderTargetBounds=${it.boundsInRoot()}") }.background(Color(0x55201810)).pointerInput(Unit) { detectTapGestures { close() } }
             .dragAndDropTarget(shouldStartDragAndDrop = { event -> event.toAndroidDragEvent().clipDescription
                 ?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true }, target = memberDropTarget),
         contentAlignment = Alignment.Center,

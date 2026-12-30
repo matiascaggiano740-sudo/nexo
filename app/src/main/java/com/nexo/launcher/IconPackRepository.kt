@@ -187,6 +187,7 @@ class IconPackRepository(private val packageManager: PackageManager) {
 
     companion object {
         @Volatile private var cachedPacks: List<InstalledAdwIconPack>? = null
+        fun invalidateInstalledPacksCache() { cachedPacks = null }
         private val readers = ConcurrentHashMap<String, AdwPackReader>()
     }
 }
