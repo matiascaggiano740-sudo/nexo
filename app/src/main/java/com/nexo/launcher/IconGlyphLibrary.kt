@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 8
+    const val VERSION = 9
     const val SIZE = 192
     private const val LOGICAL_SIZE = 1000
     private const val PAD = 22f
@@ -117,23 +117,18 @@ internal object IconGlyphLibrary {
                 clearPath(Path().apply { moveTo(79f, 52f); lineTo(145f, c); lineTo(79f, 140f); close() })
             }
             h == "com.android.chrome".hashCode() || h == "com.google.android.chrome".hashCode() -> {
-                // Chrome's circular three-part mark, not an Android-like hub: three broad curved
-                // sectors meet at a small central roundel; dark seams separate the lobes.
-                val outer = RectF(20f, 20f, 172f, 172f)
-                val sectorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
-                canvas.drawArc(outer, 210f, 118f, true, sectorPaint)
-                canvas.drawArc(outer, 330f, 118f, true, sectorPaint)
-                canvas.drawArc(outer, 90f, 118f, true, sectorPaint)
-                clearCircle(c, c, 25f)
+                // Chrome's three-lobed circular mark: remove a Y-shaped seam from a disk,
+                // stopping at a separate outlined center so no spokes cross the hub.
+                circle(c, c, 76f)
+                clearCircle(c, c, 31f)
                 val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 7f
+                    color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 8f
                     strokeCap = Paint.Cap.ROUND; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
                 }
-                canvas.drawLine(c, c, 96f, 22f, seam)
-                canvas.drawLine(c, c, 162f, 135f, seam)
-                canvas.drawLine(c, c, 30f, 135f, seam)
-                // Chrome's center is a small outlined roundel rather than a solid hub.
-                circle(c, c, 23f); clearCircle(c, c, 15f)
+                canvas.drawLine(c, 22f, c, 65f, seam)
+                canvas.drawLine(34f, 132f, 72f, 110f, seam)
+                canvas.drawLine(158f, 132f, 120f, 110f, seam)
+                circle(c, c, 27f); clearCircle(c, c, 17f)
             }
             h == "com.google.android.apps.maps".hashCode() -> { val pin = Path().apply { moveTo(c, 168f); cubicTo(102f, 129f, 52f, 91f, 52f, 68f); cubicTo(52f, 19f, 140f, 19f, 140f, 68f); cubicTo(140f, 94f, 97f, 137f, c, 168f); close() }; canvas.drawPath(pin, paint); clearCircle(c, 68f, 21f) }
             h == "com.google.android.apps.messaging".hashCode() -> { val b = Path().apply { addRoundRect(RectF(28f, 40f, 164f, 132f), 30f, 30f, Path.Direction.CW); moveTo(54f, 124f); lineTo(40f, 158f); lineTo(87f, 128f); close() }; canvas.drawPath(b, paint); listOf(64f, 96f, 128f).forEach { clearCircle(it, 86f, 6f) } }
@@ -202,10 +197,15 @@ internal object IconGlyphLibrary {
                 canvas.drawLine(96f, 126f, 111f, 101f, fold)
             }
             h == "com.spotify.music".hashCode() -> {
-                // The Spotify signature is three separated sound-wave strokes; omit the green disc.
-                arc(RectF(38f, 45f, 154f, 115f), 205f, 132f, 13f)
-                arc(RectF(48f, 72f, 145f, 130f), 205f, 130f, 11f)
-                arc(RectF(59f, 97f, 136f, 145f), 205f, 126f, 9f)
+                // Spotify's three broad, separate signature waves, without the green disc.
+                val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 13f
+                    strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+                }
+                fun wave(path: Path) { canvas.drawPath(path, wavePaint) }
+                wave(Path().apply { moveTo(34f, 68f); cubicTo(70f, 43f, 126f, 48f, 160f, 70f) })
+                wave(Path().apply { moveTo(44f, 96f); cubicTo(73f, 77f, 119f, 81f, 148f, 99f) })
+                wave(Path().apply { moveTo(57f, 122f); cubicTo(80f, 109f, 113f, 111f, 135f, 125f) })
             }
             h == "com.google.android.calendar".hashCode() || h == "com.android.calendar".hashCode() -> { round(RectF(36f, 31f, 156f, 160f), 20f); clearCircle(68f, 39f, 7f); clearCircle(124f, 39f, 7f); val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; textSize = 70f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawText("31", c, 129f, text) }
             h == "com.google.android.dialer".hashCode() || h == "com.android.phone".hashCode() -> { val path = Path().apply { moveTo(55f, 32f); lineTo(77f, 53f); lineTo(65f, 72f); cubicTo(79f, 100f, 95f, 116f, 122f, 128f); lineTo(140f, 111f); lineTo(163f, 135f); lineTo(148f, 159f); cubicTo(112f, 165f, 33f, 91f, 39f, 52f); close() }; canvas.drawPath(path, paint) }
