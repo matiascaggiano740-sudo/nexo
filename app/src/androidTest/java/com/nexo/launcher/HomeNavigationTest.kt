@@ -781,6 +781,21 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun doubleSystemRecentsPressReturnsToNexoTaskFromSettings() {
+        val settingsIntent = composeRule.activity.packageManager.getLaunchIntentForPackage("com.android.settings")
+        assertTrue("Android emulator must expose Settings", settingsIntent != null)
+        composeRule.activity.startActivity(settingsIntent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue("Settings must become foreground: ${topResumedActivityRecord()}",
+            awaitTopResumedPackage("com.android.settings") != null)
+        pressSystemRecentsButton()
+        SystemClock.sleep(80)
+        pressSystemRecentsButton()
+        val returned = awaitTopResumedPackage("com.nexo.launcher", 5_000)
+        assertTrue("Two system Recents presses from Settings should quick-switch to NEXO; top=${topResumedActivityRecord()}",
+            returned != null)
+    }
+
+    @Test
     fun systemRecentsButtonOpensAndroidOverviewWithoutNexoHandlingIt() {
         composeRule.onNodeWithTag("home-surface").assertExists()
         pressSystemRecentsButton()
