@@ -1924,7 +1924,6 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 name.removePrefix("user:"), contents,
                 close = { openFolder = null },
                 iconSize = folderSizing.iconSizeDp.dp,
-                folderGlass = personalization.folderGlass,
                 showLabels = personalization.showLabels,
                 labelFontSizeSp = folderSizing.labelFontSizeSp,
                 labelTopGapDp = folderSizing.labelTopGapDp,
@@ -2879,12 +2878,13 @@ fun FolderIcon(
 fun FolderPanel(
     name: String, apps: List<AppItem>, close: () -> Unit,
     iconSize: Dp = 56.dp, labelFontSizeSp: Float = 11f, labelTopGapDp: Float = 9f,
-    folderGlass: NexoFolderGlass = NexoFolderGlass.OSCURO, showLabels: Boolean = true,
+    showLabels: Boolean = true,
     onEdit: (() -> Unit)? = null,
     onDragOut: (String) -> Unit = {}
 ) {
-    val glassColor = if (folderGlass == NexoFolderGlass.OSCURO) Color(0xFF16191D).copy(alpha = 0.38f) else Color.White.copy(alpha = 0.35f)
-    val glassBorderAlpha = if (folderGlass == NexoFolderGlass.OSCURO) 0.22f else 0.60f
+    val folderTokens = LocalNexoThemeTokens.current
+    val folderSurfaceColor = nexoTemaColor(folderTokens.drawer).copy(alpha = 1f)
+    val folderTextColor = nexoTemaColor(folderTokens.drawerText)
     var folderPanelBounds by remember { mutableStateOf<ComposeRect?>(null) }
     var folderOriginInRoot by remember { mutableStateOf(ComposeOffset.Zero) }
     var folderDragPreview by remember { mutableStateOf<Pair<AppItem, ComposeOffset>?>(null) }
@@ -2932,13 +2932,14 @@ fun FolderPanel(
     ) {
         Column(
             Modifier.onGloballyPositioned { folderPanelBounds = it.boundsInRoot() }
-                .padding(horizontal = 28.dp).clip(RoundedCornerShape(32.dp)).background(glassColor)
-                .border(1.dp, Color.White.copy(alpha = glassBorderAlpha), RoundedCornerShape(32.dp))
+                .padding(horizontal = 28.dp).clip(RoundedCornerShape(32.dp)).background(folderSurfaceColor)
+                .border(1.dp, nexoTemaColor(folderTokens.folderBorder), RoundedCornerShape(32.dp))
+                .testTag("folder-panel-surface")
                 .pointerInput(Unit) { detectTapGestures { } }.padding(22.dp)
         ) {
             Text(
                 localizedUiText(name),
-                color = Brown,
+                color = folderTextColor,
                 fontSize = 25.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Medium,
@@ -2955,7 +2956,7 @@ fun FolderPanel(
                     sortedApps.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { app ->
-                                AppIcon(app, responsiveIconSize, if (folderGlass == NexoFolderGlass.OSCURO) Color.White else Brown, showLabel = showLabels, onLaunch = close,
+                                AppIcon(app, responsiveIconSize, folderTextColor, showLabel = showLabels, onLaunch = close,
                                     labelFontSize = (labelFontSizeSp * scaleFactor).sp,
                                     labelTopGap = (labelTopGapDp * scaleFactor).dp,
                                     dragPayload = "folder-member:$name:${app.pkg}", testTag = "folder-member-${app.pkg}", startDragOnMove = true,
