@@ -90,7 +90,12 @@ internal fun iconArtworkBitmap(drawable: Drawable, theme: IconTheme): Bitmap {
     // Pack processing below mutates/recycles its working bitmap, so always detach it from the OEM owner.
     val bitmap = decoded.copy(Bitmap.Config.ARGB_8888, true)
         ?: Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(decoded, null, android.graphics.Rect(0,0,128,128), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)) }
-    if (decoded !== (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap && decoded !== bitmap) decoded.recycle()
+    // Android may return a BitmapDrawable's owned bitmap from toBitmap (including adaptive
+    // foregrounds). Recycle only a detached temporary, never any bitmap still owned by a drawable.
+    val adaptiveForeground = (drawable as? AdaptiveIconDrawable)?.foreground as? android.graphics.drawable.BitmapDrawable
+    val decodedIsDrawableOwned = decoded === (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ||
+        decoded === adaptiveForeground?.bitmap
+    if (!decodedIsDrawableOwned && decoded !== bitmap) decoded.recycle()
     val original=bitmap.copy(Bitmap.Config.ARGB_8888,false)
     val originalCount=bitmap.alphaPixelCount()
     removeUniformEdgeBackground(bitmap)

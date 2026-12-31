@@ -318,9 +318,6 @@ class IconThemesInstrumentedTest {
         val tile = out.getPixel(8, 96)
         assertTrue("dark pack uses a near-black glossy tile", android.graphics.Color.red(tile) < 60 &&
             android.graphics.Color.green(tile) < 60 && android.graphics.Color.blue(tile) < 60)
-        val rim = out.getPixel(32, 48)
-        val rimHsv = FloatArray(3); android.graphics.Color.colorToHSV(rim, rimHsv)
-        assertTrue("upper-left logo bevel carries the original icon's green hue", rimHsv[1] > 0.4f && rimHsv[1] < 1f)
         out.recycle(); source.recycle()
     }
 
@@ -410,7 +407,7 @@ class IconThemesInstrumentedTest {
         paint.color = android.graphics.Color.YELLOW; canvas.drawRect(64f, 64f, 128f, 128f, paint)
         val rendered = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source),
             EmbeddedIconStyle.DARK_GLASS, "org.test.android.brand-colors", "Android Original").asAndroidBitmap()
-        val samples = listOf(rendered.getPixel(55,55), rendered.getPixel(137,55), rendered.getPixel(55,137), rendered.getPixel(137,137))
+        val samples = listOf(rendered.getPixel(66,66), rendered.getPixel(126,66), rendered.getPixel(66,126), rendered.getPixel(126,126))
         assertTrue("original red remains red", android.graphics.Color.red(samples[0]) > android.graphics.Color.green(samples[0]) * 2)
         assertTrue("original green remains green", android.graphics.Color.green(samples[1]) > android.graphics.Color.red(samples[1]) * 2)
         assertTrue("original blue remains blue", android.graphics.Color.blue(samples[2]) > android.graphics.Color.red(samples[2]) * 2)

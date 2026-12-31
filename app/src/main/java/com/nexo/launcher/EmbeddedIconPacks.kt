@@ -629,7 +629,11 @@ private fun renderSystemMaterialIcon(context: Context, original: Drawable, style
         }.getOrNull()
         else -> runCatching {
             val raw = original.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
-            stripFlatEdgeBackground(raw).also { if (it !== raw) raw.recycle() }
+            val stripped = stripFlatEdgeBackground(raw)
+            val adaptiveForeground = (original as? AdaptiveIconDrawable)?.foreground as? BitmapDrawable
+            val rawIsDrawableOwned = raw === (original as? BitmapDrawable)?.bitmap || raw === adaptiveForeground?.bitmap
+            if (stripped !== raw && !rawIsDrawableOwned) raw.recycle()
+            stripped
         }.getOrNull()
     } ?: return out.asImageBitmap()
     val pixels = IntArray(source.width * source.height)
@@ -1164,6 +1168,11 @@ private fun stripFlatEdgeBackground(source: Bitmap): Bitmap {
     val corners = listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1)
         .map { (x, y) -> pixels[y * w + x] }.filter { Color.alpha(it) > 100 }
     if (corners.isEmpty()) return copy
+    // A flat app tile has a single edge color. Multicolor/full-bleed OEM art can have different
+    // corner colors; never flood-remove all of those connected brand regions as a background.
+    fun rgbDistance(a: Int, b: Int): Int = kotlin.math.abs(Color.red(a) - Color.red(b)) +
+        kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b))
+    if (corners.any { corner -> corners.any { rgbDistance(corner, it) > 72 } }) return copy
     fun near(a: Int, b: Int): Boolean = Color.alpha(a) > 80 &&
         kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) + kotlin.math.abs(Color.blue(a) - Color.blue(b)) <= 72
     val visited = BooleanArray(pixels.size)

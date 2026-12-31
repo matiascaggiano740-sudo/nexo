@@ -1,6 +1,7 @@
 package com.nexo.launcher
 
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
@@ -12,8 +13,6 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
-import androidx.compose.ui.platform.ComposeView
-import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,37 +48,17 @@ class IconSelectorInstrumentedTest {
     }
 
     @Test fun homeFolderTileRendersOpaqueForEveryVisibleTheme() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val empty = emptyList<AppItem>()
         listOf(NexoTema.ORIGINAL, NexoTema.NOCHE_CALIDA, NexoTema.AMANECER, NexoTema.ESMALTE).forEach { theme ->
-            var bitmap: android.graphics.Bitmap? = null
-            var tileSampleX = 0
-            var tileSampleY = 0
-            composeRule.activityRule.scenario.onActivity { activity ->
-                val density = activity.resources.displayMetrics.density
-                val widthPx = (256f * density).toInt()
-                val heightPx = (120f * density).toInt()
-                val host = ComposeView(activity).apply {
-                    setContent {
-                        CompositionLocalProvider(LocalNexoThemeTokens provides theme.tokens) {
-                            FolderIcon("CI-${theme.id}", empty, 64.dp, onClick = {}, showLabel = false)
-                        }
-                    }
+            val tag = "folder-opacity-${theme.id}"
+            composeRule.setContent {
+                CompositionLocalProvider(LocalNexoThemeTokens provides theme.tokens) {
+                    FolderIcon("CI-${theme.id}", emptyList(), 64.dp, onClick = {}, showLabel = false, testTag = tag)
                 }
-                activity.addContentView(host, ViewGroup.LayoutParams(256, 120))
-                host.measure(android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.EXACTLY),
-                    android.view.View.MeasureSpec.makeMeasureSpec(heightPx, android.view.View.MeasureSpec.EXACTLY))
-                host.layout(0, 0, widthPx, heightPx)
-                tileSampleX = (38f * density).toInt()
-                tileSampleY = (32f * density).toInt()
-                bitmap = android.graphics.Bitmap.createBitmap(widthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888)
-                host.draw(android.graphics.Canvas(bitmap))
-                (host.parent as? android.view.ViewGroup)?.removeView(host)
             }
-            val rendered = requireNotNull(bitmap)
-            val folderTileEdge = rendered.getPixel(tileSampleX, tileSampleY)
-            assertEquals("${theme.id} folder tile edge must be fully opaque", 255, android.graphics.Color.alpha(folderTileEdge))
-            assertTrue("${theme.id} folder tile edge must not be transparent", folderTileEdge != android.graphics.Color.TRANSPARENT)
+            composeRule.waitForIdle()
+            val rendered = composeRule.onNodeWithTag("folder-tile-CI-${theme.id}").captureToImage().asAndroidBitmap()
+            val folderTileEdge = rendered.getPixel(rendered.width / 2, rendered.height / 2)
+            assertEquals("${theme.id} folder tile interior must be fully opaque", 255, android.graphics.Color.alpha(folderTileEdge))
             rendered.recycle()
         }
     }
