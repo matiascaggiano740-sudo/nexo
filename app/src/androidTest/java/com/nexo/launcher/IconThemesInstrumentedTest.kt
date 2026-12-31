@@ -308,19 +308,29 @@ class IconThemesInstrumentedTest {
         black.recycle(); colored.recycle()
     }
 
-    @Test fun darkUsesAndroidArtworkWithGlossyBlackTileInsteadOfSamsungBrandGlyph() {
+    @Test fun darkReferenceRendererUsesRaisedPackageGlyphsOnNearBlackTiles() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(30, 190, 72) })
-        val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS,
-            "org.test.android.phone", "Phone").asAndroidBitmap()
-        val center = out.getPixel(96, 94)
-        assertTrue("original Android green identity remains visible, not replaced with Samsung Phone art",
-            android.graphics.Color.green(center) > android.graphics.Color.red(center) * 2)
-        val tile = out.getPixel(8, 96)
-        assertTrue("dark pack uses a near-black glossy tile", android.graphics.Color.red(tile) < 60 &&
-            android.graphics.Color.green(tile) < 60 && android.graphics.Color.blue(tile) < 60)
-        out.recycle(); source.recycle()
+        val cases = listOf(
+            Triple("com.google.android.dialer", "Phone", android.graphics.Color.rgb(42, 202, 94)),
+            Triple("com.samsung.android.messaging", "Messages", android.graphics.Color.rgb(32, 139, 255)),
+            Triple("com.google.android.apps.photos", "Gallery", android.graphics.Color.rgb(244, 55, 143)),
+        )
+        cases.forEach { (pkg, label, expected) ->
+            val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            Canvas(source).drawCircle(48f, 48f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+            val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, pkg, label).asAndroidBitmap()
+            assertEquals(192, out.width); assertEquals(192, out.height)
+            val plate = out.getPixel(8, 96)
+            assertTrue("$label tile is near-black", android.graphics.Color.red(plate) < 60 && android.graphics.Color.green(plate) < 60 && android.graphics.Color.blue(plate) < 60)
+            val colored = IntArray(out.width * out.height); out.getPixels(colored, 0, out.width, 0, 0, out.width, out.height)
+            val visibleBrand = colored.count { c -> android.graphics.Color.alpha(c) > 200 && android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c) > 170 }
+            assertTrue("$label has a large, colored raised mark", visibleBrand > 500)
+            val lightLevels = colored.asSequence().filter { android.graphics.Color.alpha(it) > 220 && android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) > 170 }
+                .map { android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) }.distinct().count()
+            assertTrue("$label glyph has shaded dimensional color, not a flat monochrome", lightLevels > 12)
+            assertTrue("$label brand color remains distinct", colored.count { android.graphics.Color.alpha(it) > 220 && kotlin.math.abs(android.graphics.Color.green(it) - android.graphics.Color.red(it)) > 25 } > 200 || label == "Gallery")
+            out.recycle(); source.recycle()
+        }
     }
 
     @Test fun darkNeonKeepsInstalledRedThroughDrawableExtraction() {
@@ -347,28 +357,18 @@ class IconThemesInstrumentedTest {
         source.recycle()
     }
 
-    @Test fun darkPackageKeepsTheOriginalAndroidArtworkAndAddsOnlyTheGlossyBlackFrame() {
+    @Test fun darkReferenceRendererDoesNotMountUnprocessedArtworkInsideItsTile() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val samples = listOf(
-            android.graphics.Color.RED to ("org.test.red" to "Phone"),
-            android.graphics.Color.GREEN to ("org.test.green" to "Gallery"),
-            android.graphics.Color.BLUE to ("org.test.blue" to "Messages"),
-        )
-        samples.forEach { (color, identity) ->
-            val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
-            Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-            val rendered = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source),
-                EmbeddedIconStyle.DARK_GLASS, identity.first, identity.second).asAndroidBitmap()
-            val center = rendered.getPixel(96, 94)
-            val sourceHsv = FloatArray(3); val centerHsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(color, sourceHsv)
-            android.graphics.Color.colorToHSV(center, centerHsv)
-            val delta = kotlin.math.abs(sourceHsv[0] - centerHsv[0]).let { minOf(it, 360f - it) }
-            assertTrue("${identity.second} keeps its OEM hue rather than Samsung/replacement art", delta < 18f)
-            val plate = rendered.getPixel(8, 96)
-            assertTrue("${identity.second} uses the shared glossy near-black tile", android.graphics.Color.red(plate) < 60 && android.graphics.Color.green(plate) < 60 && android.graphics.Color.blue(plate) < 60)
-            rendered.recycle(); source.recycle()
-        }
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(48f, 48f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.RED })
+        val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS,
+            "org.test.reference.depth", "Reference").asAndroidBitmap()
+        assertEquals(192, out.width); assertEquals(192, out.height)
+        val center = out.getPixel(96, 94)
+        assertTrue("unknown app gets a clear colored glyph, not its original red icon shrunk inside the tile", android.graphics.Color.alpha(center) > 150 && android.graphics.Color.red(center) > android.graphics.Color.green(center))
+        val tile = out.getPixel(8, 96)
+        assertTrue("dark reference tile is opaque near-black", android.graphics.Color.alpha(tile) == 255 && android.graphics.Color.red(tile) < 60 && android.graphics.Color.green(tile) < 60)
+        out.recycle(); source.recycle()
     }
 
     @Test fun darkNeonBlackGlyphGetsTightWhiteOutlineAndKeepsHoles() {
@@ -394,28 +394,24 @@ class IconThemesInstrumentedTest {
     }
 
     @Test fun allVisibleIconPacksUseTheApprovedLargerOpticalGlyphScale() {
-        assertEquals("dark pack glyph uses a larger optical fit", 0.82f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
+        assertEquals("legacy mapped renderer scale remains independent", 0.82f, mappedGlyphBoxFraction(EmbeddedIconStyle.DARK_GLASS), 0.001f)
         assertEquals("white pack glyph uses a larger optical fit", 0.80f, mappedGlyphBoxFraction(EmbeddedIconStyle.WHITE_GLASS), 0.001f)
         assertEquals("tinted pack preserves its tested safe fit", 0.68f, mappedGlyphBoxFraction(EmbeddedIconStyle.ENAMEL_BLUE), 0.001f)
     }
 
-    @Test fun darkPackPreservesOriginalAndroidBrandColorsOnItsGlossyBlackTile() {
+    @Test fun darkReferenceRendererExtractsLogoSilhouetteInsteadOfShrinkingTheOriginalIcon() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(source); val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = android.graphics.Color.RED; canvas.drawRect(0f, 0f, 64f, 64f, paint)
-        paint.color = android.graphics.Color.GREEN; canvas.drawRect(64f, 0f, 128f, 64f, paint)
-        paint.color = android.graphics.Color.BLUE; canvas.drawRect(0f, 64f, 64f, 128f, paint)
-        paint.color = android.graphics.Color.YELLOW; canvas.drawRect(64f, 64f, 128f, 128f, paint)
-        val rendered = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source),
-            EmbeddedIconStyle.DARK_GLASS, "org.test.android.brand-colors", "Android Original").asAndroidBitmap()
-        val samples = listOf(rendered.getPixel(66,66), rendered.getPixel(126,66), rendered.getPixel(66,126), rendered.getPixel(126,126))
-        assertTrue("original red remains red", android.graphics.Color.red(samples[0]) > android.graphics.Color.green(samples[0]) * 2)
-        assertTrue("original green remains green", android.graphics.Color.green(samples[1]) > android.graphics.Color.red(samples[1]) * 2)
-        assertTrue("original blue remains blue", android.graphics.Color.blue(samples[2]) > android.graphics.Color.red(samples[2]) * 2)
-        assertTrue("original yellow keeps red and green channels", android.graphics.Color.red(samples[3]) > 150 && android.graphics.Color.green(samples[3]) > 150)
-        val plate = rendered.getPixel(8,96)
-        assertTrue("dark raised tile is opaque and near black", android.graphics.Color.alpha(plate) == 255 && android.graphics.Color.red(plate) < 60)
+        paint.color = android.graphics.Color.RED; canvas.drawCircle(64f, 64f, 43f, paint)
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR); canvas.drawCircle(64f, 64f, 24f, paint); paint.xfermode = null
+        val rendered = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS,
+            "org.test.reference.silhouette", "Silhouette").asAndroidBitmap()
+        val center = rendered.getPixel(96, 96)
+        assertTrue("inside source hole is still tile-dark", android.graphics.Color.red(center) < 70 && android.graphics.Color.green(center) < 70)
+        assertTrue("rendered mark is not copied as a tiny source plate", rendered.getPixel(8, 96).let { android.graphics.Color.red(it) < 60 && android.graphics.Color.green(it) < 60 })
+        val pixels = IntArray(rendered.width * rendered.height); rendered.getPixels(pixels, 0, rendered.width, 0, 0, rendered.width, rendered.height)
+        assertTrue("dimensional silhouette uses shaded pixels", pixels.filter { android.graphics.Color.alpha(it) > 220 }.map { android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) }.distinct().size > 16)
         rendered.recycle(); source.recycle()
     }
 
@@ -441,6 +437,32 @@ class IconThemesInstrumentedTest {
         } }
         assertTrue("dark pack keeps a visible white X core", whiteOnDark > 250)
         input.recycle()
+    }
+
+    @Test fun darkReferenceSamsungStyleAcceptanceBoardUsesPackageSpecificRaisedGlyphs() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val packages = listOf("com.google.android.dialer", "com.google.android.apps.photos", "com.samsung.android.messaging",
+            "com.whatsapp", "com.google.android.youtube", "org.telegram.messenger", "com.instagram.android", "com.x.android")
+        val labels = listOf("Phone", "Gallery", "Messages", "WhatsApp", "YouTube", "Telegram", "Instagram", "X")
+        val board = Bitmap.createBitmap(4 * 224, 2 * 256, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(board); canvas.drawColor(android.graphics.Color.rgb(29, 35, 36))
+        packages.forEachIndexed { index, pkg ->
+            val col = index % 4; val row = index / 4
+            val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            Canvas(source).drawCircle(48f, 48f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+            val icon = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, pkg, labels[index]).asAndroidBitmap()
+            val left = col * 224; val top = row * 256
+            canvas.drawBitmap(icon, null, android.graphics.RectF(left + 31f, top + 10f, left + 193f, top + 172f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawText(labels[index], left + 112f, top + 205f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 22f; textAlign = Paint.Align.CENTER })
+            val tile = icon.getPixel(8, 96)
+            assertTrue("${labels[index]} has an opaque near-black tile", android.graphics.Color.alpha(tile) > 240 && android.graphics.Color.red(tile) < 60)
+            val px = IntArray(icon.width * icon.height); icon.getPixels(px, 0, icon.width, 0, 0, icon.width, icon.height)
+            assertTrue("${labels[index]} has a large colored 3D glyph", px.count { android.graphics.Color.alpha(it) > 210 && android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) > 160 } > 350)
+            icon.recycle(); source.recycle()
+        }
+        val encoded = Base64.encodeToString(java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.PNG, 100, stream); stream.toByteArray() }, Base64.NO_WRAP)
+        encoded.chunked(2800).forEachIndexed { index, chunk -> Log.i("NexoIconReview", "dark|$index|${(encoded.length + 2799) / 2800}|$chunk") }
+        board.recycle()
     }
 
     @Test fun sharedGlyphLibraryVectorProofBoardUsesPackageSpecific192pxMasks() {
@@ -693,15 +715,18 @@ class EmbeddedIconPacksInstrumentedTest {
         }
     }
 
-    @Test fun darkPackKeepsNearBlackMarksAndTheGlossyDarkPlate() {
+    @Test fun darkReferenceRendererLiftsBlackSourceSilhouetteIntoVisibleBrandColor() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val black = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         Canvas(black).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
         val dark = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.DARK_GLASS, "org.test.black.dark", "Black").asAndroidBitmap()
         val enamel = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, black), EmbeddedIconStyle.ENAMEL_BLUE, "org.test.black.enamel", "Black").asAndroidBitmap()
-        assertTrue("black mark stays black on dark glass", android.graphics.Color.red(dark.getPixel(96, 96)) < 40)
-        assertTrue("black mark lifted on dark enamel", android.graphics.Color.red(enamel.getPixel(96, 96)) > 230)
-        assertTrue("dark glass outer rim remains near black", android.graphics.Color.red(dark.getPixel(8, 96)) < 60)
+        val center = dark.getPixel(96, 96)
+        assertTrue("black source silhouette is recolored visibly for dark reference style", android.graphics.Color.alpha(center) > 180 && android.graphics.Color.red(center) + android.graphics.Color.green(center) + android.graphics.Color.blue(center) > 120)
+        val enamelPixels = IntArray(enamel.width * enamel.height); enamel.getPixels(enamelPixels, 0, enamel.width, 0, 0, enamel.width, enamel.height)
+        val darkPixels = IntArray(dark.width * dark.height); dark.getPixels(darkPixels, 0, dark.width, 0, 0, dark.width, dark.height)
+        assertTrue("Tintado stays independent from Oscuro", enamelPixels.contentHashCode() != darkPixels.contentHashCode())
+        assertTrue("dark reference tile remains near-black", android.graphics.Color.red(dark.getPixel(8, 96)) < 60)
         dark.recycle(); enamel.recycle(); black.recycle()
     }
 

@@ -259,6 +259,7 @@ private val FULL_COLOR_PACKS = setOf(
 
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
+internal const val DARK_ICON_RENDERER_VERSION = 1
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -683,8 +684,136 @@ private fun renderSystemMaterialIcon(context: Context, original: Drawable, style
 private fun renderLiquidGlassIcon(context: Context, original: Drawable): ImageBitmap =
     renderSystemMaterialIcon(context, original, EmbeddedIconStyle.LIQUID_GLASS)
 
-private fun renderDarkSystemIcon(context: Context, original: Drawable): ImageBitmap =
-    renderSystemMaterialIcon(context, original, EmbeddedIconStyle.DARK_GLASS)
+/** Oscuro-only dimensional renderer, matched to the supplied Samsung Phone/Gallery/Messages reference. */
+internal fun renderDarkReferenceIcon(context: Context, original: Drawable, packageName: String, appLabel: String): ImageBitmap {
+    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    drawTile(canvas, EmbeddedIconStyle.DARK_GLASS)
+
+    val adaptive = android.os.Build.VERSION.SDK_INT >= 26 && original is AdaptiveIconDrawable
+    val drawable = if (adaptive) original.foreground ?: original else original
+    val raw = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+    val oldBounds = android.graphics.Rect(drawable.bounds)
+    try { drawable.setBounds(0, 0, raw.width, raw.height); drawable.draw(Canvas(raw)) }
+    finally { drawable.bounds = oldBounds }
+    val art = if (!adaptive) stripDarkNeonEdgeBackground(raw).also { if (it !== raw) raw.recycle() } else raw
+
+    val glyphPackage = when (packageName) {
+        "com.samsung.android.dialer" -> "com.google.android.dialer"
+        "com.samsung.android.messaging" -> "com.google.android.apps.messaging"
+        else -> packageName
+    }
+    val mask = if (IconGlyphLibrary.hasOwnGlyph(glyphPackage)) {
+        IconGlyphLibrary.glyph(art, glyphPackage).copy(Bitmap.Config.ARGB_8888, false)
+    } else croppedMask(art)
+    val brand = preferredDarkBrandTone(packageName, dominantInstalledNeonTone(art), null, null)
+        ?: 0xFF37E9FF.toInt()
+    art.recycle()
+    if (mask == null || !hasUsefulLogoSilhouette(mask)) {
+        mask?.recycle()
+        drawDarkReferenceInitial(canvas, appLabel, brand)
+        return out.asImageBitmap()
+    }
+
+    val label = appLabel.trim().lowercase(java.util.Locale.ROOT)
+    if (label.contains("gallery") || label.contains("galería") || label.contains("fotos")) {
+        drawDarkReferenceGallery(canvas)
+        mask.recycle()
+        return out.asImageBitmap()
+    }
+
+    val content = croppedMask(mask)
+    mask.recycle()
+    if (content == null) { drawDarkReferenceInitial(canvas, appLabel, brand); return out.asImageBitmap() }
+    val box = TILE_SIZE * 0.68f
+    val scale = minOf(box / content.width, box / content.height)
+    val w = content.width * scale; val h = content.height * scale
+    val dst = RectF((TILE_SIZE - w) / 2f, (TILE_SIZE - h) / 2f, (TILE_SIZE + w) / 2f, (TILE_SIZE + h) / 2f)
+    val alpha = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    Canvas(alpha).drawBitmap(content, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    })
+    content.recycle()
+
+    // Soft contact shadow and a short, same-silhouette extrusion create volume without a square rim.
+    val shadow = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    Canvas(shadow).drawBitmap(alpha, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        .apply { colorFilter = PorterDuffColorFilter(0xB0000000.toInt(), PorterDuff.Mode.SRC_IN) })
+    canvas.drawBitmap(shadow, 0f, 3.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        maskFilter = android.graphics.BlurMaskFilter(4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    })
+    shadow.recycle()
+    val extrusionColor = shadeDarkReferenceColor(brand, 0.48f)
+    val extrusion = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(extrusionColor, PorterDuff.Mode.SRC_IN)
+    }
+    for (step in 4 downTo 1) canvas.drawBitmap(alpha, step * 0.65f, step * 1.15f, extrusion)
+
+    // Smooth colored face gradient clipped exactly to the glyph alpha, brighter at the crown.
+    val face = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val faceCanvas = Canvas(face)
+    faceCanvas.drawBitmap(alpha, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        .apply { colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN) })
+    faceCanvas.drawRect(RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, dst.top, 0f, dst.bottom,
+            intArrayOf(shadeDarkReferenceColor(brand, 1.24f), brand, shadeDarkReferenceColor(brand, 0.76f)),
+            floatArrayOf(0f, 0.50f, 1f), Shader.TileMode.CLAMP)
+        xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+    })
+    // A restrained upper-left specular pass, clipped to the colored face (never a tile-shaped shine).
+    faceCanvas.drawRect(RectF(dst.left, dst.top, dst.right, dst.top + h * 0.46f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(dst.left, dst.top, dst.right * 0.72f, dst.top + h * 0.46f,
+            0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+    })
+    canvas.drawBitmap(face, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    face.recycle(); alpha.recycle()
+    return out.asImageBitmap()
+}
+
+private fun shadeDarkReferenceColor(color: Int, factor: Float): Int = Color.rgb(
+    (Color.red(color) * factor).toInt().coerceIn(0, 255),
+    (Color.green(color) * factor).toInt().coerceIn(0, 255),
+    (Color.blue(color) * factor).toInt().coerceIn(0, 255))
+
+private fun drawDarkReferenceInitial(canvas: Canvas, label: String, color: Int) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        this.color = color; textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        setShadowLayer(2.5f, 1f, 3f, 0xAA000000.toInt())
+    }
+    paint.textSize = 108f
+    val fm = paint.fontMetrics
+    canvas.drawText(label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", 96f, 96f - (fm.ascent + fm.descent) / 2f, paint)
+}
+
+/** Six individually shaded petals reproduce the raised multicolor Gallery flower in the reference. */
+private fun drawDarkReferenceGallery(canvas: Canvas) {
+    val colors = intArrayOf(0xFFEC2478.toInt(), 0xFFD9239D.toInt(), 0xFFAE27B8.toInt(), 0xFFEA315F.toInt(), 0xFFFF552E.toInt(), 0xFFFF2B8D.toInt())
+    val petal = Path().apply {
+        moveTo(88f, 91f); cubicTo(72f, 74f, 65f, 57f, 74f, 39f)
+        cubicTo(82f, 20f, 108f, 19f, 116f, 40f); cubicTo(123f, 58f, 108f, 80f, 101f, 94f); close()
+    }
+    colors.forEachIndexed { i, color ->
+        canvas.save(); canvas.rotate(i * 60f, 96f, 96f)
+        val depth = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = shadeDarkReferenceColor(color, 0.42f); setShadowLayer(1.5f, 1f, 2f, 0x66000000) }
+        canvas.save(); canvas.translate(0f, 4f); canvas.drawPath(petal, depth); canvas.restore()
+        canvas.drawPath(petal, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(76f, 24f, 111f, 95f, shadeDarkReferenceColor(color, 1.22f), color, Shader.TileMode.CLAMP)
+        })
+        val highlight = Path().apply { moveTo(84f, 38f); cubicTo(78f, 51f, 82f, 65f, 91f, 77f) }
+        canvas.drawPath(highlight, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0x44FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2.1f; strokeCap = Paint.Cap.ROUND
+        })
+        canvas.restore()
+    }
+    canvas.drawCircle(96f, 96f, 8.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(88f, 86f, 104f, 105f, 0xFFFFFFFF.toInt(), 0xFFE8E0E8.toInt(), Shader.TileMode.CLAMP)
+    })
+}
+
+private fun renderDarkSystemIcon(context: Context, original: Drawable, packageName: String, appLabel: String): ImageBitmap =
+    renderDarkReferenceIcon(context, original, packageName, appLabel)
 
 fun renderEmbeddedPackIcon(
     context: Context,
@@ -695,11 +824,12 @@ fun renderEmbeddedPackIcon(
 ): ImageBitmap {
     // Expensive per-app material treatments use their own renderer cache.
     val expensiveStyle = style == EmbeddedIconStyle.WHITE_GLASS || style == EmbeddedIconStyle.DARK_GLASS || style == EmbeddedIconStyle.LIQUID_GLASS
-    val expensiveKey = if (expensiveStyle) "v$ICON_RENDERER_VERSION:${style.id}:app:$packageName" else null
+    val rendererVersion = if (style == EmbeddedIconStyle.DARK_GLASS) DARK_ICON_RENDERER_VERSION else ICON_RENDERER_VERSION
+    val expensiveKey = if (expensiveStyle) "v$rendererVersion:${style.id}:app:$packageName" else null
     expensiveKey?.let { IconPackAssets.rendered(context, it)?.let { cached -> return cached } }
     if (style == EmbeddedIconStyle.LIQUID_GLASS || style == EmbeddedIconStyle.DARK_GLASS) {
         val result = if (style == EmbeddedIconStyle.LIQUID_GLASS) renderLiquidGlassIcon(context, original)
-            else renderDarkSystemIcon(context, original)
+            else renderDarkSystemIcon(context, original, packageName, appLabel)
         return result.also { expensiveKey?.let { key -> IconPackAssets.putRendered(key, it) } }
     }
     if (style == EmbeddedIconStyle.WHITE_GLASS) {
@@ -752,6 +882,9 @@ internal fun neonBrandColor(color: Int): Int {
 internal fun preferredDarkBrandTone(packageName: String, installedTone: Int?, mappedTone: Int?, mappedColor: Int?): Int? {
     val brand = when (packageName) {
         "com.whatsapp", "com.whatsapp.w4b" -> Color.rgb(0, 205, 95)
+        "com.google.android.dialer", "com.android.phone", "com.samsung.android.dialer" -> Color.rgb(42, 202, 94)
+        "com.google.android.apps.messaging", "com.samsung.android.messaging" -> Color.rgb(32, 139, 255)
+        "com.google.android.apps.photos", "com.samsung.android.gallery3d" -> Color.rgb(244, 55, 143)
         "com.facebook.katana", "com.facebook.orca" -> Color.rgb(8, 102, 255)
         "com.instagram.android" -> Color.rgb(225, 48, 108)
         "com.pinterest" -> Color.rgb(230, 0, 35)
