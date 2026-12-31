@@ -67,7 +67,8 @@ internal object RepairEngine {
         val iconTheme = iconPrefs.getString("theme", IconTheme.ORIGINAL.key) ?: IconTheme.ORIGINAL.key
         if (IconTheme.entries.none { it.key == iconTheme }) return null
         val selectedThemeId = NexoTemasStore.selectedThemeId(context)
-        if (NexoTema.orden.none { it.id == selectedThemeId }) return null
+        if (NexoTema.entries.none { it.id == selectedThemeId } &&
+            selectedThemeId !in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio")) return null
         return JSONObject().put("version", SNAPSHOT_VERSION).put("savedAt", System.currentTimeMillis())
             .put("home", homeJson)
             .put("icon", JSONObject().put("theme", iconTheme))
@@ -368,8 +369,7 @@ internal object RepairEngine {
         val categoryCache = app.getSharedPreferences("nexo_cached_category", Context.MODE_PRIVATE)
         val cachedKeys = categoryCache.all.keys.toList()
         val staleKeys = cachedKeys.filter { pkg ->
-            runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isFailure &&
-                runCatching { app.packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
+            runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isFailure
         }
         if (staleKeys.isNotEmpty()) {
             val cacheEdits = categoryCache.edit()
