@@ -174,7 +174,9 @@ class NexoTemasBloqueCTest {
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
             openSettings(); openIcons()
-            composeRule.onNodeWithTag("restore-nexo-original-legacy").performSemanticsAction(SemanticsActions.OnClick) { it() }
+            scrollToIconEntry("system", "icon-entry-select-settings-system")
+            composeRule.onNodeWithTag("icon-entry-select-settings-system").performClick()
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsEnabled().performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
             composeRule.waitUntil(5_000) { NexoTemasStore.selectedTheme(ctx) == NexoTema.ORIGINAL && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ORIGINAL }
             assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-original").fetchSemanticsNodes().isNotEmpty())
