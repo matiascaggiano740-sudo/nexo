@@ -37,7 +37,12 @@ class IconSelectorInstrumentedTest {
         val empty = emptyList<AppItem>()
         listOf(NexoTema.ORIGINAL, NexoTema.NOCHE_CALIDA, NexoTema.AMANECER, NexoTema.ESMALTE).forEach { theme ->
             var bitmap: android.graphics.Bitmap? = null
+            var tileSampleX = 0
+            var tileSampleY = 0
             composeRule.activityRule.scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val widthPx = (256f * density).toInt()
+                val heightPx = (120f * density).toInt()
                 val host = ComposeView(activity).apply {
                     setContent {
                         CompositionLocalProvider(LocalNexoThemeTokens provides theme.tokens) {
@@ -46,15 +51,17 @@ class IconSelectorInstrumentedTest {
                     }
                 }
                 activity.addContentView(host, ViewGroup.LayoutParams(256, 120))
-                host.measure(android.view.View.MeasureSpec.makeMeasureSpec(256, android.view.View.MeasureSpec.EXACTLY),
-                    android.view.View.MeasureSpec.makeMeasureSpec(120, android.view.View.MeasureSpec.EXACTLY))
-                host.layout(0, 0, 256, 120)
-                bitmap = android.graphics.Bitmap.createBitmap(256, 120, android.graphics.Bitmap.Config.ARGB_8888)
+                host.measure(android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(heightPx, android.view.View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, widthPx, heightPx)
+                tileSampleX = (38f * density).toInt()
+                tileSampleY = (32f * density).toInt()
+                bitmap = android.graphics.Bitmap.createBitmap(widthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888)
                 host.draw(android.graphics.Canvas(bitmap))
                 (host.parent as? android.view.ViewGroup)?.removeView(host)
             }
             val rendered = requireNotNull(bitmap)
-            val folderTileEdge = rendered.getPixel(32, 32)
+            val folderTileEdge = rendered.getPixel(tileSampleX, tileSampleY)
             assertEquals("${theme.id} folder tile edge must be fully opaque", 255, android.graphics.Color.alpha(folderTileEdge))
             assertTrue("${theme.id} folder tile edge must not be transparent", folderTileEdge != android.graphics.Color.TRANSPARENT)
             rendered.recycle()
