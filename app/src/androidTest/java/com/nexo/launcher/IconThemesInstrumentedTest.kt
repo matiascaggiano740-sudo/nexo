@@ -464,7 +464,7 @@ class IconThemesInstrumentedTest {
                     android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 210 && android.graphics.Color.green(c) > 225 && android.graphics.Color.blue(c) > 210
                 } }
                 assertTrue("WhatsApp has a large white curved receiver with broad earpieces", lightReceiverPixels in 180..2800)
-                assertTrue("WhatsApp retains its green speech bubble", android.graphics.green(icon.getPixel(55, 106)) > 110)
+                assertTrue("WhatsApp retains its green speech bubble", android.graphics.Color.green(icon.getPixel(55, 106)) > 110)
             }
             if (labels[index] == "YouTube") assertTrue("YouTube has a light play triangle, not an empty cutout", android.graphics.Color.red(icon.getPixel(96, 96)) > 210)
             if (labels[index] == "X") {
