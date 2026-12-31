@@ -458,8 +458,23 @@ class IconThemesInstrumentedTest {
             assertTrue("${labels[index]} has an opaque near-black tile", android.graphics.Color.alpha(tile) > 240 && android.graphics.Color.red(tile) < 60)
             val px = IntArray(icon.width * icon.height); icon.getPixels(px, 0, icon.width, 0, 0, icon.width, icon.height)
             assertTrue("${labels[index]} has a large colored 3D glyph", px.count { android.graphics.Color.alpha(it) > 210 && android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) > 160 } > 350)
-            if (labels[index] == "WhatsApp") assertTrue("WhatsApp has a light handset inset in the green bubble", android.graphics.Color.red(icon.getPixel(96, 96)) > 180)
+            if (labels[index] == "WhatsApp") {
+                val lightReceiverPixels = (58..132).sumOf { y -> (58..136).count { x ->
+                    val c = icon.getPixel(x, y)
+                    android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 210 && android.graphics.Color.green(c) > 225 && android.graphics.Color.blue(c) > 210
+                } }
+                assertTrue("WhatsApp has a large white curved receiver with broad earpieces", lightReceiverPixels in 180..2800)
+                assertTrue("WhatsApp retains its green speech bubble", android.graphics.green(icon.getPixel(55, 106)) > 110)
+            }
             if (labels[index] == "YouTube") assertTrue("YouTube has a light play triangle, not an empty cutout", android.graphics.Color.red(icon.getPixel(96, 96)) > 210)
+            if (labels[index] == "X") {
+                val whiteMarkPixels = (32..160).sumOf { y -> (32..160).count { x ->
+                    val c = icon.getPixel(x, y)
+                    android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 210 && android.graphics.Color.green(c) > 220 && android.graphics.Color.blue(c) > 230
+                } }
+                assertTrue("X logo uses the recognizable tapered interlocking silhouette", whiteMarkPixels in 1400..9000)
+                assertTrue("X signature leaves its upper-left counter open", android.graphics.Color.red(icon.getPixel(55, 49)) < 65)
+            }
             icon.recycle(); source.recycle()
         }
         val encoded = Base64.encodeToString(java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.PNG, 100, stream); stream.toByteArray() }, Base64.NO_WRAP)

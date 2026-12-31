@@ -259,7 +259,7 @@ private val FULL_COLOR_PACKS = setOf(
 
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
-internal const val DARK_ICON_RENDERER_VERSION = 2
+internal const val DARK_ICON_RENDERER_VERSION = 3
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -702,6 +702,7 @@ internal fun renderDarkReferenceIcon(context: Context, original: Drawable, packa
         glyphPackage == "com.google.android.apps.photos" || label.contains("gallery") || label.contains("galería") || label.contains("fotos") -> "gallery"
         glyphPackage == "com.whatsapp" || glyphPackage == "com.whatsapp.w4b" -> "whatsapp"
         glyphPackage == "com.google.android.youtube" -> "youtube"
+        glyphPackage == "com.x.android" || glyphPackage == "com.twitter.android" || glyphPackage == "com.twitter.android.lite" -> "x"
         else -> null
     }
     if (referenceMark != null) {
@@ -711,6 +712,7 @@ internal fun renderDarkReferenceIcon(context: Context, original: Drawable, packa
             "gallery" -> drawDarkReferenceGallery(canvas)
             "whatsapp" -> drawDarkReferenceWhatsApp(canvas)
             "youtube" -> drawDarkReferenceYouTube(canvas)
+            "x" -> drawDarkReferenceX(canvas)
         }
         return out.asImageBitmap()
     }
@@ -862,15 +864,24 @@ private fun drawDarkReferenceGallery(canvas: Canvas) {
 }
 
 private fun drawDarkReferenceWhatsApp(canvas: Canvas) {
-    val bubble = Path().apply { addRoundRect(RectF(39f, 33f, 153f, 144f), 45f, 45f, Path.Direction.CW); moveTo(60f, 132f); lineTo(43f, 160f); lineTo(85f, 145f); close() }
+    val bubble = Path().apply { addRoundRect(RectF(35f, 29f, 157f, 147f), 48f, 48f, Path.Direction.CW); moveTo(59f, 135f); lineTo(39f, 163f); lineTo(86f, 148f); close() }
     drawDarkReferenceRaisedPath(canvas, bubble, 0xFF16D66B.toInt())
-    val handset = Path().apply {
-        moveTo(69f, 61f); cubicTo(65f, 61f, 62f, 66f, 63f, 72f)
-        cubicTo(67f, 91f, 84f, 109f, 103f, 114f); cubicTo(110f, 115f, 115f, 110f, 115f, 105f)
-        lineTo(103f, 95f); cubicTo(101f, 93f, 98f, 94f, 95f, 97f); lineTo(89f, 101f)
-        cubicTo(81f, 97f, 76f, 91f, 72f, 83f); lineTo(77f, 77f); cubicTo(79f, 74f, 78f, 71f, 76f, 68f); close()
+    // Classic WhatsApp receiver: a substantial curved body with two broad, flared earpieces.
+    val receiver = Path().apply {
+        moveTo(70f, 62f)
+        cubicTo(65f, 61f, 61f, 66f, 63f, 74f)
+        cubicTo(69f, 101f, 89f, 121f, 116f, 128f)
+        cubicTo(124f, 130f, 129f, 125f, 128f, 119f)
+        lineTo(123f, 105f)
+        cubicTo(122f, 101f, 119f, 99f, 115f, 101f)
+        lineTo(104f, 107f)
+        cubicTo(94f, 103f, 85f, 94f, 81f, 84f)
+        lineTo(88f, 73f)
+        cubicTo(90f, 70f, 89f, 67f, 85f, 65f)
+        lineTo(70f, 62f)
+        close()
     }
-    drawDarkReferenceRaisedPath(canvas, handset, 0xFFF7FFF9.toInt())
+    drawDarkReferenceRaisedPath(canvas, receiver, 0xFFF8FFFA.toInt(), highlight = false)
 }
 
 private fun drawDarkReferenceYouTube(canvas: Canvas) {
@@ -878,6 +889,17 @@ private fun drawDarkReferenceYouTube(canvas: Canvas) {
     drawDarkReferenceRaisedPath(canvas, body, 0xFFFF2638.toInt())
     val play = Path().apply { moveTo(83f, 72f); lineTo(125f, 96f); lineTo(83f, 120f); close() }
     drawDarkReferenceRaisedPath(canvas, play, 0xFFF8FAFF.toInt(), highlight = false)
+}
+
+/** Official X silhouette: tapered interlocking diagonals, not a generic equal-width cross. */
+private fun drawDarkReferenceX(canvas: Canvas) {
+    val mark = Path().apply {
+        moveTo(35f, 32f); lineTo(73f, 32f); lineTo(100f, 69f)
+        lineTo(131f, 32f); lineTo(158f, 32f); lineTo(113f, 85f)
+        lineTo(161f, 160f); lineTo(124f, 160f); lineTo(95f, 119f)
+        lineTo(60f, 160f); lineTo(33f, 160f); lineTo(82f, 102f); close()
+    }
+    drawDarkReferenceRaisedPath(canvas, mark, 0xFFEAF3FF.toInt(), highlight = true)
 }
 
 private fun renderDarkSystemIcon(context: Context, original: Drawable, packageName: String, appLabel: String): ImageBitmap =
