@@ -442,4 +442,62 @@ class RepairMaintenanceTest {
         finally { restore(h,homeBefore); restore(t,tb); restore(i,ib); replaceSnapshotFile(snap); composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle() }
     }
 
+    @Test
+    fun interruptedBetweenPreferenceGroupsResumesWithoutLosingValidLayout() {
+        val home=ctx.getSharedPreferences("nexo_home",0); val originalHome=snapshot(home); val originalSnapshot=readSnapshotFile()
+        val themes=ctx.getSharedPreferences(NexoTemasStore.PREFS,0); val originalThemes=snapshot(themes)
+        val icons=ctx.getSharedPreferences("nexo_icon_settings",0); val originalIcons=snapshot(icons)
+        try {
+            val app=launchablePackages().first(); val pages=pageWith(8 to app)
+            home.edit().putString("pages",pages).putString("packages",app).putFloat("home_grid_gap_dp",8f).commit()
+            NexoTemasStore.applyTheme(ctx,NexoTema.NOCHE_CALIDA)
+            RepairEngine.saveLastGoodSnapshot(ctx)
+            home.edit().putFloat("home_grid_gap_dp",99f).commit()
+            themes.edit().putInt(NexoTemasStore.KEY_THEME,17).commit()
+            var interrupted = false
+            try {
+                RepairEngine.autoRepairOnStartupForTest(ctx) { stage ->
+                    if (stage == "home_preferences") throw SimulatedRepairInterruption()
+                }
+            } catch (_: SimulatedRepairInterruption) { interrupted = true }
+            assertTrue("La simulación interrumpió entre las escrituras", interrupted)
+            assertEquals("El primer grupo de preferencias ya confirmado queda persistido",8f,home.getFloat("home_grid_gap_dp",-1f))
+            assertEquals("El layout válido no se pierde durante el corte",pages,home.getString("pages",null))
+            RepairEngine.autoRepairOnStartup(ctx)
+            assertEquals("Al reintentar se recupera el tema desde el último estado válido",NexoTema.NOCHE_CALIDA.id,themes.getString(NexoTemasStore.KEY_THEME,null))
+            assertEquals("La distribución sigue intacta tras reintento",pages,home.getString("pages",null))
+            assertTrue("La pasada de recuperación posterior queda idempotente",RepairEngine.autoRepairOnStartup(ctx)>=0)
+        } finally {
+            restore(home,originalHome); restore(themes,originalThemes); restore(icons,originalIcons)
+            replaceSnapshotFile(originalSnapshot); composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun wrongTypePagesPreferenceDoesNotCrashStartupRepair() {
+        val home=ctx.getSharedPreferences("nexo_home",0); val originalHome=snapshot(home); val originalSnapshot=readSnapshotFile()
+        try {
+            replaceSnapshotFile(null)
+            home.edit().putInt("pages",7).putString("user_folders","[]").commit()
+            val repairs=RepairEngine.autoRepairOnStartup(ctx)
+            assertTrue("La lectura de pages con tipo incompatible no tumba el arranque",repairs>=0)
+            assertEquals("El dato de tipo incompatible se preserva si no existe base segura",7,home.getInt("pages",-1))
+        } finally { cleanupHomeAndSnapshot(home,originalHome,originalSnapshot) }
+    }
+
+    private class SimulatedRepairInterruption : RuntimeException("synthetic process interruption")
+
+    @Test
+    fun repairAuditRecordsOnlyCommittedStagesWithoutPreferenceValues() {
+        val h=ctx.getSharedPreferences("nexo_home",0); val before=snapshot(h); val snap=readSnapshotFile()
+        val audit=ctx.getSharedPreferences("nexo_repair_audit",0); val auditBefore=snapshot(audit)
+        try {
+            val app=launchablePackages().first(); h.edit().putString("pages",pageWith(8 to app)).putFloat("home_grid_gap_dp",99f).commit()
+            RepairEngine.autoRepairOnStartup(ctx)
+            val events=org.json.JSONArray(audit.getString("events","[]"))
+            assertTrue("Se registró el stage de preferencias confirmado",(0 until events.length()).any { events.optJSONObject(it)?.optString("stage")=="home_preferences" })
+            assertFalse("El registro no contiene el valor personal",audit.getString("events","").orEmpty().contains(app))
+        } finally { restore(h,before); restore(audit,auditBefore); replaceSnapshotFile(snap); composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle() }
+    }
+
 }

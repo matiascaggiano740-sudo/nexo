@@ -37,36 +37,51 @@ internal object RepairEngine {
 
     internal fun buildLastGoodSnapshot(context: Context): JSONObject? {
         val home = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
-        val pages = home.getString("pages", null)
+        val pages = home.all["pages"] as? String
         if (pages.isNullOrBlank() || !validLayout(pages)) return null
         val scale = runCatching { home.getFloat("home_icon_scale", DEFAULT_HOME_ICON_SCALE) }.getOrNull() ?: return null
         val gap = runCatching { home.getFloat("home_grid_gap_dp", 8f) }.getOrNull() ?: return null
         if (!scale.isFinite() || scale !in 0f..1f || !gap.isFinite() || gap !in 4f..14f) return null
-        val currentPage = runCatching { home.getInt("current_page", 0) }.getOrNull() ?: return null
+        val currentPageValue = home.all["current_page"]
+        val currentPage = when (currentPageValue) { null -> 0; is Int -> currentPageValue; else -> return null }
+        val foldersRaw = home.all["user_folders"]?.let { it as? String } ?: if ("user_folders" in home.all) return null else "[]"
+        if (readFolders(foldersRaw) == null) return null
         val up = home.all["swipe_up_action"]
         val down = home.all["swipe_down_action"]
         if (up != null && up !in setOf("drawer", "none")) return null
         if (down != null && down !in setOf("settings", "none")) return null
-        val dock = home.getString("dock_packages", "").orEmpty()
+        val packagesValue = home.all["packages"]
+        if (packagesValue != null && packagesValue !is String) return null
+        val packages = packagesValue as? String ?: ""
+        val dockValue = home.all["dock_packages"]
+        if (dockValue != null && dockValue !is String) return null
+        val dock = dockValue as? String ?: ""
         val dockTokens = if (dock.isBlank()) emptyList() else dock.split("|")
         if (dockTokens.size > 12 || dockTokens.any { it.length > 256 }) return null
         val homeJson = JSONObject().put("pages", pages)
-            .put("packages", home.getString("packages", "").orEmpty())
-            .put("user_folders", home.getString("user_folders", "[]").orEmpty())
+            .put("packages", packages)
+            .put("user_folders", foldersRaw)
             .put("dock_packages", dock)
             .put("current_page", currentPage)
             .put("home_icon_scale", scale)
             .put("home_grid_gap_dp", gap)
             .put("swipe_up_action", up ?: "drawer")
             .put("swipe_down_action", down ?: "none")
-            .put("one_hand", runCatching { home.getBoolean("one_hand", false) }.getOrDefault(false))
-        home.getStringSet(HIDDEN_APP_PACKAGES_PREFERENCE, emptySet())?.let { hidden ->
+            .put("one_hand", when (val oneHand = home.all["one_hand"]) { null -> false; is Boolean -> oneHand; else -> return null })
+        val hiddenValue = home.all[HIDDEN_APP_PACKAGES_PREFERENCE]
+        if (hiddenValue != null && (hiddenValue !is Set<*> || hiddenValue.any { it !is String })) return null
+        (hiddenValue as? Set<*>)?.map { it as String }?.let { hidden ->
             homeJson.put("hidden_apps", org.json.JSONArray(hidden.sorted()))
         }
         val iconPrefs = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
-        val iconTheme = iconPrefs.getString("theme", IconTheme.ORIGINAL.key) ?: IconTheme.ORIGINAL.key
+        val rawIconTheme = iconPrefs.all["theme"]
+        if (rawIconTheme != null && rawIconTheme !is String) return null
+        val iconTheme = rawIconTheme as? String ?: IconTheme.ORIGINAL.key
         if (IconTheme.entries.none { it.key == iconTheme }) return null
-        val selectedThemeId = NexoTemasStore.selectedThemeId(context)
+        val themePrefs = context.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE)
+        val rawSelectedTheme = themePrefs.all[NexoTemasStore.KEY_THEME]
+        if (rawSelectedTheme != null && rawSelectedTheme !is String) return null
+        val selectedThemeId = rawSelectedTheme as? String ?: NexoTema.ORIGINAL.id
         if (NexoTema.entries.none { it.id == selectedThemeId } &&
             selectedThemeId !in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio")) return null
         return JSONObject().put("version", SNAPSHOT_VERSION).put("savedAt", System.currentTimeMillis())
@@ -82,6 +97,10 @@ internal object RepairEngine {
         if (json == null || json.optInt("version", -1) != SNAPSHOT_VERSION) return false
         val home = json.optJSONObject("home") ?: return false
         if (!validLayout(home.optString("pages", ""))) return false
+        if (home.optString("packages", "").length > 8_192) return false
+        if (home.optString("dock_packages", "").split("|").size > 12) return false
+        if (readFolders(home.optString("user_folders", "[]")) == null) return false
+        if (home.has("hidden_apps") && home.optJSONArray("hidden_apps") == null) return false
         val icon = json.optJSONObject("icon") ?: return false
         val iconTheme = icon.optString("theme", IconTheme.ORIGINAL.key)
         if (IconTheme.entries.none { it.key == iconTheme }) return false
@@ -141,6 +160,19 @@ internal object RepairEngine {
         }
     }.getOrNull()
 
+    private fun recordRepairAudit(context: Context, stage: String, count: Int, reason: String = "") {
+        if (count <= 0) return
+        runCatching {
+            val prefs = context.getSharedPreferences("nexo_repair_audit", Context.MODE_PRIVATE)
+            val oldText = prefs.getString("events", "[]").orEmpty()
+            val old = runCatching { org.json.JSONArray(oldText) }.getOrDefault(org.json.JSONArray())
+            val next = org.json.JSONArray()
+            for (i in (old.length() - 28).coerceAtLeast(0) until old.length()) old.optJSONObject(i)?.let(next::put)
+            next.put(JSONObject().put("at", System.currentTimeMillis()).put("stage", stage.take(48)).put("count", count).put("reason", reason.take(180)))
+            prefs.edit().putString("events", next.toString()).commit()
+        }
+    }
+
     private fun serializeFolders(folders: List<Pair<String, List<String>>>): String {
         val array = org.json.JSONArray()
         folders.forEach { (name, packages) ->
@@ -185,7 +217,20 @@ internal object RepairEngine {
      * dock, pack, ajustes y caché de categorías. Restaura desde la copia buena solo cuando la
      * distribución principal existe pero está dañada o incompleta. Nunca toca IDs de widgets.
      */
-    fun autoRepairOnStartup(context: Context, statusOverride: ((String) -> Boolean?)? = null): Int {
+    fun autoRepairOnStartup(context: Context, statusOverride: ((String) -> Boolean?)? = null): Int =
+        autoRepairCore(context, statusOverride, null)
+
+    internal fun autoRepairOnStartupForTest(
+        context: Context,
+        statusOverride: ((String) -> Boolean?)? = null,
+        afterStage: (String) -> Unit
+    ): Int = autoRepairCore(context, statusOverride, afterStage)
+
+    private fun autoRepairCore(
+        context: Context,
+        statusOverride: ((String) -> Boolean?)?,
+        afterStageForTest: ((String) -> Unit)?
+    ): Int {
         val app = context.applicationContext
         var repairs = 0
         val snapshotRoot = readLastGoodSnapshot(app)
@@ -193,15 +238,19 @@ internal object RepairEngine {
         val home = app.getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
         val edits = home.edit()
         var changed = false
+        val homeAuditReasons = mutableListOf<String>()
 
         // 1. Distribución principal: dañada o incompleta se restaura desde la copia buena válida.
-        val rawPages = home.getString("pages", null)
+        val rawPagesValue = home.all["pages"]
+        val rawPages = rawPagesValue as? String
         var pagesText = rawPages
-        val layoutDamaged = rawPages != null && !validLayout(rawPages)
+        val layoutDamaged = (rawPagesValue != null && rawPages == null) || (rawPages != null && !validLayout(rawPages))
         // Missing is ambiguous; never resurrect an old layout without evidence of corruption.
         if (layoutDamaged) {
             val snapPages = snapshotHome?.optString("pages", null)
-            val currentFolders = readFolders(home.getString("user_folders", "[]"))
+            val rawFolderValue = home.all["user_folders"]
+            val folderString = rawFolderValue as? String ?: if (rawFolderValue == null) "[]" else null
+            val currentFolders = folderString?.let(::readFolders)
             val snapshotFolders = readFolders(snapshotHome?.optString("user_folders", "[]"))
             val snapshotStructureMatches = currentFolders != null && snapshotFolders != null && currentFolders == snapshotFolders
             val repaired = if (currentFolders != null) rawPages?.let { RecoveryMaintenance.repairSavedPages(it) } else null
@@ -213,14 +262,21 @@ internal object RepairEngine {
             if (replacement != null && replacement != rawPages) {
                 pagesText = replacement
                 edits.putString("pages", replacement)
+                homeAuditReasons += if (repaired != null && replacement == repaired) "layout_structure_repaired" else "layout_restored_from_valid_snapshot"
                 val restored = runCatching { edits.commit() }.getOrDefault(false)
-                if (restored) { repairs++; changed = false } else pagesText = rawPages
+                if (restored) {
+                    repairs++; changed = false
+                    recordRepairAudit(app, "layout_recovery", 1, if (repaired != null && replacement == repaired) "structure_repaired" else "restored_from_valid_snapshot")
+                } else pagesText = rawPages
             }
         }
 
+        val repairsBeforeHomeBatch = repairs
         // 2. Reindexar apps: quitar accesos fantasma de inicio, carpetas y dock sin mover el resto.
         if (!pagesText.isNullOrBlank() && validLayout(pagesText)) {
-            val folders = readFolders(home.getString("user_folders", "[]"))
+            val rawFolderValue = home.all["user_folders"]
+            val folderString = rawFolderValue as? String ?: if (rawFolderValue == null) "[]" else null
+            val folders = folderString?.let(::readFolders)
             // Ambiguous folder data must never be partially serialized over user data.
             if (folders != null) {
             val pages = pagesText.split("~").map { it.split("|").toMutableList() }
@@ -257,6 +313,8 @@ internal object RepairEngine {
                     edits.putString("packages", pages.firstOrNull().orEmpty().filter { it.isNotBlank() && it != "-" }.joinToString("|"))
                     if (foldersChanged) edits.putString("user_folders", serializeFolders(newFolders))
                     changed = true
+                    if (cellRepairs > 0) homeAuditReasons += "removed_confirmed_uninstalled_or_missing_folder_references"
+                    if (foldersChanged) homeAuditReasons += "removed_confirmed_uninstalled_folder_members"
                     repairs += folderRepairs + cellRepairs
                     pagesText = serialized
                 }
@@ -265,7 +323,8 @@ internal object RepairEngine {
         }
 
         // 3. Dock: remove only entries positively identified as uninstalled.
-        val rawDock = home.getString("dock_packages", null)
+        val rawDockValue = home.all["dock_packages"]
+        val rawDock = rawDockValue as? String
         if (rawDock != null && rawDock.isNotBlank()) {
             val dockTokens = rawDock.split("|")
             val installedDock = installedStatus(app, dockTokens, statusOverride)
@@ -280,6 +339,7 @@ internal object RepairEngine {
             if (dockRepairs > 0) {
                 edits.putString("dock_packages", cleanedDock.joinToString("|"))
                 changed = true
+                homeAuditReasons += "removed_confirmed_uninstalled_dock_entries"
                 repairs += dockRepairs
             }
         }
@@ -288,30 +348,34 @@ internal object RepairEngine {
         val gapValue = home.all["home_grid_gap_dp"]
         if (gapValue != null && !(gapValue is Float && gapValue.isFinite() && gapValue in 4f..14f)) {
             val fixed = (gapValue as? Float)?.takeIf { it.isFinite() }?.coerceIn(4f, 14f) ?: 8f
-            edits.putFloat("home_grid_gap_dp", fixed); changed = true; repairs++
+            edits.putFloat("home_grid_gap_dp", fixed); changed = true; repairs++; homeAuditReasons += "home_grid_gap_dp_out_of_range_or_wrong_type"
         }
         val scaleValue = home.all["home_icon_scale"]
         if (scaleValue != null && !(scaleValue is Float && scaleValue.isFinite() && scaleValue in 0f..1f)) {
             val fixed = (scaleValue as? Float)?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: DEFAULT_HOME_ICON_SCALE
-            edits.putFloat("home_icon_scale", fixed); changed = true; repairs++
+            edits.putFloat("home_icon_scale", fixed); changed = true; repairs++; homeAuditReasons += "home_icon_scale_out_of_range_or_wrong_type"
         }
         val upValue = home.all["swipe_up_action"]
-        if (upValue != null && upValue !in setOf("drawer", "none")) { edits.putString("swipe_up_action", "drawer"); changed = true; repairs++ }
+        if (upValue != null && upValue !in setOf("drawer", "none")) { edits.putString("swipe_up_action", "drawer"); changed = true; repairs++; homeAuditReasons += "swipe_up_action_unrecognized" }
         val downValue = home.all["swipe_down_action"]
-        if (downValue != null && downValue !in setOf("settings", "none")) { edits.putString("swipe_down_action", "none"); changed = true; repairs++ }
+        if (downValue != null && downValue !in setOf("settings", "none")) { edits.putString("swipe_down_action", "none"); changed = true; repairs++; homeAuditReasons += "swipe_down_action_unrecognized" }
         val oneHandValue = home.all["one_hand"]
-        if (oneHandValue != null && oneHandValue !is Boolean) { edits.putBoolean("one_hand", false); changed = true; repairs++ }
+        if (oneHandValue != null && oneHandValue !is Boolean) { edits.putBoolean("one_hand", false); changed = true; repairs++; homeAuditReasons += "one_hand_wrong_type" }
         val pageValue = home.all["current_page"]
-        if (pageValue != null && pageValue !is Int) { edits.putInt("current_page", 0); changed = true; repairs++ }
+        if (pageValue != null && pageValue !is Int) { edits.putInt("current_page", 0); changed = true; repairs++; homeAuditReasons += "current_page_wrong_type" }
         else if (pagesText != null && validLayout(pagesText) && pageValue is Int) {
             val lastPage = pagesText.count { it == '~' }
-            if (pageValue !in 0..lastPage) { edits.putInt("current_page", pageValue.coerceIn(0, lastPage)); changed = true; repairs++ }
+            if (pageValue !in 0..lastPage) { edits.putInt("current_page", pageValue.coerceIn(0, lastPage)); changed = true; repairs++; homeAuditReasons += "current_page_out_of_bounds" }
         }
 
         if (changed) {
             val committed = runCatching { edits.commit() }.getOrDefault(false)
-            if (!committed) repairs = 0
+            if (!committed) repairs = repairsBeforeHomeBatch
+            else recordRepairAudit(app, "home_preferences", repairs - repairsBeforeHomeBatch, homeAuditReasons.distinct().joinToString(","))
         }
+        // This seam is only used by isolated instrumented tests to model process death between
+        // preference groups; production callers leave it null.
+        afterStageForTest?.invoke("home_preferences")
 
         // 5. Pack de iconos: un ID desconocido vuelve al de la copia buena o a Sistema.
         val iconPrefs = app.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
@@ -319,7 +383,7 @@ internal object RepairEngine {
         if (packValue != null && packValue !is String) {
             val snapshotTheme = snapshotRoot?.optJSONObject("icon")?.optString("theme", null)
             val fixedTheme = IconTheme.entries.firstOrNull { it.key == snapshotTheme }?.key ?: IconTheme.ORIGINAL.key
-            if (runCatching { iconPrefs.edit().putString("theme", fixedTheme).commit() }.getOrDefault(false)) repairs++
+            if (runCatching { iconPrefs.edit().putString("theme", fixedTheme).commit() }.getOrDefault(false)) { repairs++; recordRepairAudit(app, "icon_pack_type", 1, "legacy_icon_settings_theme_wrong_type") }
         }
 
         // 6. Personalización: valores válidos; claves desconocidas no se tocan.
@@ -355,7 +419,7 @@ internal object RepairEngine {
         if (dockCountValue != null && !(dockCountValue is Int && dockCountValue in 3..6)) {
             pEdits.putInt("dock_count", (dockCountValue as? Int)?.coerceIn(3, 6) ?: 5); pChanged = true; pRepairs++
         }
-        if (pChanged && runCatching { pEdits.commit() }.getOrDefault(false)) repairs += pRepairs
+        if (pChanged && runCatching { pEdits.commit() }.getOrDefault(false)) { repairs += pRepairs; recordRepairAudit(app, "personalization_types", pRepairs, "known_preference_key_wrong_type") }
 
         // 7. Visual: tipos inválidos vuelven al valor por defecto.
         val visual = app.getSharedPreferences("nexo", Context.MODE_PRIVATE)
@@ -364,7 +428,7 @@ internal object RepairEngine {
             val v = visual.all[key]
             if (v != null && v !is String) { vEdits.remove(key); vChanged = true; vRepairs++ }
         }
-        if (vChanged && runCatching { vEdits.commit() }.getOrDefault(false)) repairs += vRepairs
+        if (vChanged && runCatching { vEdits.commit() }.getOrDefault(false)) { repairs += vRepairs; recordRepairAudit(app, "visual_types", vRepairs, "city_or_quote_wrong_type") }
 
         // 8. Caché de categorías: solo se invalidan entradas de paquetes ya no instalados.
         val categoryCache = app.getSharedPreferences("nexo_cached_category", Context.MODE_PRIVATE)
@@ -375,7 +439,7 @@ internal object RepairEngine {
         if (staleKeys.isNotEmpty()) {
             val cacheEdits = categoryCache.edit()
             staleKeys.forEach { cacheEdits.remove(it) }
-            if (runCatching { cacheEdits.commit() }.getOrDefault(false)) repairs += staleKeys.size
+            if (runCatching { cacheEdits.commit() }.getOrDefault(false)) { repairs += staleKeys.size; recordRepairAudit(app, "stale_category_cache", staleKeys.size, "package_manager_reported_missing_package") }
         }
 
         // Restaurar selectedThemeId desde la copia buena solo si el ID persistido está dañado.
@@ -384,9 +448,6 @@ internal object RepairEngine {
         val themePrefs = app.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE)
         val rawThemeValue = themePrefs.all[NexoTemasStore.KEY_THEME]
         val currentThemeId = rawThemeValue as? String
-        val knownThemeId = currentThemeId?.let { id ->
-            NexoTema.entries.any { it.id == id } || id in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio")
-        } == true
         // Unknown but well-typed IDs may belong to a newer build; only absent/wrong-type is repairable.
         if (rawThemeValue == null || rawThemeValue !is String) {
             val snapshotThemeId = snapshotRoot?.optJSONObject("nexoTheme")
@@ -395,11 +456,14 @@ internal object RepairEngine {
             val safeThemeId = snapshotThemeId ?: NexoTema.ORIGINAL.id
             val savedTheme = runCatching { themePrefs.edit().putString(NexoTemasStore.KEY_THEME, safeThemeId).commit() }.getOrDefault(false)
             if (savedTheme) {
-                val selectedPack = themePrefs.getString(NexoTemasStore.KEY_PACK, null)
-                if (selectedPack == null || IconTheme.entries.none { it.key == selectedPack }) {
+                repairs++; recordRepairAudit(app, "theme_type", 1, "selected_theme_id_missing_or_wrong_type")
+                val rawSelectedPack = themePrefs.all[NexoTemasStore.KEY_PACK]
+                val selectedPack = rawSelectedPack as? String
+                if (rawSelectedPack == null || rawSelectedPack !is String || IconTheme.entries.none { it.key == selectedPack }) {
                     val fallbackPack = NexoTema.porId(safeThemeId).iconPack.key
-                    themePrefs.edit().putString(NexoTemasStore.KEY_PACK, fallbackPack).commit()
-                    app.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit().putString("theme", fallbackPack).commit()
+                    val themePackSaved = themePrefs.edit().putString(NexoTemasStore.KEY_PACK, fallbackPack).commit()
+                    val legacyPackSaved = app.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).edit().putString("theme", fallbackPack).commit()
+                    if (themePackSaved || legacyPackSaved) recordRepairAudit(app, "theme_pack_compatibility", 1, "selected_pack_missing_or_wrong_type")
                 }
             }
         }
@@ -412,8 +476,10 @@ internal object RepairEngine {
 
     internal fun isStateHealthy(context: Context): Boolean {
         val home = context.getSharedPreferences("nexo_home", Context.MODE_PRIVATE)
-        val pages = home.getString("pages", null)
-        if (pages != null && !validLayout(pages)) return false
+        val rawPages = home.all["pages"]
+        if (rawPages != null && (rawPages !is String || !validLayout(rawPages))) return false
+        val rawFolders = home.all["user_folders"]
+        if (rawFolders != null && (rawFolders !is String || readFolders(rawFolders) == null)) return false
         val gap = home.all["home_grid_gap_dp"]
         if (gap != null && !(gap is Float && gap.isFinite() && gap in 4f..14f)) return false
         val scale = home.all["home_icon_scale"]
@@ -424,6 +490,13 @@ internal object RepairEngine {
         if (down != null && down !in setOf("settings", "none")) return false
         val pack = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).all["theme"]
         if (pack != null && pack !is String) return false
+        val theme = context.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE).all[NexoTemasStore.KEY_THEME]
+        if (theme != null && theme !is String) return false
+        val personal = context.getSharedPreferences("nexo_personalization", Context.MODE_PRIVATE).all
+        for (key in listOf("accent", "header_mode", "folder_glass", "swipe_speed")) if (personal[key] != null && personal[key] !is String) return false
+        for (key in listOf("show_labels", "dock_visible")) if (personal[key] != null && personal[key] !is Boolean) return false
+        for (key in listOf("wallpaper_dim", "wallpaper_warm")) if (personal[key] != null && personal[key] !is Float) return false
+        if (personal["dock_count"] != null && personal["dock_count"] !is Int) return false
         return true
     }
 
