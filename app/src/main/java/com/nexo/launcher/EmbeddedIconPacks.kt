@@ -258,7 +258,7 @@ private val FULL_COLOR_PACKS = setOf(
 )
 
 private const val TILE_SIZE = 192
-internal const val ICON_RENDERER_VERSION = 14
+internal const val ICON_RENDERER_VERSION = 15
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -639,30 +639,38 @@ private fun renderSystemMaterialIcon(context: Context, original: Drawable, style
     } }
     if (right < left || bottom < top) { source.recycle(); return out.asImageBitmap() }
     val content = android.graphics.Rect(left, top, right + 1, bottom + 1)
-    val fit = minOf(124f / content.width(), 124f / content.height())
+    // Oscuro uses one centered optical box for Adaptive and legacy sources.
+    val darkStyle = style == EmbeddedIconStyle.DARK_GLASS
+    val fitBox = if (darkStyle) 120f else 124f
+    val centerY = if (darkStyle) 96f else 94f
+    val fit = minOf(fitBox / content.width(), fitBox / content.height())
     val w = content.width() * fit; val h = content.height() * fit
-    val dst = RectF(96f - w / 2f, 94f - h / 2f, 96f + w / 2f, 94f + h / 2f)
+    val dst = RectF(96f - w / 2f, centerY - h / 2f, 96f + w / 2f, centerY + h / 2f)
     val logo = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
     Canvas(logo).drawBitmap(source, content, RectF(0f, 0f, logo.width.toFloat(), logo.height.toFloat()),
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     // Contact shadow and a small cool glass rim are clipped to the logo's own alpha silhouette.
     val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = PorterDuffColorFilter(0x80526070.toInt(), PorterDuff.Mode.SRC_IN)
-        maskFilter = android.graphics.BlurMaskFilter(4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        maskFilter = android.graphics.BlurMaskFilter(if (darkStyle) 2.5f else 4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
     }
-    canvas.drawBitmap(logo, null, RectF(dst.left + 1.5f, dst.top + 4f, dst.right + 1.5f, dst.bottom + 4f), shadowPaint)
+    val shadowOffsetX = if (darkStyle) 1f else 1.5f
+    val shadowOffsetY = if (darkStyle) 2.5f else 4f
+    canvas.drawBitmap(logo, null, RectF(dst.left + shadowOffsetX, dst.top + shadowOffsetY, dst.right + shadowOffsetX, dst.bottom + shadowOffsetY), shadowPaint)
     val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = PorterDuffColorFilter(0xAFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
+        colorFilter = PorterDuffColorFilter(if (darkStyle) 0x70FFFFFF else 0xAFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
     }
-    canvas.drawBitmap(logo, null, RectF(dst.left - 1.8f, dst.top - 1.8f, dst.right + 1.8f, dst.bottom + 1.8f), rimPaint)
+    val rimOutset = if (darkStyle) 1f else 1.8f
+    canvas.drawBitmap(logo, null, RectF(dst.left - rimOutset, dst.top - rimOutset, dst.right + rimOutset, dst.bottom + rimOutset), rimPaint)
     canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    // White specular reflections finish the factory icon without changing its brand hues.
+    // Only Oscuro avoids a second full-strength mark pass; Liquid Glass preserves its prior look.
     val save = canvas.saveLayer(dst, null)
-    canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    if (!darkStyle) canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val gloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         // Neutral white specular keeps the OEM logo's actual color distribution intact.
         shader = LinearGradient(dst.left, dst.top, dst.right, dst.bottom,
-            intArrayOf(0x62FFFFFF, 0x20FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.38f, 1f), Shader.TileMode.CLAMP)
+            if (darkStyle) intArrayOf(0x34FFFFFF, 0x12FFFFFF, 0x00FFFFFF) else intArrayOf(0x62FFFFFF, 0x20FFFFFF, 0x00FFFFFF),
+            if (darkStyle) floatArrayOf(0f, 0.34f, 1f) else floatArrayOf(0f, 0.38f, 1f), Shader.TileMode.CLAMP)
         xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
     }
     canvas.drawRoundRect(dst, 18f, 18f, gloss)
