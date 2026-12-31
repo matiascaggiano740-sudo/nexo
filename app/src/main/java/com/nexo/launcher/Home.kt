@@ -2843,7 +2843,7 @@ fun FolderIcon(
     val labelWidthModifier = if (expandLabelToCell) Modifier.widthIn(min = size + 12.dp).fillMaxWidth() else Modifier.width(size + 12.dp)
     Column(modifier.then(labelWidthModifier).then(interactionModifier).testTag(testTag ?: "home-folder-$name"), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(nexoTemaColor(LocalNexoThemeTokens.current.folder)).padding(4.dp)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(size * 0.3f)).background(nexoTemaColor(LocalNexoThemeTokens.current.folder).copy(alpha = 1f)).testTag("folder-tile-$name").padding(4.dp)) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(previewGap, Alignment.CenterVertically)) {
                     (0 until 3).forEach { rowIndex ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(previewGap, Alignment.CenterHorizontally),

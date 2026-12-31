@@ -14,6 +14,8 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,6 +31,35 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun homeFolderTileRendersOpaqueForEveryVisibleTheme() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val empty = emptyList<AppItem>()
+        listOf(NexoTema.ORIGINAL, NexoTema.NOCHE_CALIDA, NexoTema.AMANECER, NexoTema.ESMALTE).forEach { theme ->
+            var bitmap: android.graphics.Bitmap? = null
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val host = ComposeView(activity).apply {
+                    setContent {
+                        CompositionLocalProvider(LocalNexoThemeTokens provides theme.tokens) {
+                            FolderIcon("CI-${theme.id}", empty, 64.dp, onClick = {}, showLabel = false)
+                        }
+                    }
+                }
+                activity.addContentView(host, ViewGroup.LayoutParams(256, 120))
+                host.measure(android.view.View.MeasureSpec.makeMeasureSpec(256, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(120, android.view.View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, 256, 120)
+                bitmap = android.graphics.Bitmap.createBitmap(256, 120, android.graphics.Bitmap.Config.ARGB_8888)
+                host.draw(android.graphics.Canvas(bitmap))
+                (host.parent as? android.view.ViewGroup)?.removeView(host)
+            }
+            val rendered = requireNotNull(bitmap)
+            val folderTileEdge = rendered.getPixel(32, 32)
+            assertEquals("${theme.id} folder tile edge must be fully opaque", 255, android.graphics.Color.alpha(folderTileEdge))
+            assertTrue("${theme.id} folder tile edge must not be transparent", folderTileEdge != android.graphics.Color.TRANSPARENT)
+            rendered.recycle()
+        }
+    }
 
     @Test fun selectorIncludesLiquidGlassAsASeparateIconPack() {
         assertEquals(listOf("original", "liquid_glass_icons", "glass_dark", "glass_white", "enamel_blue"), IconTheme.visibleChoices.map { it.key })

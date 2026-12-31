@@ -616,10 +616,10 @@ private fun Bitmap.alphaPixelCountForPlush():Int {
  * Preserve the OEM icon's complete color/shape, then add contact shadow, glass tint and specular
  * reflections constrained to the drawable's alpha.
  */
-private fun renderLiquidGlassIcon(context: Context, original: Drawable): ImageBitmap {
+private fun renderSystemMaterialIcon(context: Context, original: Drawable, style: EmbeddedIconStyle): ImageBitmap {
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    drawTile(canvas, EmbeddedIconStyle.LIQUID_GLASS)
+    drawTile(canvas, style)
     // Android adaptive icons expose foreground/background separately. Use the Android foreground
     // (never a substitute logo); for legacy icons keep the OEM drawable and remove only a uniform
     // edge-connected tile so the real mark can sit on the shared glass plate.
@@ -656,14 +656,15 @@ private fun renderLiquidGlassIcon(context: Context, original: Drawable): ImageBi
     val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = PorterDuffColorFilter(0xAFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
     }
-    canvas.drawBitmap(logo, null, RectF(dst.left - 1.4f, dst.top - 1.4f, dst.right + 1.4f, dst.bottom + 1.4f), rimPaint)
+    canvas.drawBitmap(logo, null, RectF(dst.left - 1.8f, dst.top - 1.8f, dst.right + 1.8f, dst.bottom + 1.8f), rimPaint)
     canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    // Soft specular tint is source-atop on the mark: original Android hues remain visible.
+    // White specular reflections finish the factory icon without changing its brand hues.
     val save = canvas.saveLayer(dst, null)
     canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     val gloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Neutral white specular keeps the OEM logo's actual color distribution intact.
         shader = LinearGradient(dst.left, dst.top, dst.right, dst.bottom,
-            intArrayOf(0x55FFFFFF, 0x1BFFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(0x62FFFFFF, 0x20FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.38f, 1f), Shader.TileMode.CLAMP)
         xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
     }
     canvas.drawRoundRect(dst, 18f, 18f, gloss)
@@ -671,6 +672,12 @@ private fun renderLiquidGlassIcon(context: Context, original: Drawable): ImageBi
     source.recycle(); logo.recycle()
     return out.asImageBitmap()
 }
+
+private fun renderLiquidGlassIcon(context: Context, original: Drawable): ImageBitmap =
+    renderSystemMaterialIcon(context, original, EmbeddedIconStyle.LIQUID_GLASS)
+
+private fun renderDarkSystemIcon(context: Context, original: Drawable): ImageBitmap =
+    renderSystemMaterialIcon(context, original, EmbeddedIconStyle.DARK_GLASS)
 
 fun renderEmbeddedPackIcon(
     context: Context,
@@ -683,10 +690,10 @@ fun renderEmbeddedPackIcon(
     val expensiveStyle = style == EmbeddedIconStyle.WHITE_GLASS || style == EmbeddedIconStyle.DARK_GLASS || style == EmbeddedIconStyle.LIQUID_GLASS
     val expensiveKey = if (expensiveStyle) "v$ICON_RENDERER_VERSION:${style.id}:app:$packageName" else null
     expensiveKey?.let { IconPackAssets.rendered(context, it)?.let { cached -> return cached } }
-    if (style == EmbeddedIconStyle.LIQUID_GLASS) {
-        return renderLiquidGlassIcon(context, original).also { result ->
-            expensiveKey?.let { IconPackAssets.putRendered(it, result) }
-        }
+    if (style == EmbeddedIconStyle.LIQUID_GLASS || style == EmbeddedIconStyle.DARK_GLASS) {
+        val result = if (style == EmbeddedIconStyle.LIQUID_GLASS) renderLiquidGlassIcon(context, original)
+            else renderDarkSystemIcon(context, original)
+        return result.also { expensiveKey?.let { key -> IconPackAssets.putRendered(key, it) } }
     }
     if (style == EmbeddedIconStyle.WHITE_GLASS) {
         return renderWhitePlushIcon(context, original, packageName).also { result ->
@@ -700,23 +707,6 @@ fun renderEmbeddedPackIcon(
         val slash = chosenKey.indexOf('/')
         runCatching { IconPackAssets.glyph(context, chosenKey.substring(0, slash), chosenKey.substring(slash + 1)) }.getOrNull()
     } else null
-    if (style == EmbeddedIconStyle.DARK_GLASS) {
-        // The map table intentionally repeats Google's blue for many packages. Prefer the app's
-        // own actual chromatic artwork; use mapping.color only when that artwork is monochrome.
-        val originalArtwork = runCatching { installedArtworkForNeon(context, original) }.getOrNull()
-        val installedTone = originalArtwork?.let(::dominantInstalledNeonTone)
-        originalArtwork?.recycle()
-        val mappedTone = mappedBitmap?.let(::dominantInstalledNeonTone)
-        // Prefer the installed app artwork; mapped assets are a fallback when the installed mark
-        // is monochrome, then use the curated mapping color as the final fallback.
-        val brandTone = preferredDarkBrandTone(packageName, installedTone, mappedTone, mapping?.color)
-        val cutout = mappedBitmap?.let(::stripDarkNeonEdgeBackground)
-        val result = if (cutout != null && hasUsefulLogoSilhouette(cutout)) renderDarkNeonSilhouette(cutout, brandTone, appLabel)
-            else renderDarkNeonFallback(context, original, brandTone, appLabel)
-        if (cutout != null && cutout !== mappedBitmap) cutout.recycle()
-        expensiveKey?.let { IconPackAssets.putRendered(it, result) }
-        return result
-    }
     val tintColor = when {
         style in MONOCHROME_PACKS -> Color.WHITE
         chosenKey?.startsWith("arc/") == true -> mapping?.color ?: 0xFF1B3A6B.toInt()
@@ -972,30 +962,25 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             })
         }
         EmbeddedIconStyle.DARK_GLASS -> {
-            // Dark graphite ceramic/glass slab: strong bevel, inset inner face and restrained
-            // reflected edge. The mapped mark remains the requested single flat neon silhouette.
+            // Glossy black raised tile from the reference; each original Android mark is mounted above it.
             canvas.drawRoundRect(RectF(5f, 8f, 187f, 190f), radius, radius,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA0000000.toInt() })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB0000000.toInt() })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, 0f, size, size,
-                    intArrayOf(0xFF39424F.toInt(), 0xFF1A202A.toInt(), 0xFF080B10.toInt()),
+                    intArrayOf(0xFF28282E.toInt(), 0xFF111116.toInt(), 0xFF050507.toInt()),
                     floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
             })
             val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
             val save = canvas.save(); canvas.clipPath(clip)
             canvas.drawRect(RectF(0f, 0f, size, size * 0.44f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, 0f, 0f, size * 0.44f,
-                    intArrayOf(0x50FFFFFF, 0x1AFFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP)
+                    intArrayOf(0x42FFFFFF, 0x16FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
             })
-            canvas.drawRoundRect(RectF(13f, 13f, size - 13f, size - 13f), radius * 0.72f, radius * 0.72f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0x16FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 1.4f
-                })
             canvas.restoreToCount(save)
             canvas.drawRoundRect(RectF(1.5f, 1.5f, 190.5f, 190.5f), radius * 0.97f, radius * 0.97f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x75A8B9D0; this.style = Paint.Style.STROKE; strokeWidth = 2.4f })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x547E8791; this.style = Paint.Style.STROKE; strokeWidth = 2.2f })
             canvas.drawRoundRect(RectF(5f, 5f, 187f, 187f), radius * 0.91f, radius * 0.91f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2CFFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 1f })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 1f })
         }
         EmbeddedIconStyle.LIQUID_GLASS -> {
             // Milky, near-clear pearl glass with a thick luminous bevel, like the user reference.
