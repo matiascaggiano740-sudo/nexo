@@ -252,7 +252,8 @@ fun Home() {
         personalization = value
         savePersonalization(ctx, value)
     }
-    var apps by remember { mutableStateOf(emptyList<AppItem>()) }
+    val initialIconTheme = NexoTemasStore.selectedIconPack(ctx)
+    var apps by remember(ctx) { mutableStateOf(LauncherAppSnapshotCache.apps(ctx, initialIconTheme)) }
     var dock by remember { mutableStateOf(emptyList<AppItem>()) }
     var dockPackages by remember {
         mutableStateOf(ctx.getSharedPreferences("nexo_home", 0).getString("dock_packages", "")
@@ -345,7 +346,7 @@ fun Home() {
     var selectedSelectorId by remember { mutableStateOf(selectedIconSelectorId(ctx, NexoTemasStore.selectedIconPack(ctx))) }
     var iconReloadKey by remember { mutableIntStateOf(0) }
     var showMaterialLicense by remember { mutableStateOf(false) }
-    var iconTheme by remember { mutableStateOf(NexoTemasStore.selectedIconPack(ctx)) }
+    var iconTheme by remember(ctx) { mutableStateOf(initialIconTheme) }
     var previewApplyPack by remember { mutableStateOf<IconTheme?>(null) }
     LaunchedEffect(showIconPackChoices) {
         if (showIconPackChoices) {
@@ -1008,10 +1009,12 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             }.onFailure { Toast.makeText(ctx, localizedUiText(it.message ?: "El archivo no es un respaldo válido", ctx), Toast.LENGTH_LONG).show() }
         }
     }
-    LaunchedEffect(iconTheme, iconReloadKey) {
+    LaunchedEffect(ctx, iconTheme, iconReloadKey) {
         val requestedTheme = iconTheme
+        val cached = LauncherAppSnapshotCache.apps(ctx, requestedTheme)
+        if (cached.isNotEmpty()) apps = cached
         val loaded = withContext(Dispatchers.IO) {
-            val list = loadApps(ctx, requestedTheme)
+            val list = if (iconReloadKey == 0 && cached.isNotEmpty()) cached else loadApps(ctx, requestedTheme)
             val sys = loadSystemDock(ctx, requestedTheme)
             val msgs = list.firstOrNull { it.pkg in MESSAGES } ?: sys.getOrNull(1)
             val chrome = list.find { it.pkg == "com.android.chrome" }
@@ -1023,6 +1026,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
             list to selectedDock
         }
         if (iconTheme == requestedTheme) {
+            LauncherAppSnapshotCache.put(ctx, requestedTheme, loaded.first)
             apps = loaded.first
             LauncherBitmapAudit.icons = "theme=$requestedTheme count=${loaded.first.size}"
             LauncherBitmapAudit.imageBitmapBytes = loaded.first.sumOf { it.icon.asAndroidBitmap().byteCount.toLong() }
@@ -1041,6 +1045,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
                 IconPackRepository.invalidateInstalledPacksCache()
+                LauncherAppSnapshotCache.invalidate()
                 FactoryLauncherActivityCache.invalidate()
                 invalidateIconSelectorEntriesCache()
                 clearIconThemeCaches()
@@ -1050,6 +1055,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                 packageRefreshScope.launch {
                     val latest = withContext(Dispatchers.IO) { loadApps(ctx, requestedTheme) }
                     if (savedIconTheme(ctx) != requestedTheme) return@launch
+                    LauncherAppSnapshotCache.put(ctx, requestedTheme, latest)
                     apps = latest
                     dock = dockPackages.mapNotNull { pkg -> latest.find { it.pkg == pkg } }
                     if (removed && changedPackage != null) {
@@ -2426,6 +2432,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
                     dock = saved.dock.mapNotNull { pkg -> apps.find { it.pkg == pkg } }
                     packageRefreshScope.launch {
                         val refreshed = withContext(Dispatchers.IO) { loadApps(ctx) }
+                        LauncherAppSnapshotCache.put(ctx, savedIconTheme(ctx), refreshed)
                         apps = refreshed
                         dock = saved.dock.mapNotNull { pkg -> refreshed.find { it.pkg == pkg } }
                     }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
@@ -31,6 +32,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class IconSelectorInstrumentedTest {
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun homeAppSnapshotSurvivesHomeRecompositionAndInvalidatesWhenRequested() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.MAGENTA) }
+        val item = AppItem("Snapshot test", "org.test.snapshot", bitmap.asImageBitmap(), android.content.Intent(android.content.Intent.ACTION_MAIN))
+        try {
+            LauncherAppSnapshotCache.invalidate()
+            assertTrue("empty cache starts empty", LauncherAppSnapshotCache.apps(context, IconTheme.ORIGINAL).isEmpty())
+            LauncherAppSnapshotCache.put(context, IconTheme.ORIGINAL, listOf(item))
+            assertEquals("Home recreation can immediately reuse the app list", listOf(item.pkg), LauncherAppSnapshotCache.apps(context, IconTheme.ORIGINAL).map { it.pkg })
+            assertTrue("different themes never reuse stale app snapshots", LauncherAppSnapshotCache.apps(context, IconTheme.GLASS_DARK).isEmpty())
+            LauncherAppSnapshotCache.invalidate()
+            assertTrue("package changes can explicitly clear the snapshot", LauncherAppSnapshotCache.apps(context, IconTheme.ORIGINAL).isEmpty())
+        } finally { LauncherAppSnapshotCache.invalidate(); bitmap.recycle() }
+    }
 
     @Test fun homeFolderTileRendersOpaqueForEveryVisibleTheme() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

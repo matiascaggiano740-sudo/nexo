@@ -17,6 +17,21 @@ import androidx.core.graphics.drawable.toBitmap
 
 data class AppItem(val label: String, val pkg: String, val icon: ImageBitmap, val intent: Intent, val category: Int = ApplicationInfo.CATEGORY_UNDEFINED, val usesThemeAsset: Boolean = false)
 
+/** Process-local Home snapshot: avoids blanking and re-decoding every icon after Home recreation. */
+internal object LauncherAppSnapshotCache {
+    @Volatile private var key: String? = null
+    @Volatile private var snapshot: List<AppItem> = emptyList()
+    private fun cacheKey(context: Context, theme: IconTheme): String =
+        "${context.packageName}|${theme.key}|${IconSelectorStore.selectedId(context) ?: "theme-default"}"
+    fun apps(context: Context, theme: IconTheme): List<AppItem> =
+        snapshot.takeIf { it.isNotEmpty() && key == cacheKey(context, theme) }.orEmpty()
+    fun put(context: Context, theme: IconTheme, apps: List<AppItem>) {
+        snapshot = apps.toList()
+        key = cacheKey(context, theme)
+    }
+    fun invalidate() { key = null; snapshot = emptyList() }
+}
+
 /** Volatile diagnostics for instrumentation; does not retain additional bitmap references. */
 internal object LauncherBitmapAudit {
     @Volatile var lastDrop: String = "none"
