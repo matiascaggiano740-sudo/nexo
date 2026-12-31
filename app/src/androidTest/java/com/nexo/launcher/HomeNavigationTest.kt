@@ -750,6 +750,37 @@ class HomeNavigationTest {
     }
 
     @Test
+    fun doubleSystemRecentsPressSwitchesBackToPreviouslyOpenedApp() {
+        val pm = composeRule.activity.packageManager
+        val camera = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_DEFAULT_ONLY
+        ).firstOrNull { it.activityInfo.packageName == "com.android.camera2" }
+        assertTrue("Android emulator must expose Camera2 for system task-switch test", camera != null)
+        val cameraPackage = camera!!.activityInfo.packageName
+        val settingsPackage = "com.android.settings"
+        val settingsIntent = pm.getLaunchIntentForPackage(settingsPackage)
+        val cameraIntent = pm.getLaunchIntentForPackage(cameraPackage)
+        assertTrue("Settings must have a launch intent", settingsIntent != null)
+        assertTrue("Camera2 must have a launch intent", cameraIntent != null)
+
+        composeRule.activity.startActivity(settingsIntent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue("Settings must become foreground first: ${topResumedActivityRecord()}",
+            awaitTopResumedPackage(settingsPackage) != null)
+        composeRule.activity.startActivity(cameraIntent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue("Camera2 must become foreground second: ${topResumedActivityRecord()}",
+            awaitTopResumedPackage(cameraPackage) != null)
+
+        // Android, not NEXO, receives both APP_SWITCH presses. The expected result is the
+        // platform's quick switch from Camera2 back to the previously opened Settings task.
+        pressSystemRecentsButton()
+        SystemClock.sleep(80)
+        pressSystemRecentsButton()
+        val returned = awaitTopResumedPackage(settingsPackage, 5_000)
+        assertTrue("Two system Recents presses should return to the previously opened Settings task; top=${topResumedActivityRecord()}",
+            returned != null)
+    }
+
+    @Test
     fun systemRecentsButtonOpensAndroidOverviewWithoutNexoHandlingIt() {
         composeRule.onNodeWithTag("home-surface").assertExists()
         pressSystemRecentsButton()
