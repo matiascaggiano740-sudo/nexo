@@ -855,7 +855,7 @@ private fun drawDarkReferenceGallery(canvas: Canvas) {
         canvas.save(); canvas.rotate(index * 60f, 96f, 96f)
         drawDarkReferenceRaisedPath(canvas, petal, color)
         val gleam = Path().apply { moveTo(79f, 43f); cubicTo(77f, 55f, 83f, 69f, 91f, 82f) }
-        canvas.drawPath(gleam, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x4AFFFFFF; style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND })
+        canvas.drawPath(gleam, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x4AFFFFFF; style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND })
         canvas.restore()
     }
     canvas.drawCircle(96f, 96f, 8.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(89f, 88f, 103f, 104f, Color.WHITE, 0xFFE3DCE6.toInt(), Shader.TileMode.CLAMP) })
