@@ -477,6 +477,18 @@ class IconThemesInstrumentedTest {
             val pixels = IntArray(glyph.width * glyph.height)
             glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
             assertTrue("$pkg glyph is nonempty", pixels.count { android.graphics.Color.alpha(it) > 32 } > 350)
+            if (pkg == "com.android.chrome") {
+                assertEquals("Chrome center is not a filled Android-style hub", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+                assertTrue("Chrome mark spans a circular silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
+            }
+            if (pkg == "org.telegram.messenger") {
+                assertEquals("Telegram has no solid roundel behind its paper plane", 0, android.graphics.Color.alpha(glyph.getPixel(45, 145)))
+                assertTrue("Telegram paper plane fills a wide silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 4_000)
+            }
+            if (pkg == "com.spotify.music") {
+                assertEquals("Spotify signature has no white disc behind its sound waves", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+                assertTrue("Spotify has three visible curved strokes", pixels.count { android.graphics.Color.alpha(it) > 220 } in 1_500..7_000)
+            }
             val col = index % 6; val row = index / 6
             val left = col * 160; val top = row * 160
             canvas.drawRoundRect(left + 21f, top + 8f, left + 139f, top + 126f, 27f, 27f, tilePaint)
@@ -511,7 +523,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(7,IconGlyphLibrary.VERSION)
+        assertEquals(8,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
