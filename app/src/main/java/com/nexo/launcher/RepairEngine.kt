@@ -384,8 +384,10 @@ internal object RepairEngine {
         val themePrefs = app.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE)
         val rawThemeValue = themePrefs.all[NexoTemasStore.KEY_THEME]
         val currentThemeId = rawThemeValue as? String
-        // A well-typed unknown ID can come from a newer version; preserve it instead of resetting.
-        if (rawThemeValue == null || rawThemeValue !is String) {
+        val knownThemeId = currentThemeId?.let { id ->
+            NexoTema.entries.any { it.id == id } || id in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio")
+        } == true
+        if (rawThemeValue == null || rawThemeValue !is String || !knownThemeId) {
             val snapshotThemeId = snapshotRoot?.optJSONObject("nexoTheme")
                 ?.optString("selectedThemeId", null)
                 ?.takeIf { id -> NexoTema.entries.any { it.id == id } || id in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio") }
@@ -400,7 +402,7 @@ internal object RepairEngine {
                 }
             }
         }
-        // Avoid normalizing valid-but-unknown string IDs; this startup pass is not a migration.
+        // A snapshot is restored only for an unknown ID when it contains a validated known theme.
 
         // 9. Si todavía no existe copia buena y el estado es válido, se guarda una.
         if (snapshotRoot == null && !pagesText.isNullOrBlank() && validLayout(pagesText)) saveLastGoodSnapshot(app)
