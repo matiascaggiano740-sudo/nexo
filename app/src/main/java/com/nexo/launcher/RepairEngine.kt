@@ -85,11 +85,12 @@ internal object RepairEngine {
         val icon = json.optJSONObject("icon") ?: return false
         val iconTheme = icon.optString("theme", IconTheme.ORIGINAL.key)
         if (IconTheme.entries.none { it.key == iconTheme }) return false
-        // Older snapshots legitimately omit nexoTheme; when present, validate the stable ID.
+        // Older snapshots legitimately omit nexoTheme; accept every persisted current/legacy ID.
         val nexoTheme = json.optJSONObject("nexoTheme") ?: return true
         if (!nexoTheme.has("selectedThemeId")) return true
         val selectedThemeId = nexoTheme.optString("selectedThemeId", "")
-        return NexoTema.orden.any { it.id == selectedThemeId }
+        return NexoTema.entries.any { it.id == selectedThemeId } ||
+            selectedThemeId in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio")
     }
 
     internal fun readLastGoodSnapshot(context: Context): JSONObject? {
