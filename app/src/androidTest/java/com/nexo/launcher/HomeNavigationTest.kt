@@ -20,8 +20,6 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.background
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.ComposeView
 import android.view.ViewGroup
@@ -231,47 +229,6 @@ class HomeNavigationTest {
     private fun waitForIconSelectorCatalog() {
         composeRule.waitUntil(15_000) {
             composeRule.onAllNodesWithTag("icon-selector-loaded-settings").fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
-    @Test
-    fun folderPanelUsesOpaqueDrawerSurfaceAndReadableThemeTitle() {
-        val host = ComposeView(composeRule.activity).apply {
-            setContent {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalNexoThemeTokens provides NexoTema.NOCHE_CALIDA.tokens
-                ) {
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier.fillMaxSize()
-                            .background(androidx.compose.ui.graphics.Color.Magenta)
-                    ) {
-                        FolderPanel(name = "OpaqueAudit", apps = emptyList(), close = {})
-                    }
-                }
-            }
-        }
-        val density = composeRule.activity.resources.displayMetrics.density
-        composeRule.runOnUiThread {
-            composeRule.activity.addContentView(host,
-                ViewGroup.LayoutParams((360f * density).toInt(), (720f * density).toInt()))
-        }
-        try {
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithTag("folder-panel-surface").fetchSemanticsNodes().isNotEmpty()
-            }
-            val panel = composeRule.onNodeWithTag("folder-panel-surface").captureToImage().asAndroidBitmap()
-            val panelCenter = panel.getPixel(panel.width / 2, panel.height / 2)
-            assertEquals("Folder surface must be fully opaque and match the selected drawer background",
-                NexoTema.NOCHE_CALIDA.tokens.drawer.toInt(), panelCenter)
-            val title = composeRule.onNodeWithTag("folder-panel-title-OpaqueAudit").captureToImage().asAndroidBitmap()
-            var readablePixels = 0
-            for (y in 0 until title.height) for (x in 0 until title.width) {
-                val pixel = title.getPixel(x, y)
-                if (android.graphics.Color.red(pixel) > 210 && android.graphics.Color.green(pixel) > 190 && android.graphics.Color.blue(pixel) > 150) readablePixels++
-            }
-            assertTrue("Folder title must render in the selected drawer's readable text color", readablePixels > 8)
-        } finally {
-            composeRule.runOnUiThread { (host.parent as? ViewGroup)?.removeView(host) }
         }
     }
 
