@@ -361,7 +361,7 @@ class RepairMaintenanceTest {
             assertEquals("crema_marino", saved!!.getJSONObject("nexoTheme").getString("selectedThemeId"))
 
             homePrefs.edit().putString("pages", "corrupt-layout").commit()
-            themePrefs.edit().putString(NexoTemasStore.KEY_THEME, "invalid-theme-id").commit()
+            themePrefs.edit().putInt(NexoTemasStore.KEY_THEME, 123).commit()
             RepairEngine.autoRepairOnStartup(ctx)
 
             assertEquals("La distribución se restaura desde la copia buena", seeded, homePrefs.getString("pages", null))
@@ -397,7 +397,7 @@ class RepairMaintenanceTest {
             replaceSnapshotFile(current.toString().toByteArray(Charsets.UTF_8))
 
             homePrefs.edit().putString("pages", "corrupt-layout").commit()
-            themePrefs.edit().putString(NexoTemasStore.KEY_THEME, "invalid-theme-id").commit()
+            themePrefs.edit().putInt(NexoTemasStore.KEY_THEME, 123).commit()
             RepairEngine.autoRepairOnStartup(ctx)
 
             assertEquals("El snapshot legado sigue restaurando el layout", seeded, homePrefs.getString("pages", null))

@@ -387,7 +387,8 @@ internal object RepairEngine {
         val knownThemeId = currentThemeId?.let { id ->
             NexoTema.entries.any { it.id == id } || id in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio")
         } == true
-        if (rawThemeValue == null || rawThemeValue !is String || !knownThemeId) {
+        // Unknown but well-typed IDs may belong to a newer build; only absent/wrong-type is repairable.
+        if (rawThemeValue == null || rawThemeValue !is String) {
             val snapshotThemeId = snapshotRoot?.optJSONObject("nexoTheme")
                 ?.optString("selectedThemeId", null)
                 ?.takeIf { id -> NexoTema.entries.any { it.id == id } || id in setOf("color_original", "color_porcelana", "color_hielo", "color_fondo", "color_crema", "color_vidrio") }
