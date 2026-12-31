@@ -614,22 +614,23 @@ private fun renderSystemMaterialIcon(context: Context, original: Drawable, style
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, style)
-    // Android adaptive icons expose foreground/background separately. Use the Android foreground
-    // (never a substitute logo); for legacy icons keep the OEM drawable and remove only a uniform
-    // edge-connected tile so the real mark can sit on the shared glass plate.
-    val source = when (original) {
-        is AdaptiveIconDrawable -> runCatching {
-            (original.foreground ?: original).toBitmap(128, 128, Bitmap.Config.ARGB_8888)
-        }.getOrNull()
-        else -> runCatching {
-            val raw = original.toBitmap(128, 128, Bitmap.Config.ARGB_8888)
-            val stripped = stripFlatEdgeBackground(raw)
-            val adaptiveForeground = (original as? AdaptiveIconDrawable)?.foreground as? BitmapDrawable
-            val rawIsDrawableOwned = raw === (original as? BitmapDrawable)?.bitmap || raw === adaptiveForeground?.bitmap
-            if (stripped !== raw && !rawIsDrawableOwned) raw.recycle()
-            stripped
-        }.getOrNull()
-    } ?: return out.asImageBitmap()
+    // Rasterize into a caller-owned bitmap: Drawable.toBitmap may return a BitmapDrawable's
+    // backing bitmap when sizes match. Never recycle memory owned by the PackageManager drawable.
+    val originalBounds = android.graphics.Rect(original.bounds)
+    val raw = runCatching {
+        Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).also { bitmap ->
+            val sourceDrawable = if (original is AdaptiveIconDrawable) original.foreground ?: original else original
+            val savedBounds = android.graphics.Rect(sourceDrawable.bounds)
+            try {
+                sourceDrawable.setBounds(0, 0, bitmap.width, bitmap.height)
+                sourceDrawable.draw(Canvas(bitmap))
+            } finally { sourceDrawable.bounds = savedBounds }
+        }
+    }.getOrNull() ?: return out.asImageBitmap()
+    original.bounds = originalBounds
+    val source = if (original !is AdaptiveIconDrawable) stripFlatEdgeBackground(raw).also { stripped ->
+        if (stripped !== raw) raw.recycle()
+    } else raw
     val pixels = IntArray(source.width * source.height)
     source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
     var left = source.width; var top = source.height; var right = -1; var bottom = -1

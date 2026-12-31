@@ -870,9 +870,14 @@ class EmbeddedIconPacksInstrumentedTest {
         Canvas(foreground).drawCircle(64f,64f,38f,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=blue })
         val adaptive=android.graphics.drawable.AdaptiveIconDrawable(ColorDrawable(Color.MAGENTA),BitmapDrawable(context.resources,foreground))
         val adaptiveOut=renderEmbeddedPackIcon(context,adaptive,EmbeddedIconStyle.DARK_GLASS,"org.test.adaptive.fit","Adaptive").asAndroidBitmap()
+        assertTrue("renderer never recycles AdaptiveIconDrawable-owned foreground", !foreground.isRecycled)
+        assertEquals("original adaptive foreground remains readable after rendering", blue, foreground.getPixel(64,64))
         val legacy=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
         Canvas(legacy).drawCircle(64f,64f,38f,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=blue })
-        val legacyOut=renderEmbeddedPackIcon(context,BitmapDrawable(context.resources,legacy),EmbeddedIconStyle.DARK_GLASS,"org.test.legacy.fit","Legacy").asAndroidBitmap()
+        val legacyDrawable=BitmapDrawable(context.resources,legacy)
+        val legacyOut=renderEmbeddedPackIcon(context,legacyDrawable,EmbeddedIconStyle.DARK_GLASS,"org.test.legacy.fit","Legacy").asAndroidBitmap()
+        assertTrue("renderer never recycles BitmapDrawable-owned source", !legacy.isRecycled)
+        assertEquals("original legacy drawable remains readable after rendering", Color.WHITE, legacy.getPixel(0,0))
         fun bounds(b:Bitmap):android.graphics.Rect { var l=b.width;var t=b.height;var r=-1;var bot=-1;for(y in 0 until b.height)for(x in 0 until b.width){val c=b.getPixel(x,y);if(Color.blue(c)>150&&Color.red(c)<100&&Color.green(c)>70){l=minOf(l,x);t=minOf(t,y);r=maxOf(r,x);bot=maxOf(bot,y)}};assertTrue("mark remains",r>=l&&bot>=t);return android.graphics.Rect(l,t,r+1,bot+1) }
         val a=bounds(adaptiveOut);val b=bounds(legacyOut)
         assertTrue("adaptive/legacy width aligned",kotlin.math.abs(a.width()-b.width())<=2)
