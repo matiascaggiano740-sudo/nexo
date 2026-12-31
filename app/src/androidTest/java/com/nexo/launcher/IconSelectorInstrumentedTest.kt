@@ -51,17 +51,30 @@ class IconSelectorInstrumentedTest {
 
     @Test fun homeFolderTileRendersOpaqueForEveryVisibleTheme() {
         listOf(NexoTema.ORIGINAL, NexoTema.NOCHE_CALIDA, NexoTema.AMANECER, NexoTema.ESMALTE).forEach { theme ->
-            val tag = "folder-opacity-${theme.id}"
-            composeRule.setContent {
-                CompositionLocalProvider(LocalNexoThemeTokens provides theme.tokens) {
-                    FolderIcon("CI-${theme.id}", emptyList(), 64.dp, onClick = {}, showLabel = false, testTag = tag)
+            var rendered: android.graphics.Bitmap? = null
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val widthPx = (128f * density).toInt()
+                val heightPx = (96f * density).toInt()
+                val host = ComposeView(activity).apply {
+                    setContent {
+                        CompositionLocalProvider(LocalNexoThemeTokens provides theme.tokens) {
+                            FolderIcon("CI-${theme.id}", emptyList(), 64.dp, onClick = {}, showLabel = false)
+                        }
+                    }
                 }
+                activity.addContentView(host, ViewGroup.LayoutParams(widthPx, heightPx))
+                host.measure(android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(heightPx, android.view.View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, widthPx, heightPx)
+                rendered = android.graphics.Bitmap.createBitmap(widthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888)
+                host.draw(android.graphics.Canvas(rendered))
+                (host.parent as? ViewGroup)?.removeView(host)
             }
-            composeRule.waitForIdle()
-            val rendered = composeRule.onNodeWithTag("folder-tile-CI-${theme.id}").captureToImage().asAndroidBitmap()
-            val folderTileEdge = rendered.getPixel(rendered.width / 2, rendered.height / 2)
-            assertEquals("${theme.id} folder tile interior must be fully opaque", 255, android.graphics.Color.alpha(folderTileEdge))
-            rendered.recycle()
+            val bitmap = requireNotNull(rendered)
+            val sample = bitmap.getPixel((32f * composeRule.activity.resources.displayMetrics.density).toInt(), (32f * composeRule.activity.resources.displayMetrics.density).toInt())
+            assertEquals("${theme.id} folder tile interior must be fully opaque", 255, android.graphics.Color.alpha(sample))
+            bitmap.recycle()
         }
     }
 

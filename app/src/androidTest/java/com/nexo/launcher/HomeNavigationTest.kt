@@ -806,6 +806,9 @@ class HomeNavigationTest {
         val top = topResumedActivityRecord()
         assertTrue("Android Recents should take the foreground after APP_SWITCH; top=$top",
             top.isNotBlank() && !top.contains("com.nexo.launcher/"))
+        // Return the Activity to RESUMED before ActivityScenarioRule teardown; Overview intentionally pauses it.
+        pressSystemRecentsButton()
+        composeRule.waitUntil(5_000) { topResumedActivityRecord().contains("com.nexo.launcher/") }
     }
 
     @Test
