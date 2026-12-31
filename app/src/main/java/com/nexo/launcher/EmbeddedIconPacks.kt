@@ -259,7 +259,7 @@ private val FULL_COLOR_PACKS = setOf(
 
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
-internal const val DARK_ICON_RENDERER_VERSION = 3
+internal const val DARK_ICON_RENDERER_VERSION = 4
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -891,13 +891,21 @@ private fun drawDarkReferenceYouTube(canvas: Canvas) {
     drawDarkReferenceRaisedPath(canvas, play, 0xFFF8FAFF.toInt(), highlight = false)
 }
 
-/** Official X silhouette: tapered interlocking diagonals, not a generic equal-width cross. */
+/** X brand mark based on its tapered interlocking blade silhouette, not a font X. */
 private fun drawDarkReferenceX(canvas: Canvas) {
+    // Normalized outline follows the X wordmark's asymmetric stems and long lower-right terminal.
+    fun sx(x: Float) = 25f + (x - 1.25f) * 5.9f
+    fun sy(y: Float) = 28f + (y - 2.25f) * 5.9f
     val mark = Path().apply {
-        moveTo(35f, 32f); lineTo(73f, 32f); lineTo(100f, 69f)
-        lineTo(131f, 32f); lineTo(158f, 32f); lineTo(113f, 85f)
-        lineTo(161f, 160f); lineTo(124f, 160f); lineTo(95f, 119f)
-        lineTo(60f, 160f); lineTo(33f, 160f); lineTo(82f, 102f); close()
+        moveTo(sx(18.244f), sy(2.25f)); lineTo(sx(21.552f), sy(2.25f))
+        lineTo(sx(14.325f), sy(10.51f)); lineTo(sx(22.827f), sy(21.75f))
+        lineTo(sx(16.17f), sy(21.75f)); lineTo(sx(10.956f), sy(14.933f))
+        lineTo(sx(4.989f), sy(21.75f)); lineTo(sx(1.681f), sy(21.75f))
+        lineTo(sx(9.411f), sy(12.915f)); lineTo(sx(1.254f), sy(2.25f))
+        lineTo(sx(8.08f), sy(2.25f)); lineTo(sx(12.793f), sy(8.481f)); close()
+        // The slim overlapping inner blade is part of the logo silhouette, not a plain cross.
+        moveTo(sx(17.083f), sy(19.77f)); lineTo(sx(18.916f), sy(19.77f))
+        lineTo(sx(7.084f), sy(4.126f)); lineTo(sx(5.117f), sy(4.126f)); close()
     }
     drawDarkReferenceRaisedPath(canvas, mark, 0xFFEAF3FF.toInt(), highlight = true)
 }
