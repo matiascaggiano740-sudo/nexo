@@ -7,6 +7,8 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.util.Base64
+import android.util.Log
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.test.platform.app.InstrumentationRegistry
@@ -441,6 +443,54 @@ class IconThemesInstrumentedTest {
         input.recycle()
     }
 
+    @Test fun sharedGlyphLibraryVectorProofBoardUsesPackageSpecific192pxMasks() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val packages = listOf(
+            "com.google.android.apps.photos", "com.google.android.apps.youtube.music", "com.android.chrome",
+            "com.google.android.apps.maps", "com.google.android.apps.messaging", "com.google.android.youtube",
+            "com.google.android.apps.docs", "com.google.android.gm", "com.whatsapp", "com.instagram.android",
+            "org.telegram.messenger", "com.spotify.music", "com.google.android.calendar", "com.google.android.dialer",
+            "com.google.android.GoogleCamera", "com.android.vending", "com.x.android", "com.zhiliaoapp.musically",
+            "com.pinterest", "com.netflix.mediaclient", "com.facebook.katana", "com.instagram.barcelona",
+            "com.linktree"
+        )
+        val labels = listOf("Fotos", "YT Music", "Chrome", "Maps", "Mensajes", "YouTube", "Drive", "Gmail",
+            "WhatsApp", "Instagram", "Telegram", "Spotify", "Calendario", "Teléfono", "Cámara", "Play Store",
+            "X", "TikTok", "Pinterest", "Netflix", "Facebook", "Threads", "Linktree")
+        assertEquals(packages.size, labels.size)
+        val board = Bitmap.createBitmap(6 * 160, 4 * 160, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(board)
+        canvas.drawColor(android.graphics.Color.rgb(34, 38, 44))
+        val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(52, 58, 66) }
+        val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE; textSize = 15f; textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.MEDIUM)
+        }
+        val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawCircle(48f, 48f, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+        packages.forEachIndexed { index, pkg ->
+            assertTrue("$pkg needs a package-owned vector glyph", IconGlyphLibrary.hasOwnGlyph(pkg))
+            val glyph = IconGlyphLibrary.glyph(source, pkg)
+            assertEquals("$pkg common glyph width", 192, glyph.width)
+            assertEquals("$pkg common glyph height", 192, glyph.height)
+            val pixels = IntArray(glyph.width * glyph.height)
+            glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+            assertTrue("$pkg glyph is nonempty", pixels.count { android.graphics.Color.alpha(it) > 32 } > 350)
+            val col = index % 6; val row = index / 6
+            val left = col * 160; val top = row * 160
+            canvas.drawRoundRect(left + 21f, top + 8f, left + 139f, top + 126f, 27f, 27f, tilePaint)
+            canvas.drawBitmap(glyph, null, android.graphics.RectF(left + 28f, top + 15f, left + 132f, top + 119f), glyphPaint)
+            canvas.drawText(labels[index], left + 80f, top + 147f, labelPaint)
+        }
+        val png = java.io.ByteArrayOutputStream().use { out -> board.compress(Bitmap.CompressFormat.PNG, 100, out); out.toByteArray() }
+        val encoded = Base64.encodeToString(png, Base64.NO_WRAP)
+        encoded.chunked(2800).forEachIndexed { index, chunk ->
+            Log.i("NexoIconReview", "original|$index|${(encoded.length + 2799) / 2800}|$chunk")
+        }
+        board.recycle(); source.recycle()
+    }
+
     @Test fun sharedGlyphLibraryUsesEachUnknownAppsSilhouetteAndCachesIt() {
         val first=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(first).drawCircle(32f,32f,22f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.RED})
@@ -461,7 +511,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(6,IconGlyphLibrary.VERSION)
+        assertEquals(7,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 

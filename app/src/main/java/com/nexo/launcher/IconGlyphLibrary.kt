@@ -10,8 +10,9 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 6
+    const val VERSION = 7
     const val SIZE = 192
+    private const val LOGICAL_SIZE = 1000
     private const val PAD = 22f
     private val cache = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
@@ -25,7 +26,9 @@ internal object IconGlyphLibrary {
         "com.google.android.GoogleCamera", "com.android.camera2", "com.android.vending", "com.google.android.finsky",
         "com.twitter.android", "com.x.android", "com.twitter.android.lite", "com.instagram.android.lite",
         "com.google.android.apps.tachyon", "com.facebook.orca", "com.facebook.katana", "com.badoo.mobile",
-        "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient"
+        "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.zhiliaoapp.musically", "com.pinterest", "com.netflix.mediaclient",
+        "com.instagram.barcelona", "com.linktree", "link.tree", "com.linktr.ee", "com.google.android.apps.docs.editors.docs",
+        "com.google.android.apps.docs.editors.sheets", "com.google.android.apps.docs.editors.slides"
     )
 
     fun clearCache() { cache.evictAll() }
@@ -42,8 +45,11 @@ internal object IconGlyphLibrary {
     fun glyph(original: Bitmap, packageName: String): Bitmap {
         val key = "glyph-v$VERSION:$packageName"
         cache.get(key)?.takeUnless { it.isRecycled }?.let { return it }
-        val result = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(result)
+        // All vector geometry is defined in one 1000×1000 logical coordinate space.
+        // Downsample exactly once to the shared 192×192 cached glyph bitmap.
+        val logical = Bitmap.createBitmap(LOGICAL_SIZE, LOGICAL_SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(logical)
+        canvas.scale(LOGICAL_SIZE / SIZE.toFloat(), LOGICAL_SIZE / SIZE.toFloat())
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val c = SIZE / 2f
         val box = RectF(PAD, PAD, SIZE - PAD, SIZE - PAD)
@@ -190,13 +196,41 @@ internal object IconGlyphLibrary {
             h == "com.zhiliaoapp.musically".hashCode() -> { val note = Path().apply { moveTo(106f, 31f); lineTo(134f, 31f); cubicTo(136f, 51f, 147f, 63f, 166f, 67f); lineTo(166f, 94f); cubicTo(150f, 92f, 137f, 86f, 127f, 77f); lineTo(127f, 125f); cubicTo(127f, 172f, 54f, 177f, 45f, 136f); cubicTo(35f, 92f, 84f, 76f, 105f, 91f); lineTo(105f, 119f); cubicTo(81f, 104f, 66f, 117f, 71f, 135f); cubicTo(77f, 155f, 104f, 147f, 104f, 129f); close() }; canvas.drawPath(note, paint) }
             h == "com.pinterest".hashCode() -> { circle(c, c, 74f); val cutout = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; textSize = 128f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawText("P", c, 142f, cutout) }
             h == "com.netflix.mediaclient".hashCode() -> p(arrayOf(42f to 34f, 70f to 34f, 123f to 127f, 123f to 34f, 151f to 34f, 151f to 158f, 123f to 158f, 70f to 66f, 70f to 158f, 42f to 158f))
+            packageName == "com.instagram.barcelona" -> {
+                // Threads' spiral @-like glyph, drawn as a bold open path with a clear center.
+                val mark = Path().apply {
+                    moveTo(137f, 71f)
+                    cubicTo(126f, 41f, 102f, 29f, 77f, 36f)
+                    cubicTo(43f, 46f, 34f, 87f, 43f, 119f)
+                    cubicTo(53f, 153f, 87f, 166f, 117f, 151f)
+                    cubicTo(144f, 138f, 151f, 106f, 132f, 91f)
+                    cubicTo(111f, 74f, 78f, 80f, 73f, 103f)
+                    cubicTo(68f, 126f, 94f, 139f, 112f, 125f)
+                    cubicTo(124f, 116f, 121f, 101f, 111f, 98f)
+                }
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 13f; paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
+                canvas.drawPath(mark, paint); paint.style = Paint.Style.FILL
+            }
+            packageName in setOf("com.linktree", "link.tree", "com.linktr.ee") -> {
+                // Linktree: a central stem and three connected circular nodes; the linked circles
+                // remain recognizable in monochrome and do not include a square app tile.
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 13f; paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
+                canvas.drawLine(c, 62f, c, 142f, paint)
+                canvas.drawLine(57f, 82f, c, 60f, paint); canvas.drawLine(c, 60f, 135f, 82f, paint)
+                canvas.drawLine(68f, 121f, c, 102f, paint); canvas.drawLine(c, 102f, 124f, 121f, paint)
+                paint.style = Paint.Style.FILL
+                circle(c, 49f, 15f); circle(48f, 85f, 15f); circle(144f, 85f, 15f); circle(64f, 128f, 14f); circle(128f, 128f, 14f); circle(c, 151f, 15f)
+                clearCircle(c, 49f, 6f); clearCircle(48f, 85f, 6f); clearCircle(144f, 85f, 6f); clearCircle(64f, 128f, 5f); clearCircle(128f, 128f, 5f); clearCircle(c, 151f, 6f)
+            }
             else -> {
                 val src = IntArray(original.width * original.height); original.getPixels(src, 0, original.width, 0, 0, original.width, original.height)
                 var left = original.width; var top = original.height; var right = -1; var bottom = -1
                 src.forEachIndexed { i, px -> if (Color.alpha(px) > 24) { val x = i % original.width; val y = i / original.width; if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y } }
                 if (right < left || bottom < top) {
-                    val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 122f; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
-                    canvas.drawText("?", c, c + 42f, letter)
+                    val letter = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = Color.WHITE; textSize = 122f; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
+                    val initial = packageName.substringAfterLast('.').firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+                    val metrics = letter.fontMetrics
+                    canvas.drawText(initial, c, c - (metrics.ascent + metrics.descent) / 2f, letter)
                 } else {
                     val crop = Bitmap.createBitmap(original, left, top, right - left + 1, bottom - top + 1)
                     val mask = Bitmap.createBitmap(crop.width, crop.height, Bitmap.Config.ARGB_8888)
@@ -217,6 +251,9 @@ internal object IconGlyphLibrary {
                 }
             }
         }
+        val result = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        Canvas(result).drawBitmap(logical, null, RectF(0f, 0f, SIZE.toFloat(), SIZE.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        logical.recycle()
         cache.put(key, result)
         return result
     }
