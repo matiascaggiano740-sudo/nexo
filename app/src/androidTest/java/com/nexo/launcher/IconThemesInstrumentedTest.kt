@@ -592,10 +592,29 @@ class EmbeddedIconPacksInstrumentedTest {
             "org.test.liquid.glass", "Liquid Glass").asAndroidBitmap()
         assertEquals(192, out.width); assertEquals(192, out.height)
         assertTrue("liquid-glass tile is opaque against dark drawer background", android.graphics.Color.alpha(out.getPixel(12, 96)) > 240)
+        val specular = out.getPixel(32, 18)
+        val lowerBevel = out.getPixel(170, 170)
+        val specularLuma = android.graphics.Color.red(specular) + android.graphics.Color.green(specular) + android.graphics.Color.blue(specular)
+        val lowerLuma = android.graphics.Color.red(lowerBevel) + android.graphics.Color.green(lowerBevel) + android.graphics.Color.blue(lowerBevel)
+        assertTrue("glass needs a visible 3D specular reflection brighter than its lower bevel ($specularLuma <= $lowerLuma)", specularLuma > lowerLuma + 90)
+        val edge = out.getPixel(4, 96)
+        assertTrue("glass has a bright raised rim", android.graphics.Color.red(edge) + android.graphics.Color.green(edge) + android.graphics.Color.blue(edge) > 300)
         val pixels = IntArray(out.width * out.height); out.getPixels(pixels, 0, out.width, 0, 0, out.width, out.height)
         val green = pixels.count { c -> android.graphics.Color.alpha(c) > 220 && android.graphics.Color.green(c) > 120 && android.graphics.Color.green(c) > android.graphics.Color.red(c) + 35 }
-        assertTrue("source brand color remains visible through glass finish", green > 300)
-        out.recycle(); source.recycle()
+        assertTrue("source Android icon color remains visible through glass finish", green > 300)
+        val blueSource = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        Canvas(blueSource).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(42, 92, 220) })
+        val blueOut = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, blueSource), EmbeddedIconStyle.LIQUID_GLASS,
+            "org.test.android.blue", "Android blue icon").asAndroidBitmap()
+        val greenCenter = out.getPixel(96, 94)
+        val blueCenter = blueOut.getPixel(96, 94)
+        assertTrue("OEM Android green icon stays green under the glass material",
+            android.graphics.Color.green(greenCenter) > android.graphics.Color.red(greenCenter) * 2)
+        assertTrue("a different OEM Android blue icon keeps its distinct hue",
+            android.graphics.Color.blue(blueCenter) > android.graphics.Color.red(blueCenter) * 2)
+        assertTrue("Liquid Glass uses a shared pearl tile, not a blue logo collection",
+            android.graphics.Color.red(out.getPixel(12, 96)) > 200 && android.graphics.Color.red(out.getPixel(12, 96)) > android.graphics.Color.blue(out.getPixel(12, 96)) - 40)
+        blueOut.recycle(); blueSource.recycle(); out.recycle(); source.recycle()
     }
 
     @Test fun licenseNoticesAreBundledInTheAppAssets() {

@@ -350,9 +350,17 @@ fun Home() {
     LaunchedEffect(showIconPackChoices) {
         if (showIconPackChoices) {
             selectorLoading = true
-            selectorEntries = withContext(Dispatchers.IO) { runCatching { loadIconSelectorEntries(ctx) }.getOrDefault(emptyList()) }
+            selectorEntries = withContext(Dispatchers.IO) {
+                runCatching { loadIconSelectorEntries(ctx, includeExternal = false) }.getOrDefault(emptyList())
+            }
             selectorLoading = false
             selectedSelectorId = selectedIconSelectorId(ctx, NexoTemasStore.selectedIconPack(ctx))
+            // Keep the bundled options immediately usable; enumerate installed ADW packs after
+            // the dialog is visible, off the main thread, and append them when ready.
+            val externalReady = withContext(Dispatchers.IO) {
+                runCatching { loadIconSelectorEntries(ctx, includeExternal = true) }.getOrNull()
+            }
+            if (showIconPackChoices && externalReady != null) selectorEntries = externalReady
         }
     }
     var largePreviewTema by remember { mutableStateOf<NexoTema?>(null) }

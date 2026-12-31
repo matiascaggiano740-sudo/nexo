@@ -89,16 +89,18 @@ class IconSelectorInstrumentedTest {
 
     @Test fun originalAndFourIconTreatmentsHaveNonemptyRealThumbnails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val entries = loadIconSelectorEntries(context)
+        val entries = loadIconSelectorEntries(context, includeExternal = false)
         val localEntries = entries.filter { it.adwPack == null }
         val approvedIds = setOf("system", "dark_glass_embedded", "white_glass", "enamel_blue_embedded", "liquid_glass_icons")
         assertEquals("original phone plus four embedded icon treatments", approvedIds, localEntries.map { it.id }.toSet())
         assertEquals("the phone-original option is first", "system", localEntries.first().id)
         assertEquals("four distinct embedded treatments are listed", 4, localEntries.mapNotNull { it.embeddedStyle }.map { it.id }.toSet().size)
         val fixturePackage = InstrumentationRegistry.getInstrumentation().context.packageName
-        assertNotNull("installed androidTest ADW fixture appears in unified list", entries.firstOrNull { it.adwPack?.packageName == fixturePackage })
-        assertTrue("installed ADW packs are included", entries.any { it.adwPack != null })
-        entries.forEach { entry ->
+        assertTrue("fast first pass lists the bundled choices without waiting for external ADW discovery", entries.none { it.adwPack != null })
+        val withExternal = loadIconSelectorEntries(context, includeExternal = true)
+        assertNotNull("installed androidTest ADW fixture appears after external discovery", withExternal.firstOrNull { it.adwPack?.packageName == fixturePackage })
+        assertTrue("installed ADW packs are appended after fast first pass", withExternal.any { it.adwPack != null })
+        withExternal.forEach { entry ->
             assertTrue("${entry.id} exposes 8–12 previews", entry.thumbnails.size in 8..12)
             entry.thumbnails.forEach { image ->
                 val bitmap = image.asAndroidBitmap()

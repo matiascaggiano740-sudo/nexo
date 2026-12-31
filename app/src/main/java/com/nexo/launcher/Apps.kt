@@ -224,16 +224,41 @@ object IconSelectorStore {
 /** Selector previews are expensive; keep the built catalog for this process and invalidate on package changes. */
 private object IconSelectorEntriesCache {
     @Volatile var entries: List<IconSelectorEntry>? = null
+    @Volatile var externalLoaded: Boolean = false
+    @Volatile var previewSamples: List<SelectorSample>? = null
 }
 
-internal fun invalidateIconSelectorEntriesCache() { IconSelectorEntriesCache.entries = null }
+internal fun invalidateIconSelectorEntriesCache() {
+    IconSelectorEntriesCache.entries = null
+    IconSelectorEntriesCache.externalLoaded = false
+    IconSelectorEntriesCache.previewSamples = null
+}
 
 /** Load real examples for every embedded and installed ADW entry; no empty tile placeholders. */
-fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
-    IconSelectorEntriesCache.entries?.let { return it }
+fun loadIconSelectorEntries(context: Context, includeExternal: Boolean = true): List<IconSelectorEntry> {
+    IconSelectorEntriesCache.entries?.let { cached ->
+        if (!includeExternal) return cached.filter { it.adwPack == null }
+        if (IconSelectorEntriesCache.externalLoaded) return cached
+        val samples = IconSelectorEntriesCache.previewSamples
+        if (samples != null) {
+            val repository = IconPackRepository(context.packageManager)
+            val external = repository.installedPacks().mapNotNull { pack ->
+                val images = samples.map { app ->
+                    val resolved = repository.resolveIcon(pack, app.intent, app.original)
+                    runCatching { resolved.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
+                        .getOrElse { app.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
+                }
+                IconSelectorEntry(pack.id, pack.name, "Pack ADW instalado · ${pack.packageName}", adwPack = pack,
+                    thumbnails = images)
+            }
+            return (cached.filter { it.adwPack == null } + external).also {
+                IconSelectorEntriesCache.entries = it
+                IconSelectorEntriesCache.externalLoaded = true
+            }
+        }
+    }
     val pm = context.packageManager
     val adwRepository = IconPackRepository(pm)
-    val installedAdw = adwRepository.installedPacks()
     // Only render the eight thumbnails shown per pack, using representative brands.
     val sampleOrder = listOf(
         "com.google.android.apps.maps", "com.google.android.apps.docs", "com.google.android.apps.photos",
@@ -262,6 +287,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
     val previewSamples = baseSamples.take(8).let { samples ->
         if (samples.size >= 8) samples else List(8) { index -> samples[index % samples.size] }
     }
+    IconSelectorEntriesCache.previewSamples = previewSamples
     val systemEntry = IconSelectorEntry(
         id = "system", title = "Iconos originales", subtitle = "Iconos originales de Android y tus aplicaciones",
         legacyTheme = IconTheme.ORIGINAL, themeTitle = NexoTema.ORIGINAL.titulo,
@@ -282,7 +308,7 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
             thumbnails = thumbnails.ifEmpty { systemEntry.thumbnails }
         )
     }
-    val external = installedAdw.mapNotNull { pack ->
+    val external = if (includeExternal) adwRepository.installedPacks().mapNotNull { pack ->
         val images = previewSamples.map { app ->
             val resolved = adwRepository.resolveIcon(pack, app.intent, app.original)
             runCatching { resolved.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
@@ -290,8 +316,12 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
         }
         IconSelectorEntry(pack.id, pack.name, "Pack ADW instalado · ${pack.packageName}", adwPack = pack,
             thumbnails = images.ifEmpty { listOf(fallbackOriginal.toBitmap(96,96,Bitmap.Config.ARGB_8888).asImageBitmap()) })
-    }
-    return (listOf(systemEntry) + bundled + external).also { IconSelectorEntriesCache.entries = it }
+    } else emptyList()
+    val local = listOf(systemEntry) + bundled
+    val combined = local + external
+    IconSelectorEntriesCache.entries = combined
+    if (includeExternal) IconSelectorEntriesCache.externalLoaded = true
+    return combined
 }
 
 private data class SelectorSample(val packageName: String, val label: String, val intent: Intent, val original: android.graphics.drawable.Drawable)
