@@ -124,16 +124,20 @@ internal object RepairEngine {
         } catch (_: Exception) { /* La copia buena es best-effort y nunca debe frenar el launcher. */ }
     }
 
-    private fun readFolders(raw: String?): List<Pair<String, List<String>>> = runCatching {
+    /** Null means ambiguous input; preserve original folder JSON and associated layout. */
+    private fun readFolders(raw: String?): List<Pair<String, List<String>>>? = runCatching {
         val array = org.json.JSONArray(raw ?: "[]")
-        (0 until array.length()).mapNotNull { index ->
-            val obj = array.optJSONObject(index) ?: return@mapNotNull null
-            val name = obj.optString("name").trim()
-            val pkgs = obj.optJSONArray("packages") ?: org.json.JSONArray()
-            val members = (0 until pkgs.length()).mapNotNull { j -> pkgs.optString(j).takeIf { it.isNotBlank() } }
-            if (name.isBlank() || members.isEmpty()) null else name to members
+        buildList {
+            for (index in 0 until array.length()) {
+                val obj = array.optJSONObject(index) ?: error("invalid folder")
+                val name = obj.optString("name").trim()
+                val pkgs = obj.optJSONArray("packages") ?: error("invalid members")
+                val members = (0 until pkgs.length()).map { j -> pkgs.optString(j).also { require(it.isNotBlank()) } }
+                require(name.isNotBlank() && members.isNotEmpty())
+                add(name to members)
+            }
         }
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 
     private fun serializeFolders(folders: List<Pair<String, List<String>>>): String {
         val array = org.json.JSONArray()
@@ -192,23 +196,21 @@ internal object RepairEngine {
         val rawPages = home.getString("pages", null)
         var pagesText = rawPages
         val layoutDamaged = rawPages != null && !validLayout(rawPages)
-        val layoutIncomplete = rawPages == null && home.all.isNotEmpty()
-        if (layoutDamaged || layoutIncomplete) {
+        // Missing is ambiguous; never resurrect an old layout without evidence of corruption.
+        if (layoutDamaged) {
             val snapPages = snapshotHome?.optString("pages", null)
-            val repaired = rawPages?.let { RecoveryMaintenance.repairSavedPages(it) }
+            val currentFolders = readFolders(home.getString("user_folders", "[]"))
+            val snapshotFolders = readFolders(snapshotHome?.optString("user_folders", "[]"))
+            val snapshotStructureMatches = currentFolders != null && snapshotFolders != null && currentFolders == snapshotFolders
+            val repaired = if (currentFolders != null) rawPages?.let { RecoveryMaintenance.repairSavedPages(it) } else null
             val replacement = when {
-                !snapPages.isNullOrBlank() && validLayout(snapPages) -> snapPages
+                !snapPages.isNullOrBlank() && validLayout(snapPages) && snapshotStructureMatches -> snapPages
                 repaired != null -> repaired
                 else -> null
             }
             if (replacement != null && replacement != rawPages) {
                 pagesText = replacement
                 edits.putString("pages", replacement)
-                if (snapshotHome != null) {
-                    snapshotHome.optString("packages", null)?.takeIf { it.isNotBlank() }?.let { edits.putString("packages", it) }
-                    snapshotHome.optString("user_folders", null)?.takeIf { it.isNotBlank() }?.let { edits.putString("user_folders", it) }
-                    snapshotHome.optString("dock_packages", null)?.let { edits.putString("dock_packages", it) }
-                }
                 val restored = runCatching { edits.commit() }.getOrDefault(false)
                 if (restored) { repairs++; changed = false } else pagesText = rawPages
             }
@@ -217,6 +219,8 @@ internal object RepairEngine {
         // 2. Reindexar apps: quitar accesos fantasma de inicio, carpetas y dock sin mover el resto.
         if (!pagesText.isNullOrBlank() && validLayout(pagesText)) {
             val folders = readFolders(home.getString("user_folders", "[]"))
+            // Ambiguous folder data must never be partially serialized over user data.
+            if (folders != null) {
             val pages = pagesText.split("~").map { it.split("|").toMutableList() }
             val allTokens = pages.flatten().filter { it.isNotBlank() && it != "-" && !it.startsWith("folder:") } + folders.flatMap { it.second }
             val installed = installedStatus(app, allTokens, statusOverride)
@@ -229,7 +233,6 @@ internal object RepairEngine {
                 if (kept.isEmpty()) { folderRepairs += 1; foldersChanged = true } else newFolders += name to kept
             }
             val validFolders = newFolders.map { it.first }.toSet()
-            val seen = HashSet<String>()
             var cellRepairs = 0
             pages.forEach { page ->
                 for (index in page.indices) {
@@ -237,9 +240,10 @@ internal object RepairEngine {
                     if (token.isBlank() || token == "-") continue
                     val remove = if (token.startsWith("folder:")) {
                         val name = token.removePrefix("folder:")
-                        name !in validFolders || !seen.add(token)
+                        name !in validFolders
                     } else {
-                        installed[token] == false || !seen.add(token)
+                        // Duplicated shortcuts may be intentional; remove only confirmed ghosts.
+                        installed[token] == false
                     }
                     if (remove) { page[index] = "-"; cellRepairs++ }
                 }
@@ -255,20 +259,19 @@ internal object RepairEngine {
                     pagesText = serialized
                 }
             }
+            }
         }
 
-        // 3. Dock: sin fantasma ni duplicados; se preservan las posiciones válidas.
+        // 3. Dock: remove only entries positively identified as uninstalled.
         val rawDock = home.getString("dock_packages", null)
         if (rawDock != null && rawDock.isNotBlank()) {
             val dockTokens = rawDock.split("|")
             val installedDock = installedStatus(app, dockTokens, statusOverride)
-            val seenDock = HashSet<String>()
             var dockRepairs = 0
             val cleanedDock = dockTokens.map { token ->
                 when {
                     token.isBlank() || token == "-" -> "-"
                     installedDock[token] == false -> { dockRepairs++; "-" }
-                    !seenDock.add(token) -> { dockRepairs++; "-" }
                     else -> token
                 }
             }
@@ -311,7 +314,7 @@ internal object RepairEngine {
         // 5. Pack de iconos: un ID desconocido vuelve al de la copia buena o a Sistema.
         val iconPrefs = app.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE)
         val packValue = iconPrefs.all["theme"]
-        if (packValue != null && (packValue !is String || IconTheme.entries.none { it.key == packValue })) {
+        if (packValue != null && packValue !is String) {
             val snapshotTheme = snapshotRoot?.optJSONObject("icon")?.optString("theme", null)
             val fixedTheme = IconTheme.entries.firstOrNull { it.key == snapshotTheme }?.key ?: IconTheme.ORIGINAL.key
             if (runCatching { iconPrefs.edit().putString("theme", fixedTheme).commit() }.getOrDefault(false)) repairs++
@@ -322,9 +325,10 @@ internal object RepairEngine {
         val pEdits = personal.edit()
         var pChanged = false
         var pRepairs = 0
-        fun fixString(key: String, allowed: Set<String>, default: String) {
+        fun fixString(key: String, @Suppress("UNUSED_PARAMETER") allowed: Set<String>, default: String) {
             val v = personal.all[key]
-            if (v != null && (v !is String || v !in allowed)) { pEdits.putString(key, default); pChanged = true; pRepairs++ }
+            // Preserve unknown strings for legacy/future compatibility; wrong type is corruption.
+            if (v != null && v !is String) { pEdits.putString(key, default); pChanged = true; pRepairs++ }
         }
         fun fixBoolean(key: String, default: Boolean) {
             val v = personal.all[key]
@@ -364,7 +368,8 @@ internal object RepairEngine {
         val categoryCache = app.getSharedPreferences("nexo_cached_category", Context.MODE_PRIVATE)
         val cachedKeys = categoryCache.all.keys.toList()
         val staleKeys = cachedKeys.filter { pkg ->
-            runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isFailure
+            runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isFailure &&
+                runCatching { app.packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
         }
         if (staleKeys.isNotEmpty()) {
             val cacheEdits = categoryCache.edit()
@@ -376,8 +381,10 @@ internal object RepairEngine {
         // Snapshots antiguos sin el campo usan el valor seguro NEXO Original. No se escribe el
         // pack aquí: es independiente y debe conservar la elección hecha desde Iconos.
         val themePrefs = app.getSharedPreferences(NexoTemasStore.PREFS, Context.MODE_PRIVATE)
-        val currentThemeId = themePrefs.all[NexoTemasStore.KEY_THEME] as? String
-        if (currentThemeId == null || NexoTema.orden.none { it.id == currentThemeId }) {
+        val rawThemeValue = themePrefs.all[NexoTemasStore.KEY_THEME]
+        val currentThemeId = rawThemeValue as? String
+        // A well-typed unknown ID can come from a newer version; preserve it instead of resetting.
+        if (rawThemeValue == null || rawThemeValue !is String) {
             val snapshotThemeId = snapshotRoot?.optJSONObject("nexoTheme")
                 ?.optString("selectedThemeId", null)
                 ?.takeIf { id -> NexoTema.orden.any { it.id == id } }
@@ -392,8 +399,7 @@ internal object RepairEngine {
                 }
             }
         }
-        // Normalize only if necessary; valid theme/pack choices remain untouched.
-        NexoTemasStore.normalize(app)
+        // Avoid normalizing valid-but-unknown string IDs; this startup pass is not a migration.
 
         // 9. Si todavía no existe copia buena y el estado es válido, se guarda una.
         if (snapshotRoot == null && !pagesText.isNullOrBlank() && validLayout(pagesText)) saveLastGoodSnapshot(app)
@@ -413,7 +419,7 @@ internal object RepairEngine {
         val down = home.all["swipe_down_action"]
         if (down != null && down !in setOf("settings", "none")) return false
         val pack = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).all["theme"]
-        if (pack != null && (pack !is String || IconTheme.entries.none { it.key == pack })) return false
+        if (pack != null && pack !is String) return false
         return true
     }
 
@@ -432,8 +438,7 @@ internal object RepairEngine {
         } catch (_: Exception) { false }
         onProgress("Reindexando aplicaciones instaladas…")
         val reindexOk = try {
-            repairs += withContext(Dispatchers.IO) { autoRepairOnStartup(app, statusOverride) }
-            true
+            withContext(Dispatchers.IO) { isStateHealthy(app) }
         } catch (_: Exception) { false }
         onProgress("Reconstruyendo caché local…")
         val cacheOk = try {

@@ -413,4 +413,33 @@ class RepairMaintenanceTest {
         }
     }
 
+    @Test fun missingPagesKeyDoesNotResurrectSnapshot() {
+        val h=ctx.getSharedPreferences("nexo_home",0); val before=snapshot(h); val snap=readSnapshotFile()
+        try { val a=launchablePackages().first(); h.edit().putString("pages",pageWith(8 to a)).commit(); RepairEngine.saveLastGoodSnapshot(ctx); h.edit().remove("pages").commit(); val state=snapshot(h); RepairEngine.autoRepairOnStartup(ctx); assertEquals(state,snapshot(h)) }
+        finally { cleanupHomeAndSnapshot(h,before,snap) }
+    }
+    @Test fun unknownStringsAndDuplicateShortcutsArePreserved() {
+        val h=ctx.getSharedPreferences("nexo_home",0); val p=ctx.getSharedPreferences("nexo_personalization",0); val before=snapshot(h); val pb=snapshot(p); val snap=readSnapshotFile()
+        try { val a=launchablePackages().first(); h.edit().putString("pages",pageWith(8 to a)+"~"+pageWith(9 to a)).commit(); p.edit().putString("accent","future_accent_v2").commit(); val state=snapshot(h); RepairEngine.autoRepairOnStartup(ctx); assertEquals(state,snapshot(h)); assertEquals("future_accent_v2",p.getString("accent",null)) }
+        finally { restore(h,before); restore(p,pb); replaceSnapshotFile(snap); composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle() }
+    }
+    @Test fun malformedFoldersBlockHomeReindexWithoutOverwritingData() {
+        val h=ctx.getSharedPreferences("nexo_home",0); val before=snapshot(h); val snap=readSnapshotFile()
+        try { val a=launchablePackages().first(); val g=uninstalledFixture(); val pages=pageWith(8 to g,9 to "folder:X"); val raw="[{\"name\":\"X\",\"packages\":[\"$a\"]},broken]"; h.edit().putString("pages",pages).putString("user_folders",raw).commit(); RepairEngine.autoRepairOnStartup(ctx){if(it==g) false else null}; assertEquals(pages,h.getString("pages",null)); assertEquals(raw,h.getString("user_folders",null)) }
+        finally { cleanupHomeAndSnapshot(h,before,snap) }
+    }
+    @Test fun damagedScalarRepairIsIdempotent() {
+        val h=ctx.getSharedPreferences("nexo_home",0); val before=snapshot(h); val snap=readSnapshotFile()
+        try { val a=launchablePackages().first(); h.edit().putString("pages",pageWith(8 to a)).putFloat("home_grid_gap_dp",99f).commit(); assertTrue(RepairEngine.autoRepairOnStartup(ctx)>0); val after=snapshot(h); assertEquals(0,RepairEngine.autoRepairOnStartup(ctx)); assertEquals(after,snapshot(h)) }
+        finally { cleanupHomeAndSnapshot(h,before,snap) }
+    }
+
+    @Test fun unknownWellTypedThemeAndPackIdsArePreserved() {
+        val h=ctx.getSharedPreferences("nexo_home",0); val homeBefore=snapshot(h); val snap=readSnapshotFile()
+        val t=ctx.getSharedPreferences(NexoTemasStore.PREFS,0); val tb=snapshot(t)
+        val i=ctx.getSharedPreferences("nexo_icon_settings",0); val ib=snapshot(i)
+        try { val app=launchablePackages().first(); h.edit().putString("pages",pageWith(8 to app)).commit(); RepairEngine.saveLastGoodSnapshot(ctx); t.edit().putString(NexoTemasStore.KEY_THEME,"future_theme_v2").putString(NexoTemasStore.KEY_PACK,"future_pack_v2").commit(); i.edit().putString("theme","future_pack_v2").commit(); RepairEngine.autoRepairOnStartup(ctx); assertEquals("future_theme_v2",t.getString(NexoTemasStore.KEY_THEME,null)); assertEquals("future_pack_v2",t.getString(NexoTemasStore.KEY_PACK,null)); assertEquals("future_pack_v2",i.getString("theme",null)) }
+        finally { restore(h,homeBefore); restore(t,tb); restore(i,ib); replaceSnapshotFile(snap); composeRule.activityRule.scenario.recreate(); composeRule.waitForIdle() }
+    }
+
 }
