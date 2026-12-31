@@ -473,7 +473,7 @@ class IconThemesInstrumentedTest {
                     android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 210 && android.graphics.Color.green(c) > 220 && android.graphics.Color.blue(c) > 230
                 } }
                 assertTrue("X logo uses the recognizable tapered interlocking silhouette", whiteMarkPixels in 1400..9000)
-                assertTrue("X signature leaves its upper-left counter open", android.graphics.Color.red(icon.getPixel(55, 49)) < 65)
+                assertTrue("X signature leaves its upper-left counter open", android.graphics.Color.red(icon.getPixel(170, 44)) < 65)
             }
             icon.recycle(); source.recycle()
         }
