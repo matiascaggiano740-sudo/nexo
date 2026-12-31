@@ -259,7 +259,7 @@ private val FULL_COLOR_PACKS = setOf(
 
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
-internal const val DARK_ICON_RENDERER_VERSION = 1
+internal const val DARK_ICON_RENDERER_VERSION = 2
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -689,6 +689,31 @@ internal fun renderDarkReferenceIcon(context: Context, original: Drawable, packa
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     drawTile(canvas, EmbeddedIconStyle.DARK_GLASS)
+    val glyphPackage = when (packageName) {
+        "com.samsung.android.dialer" -> "com.google.android.dialer"
+        "com.samsung.android.messaging" -> "com.google.android.apps.messaging"
+        "com.samsung.android.gallery3d" -> "com.google.android.apps.photos"
+        else -> packageName
+    }
+    val label = appLabel.trim().lowercase(java.util.Locale.ROOT)
+    val referenceMark = when {
+        glyphPackage == "com.google.android.dialer" || packageName == "com.android.phone" || packageName == "com.samsung.android.dialer" -> "phone"
+        glyphPackage == "com.google.android.apps.messaging" -> "messages"
+        glyphPackage == "com.google.android.apps.photos" || label.contains("gallery") || label.contains("galería") || label.contains("fotos") -> "gallery"
+        glyphPackage == "com.whatsapp" || glyphPackage == "com.whatsapp.w4b" -> "whatsapp"
+        glyphPackage == "com.google.android.youtube" -> "youtube"
+        else -> null
+    }
+    if (referenceMark != null) {
+        when (referenceMark) {
+            "phone" -> drawDarkReferencePhone(canvas)
+            "messages" -> drawDarkReferenceMessages(canvas)
+            "gallery" -> drawDarkReferenceGallery(canvas)
+            "whatsapp" -> drawDarkReferenceWhatsApp(canvas)
+            "youtube" -> drawDarkReferenceYouTube(canvas)
+        }
+        return out.asImageBitmap()
+    }
 
     val adaptive = android.os.Build.VERSION.SDK_INT >= 26 && original is AdaptiveIconDrawable
     val drawable = if (adaptive) original.foreground ?: original else original
@@ -698,11 +723,6 @@ internal fun renderDarkReferenceIcon(context: Context, original: Drawable, packa
     finally { drawable.bounds = oldBounds }
     val art = if (!adaptive) stripDarkNeonEdgeBackground(raw).also { if (it !== raw) raw.recycle() } else raw
 
-    val glyphPackage = when (packageName) {
-        "com.samsung.android.dialer" -> "com.google.android.dialer"
-        "com.samsung.android.messaging" -> "com.google.android.apps.messaging"
-        else -> packageName
-    }
     val mask = if (IconGlyphLibrary.hasOwnGlyph(glyphPackage)) {
         IconGlyphLibrary.glyph(art, glyphPackage).copy(Bitmap.Config.ARGB_8888, false)
     } else croppedMask(art)
@@ -712,13 +732,6 @@ internal fun renderDarkReferenceIcon(context: Context, original: Drawable, packa
     if (mask == null || !hasUsefulLogoSilhouette(mask)) {
         mask?.recycle()
         drawDarkReferenceInitial(canvas, appLabel, brand)
-        return out.asImageBitmap()
-    }
-
-    val label = appLabel.trim().lowercase(java.util.Locale.ROOT)
-    if (label.contains("gallery") || label.contains("galería") || label.contains("fotos")) {
-        drawDarkReferenceGallery(canvas)
-        mask.recycle()
         return out.asImageBitmap()
     }
 
@@ -787,29 +800,84 @@ private fun drawDarkReferenceInitial(canvas: Canvas, label: String, color: Int) 
     canvas.drawText(label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", 96f, 96f - (fm.ascent + fm.descent) / 2f, paint)
 }
 
-/** Six individually shaded petals reproduce the raised multicolor Gallery flower in the reference. */
-private fun drawDarkReferenceGallery(canvas: Canvas) {
-    val colors = intArrayOf(0xFFEC2478.toInt(), 0xFFD9239D.toInt(), 0xFFAE27B8.toInt(), 0xFFEA315F.toInt(), 0xFFFF552E.toInt(), 0xFFFF2B8D.toInt())
-    val petal = Path().apply {
-        moveTo(88f, 91f); cubicTo(72f, 74f, 65f, 57f, 74f, 39f)
-        cubicTo(82f, 20f, 108f, 19f, 116f, 40f); cubicTo(123f, 58f, 108f, 80f, 101f, 94f); close()
+/** Paint one brand-colored vector as a small extruded object with a lit, softly graded face. */
+private fun drawDarkReferenceRaisedPath(canvas: Canvas, path: Path, color: Int, highlight: Boolean = true) {
+    val bounds = android.graphics.RectF(); path.computeBounds(bounds, true)
+    val dark = shadeDarkReferenceColor(color, 0.48f)
+    val side = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = dark; setShadowLayer(2.5f, 0f, 2f, 0x99000000.toInt()) }
+    canvas.save(); canvas.translate(0f, 5f); canvas.drawPath(path, side); canvas.restore()
+    val face = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(bounds.left, bounds.top, bounds.right * 0.78f, bounds.bottom,
+            intArrayOf(shadeDarkReferenceColor(color, 1.30f), color, shadeDarkReferenceColor(color, 0.82f)),
+            floatArrayOf(0f, 0.46f, 1f), Shader.TileMode.CLAMP)
     }
-    colors.forEachIndexed { i, color ->
-        canvas.save(); canvas.rotate(i * 60f, 96f, 96f)
-        val depth = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = shadeDarkReferenceColor(color, 0.42f); setShadowLayer(1.5f, 1f, 2f, 0x66000000) }
-        canvas.save(); canvas.translate(0f, 4f); canvas.drawPath(petal, depth); canvas.restore()
-        canvas.drawPath(petal, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(76f, 24f, 111f, 95f, shadeDarkReferenceColor(color, 1.22f), color, Shader.TileMode.CLAMP)
-        })
-        val highlight = Path().apply { moveTo(84f, 38f); cubicTo(78f, 51f, 82f, 65f, 91f, 77f) }
-        canvas.drawPath(highlight, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = 0x44FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2.1f; strokeCap = Paint.Cap.ROUND
-        })
+    canvas.drawPath(path, face)
+    if (highlight) {
+        val gleam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0x54FFFFFF; style = Paint.Style.STROKE; strokeWidth = 2.3f
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        canvas.save(); canvas.clipRect(bounds.left, bounds.top, bounds.right, bounds.centerY() + bounds.height() * 0.04f)
+        canvas.drawPath(Path(path), gleam); canvas.restore()
+    }
+}
+
+private fun drawDarkReferencePhone(canvas: Canvas) {
+    val handset = Path().apply {
+        moveTo(52f, 38f); cubicTo(46f, 38f, 39f, 47f, 39f, 55f)
+        cubicTo(44f, 96f, 94f, 147f, 136f, 153f); cubicTo(145f, 154f, 154f, 145f, 154f, 137f)
+        lineTo(151f, 128f); lineTo(132f, 110f); cubicTo(128f, 106f, 124f, 107f, 119f, 111f)
+        lineTo(107f, 121f); cubicTo(91f, 114f, 77f, 100f, 70f, 84f)
+        lineTo(81f, 72f); cubicTo(85f, 68f, 85f, 63f, 81f, 59f)
+        lineTo(62f, 41f); cubicTo(59f, 39f, 55f, 38f, 52f, 38f); close()
+    }
+    drawDarkReferenceRaisedPath(canvas, handset, 0xFF22D95A.toInt())
+    val shine = Path().apply { moveTo(48f, 54f); cubicTo(50f, 83f, 84f, 119f, 111f, 132f) }
+    canvas.drawPath(shine, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x47FFFFFF; style = Paint.Style.STROKE; strokeWidth = 3f; strokeCap = Paint.Cap.ROUND })
+}
+
+private fun drawDarkReferenceMessages(canvas: Canvas) {
+    val bubble = Path().apply { addRoundRect(RectF(34f, 40f, 158f, 132f), 31f, 31f, Path.Direction.CW); moveTo(56f, 122f); lineTo(47f, 154f); lineTo(85f, 130f); close() }
+    drawDarkReferenceRaisedPath(canvas, bubble, 0xFF1689FF.toInt())
+    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF102944.toInt(); setShadowLayer(1f, 0f, 1f, 0x77000000) }
+    listOf(69f, 96f, 123f).forEach { canvas.drawCircle(it, 86f, 5.2f, dotPaint) }
+    canvas.drawRoundRect(RectF(50f, 47f, 139f, 51f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x48FFFFFF })
+}
+
+/** Rounded Samsung Gallery flower rendered as six distinct softly shaded petals. */
+private fun drawDarkReferenceGallery(canvas: Canvas) {
+    val colors = intArrayOf(0xFFFA3C79.toInt(), 0xFFE827A1.toInt(), 0xFFC82BC4.toInt(), 0xFFF14E48.toInt(), 0xFFFF812F.toInt(), 0xFFFF3F75.toInt())
+    val petal = Path().apply {
+        moveTo(90f, 94f); cubicTo(75f, 75f, 65f, 58f, 69f, 42f)
+        cubicTo(73f, 23f, 91f, 18f, 103f, 31f); cubicTo(115f, 45f, 105f, 70f, 101f, 94f); close()
+    }
+    colors.forEachIndexed { index, color ->
+        canvas.save(); canvas.rotate(index * 60f, 96f, 96f)
+        drawDarkReferenceRaisedPath(canvas, petal, color)
+        val gleam = Path().apply { moveTo(79f, 43f); cubicTo(77f, 55f, 83f, 69f, 91f, 82f) }
+        canvas.drawPath(gleam, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x4AFFFFFF; style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND })
         canvas.restore()
     }
-    canvas.drawCircle(96f, 96f, 8.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(88f, 86f, 104f, 105f, 0xFFFFFFFF.toInt(), 0xFFE8E0E8.toInt(), Shader.TileMode.CLAMP)
-    })
+    canvas.drawCircle(96f, 96f, 8.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(89f, 88f, 103f, 104f, Color.WHITE, 0xFFE3DCE6.toInt(), Shader.TileMode.CLAMP) })
+}
+
+private fun drawDarkReferenceWhatsApp(canvas: Canvas) {
+    val bubble = Path().apply { addRoundRect(RectF(39f, 33f, 153f, 144f), 45f, 45f, Path.Direction.CW); moveTo(60f, 132f); lineTo(43f, 160f); lineTo(85f, 145f); close() }
+    drawDarkReferenceRaisedPath(canvas, bubble, 0xFF16D66B.toInt())
+    val handset = Path().apply {
+        moveTo(69f, 61f); cubicTo(65f, 61f, 62f, 66f, 63f, 72f)
+        cubicTo(67f, 91f, 84f, 109f, 103f, 114f); cubicTo(110f, 115f, 115f, 110f, 115f, 105f)
+        lineTo(103f, 95f); cubicTo(101f, 93f, 98f, 94f, 95f, 97f); lineTo(89f, 101f)
+        cubicTo(81f, 97f, 76f, 91f, 72f, 83f); lineTo(77f, 77f); cubicTo(79f, 74f, 78f, 71f, 76f, 68f); close()
+    }
+    drawDarkReferenceRaisedPath(canvas, handset, 0xFFF7FFF9.toInt())
+}
+
+private fun drawDarkReferenceYouTube(canvas: Canvas) {
+    val body = Path().apply { addRoundRect(RectF(31f, 51f, 161f, 141f), 24f, 24f, Path.Direction.CW) }
+    drawDarkReferenceRaisedPath(canvas, body, 0xFFFF2638.toInt())
+    val play = Path().apply { moveTo(83f, 72f); lineTo(125f, 96f); lineTo(83f, 120f); close() }
+    drawDarkReferenceRaisedPath(canvas, play, 0xFFF8FAFF.toInt(), highlight = false)
 }
 
 private fun renderDarkSystemIcon(context: Context, original: Drawable, packageName: String, appLabel: String): ImageBitmap =

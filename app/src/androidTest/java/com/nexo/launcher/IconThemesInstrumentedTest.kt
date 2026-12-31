@@ -458,6 +458,8 @@ class IconThemesInstrumentedTest {
             assertTrue("${labels[index]} has an opaque near-black tile", android.graphics.Color.alpha(tile) > 240 && android.graphics.Color.red(tile) < 60)
             val px = IntArray(icon.width * icon.height); icon.getPixels(px, 0, icon.width, 0, 0, icon.width, icon.height)
             assertTrue("${labels[index]} has a large colored 3D glyph", px.count { android.graphics.Color.alpha(it) > 210 && android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) > 160 } > 350)
+            if (labels[index] == "WhatsApp") assertTrue("WhatsApp has a light handset inset in the green bubble", android.graphics.Color.red(icon.getPixel(96, 96)) > 180)
+            if (labels[index] == "YouTube") assertTrue("YouTube has a light play triangle, not an empty cutout", android.graphics.Color.red(icon.getPixel(96, 96)) > 210)
             icon.recycle(); source.recycle()
         }
         val encoded = Base64.encodeToString(java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.PNG, 100, stream); stream.toByteArray() }, Base64.NO_WRAP)
