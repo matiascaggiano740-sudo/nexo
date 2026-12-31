@@ -247,9 +247,9 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
             .distinctBy { it.activityInfo.packageName }.associateBy { it.activityInfo.packageName }
     }.getOrDefault(emptyMap())
     val samples = sampleOrder.mapNotNull { available[it]?.activityInfo }.mapNotNull { info -> runCatching {
-        val intent = pm.getLaunchIntentForPackage(info.activityInfo.packageName) ?: return@runCatching null
-        val original = loadFactoryLauncherDrawable(context, pm, info.activityInfo)
-        SelectorSample(info.activityInfo.packageName, info.loadLabel(pm).toString(), intent, original)
+        val intent = pm.getLaunchIntentForPackage(info.packageName) ?: return@runCatching null
+        val original = loadFactoryLauncherDrawable(context, pm, info)
+        SelectorSample(info.packageName, info.loadLabel(pm).toString(), intent, original)
     }.getOrNull() }
     val guaranteedSamples = samples.take(8)
     val fallbackOriginal = runCatching { context.getDrawable(R.drawable.nexo_launcher_foreground) }.getOrNull()
