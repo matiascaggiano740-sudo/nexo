@@ -486,7 +486,7 @@ class IconThemesInstrumentedTest {
                 assertTrue("Telegram paper plane fills a wide silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 4_000)
             }
             if (pkg == "com.spotify.music") {
-                assertEquals("Spotify signature has no white disc behind its sound waves", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+                assertEquals("Spotify signature has no white disc behind its sound waves", 0, android.graphics.Color.alpha(glyph.getPixel(96, 60)))
                 assertTrue("Spotify has three visible curved strokes", pixels.count { android.graphics.Color.alpha(it) > 220 } in 1_500..7_000)
             }
             val col = index % 6; val row = index / 6
