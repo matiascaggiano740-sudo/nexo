@@ -126,6 +126,49 @@ class NexoTemasBloqueCTest {
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
     }
 
+    @Test fun selectorDeIconosNuncaInfiereNiModificaLaPaletaNexo() {
+        val original = snapshot()
+        try {
+            resetStore()
+            val themes = ctx.getSharedPreferences(NexoTemasStore.PREFS, 0)
+            val legacy = ctx.getSharedPreferences("nexo_icon_settings", 0)
+            // Simula una instalación antigua donde solo quedó el key del pack Blanco.
+            themes.edit().clear().commit()
+            legacy.edit().clear().putString("theme", IconTheme.GLASS_WHITE.key).commit()
+            assertEquals("Una preferencia legacy de icono no elige Amanecer", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
+            assertTrue(IconSelectorStore.selectEmbedded(ctx, EmbeddedIconStyle.WHITE_GLASS, IconTheme.GLASS_WHITE))
+            assertEquals(NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
+            assertEquals(NexoTema.ORIGINAL.tokens, NexoTema.porId(NexoTemasStore.selectedThemeId(ctx)).tokens)
+
+            NexoTemasStore.applyTheme(ctx, NexoTema.ORIGINAL)
+            val iconSelections = listOf(
+                EmbeddedIconStyle.WHITE_GLASS to IconTheme.GLASS_WHITE,
+                EmbeddedIconStyle.DARK_GLASS to IconTheme.GLASS_DARK,
+                EmbeddedIconStyle.ENAMEL_BLUE to IconTheme.ENAMEL_BLUE,
+                EmbeddedIconStyle.WHITE_GLASS to IconTheme.GLASS_WHITE,
+            )
+            iconSelections.forEach { (style, pack) ->
+                assertTrue("$style selection succeeds", IconSelectorStore.selectEmbedded(ctx, style, pack))
+                assertEquals("Pack $style leaves Original palette intact", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
+                assertEquals(NexoTema.ORIGINAL.tokens, NexoTema.porId(NexoTemasStore.selectedThemeId(ctx)).tokens)
+            }
+            assertTrue("Selecting Original icons succeeds", IconSelectorStore.selectSystem(ctx))
+            assertEquals("Original icons also leave palette intact", NexoTema.ORIGINAL.id, NexoTemasStore.selectedThemeId(ctx))
+
+            NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
+            val configuredTheme = NexoTemasStore.selectedThemeId(ctx)
+            val configuredTokens = NexoTema.porId(configuredTheme).tokens
+            iconSelections.forEach { (style, pack) ->
+                assertTrue("$style selection succeeds with an existing palette", IconSelectorStore.selectEmbedded(ctx, style, pack))
+                assertEquals("Pack $style preserves existing palette", configuredTheme, NexoTemasStore.selectedThemeId(ctx))
+                assertEquals(configuredTokens, NexoTema.porId(NexoTemasStore.selectedThemeId(ctx)).tokens)
+            }
+            assertTrue(IconSelectorStore.selectSystem(ctx))
+            assertEquals("Original icons preserve the configured palette", configuredTheme, NexoTemasStore.selectedThemeId(ctx))
+            assertEquals(configuredTokens, NexoTema.porId(NexoTemasStore.selectedThemeId(ctx)).tokens)
+        } finally { restore(original); composeRule.activityRule.scenario.recreate() }
+    }
+
     @Test fun volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque() {
         val original = snapshot()
         try {

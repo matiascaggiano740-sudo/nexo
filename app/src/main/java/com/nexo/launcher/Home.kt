@@ -4383,7 +4383,7 @@ fun Drawer(
     }
     val imeVisible = WindowInsets.isImeVisible
     val themeTokens = LocalNexoThemeTokens.current
-    val drawerText = Color.White
+    val drawerText = nexoTemaColor(themeTokens.drawerText)
     // Respect the selected icon pack in the drawer; do not replace it with native app artwork.
     val displayApps = apps
     LaunchedEffect(q) { drawerListState.scrollToItem(0) }

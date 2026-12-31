@@ -92,31 +92,13 @@ class IconThemesTest {
         assertTrue(bundledIconAssets(IconTheme.CREMA_MARINO).isEmpty())
     }
 
-    @Test fun originalAndThreeThemeTreatmentsStayLinkedAndLiquidGlassIsIconOnly() {
-        val models = nexoTemaCardModels(null)
+    @Test fun allVisibleIconTreatmentsAreIndependentOfNexoPalettes() {
         assertEquals(4, NexoTema.orden.size)
-        assertEquals(IconTheme.ORIGINAL, models.first().tema.iconPack)
-        val expected = mapOf(
-            EmbeddedIconStyle.DARK_GLASS to NexoTema.NOCHE_CALIDA,
-            EmbeddedIconStyle.WHITE_GLASS to NexoTema.AMANECER,
-            EmbeddedIconStyle.ENAMEL_BLUE to NexoTema.ESMALTE,
-        )
-        assertEquals(3, expected.size)
-        expected.forEach { (style, theme) ->
-            assertEquals(theme, nexoThemeForEmbeddedStyle(style))
-            assertEquals(1, models.count { it.tema == theme })
-            assertEquals(theme.iconPack, legacyThemeForEmbeddedStyle(style))
+        assertEquals(IconTheme.ORIGINAL, NexoTema.ORIGINAL.iconPack)
+        EmbeddedIconPackCatalog.packs.forEach { pack ->
+            assertNull("${pack.style} changes icons only", nexoThemeForEmbeddedStyle(pack.style))
         }
         assertNull(embeddedStyleForLegacyPack(IconTheme.ORIGINAL))
-    }
-
-    @Test fun everyReferenceTreatmentShowsItsMatchingVisibleTheme() {
-        assertEquals(NexoTema.AMANECER, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.WHITE_GLASS))
-        assertEquals(NexoTema.NOCHE_CALIDA, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.DARK_GLASS))
-        assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
-        assertEquals(3, EmbeddedIconPackCatalog.packs.mapNotNull { nexoThemeForEmbeddedStyle(it.style) }.distinct().size)
-        assertNull(nexoThemeForEmbeddedStyle(EmbeddedIconStyle.LIQUID_GLASS))
-        assertNull(nexoThemeForEmbeddedStyle(EmbeddedIconStyle.GEOMETRIC))
     }
 
     @Test fun everyThemeKeepsReadableTextOnItsActualLabeledSurfaces() {

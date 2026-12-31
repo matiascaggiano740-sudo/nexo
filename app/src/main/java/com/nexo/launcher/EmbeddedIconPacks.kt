@@ -100,14 +100,8 @@ fun embeddedStyleForLegacyPack(theme: IconTheme): EmbeddedIconStyle? = when (the
     IconTheme.LIQUID_GLASS -> EmbeddedIconStyle.LIQUID_GLASS
 }
 
-/** Theme-linked packs follow their NEXO theme; Liquid Glass remains a manual icon-only choice. */
-fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? = when (style) {
-    EmbeddedIconStyle.DARK_GLASS -> NexoTema.NOCHE_CALIDA
-    EmbeddedIconStyle.WHITE_GLASS -> NexoTema.AMANECER
-    EmbeddedIconStyle.ENAMEL_BLUE -> NexoTema.ESMALTE
-    EmbeddedIconStyle.LIQUID_GLASS -> null
-    else -> null
-}
+/** Icon-pack selection is independent of NEXO's surface, typography, and wallpaper themes. */
+fun nexoThemeForEmbeddedStyle(style: EmbeddedIconStyle): NexoTema? = null
 
 internal data class PackMapping(val arc: String?, val simple: String?, val logo: String?, val color: Int?)
 

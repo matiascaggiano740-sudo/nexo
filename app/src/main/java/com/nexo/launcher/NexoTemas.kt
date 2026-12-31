@@ -167,18 +167,9 @@ object NexoTemasStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_THEME, null)
         if (raw != null) return NexoTema.porId(raw)
-        // Migración legada: solo si el almacén nuevo aún no tiene estado (ni tema ni pack).
-        if (!prefs.contains(KEY_PACK)) {
-            val legacyPack = context.getSharedPreferences("nexo_icon_settings", Context.MODE_PRIVATE).getString("theme", null)
-            if (legacyPack != null) {
-                val migrated = NexoTema.orden.firstOrNull { it.iconPack.key == legacyPack }?.id ?: when (legacyPack) {
-                    "color_original", "color_porcelana", "color_hielo", "color_fondo" -> NexoTema.AMANECER.id
-                    "color_crema", "color_vidrio" -> NexoTema.CREMA_MARINO.id
-                    else -> null
-                }
-                return NexoTema.porId(migrated)
-            }
-        }
+        // Legacy icon settings never encode the independently selected NEXO palette. Migrate
+        // once to a neutral explicit theme before a pack-only choice mirrors compatibility keys.
+        prefs.edit().putString(KEY_THEME, NexoTema.ORIGINAL.id).commit()
         return NexoTema.ORIGINAL
     }
 

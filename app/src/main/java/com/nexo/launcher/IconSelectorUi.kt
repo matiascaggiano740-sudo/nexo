@@ -264,23 +264,17 @@ private fun IconSelectorEntryCard(
                 modifier = Modifier.fillMaxWidth().testTag("icon-entry-subtitle-${entry.id}")
             )
         }
-        if (entry.legacyTheme != null) {
+        if (entry.embeddedStyle == null && entry.legacyTheme != null) {
             Column(
                 Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    entry.themeTitle ?: entry.legacyTheme.title, color = accent,
+                    entry.legacyTheme.title, color = accent,
                     fontSize = if (wide) 11.sp else 9.sp, lineHeight = if (wide) 14.sp else 11.sp,
                     fontWeight = FontWeight.Medium, softWrap = true, textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("icon-pack-match-${entry.legacyTheme.key}")
-                )
-                Text(
-                    "Tema e iconos a juego", color = Color(0xFF9E9589),
-                    fontSize = if (wide) 11.sp else 8.sp, lineHeight = if (wide) 14.sp else 10.sp,
-                    softWrap = true, textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("icon-pack-compat-${entry.legacyTheme.key}")
+                    modifier = Modifier.testTag("icon-pack-label-${entry.legacyTheme.key}")
                 )
                 if (applied) {
                     Box(

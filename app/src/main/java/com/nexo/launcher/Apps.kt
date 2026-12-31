@@ -309,17 +309,14 @@ fun loadIconSelectorEntries(context: Context, includeExternal: Boolean = true): 
         thumbnails = previewSamples.map { it.original.toBitmap(96, 96, Bitmap.Config.ARGB_8888).asImageBitmap() }
     )
     val bundled = EmbeddedIconPackCatalog.packs.map { pack ->
-        val theme = legacyThemeForEmbeddedStyle(pack.style)
-        val matchingTheme = nexoThemeForEmbeddedStyle(pack.style)
-        val themeTitle = matchingTheme?.titulo
+        val legacyIconKey = legacyThemeForEmbeddedStyle(pack.style)
         val thumbnails = previewSamples.map { app ->
             renderEmbeddedPackIcon(context, app.original, pack.style, app.packageName, app.label)
         }
-        val subtitle = if (matchingTheme == null) "Liquid Glass · pack de íconos independiente; no cambia el tema activo"
-            else "Integrado en NEXO · tema asociado: ${matchingTheme.titulo}"
         IconSelectorEntry(
-            id = pack.style.id, title = pack.style.title, subtitle = subtitle,
-            embeddedStyle = pack.style, legacyTheme = theme, themeTitle = themeTitle,
+            id = pack.style.id, title = pack.style.title,
+            subtitle = "Paquete de iconos independiente; no cambia el tema activo",
+            embeddedStyle = pack.style, legacyTheme = legacyIconKey, themeTitle = null,
             thumbnails = thumbnails.ifEmpty { systemEntry.thumbnails }
         )
     }

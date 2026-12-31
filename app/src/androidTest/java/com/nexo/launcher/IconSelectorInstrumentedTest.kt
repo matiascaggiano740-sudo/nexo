@@ -82,9 +82,8 @@ class IconSelectorInstrumentedTest {
         assertEquals(listOf("original", "liquid_glass_icons", "glass_dark", "glass_white", "enamel_blue"), IconTheme.visibleChoices.map { it.key })
         assertEquals(listOf("system", "liquid_glass_icons", "dark_glass_embedded", "white_glass", "enamel_blue_embedded"),
             loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext).take(5).map { it.id })
-        assertEquals(NexoTema.NOCHE_CALIDA, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.DARK_GLASS))
-        assertEquals(NexoTema.AMANECER, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.WHITE_GLASS))
-        assertEquals(NexoTema.ESMALTE, nexoThemeForEmbeddedStyle(EmbeddedIconStyle.ENAMEL_BLUE))
+        listOf(EmbeddedIconStyle.DARK_GLASS, EmbeddedIconStyle.WHITE_GLASS, EmbeddedIconStyle.ENAMEL_BLUE, EmbeddedIconStyle.LIQUID_GLASS)
+            .forEach { assertNull("Icon pack $it is not a NEXO palette", nexoThemeForEmbeddedStyle(it)) }
     }
 
     @Test fun currentXLogoAssetIsNotTheRetiredTwitterBird() {
@@ -170,27 +169,17 @@ class IconSelectorInstrumentedTest {
         assertEquals(EmbeddedIconStyle.DARK_GLASS, canonicalNexoPackStyle("dark_glass_embedded"))
     }
 
-    @Test fun iconTreatmentsKeepThemeLinksAndLiquidGlassIsManualOnly() {
+    @Test fun iconTreatmentsAreIndependentOfNexoPaletteAndHaveNoThemeAssociation() {
         val entries = loadIconSelectorEntries(InstrumentationRegistry.getInstrumentation().targetContext)
         assertEquals("Original + four NEXO icon treatments before optional ADW packs", 5, entries.take(5).size)
         assertEquals("Iconos originales", entries.first().title)
         val bundled = entries.drop(1).take(4)
         assertEquals(EmbeddedIconPackCatalog.packs.map { it.style.id }, bundled.map { it.embeddedStyle?.id })
         bundled.forEach { entry ->
-            val style = entry.embeddedStyle!!
-            val associatedTheme = legacyThemeForEmbeddedStyle(style)
-            val matchingTheme = nexoThemeForEmbeddedStyle(style)
-            if (style == EmbeddedIconStyle.LIQUID_GLASS) {
-                assertNull("Liquid Glass is a manual icon-only pack", matchingTheme)
-                assertNull(entry.themeTitle)
-                assertEquals(IconTheme.LIQUID_GLASS, entry.legacyTheme)
-                assertTrue(entry.subtitle.contains("Liquid Glass"))
-            } else {
-                assertNotNull("$style has a visible matching theme", matchingTheme)
-                assertEquals("Integrado en NEXO · tema asociado: ${matchingTheme!!.titulo}", entry.subtitle)
-                assertEquals(matchingTheme.titulo, entry.themeTitle)
-                assertEquals(associatedTheme, entry.legacyTheme)
-            }
+            assertNull("${entry.embeddedStyle} is icon-only", nexoThemeForEmbeddedStyle(entry.embeddedStyle!!))
+            assertNull("Icon-only pack has no palette label", entry.themeTitle)
+            assertEquals("Paquete de iconos independiente; no cambia el tema activo", entry.subtitle)
+            assertEquals(legacyThemeForEmbeddedStyle(entry.embeddedStyle), entry.legacyTheme)
         }
         assertEquals(IconTheme.ORIGINAL, NexoTema.ORIGINAL.iconPack)
         assertEquals(IconTheme.GLASS_DARK, NexoTema.NOCHE_CALIDA.iconPack)
