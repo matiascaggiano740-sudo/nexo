@@ -461,7 +461,7 @@ class RepairMaintenanceTest {
                 }
             } catch (_: SimulatedRepairInterruption) { interrupted = true }
             assertTrue("La simulación interrumpió entre las escrituras", interrupted)
-            assertEquals("El primer grupo de preferencias ya confirmado queda persistido",8f,home.getFloat("home_grid_gap_dp",-1f))
+            assertEquals("El valor fuera de rango se corrige y persiste antes del corte",14f,home.getFloat("home_grid_gap_dp",-1f))
             assertEquals("El layout válido no se pierde durante el corte",pages,home.getString("pages",null))
             RepairEngine.autoRepairOnStartup(ctx)
             assertEquals("Al reintentar se recupera el tema desde el último estado válido",NexoTema.NOCHE_CALIDA.id,themes.getString(NexoTemasStore.KEY_THEME,null))
