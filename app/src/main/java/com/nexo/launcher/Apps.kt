@@ -25,6 +25,22 @@ internal object LauncherBitmapAudit {
     @Volatile var imageBitmapBytes: Long = 0L
 }
 
+/** Cache LauncherActivityInfo resolution across bulk icon reloads; the system list is expensive. */
+internal object FactoryLauncherActivityCache {
+    @Volatile private var byComponent: Map<android.content.ComponentName, android.content.pm.LauncherActivityInfo>? = null
+    fun find(context: Context, component: android.content.ComponentName): android.content.pm.LauncherActivityInfo? {
+        val snapshot = byComponent ?: synchronized(this) {
+            byComponent ?: runCatching {
+                context.getSystemService(android.content.pm.LauncherApps::class.java)
+                    ?.getActivityList(null, android.os.Process.myUserHandle())
+                    ?.associateBy { it.componentName }.orEmpty()
+            }.getOrDefault(emptyMap()).also { byComponent = it }
+        }
+        return snapshot[component]
+    }
+    fun invalidate() { byComponent = null }
+}
+
 /** Exact factory/OEM launcher icon as provided by the system launcher service (MIUI/HyperOS/OneUI/Pixel). */
 private fun loadFactoryLauncherDrawable(
     ctx: android.content.Context,
@@ -32,18 +48,10 @@ private fun loadFactoryLauncherDrawable(
     info: android.content.pm.ActivityInfo,
 ): android.graphics.drawable.Drawable {
     val component = android.content.ComponentName(info.packageName, info.name)
-    val launcherApps = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
-    if (launcherApps != null) {
-        val match = runCatching {
-            launcherApps.getActivityList(null, android.os.Process.myUserHandle())
-                .firstOrNull { it.componentName == component }
-        }.getOrNull()
-        if (match != null) {
-            val icon = runCatching {
-                match.getIcon(ctx.resources.displayMetrics.densityDpi)
-            }.getOrNull()
-            if (icon != null) return icon
-        }
+    val match = FactoryLauncherActivityCache.find(ctx, component)
+    if (match != null) {
+        val icon = runCatching { match.getIcon(ctx.resources.displayMetrics.densityDpi) }.getOrNull()
+        if (icon != null) return icon
     }
     // Standard PackageManager fallback (with system theme; never getDrawable(id, null)).
     return runCatching { pm.getActivityIcon(component) }.getOrNull() ?: info.loadIcon(pm)
@@ -226,21 +234,24 @@ fun loadIconSelectorEntries(context: Context): List<IconSelectorEntry> {
     val pm = context.packageManager
     val adwRepository = IconPackRepository(pm)
     val installedAdw = adwRepository.installedPacks()
-    val activities = runCatching {
+    // Only render the eight thumbnails shown per pack, using representative brands.
+    val sampleOrder = listOf(
+        "com.google.android.apps.maps", "com.google.android.apps.docs", "com.google.android.apps.photos",
+        "com.android.chrome", "com.instagram.android", "com.whatsapp", "com.spotify.music", "com.google.android.keep",
+        "com.google.android.gm", "com.google.android.youtube", "com.android.settings", "com.android.camera2",
+    )
+    val sampleSet = sampleOrder.toSet()
+    val available = runCatching {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .asSequence().filter { it.activityInfo.packageName != context.packageName }
-            .distinctBy { it.activityInfo.packageName }.toList()
-    }.getOrDefault(emptyList())
-    val samples = activities.mapNotNull { info -> runCatching {
+            .asSequence().filter { it.activityInfo.packageName in sampleSet }
+            .distinctBy { it.activityInfo.packageName }.associateBy { it.activityInfo.packageName }
+    }.getOrDefault(emptyMap())
+    val samples = sampleOrder.mapNotNull { available[it]?.activityInfo }.mapNotNull { info -> runCatching {
         val intent = pm.getLaunchIntentForPackage(info.activityInfo.packageName) ?: return@runCatching null
         val original = loadFactoryLauncherDrawable(context, pm, info.activityInfo)
         SelectorSample(info.activityInfo.packageName, info.loadLabel(pm).toString(), intent, original)
     }.getOrNull() }
-    val guaranteedSamples = (samples + listOfNotNull(
-        knownSelectorSample(context, pm, "com.android.settings", "Configuración"),
-        knownSelectorSample(context, pm, "com.android.dialer", "Teléfono"),
-        knownSelectorSample(context, pm, "com.android.camera2", "Cámara"),
-    )).distinctBy { it.packageName }.take(12)
+    val guaranteedSamples = samples.take(8)
     val fallbackOriginal = runCatching { context.getDrawable(R.drawable.nexo_launcher_foreground) }.getOrNull()
         ?: android.graphics.drawable.ColorDrawable(android.graphics.Color.DKGRAY)
     val baseSamples = guaranteedSamples.ifEmpty {

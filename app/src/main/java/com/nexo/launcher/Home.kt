@@ -1033,6 +1033,7 @@ var lastPackageRefresh by remember { mutableStateOf(0) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: Intent?) {
                 IconPackRepository.invalidateInstalledPacksCache()
+                FactoryLauncherActivityCache.invalidate()
                 invalidateIconSelectorEntriesCache()
                 clearIconThemeCaches()
                 val changedPackage = intent?.data?.schemeSpecificPart
