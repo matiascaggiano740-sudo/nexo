@@ -2,6 +2,7 @@ package com.nexo.launcher
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -169,17 +170,19 @@ class NexoTemasBloqueCTest {
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
     }
 
-    @Test fun volverOriginalDesdeIconosRestaurasTemaYPackEnUnToque() {
+    @Test fun elegirSistemaYaAplicadoNoCambiaTemaNiCierraSelector() {
         val original = snapshot()
         try {
             resetStore(); NexoTemasStore.applyTheme(ctx, NexoTema.CREMA_MARINO)
+            assertTrue(IconSelectorStore.selectSystem(ctx))
             openSettings(); openIcons()
             scrollToIconEntry("system", "icon-entry-select-settings-system")
             composeRule.onNodeWithTag("icon-entry-select-settings-system").performClick()
-            composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsEnabled().performClick()
-            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("unified-icon-selector-dialog-settings").fetchSemanticsNodes().isEmpty() }
-            composeRule.waitUntil(5_000) { NexoTemasStore.selectedTheme(ctx) == NexoTema.ORIGINAL && NexoTemasStore.selectedIconPack(ctx) == IconTheme.ORIGINAL }
-            assertTrue(composeRule.onAllNodesWithTag("home-applied-theme-original").fetchSemanticsNodes().isNotEmpty())
+            composeRule.onNodeWithTag("icon-selector-apply-settings").assertIsNotEnabled()
+            composeRule.waitForIdle()
+            assertEquals(NexoTema.CREMA_MARINO.id, NexoTemasStore.selectedThemeId(ctx))
+            assertEquals(IconTheme.ORIGINAL, NexoTemasStore.selectedIconPack(ctx))
+            composeRule.onNodeWithTag("unified-icon-selector-dialog-settings").assertExists()
             closeSettings()
         } finally { restore(original); composeRule.activityRule.scenario.recreate() }
     }
