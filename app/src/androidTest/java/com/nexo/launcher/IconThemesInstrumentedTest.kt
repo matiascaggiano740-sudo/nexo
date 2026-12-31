@@ -444,16 +444,16 @@ class IconThemesInstrumentedTest {
         val packages = listOf("com.google.android.dialer", "com.google.android.apps.photos", "com.samsung.android.messaging",
             "com.whatsapp", "com.google.android.youtube", "org.telegram.messenger", "com.instagram.android", "com.x.android")
         val labels = listOf("Phone", "Gallery", "Messages", "WhatsApp", "YouTube", "Telegram", "Instagram", "X")
-        val board = Bitmap.createBitmap(4 * 224, 2 * 256, Bitmap.Config.ARGB_8888)
+        val board = Bitmap.createBitmap(4 * 176, 2 * 214, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(board); canvas.drawColor(android.graphics.Color.rgb(29, 35, 36))
         packages.forEachIndexed { index, pkg ->
             val col = index % 4; val row = index / 4
             val source = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
             Canvas(source).drawCircle(48f, 48f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
             val icon = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.DARK_GLASS, pkg, labels[index]).asAndroidBitmap()
-            val left = col * 224; val top = row * 256
-            canvas.drawBitmap(icon, null, android.graphics.RectF(left + 31f, top + 10f, left + 193f, top + 172f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            canvas.drawText(labels[index], left + 112f, top + 205f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 22f; textAlign = Paint.Align.CENTER })
+            val left = col * 176; val top = row * 214
+            canvas.drawBitmap(icon, null, android.graphics.RectF(left + 22f, top + 8f, left + 154f, top + 140f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawText(labels[index], left + 88f, top + 168f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 18f; textAlign = Paint.Align.CENTER })
             val tile = icon.getPixel(8, 96)
             assertTrue("${labels[index]} has an opaque near-black tile", android.graphics.Color.alpha(tile) > 240 && android.graphics.Color.red(tile) < 60)
             val px = IntArray(icon.width * icon.height); icon.getPixels(px, 0, icon.width, 0, 0, icon.width, icon.height)
@@ -477,8 +477,8 @@ class IconThemesInstrumentedTest {
             }
             icon.recycle(); source.recycle()
         }
-        val encoded = Base64.encodeToString(java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.PNG, 100, stream); stream.toByteArray() }, Base64.NO_WRAP)
-        encoded.chunked(2800).forEachIndexed { index, chunk -> Log.i("NexoIconReview", "dark|$index|${(encoded.length + 2799) / 2800}|$chunk") }
+        val encoded = Base64.encodeToString(java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.JPEG, 88, stream); stream.toByteArray() }, Base64.NO_WRAP)
+        encoded.chunked(1800).forEachIndexed { index, chunk -> Log.i("NexoIconReview", "dark|$index|${(encoded.length + 1799) / 1800}|$chunk") }
         board.recycle()
     }
 
@@ -539,8 +539,8 @@ class IconThemesInstrumentedTest {
         }
         val png = java.io.ByteArrayOutputStream().use { out -> board.compress(Bitmap.CompressFormat.PNG, 100, out); out.toByteArray() }
         val encoded = Base64.encodeToString(png, Base64.NO_WRAP)
-        encoded.chunked(2800).forEachIndexed { index, chunk ->
-            Log.i("NexoIconReview", "original|$index|${(encoded.length + 2799) / 2800}|$chunk")
+        encoded.chunked(1800).forEachIndexed { index, chunk ->
+            Log.i("NexoIconReview", "original|$index|${(encoded.length + 1799) / 1800}|$chunk")
         }
         board.recycle(); source.recycle()
     }
