@@ -260,7 +260,7 @@ private val FULL_COLOR_PACKS = setOf(
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
 internal const val DARK_ICON_RENDERER_VERSION = 6
-internal const val WHITE_ICON_RENDERER_VERSION = 2
+internal const val WHITE_ICON_RENDERER_VERSION = 3
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -313,7 +313,6 @@ internal fun isDarkMonochromeGlyph(glyph: Bitmap): Boolean {
 }
 
 // ===================== BLANCO PELUCHE 3D (WHITE_GLASS) =====================
-private val WHITE_PLUSH_TIKTOK_PACKAGES = setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
 private data class PlushFurSet(val dark: Bitmap, val light: Bitmap)
 @Volatile private var plushFurShared: PlushFurSet? = null
 private val WHITE_PLUSH_FUR_LOCK = Any()
@@ -466,29 +465,13 @@ private fun drawWhiteMarkOutlineIfNeeded(canvas: Canvas, logo: Bitmap, content: 
     mask.recycle()
 }
 
-private fun dominantWhiteMarkColor(bitmap: Bitmap): Int {
-    val pixels = IntArray(bitmap.width * bitmap.height)
-    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-    var r = 0L; var g = 0L; var b = 0L; var n = 0
-    for (c in pixels) {
-        if (Color.alpha(c) < 96) continue
-        val hi = maxOf(Color.red(c), Color.green(c), Color.blue(c))
-        val lo = minOf(Color.red(c), Color.green(c), Color.blue(c))
-        if (hi - lo < 38 || hi < 64) continue
-        r += Color.red(c); g += Color.green(c); b += Color.blue(c); n++
-    }
-    return if (n > 0) Color.rgb((r / n).toInt(), (g / n).toInt(), (b / n).toInt()) else Color.rgb(202, 155, 54)
-}
-
-/** Cached White renderer halo: colored source silhouette, 112% size, +20/+35 logical offset. */
 private fun drawWhiteColorHalo(canvas: Canvas, logo: Bitmap, content: android.graphics.Rect, dst: RectF) {
     val scale = 1.12f
     val w = dst.width() * scale; val h = dst.height() * scale
     val shifted = RectF(dst.centerX() - w / 2f + 3.84f, dst.centerY() - h / 2f + 6.72f,
         dst.centerX() + w / 2f + 3.84f, dst.centerY() + h / 2f + 6.72f)
     val mask = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    drawPlushSource(Canvas(mask), logo, content, shifted,
-        PorterDuffColorFilter(dominantWhiteMarkColor(logo), PorterDuff.Mode.SRC_IN))
+    drawPlushSource(Canvas(mask), logo, content, shifted)
     val tile = Path().apply { addRoundRect(RectF(7f, 7f, TILE_SIZE - 7f, TILE_SIZE - 7f), TILE_SIZE * 0.26f, TILE_SIZE * 0.26f, Path.Direction.CW) }
     val save = canvas.save(); canvas.clipPath(tile)
     canvas.drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -507,16 +490,16 @@ private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
     drawPlushSource(Canvas(shadow), logo, content, dst,
         PorterDuffColorFilter(Color.rgb(52, 66, 88), PorterDuff.Mode.SRC_IN))
     canvas.drawBitmap(shadow, 0f, 4.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        maskFilter = android.graphics.BlurMaskFilter(2.2f, android.graphics.BlurMaskFilter.Blur.NORMAL); alpha = 88
+        maskFilter = android.graphics.BlurMaskFilter(2.2f, android.graphics.BlurMaskFilter.Blur.NORMAL); alpha = 54
     })
     shadow.recycle()
 
     val depth = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     val matrix = android.graphics.ColorMatrix(floatArrayOf(
-        0.70f,0f,0f,0f,0f, 0f,0.70f,0f,0f,0f, 0f,0f,0.70f,0f,0f, 0f,0f,0f,1f,0f
+        0.82f,0f,0f,0f,0f, 0f,0.82f,0f,0f,0f, 0f,0f,0.82f,0f,0f, 0f,0f,0f,1f,0f
     ))
     drawPlushSource(Canvas(depth), logo, content, dst, android.graphics.ColorMatrixColorFilter(matrix))
-    canvas.drawBitmap(depth, 0f, 1.7f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 90 })
+    canvas.drawBitmap(depth, 0f, 1.7f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 75 })
     depth.recycle()
 
     drawWhiteMarkOutlineIfNeeded(canvas, logo, content, dst)
@@ -537,148 +520,21 @@ private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
     canvas.drawBitmap(logoLayer, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG)); logoLayer.recycle()
 }
 
-private fun whiteBrandGradient(packageName: String): IntArray = when (packageName) {
-    "com.google.android.gm" -> intArrayOf(Color.rgb(66,133,244), Color.rgb(234,67,53), Color.rgb(251,188,5), Color.rgb(52,168,83), Color.rgb(66,133,244))
-    "com.google.android.apps.docs", "com.google.android.apps.drive" -> intArrayOf(Color.rgb(52,168,83), Color.rgb(66,133,244), Color.rgb(251,188,5), Color.rgb(52,168,83))
-    "com.google.android.apps.photos" -> intArrayOf(Color.rgb(66,133,244), Color.rgb(234,67,53), Color.rgb(251,188,5), Color.rgb(52,168,83))
-    "com.android.chrome", "com.google.android.chrome" -> intArrayOf(Color.rgb(66,133,244), Color.rgb(234,67,53), Color.rgb(251,188,5), Color.rgb(52,168,83))
-    "com.google.android.youtube" -> intArrayOf(Color.rgb(255,42,50), Color.rgb(210,0,20))
-    "com.instagram.android", "com.instagram.android.lite" -> intArrayOf(0xFF833AB4.toInt(), 0xFFE1306C.toInt(), 0xFFF77737.toInt(), 0xFFFFDC80.toInt())
-    "com.whatsapp", "com.whatsapp.w4b" -> intArrayOf(Color.rgb(37,211,102), Color.rgb(18,167,82))
-    "com.spotify.music" -> intArrayOf(Color.rgb(30,215,96), Color.rgb(13,160,69))
-    "org.telegram.messenger" -> intArrayOf(Color.rgb(42,171,238), Color.rgb(20,126,190))
-    "com.pinterest" -> intArrayOf(Color.rgb(230,0,35), Color.rgb(174,0,25))
-    "com.netflix.mediaclient" -> intArrayOf(Color.rgb(229,9,20), Color.rgb(160,0,10))
-    "com.x.android", "com.twitter.android", "com.twitter.android.lite" -> intArrayOf(Color.rgb(46,55,67), Color.rgb(12,17,23))
-    "com.facebook.katana" -> intArrayOf(Color.rgb(24,119,242), Color.rgb(8,83,180))
-    "com.google.android.calendar", "com.android.calendar" -> intArrayOf(Color.rgb(66,133,244), Color.rgb(26,92,210))
-    "com.google.android.dialer", "com.android.phone" -> intArrayOf(Color.rgb(52,168,83), Color.rgb(20,130,62))
-    "com.google.android.GoogleCamera", "com.android.camera2" -> intArrayOf(Color.rgb(66,133,244), Color.rgb(234,67,53), Color.rgb(251,188,5), Color.rgb(52,168,83))
-    "com.android.vending", "com.google.android.finsky" -> intArrayOf(Color.rgb(66,133,244), Color.rgb(52,168,83), Color.rgb(251,188,5), Color.rgb(234,67,53))
-    else -> intArrayOf(Color.rgb(202, 155, 54), Color.rgb(189, 116, 47))
-}
-
-/** Rasterize caller-owned drawable content without ever recycling a Drawable-owned BitmapDrawable. */
-private fun copyWhiteDrawable(drawable: Drawable): Bitmap {
-    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    val old = android.graphics.Rect(drawable.bounds)
-    try { drawable.setBounds(0, 0, TILE_SIZE, TILE_SIZE); drawable.draw(Canvas(out)) }
-    finally { drawable.bounds = old }
-    return out
-}
-
-/** Build brand art procedurally from the shared vector silhouette; no per-app logo bitmaps. */
-private fun renderWhiteBrandArtwork(original: Drawable, packageName: String): Bitmap {
-    val canonical = if (packageName in WHITE_PLUSH_TIKTOK_PACKAGES) "com.zhiliaoapp.musically" else packageName
-    val source = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    val mask = IconGlyphLibrary.glyph(source, canonical) // shared immutable 192px vector silhouette
-    source.recycle()
-    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    if (packageName == "com.whatsapp" || packageName == "com.whatsapp.w4b") {
-        // Shared package vector supplies the bubble/tail silhouette; cut a separate handset window.
-        canvas.drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = PorterDuffColorFilter(Color.rgb(37, 211, 102), PorterDuff.Mode.SRC_IN)
-        })
-        val phone = Path().apply {
-            moveTo(69f, 57f); cubicTo(65f,57f,62f,62f,63f,68f); cubicTo(68f,91f,88f,111f,111f,118f)
-            cubicTo(117f,119f,120f,115f,124f,109f); lineTo(128f,101f); cubicTo(130f,98f,127f,95f,124f,93f)
-            lineTo(112f,87f); cubicTo(109f,85f,106f,87f,103f,91f); lineTo(98f,97f)
-            cubicTo(89f,93f,82f,85f,78f,77f); lineTo(84f,70f); cubicTo(87f,67f,85f,63f,82f,61f); close()
-        }
-        canvas.drawPath(phone, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.TRANSPARENT; xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        })
-        canvas.drawPath(phone, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-    } else {
-        val colors = whiteBrandGradient(packageName)
-        val stops = if (colors.size == 2) floatArrayOf(0f,1f) else FloatArray(colors.size) { it.toFloat() / (colors.size - 1) }
-        canvas.drawRect(0f,0f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat(),Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(24f, 28f, 168f, 164f, colors, stops, Shader.TileMode.CLAMP)
-        })
-        // Clip the authored mark silhouette out of the gradient without altering its negative spaces.
-        canvas.drawBitmap(mask, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        })
-        if (packageName == "com.google.android.apps.docs" || packageName == "com.google.android.apps.drive") {
-            val driveOpening = Path().apply { moveTo(82f, 88f); lineTo(111f, 88f); lineTo(128f, 116f); lineTo(66f, 116f); close() }
-            canvas.drawPath(driveOpening, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(160, 255, 255, 255) })
-        }
-    }
-    return out
-}
-
-private fun renderTikTokPlush(canvas: Canvas, source: Bitmap) {
-    val alphaMask = Bitmap.createBitmap(source.width,source.height,Bitmap.Config.ARGB_8888)
-    val pixels=IntArray(source.width*source.height);source.getPixels(pixels,0,source.width,0,0,source.width,source.height)
-    val white=IntArray(pixels.size){ Color.argb(Color.alpha(pixels[it]),255,255,255) }
-    alphaMask.setPixels(white,0,source.width,0,0,source.width,source.height)
-    val dst=plushFitRect(plushContentBounds(alphaMask),TILE_SIZE*0.56f)
-    val maskLayer=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
-    drawPlushSource(Canvas(maskLayer),alphaMask,plushContentBounds(alphaMask),dst)
-    val expanded=dilatePlushAlpha(maskLayer,3)
-    fun drawRim(color:Int,dx:Float,dy:Float) {
-        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN) }
-        canvas.drawBitmap(expanded,dx,dy,p)
-    }
-    // Warm contact shadow from the same authored note silhouette.
-    val shadow=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
-    val brown=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter=PorterDuffColorFilter(Color.rgb(78,58,44),PorterDuff.Mode.SRC_IN) }
-    Canvas(shadow).drawBitmap(maskLayer,0f,0f,brown)
-    canvas.drawBitmap(shadow,0f,4f,Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter=android.graphics.BlurMaskFilter(6f,android.graphics.BlurMaskFilter.Blur.NORMAL);alpha=170 });shadow.recycle()
-    drawRim(Color.rgb(166,214,211),-2.4f,-2.4f)
-    drawRim(Color.rgb(232,174,183),2.4f,2.4f)
-    val body=Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
-    val bodyPaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter=PorterDuffColorFilter(Color.rgb(26,26,29),PorterDuff.Mode.SRC_IN) }
-    Canvas(body).drawBitmap(maskLayer,0f,0f,bodyPaint)
-    val fur=plushFurSet()
-    Canvas(body).drawRect(RectF(0f,0f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat()),Paint().apply {
-        shader=android.graphics.BitmapShader(fur.dark,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
-        xfermode=android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP);alpha=150
-    })
-    canvas.drawBitmap(body,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG));body.recycle();expanded.recycle();maskLayer.recycle();alphaMask.recycle()
-}
-
-/** WHITE_GLASS renderer. Returns a fresh bitmap; the caller may freely recycle its Android copy. */
 internal fun renderWhitePlushIcon(context: Context, original: Drawable, packageName: String): ImageBitmap {
     val logical = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(logical).apply { scale(1000f / TILE_SIZE, 1000f / TILE_SIZE) }
     drawCreamPlushTile(canvas)
-    val canonical = if (packageName in WHITE_PLUSH_TIKTOK_PACKAGES) "com.zhiliaoapp.musically" else packageName
-    val proceduralPackages = setOf(
-        "com.google.android.gm", "com.google.android.apps.docs", "com.google.android.apps.drive",
-        "com.whatsapp", "com.whatsapp.w4b", "com.instagram.android", "com.instagram.android.lite",
-        "com.android.chrome", "com.google.android.chrome", "com.google.android.apps.photos",
-        "com.google.android.youtube", "com.spotify.music", "org.telegram.messenger", "com.pinterest",
-        "com.netflix.mediaclient", "com.x.android", "com.twitter.android", "com.twitter.android.lite",
-        "com.facebook.katana", "com.google.android.calendar", "com.android.calendar",
-        "com.google.android.dialer", "com.android.phone", "com.google.android.GoogleCamera", "com.android.camera2",
-        "com.android.vending", "com.google.android.finsky", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill"
-    )
-    if (canonical in proceduralPackages && IconGlyphLibrary.hasOwnGlyph(canonical)) {
-        if (packageName in WHITE_PLUSH_TIKTOK_PACKAGES) {
-            // Explicitly approved transparent repository mark is read only as the note alpha mask.
-            val tiktokMask = runCatching { IconPackAssets.glyph(context, "logo", "tiktok-icon") }.getOrNull()
-            if (tiktokMask != null) renderTikTokPlush(canvas, tiktokMask)
-            else {
-                val source = Bitmap.createBitmap(TILE_SIZE,TILE_SIZE,Bitmap.Config.ARGB_8888)
-                val mask = IconGlyphLibrary.glyph(source, canonical)
-                source.recycle()
-                renderTikTokPlush(canvas, mask)
-            }
-        } else {
-            val artwork = renderWhiteBrandArtwork(original, packageName)
-            drawGenericPlushLogo(canvas, artwork, plushFitRect(plushContentBounds(artwork), TILE_SIZE * 0.60f))
-            artwork.recycle()
-        }
-    } else {
-        val extracted = iconArtworkBitmap(original, IconTheme.GLASS_WHITE)
-        val artwork = if (extracted.alphaPixelCountForPlush() >= 200) extracted else {
-            extracted.recycle(); copyWhiteDrawable(original)
-        }
-        drawGenericPlushLogo(canvas, artwork, plushFitRect(plushContentBounds(artwork), TILE_SIZE * 0.60f))
-        artwork.recycle()
+
+    // Keep the installed app's own Android/OEM artwork as the sole logo source.
+    // iconArtworkBitmap extracts an adaptive icon's foreground and conservatively removes
+    // a uniform outer background; it does not replace the mark with a drawn brand approximation.
+    val extracted = iconArtworkBitmap(original, IconTheme.GLASS_WHITE)
+    val artwork = if (extracted.alphaPixelCountForPlush() >= 200) extracted else {
+        extracted.recycle(); copyWhiteDrawable(original)
     }
+    drawGenericPlushLogo(canvas, artwork, plushFitRect(plushContentBounds(artwork), TILE_SIZE * 0.60f))
+    artwork.recycle()
+
     drawWhiteTileBorder(canvas)
     val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
     Canvas(out).drawBitmap(logical, null, RectF(0f, 0f, TILE_SIZE.toFloat(), TILE_SIZE.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))

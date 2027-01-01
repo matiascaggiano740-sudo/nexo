@@ -859,6 +859,7 @@ class EmbeddedIconPacksInstrumentedTest {
             val c = out.getPixel(x, y)
             if (Color.alpha(c) > 220 && Color.green(c) > Color.red(c) + 70 && Color.green(c) > Color.blue(c) + 55) core += x to y
         }
+        assertTrue("test mark remains measurable after treatment", core.isNotEmpty())
         val coreWidth = core.maxOf { it.first } - core.minOf { it.first } + 1
         val coreHeight = core.maxOf { it.second } - core.minOf { it.second } + 1
         assertTrue("white glyph fits the requested 56–66% optical box", coreWidth in 108..126 && coreHeight in 108..126)
@@ -879,91 +880,101 @@ class EmbeddedIconPacksInstrumentedTest {
         out.recycle(); source.recycle()
     }
 
-    @Test fun whiteBrandGlyphsUseSharedVectorShapesAndPreserveBrandColorByPackage() {
+    @Test fun whiteRendererKeepsInstalledArtworkColorsAndShapeInsteadOfPackageGenericGlyphs() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val cases = listOf(
-            "com.google.android.gm" to "Gmail", "com.google.android.apps.docs" to "Drive",
-            "com.whatsapp" to "WhatsApp", "com.instagram.android" to "Instagram",
-            "com.android.chrome" to "Chrome", "com.google.android.youtube" to "YouTube",
-            "com.zhiliaoapp.musically" to "TikTok", "com.pinterest" to "Pinterest",
-        )
-        val results = cases.map { (pkg, label) ->
-            assertTrue("$pkg resolves to the common vector source", IconGlyphLibrary.hasOwnGlyph(pkg))
-            val rendered = renderEmbeddedPackIcon(context, ColorDrawable(Color.TRANSPARENT), EmbeddedIconStyle.WHITE_GLASS, pkg, label).asAndroidBitmap()
-            val copy = rendered.copy(Bitmap.Config.ARGB_8888, false)
-            assertEquals(192, copy.width); assertEquals(192, copy.height)
-            copy
-        }
-        val signatures = results.map { icon ->
-            buildSet { for (y in 38..154 step 4) for (x in 38..154 step 4) { val c=icon.getPixel(x,y); if (Color.alpha(c)>190) add((Color.red(c)/20 shl 8) or (Color.green(c)/20 shl 4) or (Color.blue(c)/20)) } }
-        }
-        assertEquals("package-specific renders remain distinct, never position-reused", signatures.size, signatures.toSet().size)
-        results.forEach { it.recycle() }
+        val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val c = Canvas(source)
+        c.drawCircle(46f, 64f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(28, 146, 227) })
+        c.drawRoundRect(android.graphics.RectF(60f, 37f, 102f, 88f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(228, 41, 54) })
+        c.drawCircle(81f, 62f, 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val drawable = BitmapDrawable(context.resources, source)
+        val rendered = renderEmbeddedPackIcon(context, drawable, EmbeddedIconStyle.WHITE_GLASS, "org.test.oem-original", "Original artwork")
+            .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        assertTrue("renderer never recycles the OEM-owned bitmap", !source.isRecycled)
+        val px=IntArray(rendered.width*rendered.height);rendered.getPixels(px,0,rendered.width,0,0,rendered.width,rendered.height)
+        val blue=px.count{Color.alpha(it)>170 && Color.blue(it)>Color.red(it)+45 && Color.blue(it)>Color.green(it)+25}
+        val red=px.count{Color.alpha(it)>170 && Color.red(it)>Color.green(it)+45 && Color.red(it)>Color.blue(it)+35}
+        assertTrue("installed blue artwork remains visible",blue>160)
+        assertTrue("installed red artwork remains visible",red>160)
+        rendered.recycle();source.recycle()
     }
 
-    @Test fun whitePackPixelAcceptanceBoardShowsDistinctCuratedMarks() {
+    @Test fun whitePackPixelAcceptanceBoardUsesInstalledOemArtwork() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val packages = listOf("com.google.android.gm", "com.google.android.apps.docs", "com.whatsapp", "com.instagram.android",
-            "com.android.chrome", "com.google.android.youtube", "com.zhiliaoapp.musically", "com.pinterest")
-        val labels = listOf("Gmail", "Drive", "WhatsApp", "Instagram", "Chrome", "YouTube", "TikTok", "Pinterest")
-        val board = Bitmap.createBitmap(4 * 176, 2 * 214, Bitmap.Config.ARGB_8888)
+        val pm = context.packageManager
+        val candidates = listOf("com.google.android.gm", "com.google.android.apps.docs", "com.whatsapp", "com.instagram.android",
+            "com.android.chrome", "com.google.android.youtube", "com.zhiliaoapp.musically", "com.pinterest",
+            "com.android.settings", "com.android.calculator2", "com.android.camera2", "com.google.android.dialer")
+        val installed = candidates.mapNotNull { pkg -> runCatching {
+            val app = pm.getApplicationInfo(pkg, 0)
+            val icon = pm.getApplicationIcon(app)
+            Triple(pkg, pm.getApplicationLabel(app).toString(), icon)
+        }.getOrNull() }.distinctBy { it.first }.take(8)
+        assertTrue("board must show installed package-manager artwork, not synthetic stand-ins", installed.size >= 4)
+        val cols = 4; val rows = (installed.size + cols - 1) / cols
+        val board = Bitmap.createBitmap(cols * 176, rows * 214, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(board); canvas.drawColor(Color.rgb(44, 45, 50))
-        packages.forEachIndexed { index, pkg ->
-            val col = index % 4; val row = index / 4
-            val icon = renderEmbeddedPackIcon(context, ColorDrawable(Color.TRANSPARENT), EmbeddedIconStyle.WHITE_GLASS, pkg, labels[index]).asAndroidBitmap()
-            val left = col * 176; val top = row * 214
-            canvas.drawBitmap(icon, null, android.graphics.RectF(left + 22f, top + 8f, left + 154f, top + 140f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            canvas.drawText(labels[index], left + 88f, top + 168f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 17f; textAlign = Paint.Align.CENTER })
-            assertEquals("$pkg renders a finished 192px White tile", 192, icon.width)
+        val signatures = HashSet<Int>()
+        installed.forEachIndexed { index, (pkg, label, drawable) ->
+            val col=index%cols;val row=index/cols
+            val icon=renderEmbeddedPackIcon(context,drawable,EmbeddedIconStyle.WHITE_GLASS,pkg,label).asAndroidBitmap()
+            canvas.drawBitmap(icon,null,android.graphics.RectF(col*176f+22f,row*214f+8f,col*176f+154f,row*214f+140f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawText(label.take(18),col*176f+88f,row*214f+168f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=15f;textAlign=Paint.Align.CENTER})
+            val p=IntArray(icon.width*icon.height);icon.getPixels(p,0,icon.width,0,0,icon.width,icon.height)
+            signatures += p.fold(1){a,v->31*a+v}
         }
-        val bytes = java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.JPEG, 88, stream); stream.toByteArray() }
-        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        encoded.chunked(1800).forEachIndexed { i, chunk -> android.util.Log.i("NexoIconReview", "white|$i|${(encoded.length + 1799) / 1800}|$chunk") }
+        assertEquals("cache/render output stays tied to package identity", installed.size, signatures.size)
+        val bytes=java.io.ByteArrayOutputStream().use{stream->board.compress(Bitmap.CompressFormat.JPEG,88,stream);stream.toByteArray()}
+        val encoded=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
+        encoded.chunked(1800).forEachIndexed{i,chunk->android.util.Log.i("NexoIconReview","white|$i|${(encoded.length+1799)/1800}|$chunk")}
         board.recycle()
     }
 
-    @Test fun whitePlushWhatsAppUsesProceduralBrandArtAndKeepsLegacyMappingHelperStable() {
+    @Test fun whiteRendererKeepsWhatsAppDrawableArtworkAndLegacyMappingHelperStable() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val mapping = IconPackAssets.mappingFor(context, "com.whatsapp")
         assertNotNull(mapping)
         assertEquals("legacy helper keeps its declared collection", "si/${mapping!!.simple}", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
-        val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.BLACK), EmbeddedIconStyle.WHITE_GLASS, "com.whatsapp", "WhatsApp")
-            .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val green = (0 until out.height).sumOf { y -> (0 until out.width).count { x ->
-            val c=out.getPixel(x,y); Color.alpha(c)>170 && Color.green(c)>Color.red(c)+35 && Color.green(c)>Color.blue(c)+20
-        } }
-        assertTrue("procedural WhatsApp speech-bubble art has a broad green mark", green > 900)
-        out.recycle()
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        val cv=Canvas(source)
+        cv.drawCircle(64f,64f,42f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(36,195,92)})
+        cv.drawArc(android.graphics.RectF(39f,39f,89f,89f),40f,240f,false,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=8f;strokeCap=Paint.Cap.ROUND})
+        val out=renderEmbeddedPackIcon(context,BitmapDrawable(context.resources,source),EmbeddedIconStyle.WHITE_GLASS,"com.whatsapp","WhatsApp").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888,false)
+        assertTrue("renderer leaves the OEM WhatsApp source bitmap intact",!source.isRecycled)
+        val green=(0 until out.height).sumOf{y->(0 until out.width).count{x->val p=out.getPixel(x,y);Color.green(p)>Color.red(p)+35&&Color.green(p)>Color.blue(p)+20}}
+        assertTrue("original WhatsApp green remains in the treated artwork",green>150)
+        out.recycle();source.recycle()
     }
 
-    @Test fun whitePlushUsesSharedVectorBrandMarksForInstagramPinterestAndWhatsAppBusiness() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (pkg in listOf("com.instagram.android", "com.pinterest", "com.whatsapp.w4b")) {
-            assertTrue("$pkg has a package-specific vector glyph", IconGlyphLibrary.hasOwnGlyph(pkg))
-            val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.BLACK), EmbeddedIconStyle.WHITE_GLASS, pkg, pkg)
-                .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-            val chromatic=pixels.count{Color.alpha(it)>170 && maxOf(Color.red(it),Color.green(it),Color.blue(it))-minOf(Color.red(it),Color.green(it),Color.blue(it))>35}
-            assertTrue("$pkg has package-specific colored vector mark", chromatic>100)
-            out.recycle()
+    @Test fun whiteRendererUsesInstalledIconsForKnownAppsNotAuthoredGenericReplacements() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val pm=context.packageManager
+        val installed=listOf("com.google.android.gm","com.android.chrome","com.google.android.youtube","com.google.android.apps.photos","com.google.android.dialer")
+            .mapNotNull{pkg->runCatching{pkg to pm.getApplicationIcon(pkg)}.getOrNull()}
+        assertTrue("uses actually installed known application icons",installed.isNotEmpty())
+        for((pkg,drawable) in installed){
+            val rendered=renderEmbeddedPackIcon(context,drawable,EmbeddedIconStyle.WHITE_GLASS,pkg,pkg).asAndroidBitmap()
+            assertEquals(192,rendered.width);assertEquals(192,rendered.height)
+            val count=(0 until rendered.height).sumOf{y->(0 until rendered.width).count{x->Color.alpha(rendered.getPixel(x,y))>0}}
+            assertTrue("$pkg keeps visible original Android artwork",count>1800)
         }
     }
 
-    @Test fun whitePlushTikTokHasCharcoalBodyAndTwoOffsetPastelFuzzyRims() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.TRANSPARENT), EmbeddedIconStyle.WHITE_GLASS,
-            "com.zhiliaoapp.musically", "TikTok").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val pixels = IntArray(out.width * out.height); out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
-        val charcoal = pixels.count { Color.alpha(it) > 200 && Color.red(it) in 17..60 && Color.green(it) in 17..60 && Color.blue(it) in 18..65 }
-        val cyan = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 145 && Color.blue(it) > 145 && Color.red(it) in 110..205 && Color.green(it) - Color.red(it) > 25 }
-        val pink = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 170 && Color.blue(it) > 145 && Color.red(it) - Color.green(it) > 20 }
-        assertTrue("TikTok note has a charcoal plush core", charcoal > 150)
-        assertNotNull("transparent repository TikTok source remains available for its alpha mask", IconPackAssets.glyph(context, "logo", "tiktok-icon"))
-        assertTrue("TikTok note has a distinct cyan upper-left rim", cyan > 8)
-        assertTrue("TikTok note has a distinct pink lower-right rim", pink > 8)
-        val tile = out.getPixel(96, 20)
-        assertTrue("cool-white plate remains within reference range away from TikTok's mark", Color.red(tile) in 237..255 && Color.green(tile) in 243..255 && Color.blue(tile) in 252..255)
-        out.recycle()
+
+    @Test fun whiteTikTokUsesInstalledPackageArtworkWithoutInventedBrandGlyph() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val source=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+        val c=Canvas(source)
+        c.drawRoundRect(android.graphics.RectF(41f,30f,87f,132f),12f,12f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(26,26,29)})
+        c.drawCircle(63f,112f,23f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(26,26,29)})
+        c.drawPath(android.graphics.Path().apply{moveTo(80f,30f);lineTo(105f,30f);lineTo(105f,75f);lineTo(80f,66f);close()},Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.rgb(26,26,29)})
+        val drawable=BitmapDrawable(context.resources,source)
+        val out=renderEmbeddedPackIcon(context,drawable,EmbeddedIconStyle.WHITE_GLASS,"com.zhiliaoapp.musically","TikTok").asAndroidBitmap().copy(Bitmap.Config.ARGB_8888,false)
+        assertTrue("TikTok source remains owned and unchanged",!source.isRecycled)
+        assertEquals("rendered White icon uses launcher raster size",192,out.width)
+        val dark=IntArray(out.width*out.height);out.getPixels(dark,0,out.width,0,0,out.width,out.height)
+        assertTrue("original charcoal TikTok mark remains recognizable after plush material",dark.count{Color.alpha(it)>160&&Color.red(it)<65&&Color.green(it)<65&&Color.blue(it)<70}>250)
+        out.recycle();source.recycle()
     }
 
 
