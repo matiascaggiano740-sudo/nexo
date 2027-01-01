@@ -843,59 +843,107 @@ class EmbeddedIconPacksInstrumentedTest {
         rounded.recycle(); source.recycle()
     }
 
-    @Test fun whitePlushUsesWarmIvoryTileAndKeepsColoredLogoWithVisibleFiberTexture() {
+    @Test fun whitePlushUsesSpecifiedCoolWhiteTileColoredHaloAndOpticalFit() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         Canvas(source).drawCircle(64f, 64f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 180, 70) })
-        val drawable = BitmapDrawable(context.resources, source)
-        val out = renderEmbeddedPackIcon(context, drawable, EmbeddedIconStyle.WHITE_GLASS, "org.test.white.plush", "Test")
+        val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.WHITE_GLASS, "org.test.white.plush", "Test")
             .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        // Sample plate interior away from the top sheen and the centered mark.
-        val top = out.getPixel(20, 150); val center = out.getPixel(20, 150); val lower = out.getPixel(160, 150)
-        assertTrue("tile top is warm ivory, not blue-white", Color.red(top) - Color.blue(top) >= 14)
-        assertTrue("tile center remains warm ivory", Color.red(center) - Color.blue(center) >= 14)
-        assertTrue("lower tile shading remains warm", Color.red(lower) - Color.blue(lower) >= 10)
+        val tile = out.getPixel(96, 20)
+        assertTrue("white tile sample stays within white-to-#EDF3FC range", Color.red(tile) in 237..255 && Color.green(tile) in 243..255 && Color.blue(tile) in 252..255)
         val px = IntArray(out.width * out.height); out.getPixels(px, 0, out.width, 0, 0, out.width, out.height)
         val greenPixels = px.count { Color.alpha(it) > 180 && Color.green(it) > Color.red(it) + 45 && Color.green(it) > Color.blue(it) + 35 }
         assertTrue("full-color green mark survives plush treatment", greenPixels > 500)
-        val logoColors = HashSet<Int>()
-        for (y in 62..128 step 2) for (x in 62..130 step 2) {
-            val c = out.getPixel(x,y)
-            if (Color.alpha(c) > 220 && Color.green(c) > Color.red(c) + 40) logoColors += c and 0x00FFFFFF
+        val core = ArrayList<Pair<Int, Int>>()
+        for (y in 0 until out.height) for (x in 0 until out.width) {
+            val c = out.getPixel(x, y)
+            if (Color.alpha(c) > 220 && Color.green(c) > Color.red(c) + 45 && Color.green(c) > Color.blue(c) + 30) core += x to y
         }
+        val coreWidth = core.maxOf { it.first } - core.minOf { it.first } + 1
+        val coreHeight = core.maxOf { it.second } - core.minOf { it.second } + 1
+        assertTrue("white glyph fits the requested 56–66% optical box", coreWidth in 108..126 && coreHeight in 108..126)
+        val minX = core.minOf { it.first }; val maxX = core.maxOf { it.first }
+        val minY = core.minOf { it.second }; val maxY = core.maxOf { it.second }
+        var coloredHalo = 0
+        for (y in 25..166) for (x in 25..166) {
+            val c = out.getPixel(x, y)
+            val outsideCoreBounds = x < minX || x > maxX || y < minY || y > maxY
+            if (outsideCoreBounds && Color.alpha(c) in 8..180 && Color.green(c) > Color.red(c) + 25) coloredHalo++
+        }
+        assertTrue("brand-colored halo pixels remain visible around the glyph", coloredHalo > 8)
+        val logoColors = HashSet<Int>()
+        for ((x, y) in core) { val c = out.getPixel(x, y); logoColors += c and 0x00FFFFFF }
         assertTrue("SRC_ATOP fibers create measurable color variation inside logo alpha", logoColors.size > 5)
         assertEquals("renderer returns the requested launcher tile size", 192, out.width)
         out.recycle(); source.recycle()
     }
 
-    @Test fun whitePlushCuratedBrandAssetKeepsItsOriginalColorAndNeverUsesMonochromeMapping() {
+    @Test fun whiteBrandGlyphsUseSharedVectorShapesAndPreserveBrandColorByPackage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = ColorDrawable(Color.BLACK)
+        val cases = listOf(
+            "com.google.android.gm" to "Gmail", "com.google.android.apps.docs" to "Drive",
+            "com.whatsapp" to "WhatsApp", "com.instagram.android" to "Instagram",
+            "com.android.chrome" to "Chrome", "com.google.android.youtube" to "YouTube",
+            "com.zhiliaoapp.musically" to "TikTok", "com.pinterest" to "Pinterest",
+        )
+        val results = cases.map { (pkg, label) ->
+            assertTrue("$pkg resolves to the common vector source", IconGlyphLibrary.hasOwnGlyph(pkg))
+            val rendered = renderEmbeddedPackIcon(context, ColorDrawable(Color.TRANSPARENT), EmbeddedIconStyle.WHITE_GLASS, pkg, label).asAndroidBitmap()
+            val copy = rendered.copy(Bitmap.Config.ARGB_8888, false)
+            assertEquals(192, copy.width); assertEquals(192, copy.height)
+            copy
+        }
+        val signatures = results.map { icon ->
+            buildSet { for (y in 38..154 step 4) for (x in 38..154 step 4) { val c=icon.getPixel(x,y); if (Color.alpha(c)>190) add((Color.red(c)/20 shl 8) or (Color.green(c)/20 shl 4) or (Color.blue(c)/20)) } }
+        }
+        assertEquals("package-specific renders remain distinct, never position-reused", signatures.size, signatures.toSet().size)
+        results.forEach { it.recycle() }
+    }
+
+    @Test fun whitePackPixelAcceptanceBoardShowsDistinctCuratedMarks() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val packages = listOf("com.google.android.gm", "com.google.android.apps.docs", "com.whatsapp", "com.instagram.android",
+            "com.android.chrome", "com.google.android.youtube", "com.zhiliaoapp.musically", "com.pinterest")
+        val labels = listOf("Gmail", "Drive", "WhatsApp", "Instagram", "Chrome", "YouTube", "TikTok", "Pinterest")
+        val board = Bitmap.createBitmap(4 * 176, 2 * 214, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(board); canvas.drawColor(Color.rgb(44, 45, 50))
+        packages.forEachIndexed { index, pkg ->
+            val col = index % 4; val row = index / 4
+            val icon = renderEmbeddedPackIcon(context, ColorDrawable(Color.TRANSPARENT), EmbeddedIconStyle.WHITE_GLASS, pkg, labels[index]).asAndroidBitmap()
+            val left = col * 176; val top = row * 214
+            canvas.drawBitmap(icon, null, android.graphics.RectF(left + 22f, top + 8f, left + 154f, top + 140f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawText(labels[index], left + 88f, top + 168f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 17f; textAlign = Paint.Align.CENTER })
+            assertEquals("$pkg renders a finished 192px White tile", 192, icon.width)
+        }
+        val bytes = java.io.ByteArrayOutputStream().use { stream -> board.compress(Bitmap.CompressFormat.JPEG, 88, stream); stream.toByteArray() }
+        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        encoded.chunked(1800).forEachIndexed { i, chunk -> android.util.Log.i("NexoIconReview", "white|$i|${(encoded.length + 1799) / 1800}|$chunk") }
+        board.recycle()
+    }
+
+    @Test fun whitePlushWhatsAppUsesProceduralBrandArtAndKeepsLegacyMappingHelperStable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val mapping = IconPackAssets.mappingFor(context, "com.whatsapp")
         assertNotNull(mapping)
-        assertEquals("legacy helper continues to use its unchanged declared collection", "si/${mapping!!.simple}", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
-        val out = renderEmbeddedPackIcon(context, original, EmbeddedIconStyle.WHITE_GLASS, "com.whatsapp", "WhatsApp")
+        assertEquals("legacy helper keeps its declared collection", "si/${mapping!!.simple}", mappedIconAsset(EmbeddedIconStyle.WHITE_GLASS, mapping))
+        val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.BLACK), EmbeddedIconStyle.WHITE_GLASS, "com.whatsapp", "WhatsApp")
             .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val px = IntArray(out.width * out.height); out.getPixels(px,0,out.width,0,0,out.width,out.height)
-        val green = px.count { Color.alpha(it) > 170 && Color.green(it) > Color.red(it) + 40 && Color.green(it) > Color.blue(it) + 30 }
-        assertTrue("curated color WhatsApp mark renders without requiring original drawable", green > 100)
+        val green = (0 until out.height).sumOf { y -> (0 until out.width).count { x ->
+            val c=out.getPixel(x,y); Color.alpha(c)>170 && Color.green(c)>Color.red(c)+35 && Color.green(c)>Color.blue(c)+20
+        } }
+        assertTrue("procedural WhatsApp speech-bubble art has a broad green mark", green > 900)
         out.recycle()
     }
 
-    @Test fun whitePlushUsesCuratedColorMarksForInstagramPinterestAndWhatsAppBusiness() {
+    @Test fun whitePlushUsesSharedVectorBrandMarksForInstagramPinterestAndWhatsAppBusiness() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val cases = listOf(
-            "com.instagram.android" to "instagram-icon",
-            "com.pinterest" to "pinterest",
-            "com.whatsapp.w4b" to "whatsapp-icon",
-        )
-        for ((pkg, asset) in cases) {
-            assertNotNull("$pkg has its curated color logo", IconPackAssets.glyph(context, "logo", asset))
+        for (pkg in listOf("com.instagram.android", "com.pinterest", "com.whatsapp.w4b")) {
+            assertTrue("$pkg has a package-specific vector glyph", IconGlyphLibrary.hasOwnGlyph(pkg))
             val out = renderEmbeddedPackIcon(context, ColorDrawable(Color.BLACK), EmbeddedIconStyle.WHITE_GLASS, pkg, pkg)
                 .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-            val pixels = IntArray(out.width * out.height); out.getPixels(pixels, 0, out.width, 0, 0, out.width, out.height)
-            val chromatic = pixels.count { Color.alpha(it) > 160 && maxOf(Color.red(it), Color.green(it), Color.blue(it)) - minOf(Color.red(it), Color.green(it), Color.blue(it)) > 45 }
-            assertTrue("$pkg keeps a colored authored mark instead of the pale OEM fallback", chromatic > 160)
+            val pixels=IntArray(out.width*out.height);out.getPixels(pixels,0,out.width,0,0,out.width,out.height)
+            val chromatic=pixels.count{Color.alpha(it)>170 && maxOf(Color.red(it),Color.green(it),Color.blue(it))-minOf(Color.red(it),Color.green(it),Color.blue(it))>35}
+            assertTrue("$pkg has package-specific colored vector mark", chromatic>100)
             out.recycle()
         }
     }
@@ -909,9 +957,11 @@ class EmbeddedIconPacksInstrumentedTest {
         val cyan = pixels.count { Color.alpha(it) > 200 && Color.green(it) > 145 && Color.blue(it) > 145 && Color.red(it) in 110..205 && Color.green(it) - Color.red(it) > 25 }
         val pink = pixels.count { Color.alpha(it) > 200 && Color.red(it) > 170 && Color.blue(it) > 145 && Color.red(it) - Color.green(it) > 20 }
         assertTrue("TikTok note has a charcoal plush core", charcoal > 150)
+        assertNotNull("transparent repository TikTok source remains available for its alpha mask", IconPackAssets.glyph(context, "logo", "tiktok-icon"))
         assertTrue("TikTok note has a distinct cyan upper-left rim", cyan > 8)
         assertTrue("TikTok note has a distinct pink lower-right rim", pink > 8)
-        assertTrue("warm ivory plate remains visible away from TikTok's mark and top sheen", Color.red(out.getPixel(20, 150)) - Color.blue(out.getPixel(20,150)) >= 14)
+        val tile = out.getPixel(96, 20)
+        assertTrue("cool-white plate remains within reference range away from TikTok's mark", Color.red(tile) in 237..255 && Color.green(tile) in 243..255 && Color.blue(tile) in 252..255)
         out.recycle()
     }
 
