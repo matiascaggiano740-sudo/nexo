@@ -1232,7 +1232,7 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                 cubicTo(156f, 45f, 118f, 48f, 78f, 54f); cubicTo(35f, 60f, 8f, 45f, -18f, 54f); close()
             }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(8f, 6f, 150f, 60f,
-                    intArrayOf(0xCFFFFFFF.toInt(), 0x82FFFFFF, 0x28FFFFFF, 0x00FFFFFF),
+                    intArrayOf(0xCFFFFFFF.toInt(), 0x82FFFFFF.toInt(), 0x28FFFFFF, 0x00FFFFFF),
                     floatArrayOf(0f, 0.30f, 0.72f, 1f), Shader.TileMode.CLAMP)
             })
             // Subtle blue-grey lower tint gives the pearl face depth beneath its bright crown.
