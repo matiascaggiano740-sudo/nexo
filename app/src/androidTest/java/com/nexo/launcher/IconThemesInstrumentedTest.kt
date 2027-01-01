@@ -465,7 +465,11 @@ class IconThemesInstrumentedTest {
                 } }
                 assertTrue("WhatsApp receiver is a substantial filled handset, not a thin curve", lightReceiverPixels in 220..2800)
                 assertTrue("WhatsApp handset has the upper earpiece", android.graphics.Color.red(icon.getPixel(72, 69)) > 210)
-                assertTrue("WhatsApp handset has the lower mouthpiece", android.graphics.Color.red(icon.getPixel(117, 106)) > 210)
+                val receiverLowerEnd = (100..124).sumOf { y -> (99..124).count { x ->
+                    val c = icon.getPixel(x, y)
+                    android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 210 && android.graphics.Color.green(c) > 225 && android.graphics.Color.blue(c) > 210
+                } }
+                assertTrue("WhatsApp handset has its lower flared end", receiverLowerEnd > 30)
                 assertTrue("WhatsApp retains its green speech-bubble mark", android.graphics.Color.green(icon.getPixel(50, 117)) > 110)
             }
             if (labels[index] == "YouTube") assertTrue("YouTube has a light play triangle, not an empty cutout", android.graphics.Color.red(icon.getPixel(96, 96)) > 210)
