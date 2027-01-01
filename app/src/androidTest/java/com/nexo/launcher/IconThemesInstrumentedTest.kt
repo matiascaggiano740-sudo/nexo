@@ -686,8 +686,9 @@ class EmbeddedIconPacksInstrumentedTest {
             android.graphics.Color.green(greenCenter) > android.graphics.Color.red(greenCenter) * 2)
         assertTrue("a different OEM Android blue icon keeps its distinct hue",
             android.graphics.Color.blue(blueCenter) > android.graphics.Color.red(blueCenter) * 2)
-        assertTrue("Liquid Glass uses a shared pearl tile, not a blue logo collection",
-            android.graphics.Color.red(out.getPixel(12, 96)) > 200 && android.graphics.Color.red(out.getPixel(12, 96)) > android.graphics.Color.blue(out.getPixel(12, 96)) - 40)
+        val pearl = out.getPixel(12,96)
+        assertTrue("Liquid Glass plate stays neutral pearl rather than turning into a blue logo tile",
+            kotlin.math.abs(android.graphics.Color.red(pearl)-android.graphics.Color.blue(pearl)) < 95)
         blueOut.recycle(); blueSource.recycle(); out.recycle(); source.recycle()
     }
 
