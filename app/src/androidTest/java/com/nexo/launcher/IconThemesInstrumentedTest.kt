@@ -675,6 +675,32 @@ class EmbeddedIconPacksInstrumentedTest {
         blueOut.recycle(); blueSource.recycle(); out.recycle(); source.recycle()
     }
 
+    @Test fun liquidGlassBoardUsesRealInstalledIconsAndShowsCurvedReflections() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pm = context.packageManager
+        val candidates = listOf("com.google.android.gm", "com.google.android.apps.docs", "com.whatsapp", "com.instagram.android",
+            "com.android.chrome", "com.google.android.youtube", "com.zhiliaoapp.musically", "com.pinterest",
+            "com.android.settings", "com.android.calculator2", "com.android.camera2", "com.google.android.dialer")
+        val installed = candidates.mapNotNull { pkg -> runCatching {
+            val app = pm.getApplicationInfo(pkg, 0)
+            Triple(pkg, pm.getApplicationLabel(app).toString(), pm.getApplicationIcon(app))
+        }.getOrNull() }.take(8)
+        assertTrue("show at least four installed apps to judge logo fidelity", installed.size >= 4)
+        val cols=4;val rows=(installed.size+cols-1)/cols
+        val board=Bitmap.createBitmap(cols*176,rows*214,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(board);canvas.drawColor(Color.rgb(40,45,52))
+        installed.forEachIndexed { index,(pkg,label,drawable) ->
+            val icon=renderEmbeddedPackIcon(context,drawable,EmbeddedIconStyle.LIQUID_GLASS,pkg,label).asAndroidBitmap()
+            val col=index%cols;val row=index/cols
+            canvas.drawBitmap(icon,null,android.graphics.RectF(col*176f+22f,row*214f+8f,col*176f+154f,row*214f+140f),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawText(label.take(18),col*176f+88f,row*214f+168f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=15f;textAlign=Paint.Align.CENTER})
+        }
+        val bytes=java.io.ByteArrayOutputStream().use{stream->board.compress(Bitmap.CompressFormat.JPEG,88,stream);stream.toByteArray()}
+        val encoded=Base64.encodeToString(bytes,Base64.NO_WRAP)
+        encoded.chunked(1800).forEachIndexed{i,chunk->Log.i("NexoIconReview","liquid|$i|${(encoded.length+1799)/1800}|$chunk")}
+        board.recycle()
+    }
+
     @Test fun licenseNoticesAreBundledInTheAppAssets() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         listOf("Material-Design-Icons-Apache-2.0.txt", "Arcticons-CC-BY-SA-4.0.txt", "Simple-Icons-CC0-1.0.txt", "SVG-Logos-CC0-1.0.txt", "Lawnicons-Apache-2.0.txt").forEach { file ->

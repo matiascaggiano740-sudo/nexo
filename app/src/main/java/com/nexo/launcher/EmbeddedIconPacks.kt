@@ -261,6 +261,7 @@ private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
 internal const val DARK_ICON_RENDERER_VERSION = 6
 internal const val WHITE_ICON_RENDERER_VERSION = 3
+internal const val LIQUID_GLASS_RENDERER_VERSION = 2
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -902,6 +903,7 @@ fun renderEmbeddedPackIcon(
     val rendererVersion = when (style) {
         EmbeddedIconStyle.DARK_GLASS -> DARK_ICON_RENDERER_VERSION
         EmbeddedIconStyle.WHITE_GLASS -> WHITE_ICON_RENDERER_VERSION
+        EmbeddedIconStyle.LIQUID_GLASS -> LIQUID_GLASS_RENDERER_VERSION
         else -> ICON_RENDERER_VERSION
     }
     val expensiveKey = if (expensiveStyle) "v$rendererVersion:${style.id}:app:$packageName" else null
@@ -1206,25 +1208,33 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             canvas.drawRoundRect(RectF(6f, 9f, 186f, 190f), radius, radius,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x526B7280 })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 0f, size, size,
-                    intArrayOf(0xFFF9FCFF.toInt(), 0xFFE8F0F5.toInt(), 0xFFD1DCE5.toInt(), 0xFFF5F8FA.toInt()),
-                    floatArrayOf(0f, 0.44f, 0.78f, 1f), Shader.TileMode.CLAMP)
+                shader = LinearGradient(0f, 0f, size * 0.88f, size,
+                    intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F6F9.toInt(), 0xFFCAD7E0.toInt(), 0xFFE5EDF2.toInt()),
+                    floatArrayOf(0f, 0.38f, 0.78f, 1f), Shader.TileMode.CLAMP)
             })
             val glassClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
             val save = canvas.save(); canvas.clipPath(glassClip)
-            canvas.drawRect(RectF(0f, 0f, size, size * 0.58f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 0f, 0f, size * 0.58f,
-                    intArrayOf(0xAFFFFFFF.toInt(), 0x55FFFFFF, 0x10FFFFFF, 0x00FFFFFF),
-                    floatArrayOf(0f, 0.22f, 0.58f, 1f), Shader.TileMode.CLAMP)
+            // Broad curved environment reflection, clipped to the glass face (not a generic top bar).
+            canvas.drawPath(Path().apply {
+                moveTo(-18f, 4f); cubicTo(35f, -2f, 64f, 19f, 105f, 13f)
+                cubicTo(139f, 8f, 161f, 7f, 205f, 25f); lineTo(201f, 63f)
+                cubicTo(156f, 45f, 118f, 48f, 78f, 54f); cubicTo(35f, 60f, 8f, 45f, -18f, 54f); close()
+            }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(8f, 6f, 150f, 60f,
+                    intArrayOf(0xAFFFFFFF.toInt(), 0x62FFFFFF, 0x10FFFFFF, 0x00FFFFFF),
+                    floatArrayOf(0f, 0.30f, 0.72f, 1f), Shader.TileMode.CLAMP)
             })
-            canvas.drawRoundRect(RectF(17f, 10f, 146f, 18f), 4f, 4f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9CFFFFFF.toInt() })
-            canvas.drawRoundRect(RectF(24f, 23f, 105f, 27f), 2f, 2f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x50FFFFFF })
-            canvas.drawRect(RectF(0f, size * 0.86f, size, size), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, size * 0.86f, 0f, size,
-                    0x00FFFFFF, 0x55B8C9D8, Shader.TileMode.CLAMP)
+            // Subtle blue-grey lower tint gives the pearl face depth beneath its bright crown.
+            canvas.drawRect(RectF(0f, size * 0.70f, size, size), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, size * 0.70f, 0f, size,
+                    0x00FFFFFF, 0x708A9EAE, Shader.TileMode.CLAMP)
             })
+            // Two short, fine glints follow the upper-left contour like reflected window light.
+            val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8CFFFFFF.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+            glint.strokeWidth = 2.1f
+            canvas.drawPath(Path().apply { moveTo(25f, 11f); cubicTo(48f, 8f, 66f, 13f, 82f, 19f) }, glint)
+            glint.strokeWidth = 1f; glint.color = 0x55FFFFFF
+            canvas.drawPath(Path().apply { moveTo(31f, 18f); cubicTo(48f, 16f, 60f, 19f, 71f, 23f) }, glint)
             canvas.restoreToCount(save)
             canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), radius * 0.97f, radius * 0.97f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.8f })
