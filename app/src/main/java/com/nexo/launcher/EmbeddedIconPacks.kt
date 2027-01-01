@@ -1230,7 +1230,7 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                     0x00FFFFFF, 0x708A9EAE, Shader.TileMode.CLAMP)
             })
             // Two short, fine glints follow the upper-left contour like reflected window light.
-            val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8CFFFFFF.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+            val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8CFFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
             glint.strokeWidth = 2.1f
             canvas.drawPath(Path().apply { moveTo(25f, 11f); cubicTo(48f, 8f, 66f, 13f, 82f, 19f) }, glint)
             glint.strokeWidth = 1f; glint.color = 0x55FFFFFF
