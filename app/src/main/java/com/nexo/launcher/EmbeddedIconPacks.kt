@@ -520,6 +520,14 @@ private fun drawGenericPlushLogo(canvas: Canvas, logo: Bitmap, dst: RectF) {
     canvas.drawBitmap(logoLayer, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG)); logoLayer.recycle()
 }
 
+private fun copyWhiteDrawable(drawable: Drawable): Bitmap {
+    val out = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
+    val saved = android.graphics.Rect(drawable.bounds)
+    try { drawable.setBounds(0, 0, TILE_SIZE, TILE_SIZE); drawable.draw(Canvas(out)) }
+    finally { drawable.bounds = saved }
+    return out
+}
+
 internal fun renderWhitePlushIcon(context: Context, original: Drawable, packageName: String): ImageBitmap {
     val logical = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(logical).apply { scale(1000f / TILE_SIZE, 1000f / TILE_SIZE) }
