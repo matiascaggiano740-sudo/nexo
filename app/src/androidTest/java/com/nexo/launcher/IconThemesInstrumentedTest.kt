@@ -659,7 +659,7 @@ class EmbeddedIconPacksInstrumentedTest {
         val backdropDifference = kotlin.math.abs(android.graphics.Color.red(darkSample)-android.graphics.Color.red(lightSample)) +
             kotlin.math.abs(android.graphics.Color.green(darkSample)-android.graphics.Color.green(lightSample)) +
             kotlin.math.abs(android.graphics.Color.blue(darkSample)-android.graphics.Color.blue(lightSample))
-        assertTrue("frosted glass diffuses and softens the backdrop ($backdropDifference)",backdropDifference in 8..85)
+        assertTrue("frosted glass diffuses and softens the backdrop ($backdropDifference)",backdropDifference in 8..75)
         overDark.recycle();overLight.recycle()
         val specular = out.getPixel(32, 18)
         val lowerBevel = out.getPixel(170, 170)
