@@ -259,7 +259,7 @@ private val FULL_COLOR_PACKS = setOf(
 
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
-internal const val DARK_ICON_RENDERER_VERSION = 5
+internal const val DARK_ICON_RENDERER_VERSION = 6
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -864,15 +864,28 @@ private fun drawDarkReferenceGallery(canvas: Canvas) {
 }
 
 private fun drawDarkReferenceWhatsApp(canvas: Canvas) {
-    // Standard WhatsApp mark: green speech bubble and a single, unmistakable white receiver.
-    val bubble = Path().apply {
-        addRoundRect(RectF(35f, 29f, 157f, 147f), 53f, 53f, Path.Direction.CW)
-        moveTo(59f, 134f); lineTo(39f, 163f); lineTo(87f, 148f); close()
-    }
-    drawDarkReferenceRaisedPath(canvas, bubble, 0xFF16D66B.toInt())
+    // Match the supplied WhatsApp mark: green rounded-square face, white outlined chat
+    // bubble with its lower-left tail, and the separate diagonal handset inside.
+    val tile = Path().apply { addRoundRect(RectF(18f, 18f, 174f, 174f), 39f, 39f, Path.Direction.CW) }
+    drawDarkReferenceRaisedPath(canvas, tile, 0xFF45D76A.toInt())
 
-    // Filled telephone receiver silhouette (Android's classic call-mark proportions), rather
-    // than an open abstract curve. The curved center and two flared ends read at launcher size.
+    val white = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF8FFFA.toInt(); style = Paint.Style.STROKE
+        strokeWidth = 8.5f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    val bubble = Path().apply {
+        moveTo(61f, 128f)
+        cubicTo(50f, 117f, 44f, 103f, 44f, 88f)
+        cubicTo(44f, 58f, 67f, 43f, 96f, 43f)
+        cubicTo(126f, 43f, 149f, 64f, 149f, 94f)
+        cubicTo(149f, 122f, 128f, 141f, 99f, 141f)
+        cubicTo(91f, 141f, 85f, 140f, 79f, 138f)
+        lineTo(48f, 154f)
+        lineTo(61f, 128f)
+    }
+    canvas.drawPath(bubble, white)
+
+    // Classic WhatsApp receiver: broad curved center and two clearly flared ends.
     val receiver = Path().apply {
         moveTo(69f, 62f)
         cubicTo(65f, 62f, 62f, 66f, 63f, 71f)
