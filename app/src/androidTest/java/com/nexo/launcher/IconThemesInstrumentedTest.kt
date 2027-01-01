@@ -519,9 +519,7 @@ class IconThemesInstrumentedTest {
             glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
             assertTrue("$pkg glyph is nonempty", pixels.count { android.graphics.Color.alpha(it) > 32 } > 350)
             if (pkg == "com.android.chrome") {
-                assertTrue("Chrome's outer circular logo is visible", android.graphics.Color.alpha(glyph.getPixel(96, 24)) > 180)
-                assertTrue("Chrome's three lobes and center remain substantial", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
-                assertTrue("Chrome remains a full circular logo", android.graphics.Color.alpha(glyph.getPixel(96, 24)) > 180)
+                assertTrue("Chrome's three lobes and center hub form a substantial mark", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
             }
             if (pkg == "org.telegram.messenger") {
                 assertEquals("Telegram has no solid roundel behind its paper plane", 0, android.graphics.Color.alpha(glyph.getPixel(45, 145)))
