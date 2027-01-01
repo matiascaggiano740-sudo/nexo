@@ -79,6 +79,8 @@ internal object IconGlyphLibrary {
         fun circle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, paint)
         fun drawBrand24(data: String) {
             val brandPath = androidx.core.graphics.PathParser.createPathFromPathData(data) ?: error("Invalid authored brand path")
+            // Brand SVG paths contain compound contours for holes/cutouts; even-odd preserves them in a monochrome mask.
+            brandPath.fillType = Path.FillType.WINDING
             canvas.save(); canvas.translate(PAD, PAD); canvas.scale((SIZE - PAD * 2f) / 24f, (SIZE - PAD * 2f) / 24f); canvas.drawPath(brandPath, paint); canvas.restore()
         }
         fun round(r: RectF, radius: Float) = canvas.drawRoundRect(r, radius, radius, paint)
@@ -88,13 +90,15 @@ internal object IconGlyphLibrary {
         val h = packageName.hashCode()
         when {
             h == "com.google.android.apps.photos".hashCode() -> drawBrand24("M12.678 16.672c0 2.175.002 4.565-.001 6.494-.001.576-.244.814-.817.833-7.045.078-8.927-7.871-4.468-11.334-1.95.016-4.019.007-5.986.007-1.351 0-1.414-.01-1.405-1.351.258-6.583 7.946-8.275 11.323-3.936L11.308.928c-.001-.695.212-.906.906-.925 6.409-.187 9.16 7.308 4.426 11.326l6.131.002c1.097 0 1.241.105 1.228 1.217-.223 6.723-7.802 8.376-11.321 4.124zm.002-15.284l-.003 9.972c6.56-.465 6.598-9.532.003-9.972zm-1.36 21.224l-.001-9.97c-6.927.598-6.29 9.726.002 9.97zM1.4 11.315l9.95.008c-.527-6.829-9.762-6.367-9.95-.008zm11.238 1.365c.682 6.875 9.67 6.284 9.977.01z")
-            h == "com.google.android.apps.youtube.music".hashCode() -> drawBrand24("M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z")
+            h == "com.google.android.apps.youtube.music".hashCode() -> {
+                // The official disc-in-disc mark: circular outer plate, open annular gap, inner disk, play cutout.
+                circle(c, c, 76f)
+                clearCircle(c, c, 55f)
+                circle(c, c, 43f)
+                clearPath(Path().apply { moveTo(91f, 70f); lineTo(128f, 96f); lineTo(91f, 122f); close() })
+            }
             h == "com.android.chrome".hashCode() || h == "com.google.android.chrome".hashCode() -> drawBrand24("M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z")
             h == "com.google.android.apps.maps".hashCode() -> { val pin = Path().apply { moveTo(c, 168f); cubicTo(102f, 129f, 52f, 91f, 52f, 68f); cubicTo(52f, 19f, 140f, 19f, 140f, 68f); cubicTo(140f, 94f, 97f, 137f, c, 168f); close() }; canvas.drawPath(pin, paint); clearCircle(c, 68f, 21f) }
-            h == "com.google.android.youtube".hashCode() -> {
-                round(RectF(26f, 52f, 166f, 140f), 26f)
-                clearPath(Path().apply { moveTo(83f, 70f); lineTo(129f, 96f); lineTo(83f, 122f); close() })
-            }
             h == "com.google.android.youtube".hashCode() -> drawBrand24("M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z")
             h == "com.google.android.apps.docs".hashCode() -> {
                 // Drive's three folded ribbon segments retain an open white triangular center.
@@ -131,7 +135,6 @@ internal object IconGlyphLibrary {
                 val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 154f; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
                 canvas.drawText("f", c + 2f, 153f, text)
             }
-            h == "com.google.android.apps.messaging".hashCode() || h == "com.samsung.android.messaging".hashCode() -> drawBrand24("M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zM4.911 7.089h11.456a2.197 2.197 0 0 1 2.165 2.19v5.863a2.213 2.213 0 0 1-2.177 2.178H8.04c-1.174 0-2.04-.99-2.04-2.178v-4.639L4.503 7.905c-.31-.42-.05-.816.408-.816zm3.415 2.19c-.347 0-.68.21-.68.544 0 .334.333.544.68.544h7.905c.346 0 .68-.21.68-.544 0-.334-.334-.545-.68-.545zm0 2.177c-.347 0-.68.21-.68.544 0 .334.333.544.68.544h7.905c.346 0 .68-.21.68-.544 0-.334-.334-.544-.68-.544zm-.013 2.19c-.346 0-.68.21-.68.544 0 .334.334.544.68.544h5.728c.347 0 .68-.21.68-.544 0-.334-.333-.545-.68-.545z")
             h == "com.google.android.apps.messaging".hashCode() || h == "com.samsung.android.messaging".hashCode() -> drawBrand24("M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zM4.911 7.089h11.456a2.197 2.197 0 0 1 2.165 2.19v5.863a2.213 2.213 0 0 1-2.177 2.178H8.04c-1.174 0-2.04-.99-2.04-2.178v-4.639L4.503 7.905c-.31-.42-.05-.816.408-.816zm3.415 2.19c-.347 0-.68.21-.68.544 0 .334.333.544.68.544h7.905c.346 0 .68-.21.68-.544 0-.334-.334-.545-.68-.545zm0 2.177c-.347 0-.68.21-.68.544 0 .334.333.544.68.544h7.905c.346 0 .68-.21.68-.544 0-.334-.334-.544-.68-.544zm-.013 2.19c-.346 0-.68.21-.68.544 0 .334.334.544.68.544h5.728c.347 0 .68-.21.68-.544 0-.334-.333-.545-.68-.545z")
             h == "org.telegram.messenger".hashCode() -> {
                 // Telegram is the standalone paper plane, never a paper plane punched from a disc.

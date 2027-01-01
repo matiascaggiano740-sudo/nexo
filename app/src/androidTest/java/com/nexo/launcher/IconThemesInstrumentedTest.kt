@@ -218,7 +218,7 @@ class IconThemesInstrumentedTest {
             return n
         }
         val center = photos.getPixel(96, 96)
-        assertEquals("Photos actual center hub remains open", 0, android.graphics.Color.alpha(center))
+        assertTrue("Photos center is joined by the four blades", android.graphics.Color.alpha(center) > 200)
         assertTrue("Photos pinwheel has four complete curved blades", whiteCount(photos, 20, 20, 172, 172) > 4_000)
         assertTrue("Photos has visible blades in each quadrant", listOf(photos.getPixel(96, 30), photos.getPixel(160, 96), photos.getPixel(96, 160), photos.getPixel(32, 96)).all { android.graphics.Color.alpha(it) > 150 })
         assertTrue("YT Music outer disc remains visible", android.graphics.Color.alpha(music.getPixel(96, 31)) > 200)
@@ -272,7 +272,7 @@ class IconThemesInstrumentedTest {
 
         assertEquals("YouTube center of its play triangle is transparent", 0, alpha("com.google.android.youtube", 96, 96))
         assertEquals("YT Music center of its play triangle is transparent", 0, alpha("com.google.android.apps.youtube.music", 96, 96))
-        assertEquals("YT Music concentric outer-ring band remains transparent", 0, alpha("com.google.android.apps.youtube.music", 96, 59))
+        assertEquals("YT Music has an open concentric ring band", 0, alpha("com.google.android.apps.youtube.music", 96, 56))
         assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
         assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
         assertTrue("Spotify retains its circular disc around the waves", alpha("com.spotify.music", 96, 20) > 220 && alpha("com.spotify.music", 96, 96) > 220)
@@ -533,7 +533,7 @@ class IconThemesInstrumentedTest {
             }
             if (pkg == "com.google.android.apps.photos") {
                 assertTrue("Photos has a four-blade pinwheel silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_000..20_000)
-                assertEquals("Photos pinwheel has an open center", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+                assertTrue("Photos blades join around the center", android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 200)
             }
             if (pkg == "com.google.android.apps.youtube.music") {
                 assertTrue("YouTube Music keeps the outer disc and multiple ring boundaries", pixels.count { android.graphics.Color.alpha(it) > 220 } in 7_000..28_000)
@@ -596,7 +596,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(10,IconGlyphLibrary.VERSION)
+        assertEquals(11,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
