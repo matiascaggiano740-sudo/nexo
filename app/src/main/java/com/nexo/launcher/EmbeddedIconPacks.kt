@@ -261,7 +261,7 @@ private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
 internal const val DARK_ICON_RENDERER_VERSION = 6
 internal const val WHITE_ICON_RENDERER_VERSION = 3
-internal const val LIQUID_GLASS_RENDERER_VERSION = 6
+internal const val LIQUID_GLASS_RENDERER_VERSION = 7
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -1220,7 +1220,7 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x80384B5B.toInt() })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, 0f, size * 0.88f, size,
-                    intArrayOf(0xCEFFFFFF.toInt(), 0xBBE8F3F7.toInt(), 0xB77D98A8.toInt(), 0xB7E5EEF3.toInt()),
+                    intArrayOf(0xF2FFFFFF.toInt(), 0xEAE8F3F7.toInt(), 0xE27D98A8.toInt(), 0xE5E5EEF3.toInt()),
                     floatArrayOf(0f, 0.38f, 0.78f, 1f), Shader.TileMode.CLAMP)
             })
             val glassClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }

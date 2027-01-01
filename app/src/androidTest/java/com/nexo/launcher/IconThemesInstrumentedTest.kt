@@ -650,7 +650,7 @@ class EmbeddedIconPacksInstrumentedTest {
             "org.test.liquid.glass", "Liquid Glass").asAndroidBitmap()
         assertEquals(192, out.width); assertEquals(192, out.height)
         val glassSample = out.getPixel(12, 96)
-        assertTrue("Liquid Glass plate must remain translucent (sample alpha=${android.graphics.Color.alpha(glassSample)})", android.graphics.Color.alpha(glassSample) in 155..245)
+        assertTrue("Liquid Glass plate must remain translucent (sample alpha=${android.graphics.Color.alpha(glassSample)})", android.graphics.Color.alpha(glassSample) in 200..250)
         val overDark = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
         val overLight = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
         Canvas(overDark).apply { drawColor(android.graphics.Color.rgb(24, 30, 40)); drawBitmap(out, 0f, 0f, null) }
@@ -659,7 +659,7 @@ class EmbeddedIconPacksInstrumentedTest {
         val backdropDifference = kotlin.math.abs(android.graphics.Color.red(darkSample)-android.graphics.Color.red(lightSample)) +
             kotlin.math.abs(android.graphics.Color.green(darkSample)-android.graphics.Color.green(lightSample)) +
             kotlin.math.abs(android.graphics.Color.blue(darkSample)-android.graphics.Color.blue(lightSample))
-        assertTrue("frosted glass diffuses and softens the backdrop ($backdropDifference)",backdropDifference in 8..90)
+        assertTrue("more opaque frosted glass should only faintly transmit the backdrop ($backdropDifference)",backdropDifference in 5..40)
         overDark.recycle();overLight.recycle()
         val specular = out.getPixel(32, 18)
         val lowerBevel = out.getPixel(170, 170)
