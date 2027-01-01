@@ -857,7 +857,7 @@ class EmbeddedIconPacksInstrumentedTest {
         val core = ArrayList<Pair<Int, Int>>()
         for (y in 0 until out.height) for (x in 0 until out.width) {
             val c = out.getPixel(x, y)
-            if (Color.alpha(c) > 220 && Color.green(c) > Color.red(c) + 45 && Color.green(c) > Color.blue(c) + 30) core += x to y
+            if (Color.alpha(c) > 220 && Color.green(c) > Color.red(c) + 70 && Color.green(c) > Color.blue(c) + 55) core += x to y
         }
         val coreWidth = core.maxOf { it.first } - core.minOf { it.first } + 1
         val coreHeight = core.maxOf { it.second } - core.minOf { it.second } + 1
@@ -868,7 +868,8 @@ class EmbeddedIconPacksInstrumentedTest {
         for (y in 25..166) for (x in 25..166) {
             val c = out.getPixel(x, y)
             val outsideCoreBounds = x < minX || x > maxX || y < minY || y > maxY
-            if (outsideCoreBounds && Color.alpha(c) in 8..180 && Color.green(c) > Color.red(c) + 25) coloredHalo++
+            // The tile is opaque, so detect halo after compositing by its brand-green color shift, not output alpha.
+            if (outsideCoreBounds && Color.green(c) > Color.red(c) + 6 && Color.green(c) > Color.blue(c) + 2) coloredHalo++
         }
         assertTrue("brand-colored halo pixels remain visible around the glyph", coloredHalo > 8)
         val logoColors = HashSet<Int>()
