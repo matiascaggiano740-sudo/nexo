@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 15
+    const val VERSION = 16
     const val SIZE = 192
     private const val LOGICAL_SIZE = 1000
     private const val PAD = 22f
@@ -110,7 +110,7 @@ internal object IconGlyphLibrary {
                 circle(c, c, 75f)
                 val clearSeams = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 7f; strokeCap = Paint.Cap.ROUND; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
                 canvas.drawLine(c, 25f, c, 65f, clearSeams); canvas.drawLine(34f, 132f, 72f, 110f, clearSeams); canvas.drawLine(158f, 132f, 120f, 110f, clearSeams)
-                clearCircle(c, c, 31f); circle(c, c, 27f); clearCircle(c, c, 16f)
+                clearCircle(c, c, 31f); circle(c, c, 27f)
             }
             h == "com.google.android.apps.maps".hashCode() -> { val pin = Path().apply { moveTo(c, 168f); cubicTo(102f, 129f, 52f, 91f, 52f, 68f); cubicTo(52f, 19f, 140f, 19f, 140f, 68f); cubicTo(140f, 94f, 97f, 137f, c, 168f); close() }; canvas.drawPath(pin, paint); clearCircle(c, 68f, 21f) }
             h == "com.google.android.youtube".hashCode() -> {

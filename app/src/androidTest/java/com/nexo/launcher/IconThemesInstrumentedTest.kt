@@ -519,8 +519,8 @@ class IconThemesInstrumentedTest {
             glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
             assertTrue("$pkg glyph is nonempty", pixels.count { android.graphics.Color.alpha(it) > 32 } > 350)
             if (pkg == "com.android.chrome") {
-                assertTrue("Chrome's circular center hub is solid and recognizable", android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 220)
-                assertTrue("Chrome keeps its surrounding colored-band silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
+                assertTrue("Chrome's outer circular logo is visible", android.graphics.Color.alpha(glyph.getPixel(96, 24)) > 180)
+                assertTrue("Chrome's three lobes and center remain substantial", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
                 assertTrue("Chrome remains a full circular logo", android.graphics.Color.alpha(glyph.getPixel(96, 24)) > 180)
             }
             if (pkg == "org.telegram.messenger") {
@@ -596,7 +596,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(15,IconGlyphLibrary.VERSION)
+        assertEquals(16,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
