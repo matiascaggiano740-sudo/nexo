@@ -259,7 +259,7 @@ private val FULL_COLOR_PACKS = setOf(
 
 private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
-internal const val DARK_ICON_RENDERER_VERSION = 4
+internal const val DARK_ICON_RENDERER_VERSION = 5
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -864,21 +864,30 @@ private fun drawDarkReferenceGallery(canvas: Canvas) {
 }
 
 private fun drawDarkReferenceWhatsApp(canvas: Canvas) {
-    val bubble = Path().apply { addRoundRect(RectF(35f, 29f, 157f, 147f), 48f, 48f, Path.Direction.CW); moveTo(59f, 135f); lineTo(39f, 163f); lineTo(86f, 148f); close() }
+    // Standard WhatsApp mark: green speech bubble and a single, unmistakable white receiver.
+    val bubble = Path().apply {
+        addRoundRect(RectF(35f, 29f, 157f, 147f), 53f, 53f, Path.Direction.CW)
+        moveTo(59f, 134f); lineTo(39f, 163f); lineTo(87f, 148f); close()
+    }
     drawDarkReferenceRaisedPath(canvas, bubble, 0xFF16D66B.toInt())
-    // Classic WhatsApp receiver: a substantial curved body with two broad, flared earpieces.
+
+    // Filled telephone receiver silhouette (Android's classic call-mark proportions), rather
+    // than an open abstract curve. The curved center and two flared ends read at launcher size.
     val receiver = Path().apply {
-        moveTo(70f, 62f)
-        cubicTo(65f, 61f, 61f, 66f, 63f, 74f)
-        cubicTo(69f, 101f, 89f, 121f, 116f, 128f)
-        cubicTo(124f, 130f, 129f, 125f, 128f, 119f)
+        moveTo(69f, 62f)
+        cubicTo(65f, 62f, 62f, 66f, 63f, 71f)
+        cubicTo(67f, 91f, 86f, 111f, 106f, 117f)
+        cubicTo(111f, 119f, 115f, 116f, 118f, 112f)
         lineTo(123f, 105f)
-        cubicTo(122f, 101f, 119f, 99f, 115f, 101f)
-        lineTo(104f, 107f)
-        cubicTo(94f, 103f, 85f, 94f, 81f, 84f)
-        lineTo(88f, 73f)
-        cubicTo(90f, 70f, 89f, 67f, 85f, 65f)
-        lineTo(70f, 62f)
+        cubicTo(125f, 102f, 124f, 99f, 121f, 97f)
+        lineTo(110f, 91f)
+        cubicTo(107f, 89f, 104f, 90f, 102f, 93f)
+        lineTo(97f, 99f)
+        cubicTo(88f, 95f, 82f, 89f, 78f, 81f)
+        lineTo(84f, 75f)
+        cubicTo(87f, 72f, 86f, 69f, 84f, 67f)
+        lineTo(74f, 62f)
+        cubicTo(72f, 61f, 70f, 61f, 69f, 62f)
         close()
     }
     drawDarkReferenceRaisedPath(canvas, receiver, 0xFFF8FFFA.toInt(), highlight = false)
