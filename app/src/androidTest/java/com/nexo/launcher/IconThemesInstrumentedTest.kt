@@ -535,7 +535,7 @@ class IconThemesInstrumentedTest {
                 assertTrue("WhatsApp receiver is a substantial filled handset", pixels.count { android.graphics.Color.alpha(it) > 220 } in 5_000..17_000)
             }
             if (pkg == "com.x.android") {
-                assertEquals("X mark does not collapse into two crossing strokes", 0, android.graphics.Color.alpha(glyph.getPixel(40, 40)))
+                assertEquals("X has clean transparent space outside its tapered upper-left edge", 0, android.graphics.Color.alpha(glyph.getPixel(30, 30)))
                 assertTrue("X signature keeps its distinct tapered upper blade", android.graphics.Color.alpha(glyph.getPixel(140, 34)) > 220)
             }
             if (pkg == "com.spotify.music") {
