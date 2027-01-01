@@ -487,7 +487,7 @@ class IconSelectorInstrumentedTest {
                 val tileProbe = if (style == EmbeddedIconStyle.WHITE_GLASS) rendered.getPixel(168, 65) else rendered.getPixel(8, 96)
                 assertTrue("$style has a visible pack tile at an interior probe", android.graphics.Color.alpha(tileProbe) > 80)
                 if (style == EmbeddedIconStyle.WHITE_GLASS) {
-                    assertTrue("Blanco uses the warm ivory cushion surface", android.graphics.Color.red(tileProbe) - android.graphics.Color.blue(tileProbe) >= 14)
+                    assertTrue("Blanco uses the specified cool white surface", android.graphics.Color.blue(tileProbe) > android.graphics.Color.red(tileProbe) + 5 && android.graphics.Color.green(tileProbe) > android.graphics.Color.red(tileProbe))
                 }
                 val center = rendered.getPixel(96, 96)
                 assertTrue("$style preserves visible installed artwork", android.graphics.Color.alpha(center) > 80)

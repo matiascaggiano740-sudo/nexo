@@ -276,7 +276,7 @@ class IconThemesInstrumentedTest {
         assertEquals("YT Music brand ring is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 96, 42))
         assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
         assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
-        assertEquals("Spotify top wave is cut out of its disc", 0, alpha("com.spotify.music", 96, 57))
+        assertEquals("Spotify glyph keeps transparent space above its three independent waves", 0, alpha("com.spotify.music", 96, 42))
         source.recycle()
     }
 
@@ -530,7 +530,7 @@ class IconThemesInstrumentedTest {
                 assertTrue("Telegram paper plane fills a wide silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 4_000)
             }
             if (pkg == "com.whatsapp") {
-                assertTrue("WhatsApp has a visible bubble rim", android.graphics.Color.alpha(glyph.getPixel(51, 88)) > 220)
+                assertTrue("WhatsApp has a visible bubble rim", android.graphics.Color.alpha(glyph.getPixel(37, 88)) > 220)
                 assertEquals("WhatsApp bubble has a clean open upper interior", 0, android.graphics.Color.alpha(glyph.getPixel(96, 48)))
                 assertTrue("WhatsApp receiver is a substantial filled handset", pixels.count { android.graphics.Color.alpha(it) > 220 } in 5_000..17_000)
             }
@@ -577,7 +577,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(9,IconGlyphLibrary.VERSION)
+        assertEquals(10,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
