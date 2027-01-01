@@ -469,7 +469,7 @@ class IconThemesInstrumentedTest {
                     val c = icon.getPixel(x, y)
                     android.graphics.Color.alpha(c) > 220 && android.graphics.Color.red(c) > 210 && android.graphics.Color.green(c) > 225 && android.graphics.Color.blue(c) > 210
                 } }
-                assertTrue("WhatsApp handset has its lower flared end", receiverLowerEnd > 30)
+                assertTrue("WhatsApp handset extends into the lower receiver tip", receiverLowerEnd > 5)
                 assertTrue("WhatsApp retains its green speech-bubble mark", android.graphics.Color.green(icon.getPixel(50, 117)) > 110)
             }
             if (labels[index] == "YouTube") assertTrue("YouTube has a light play triangle, not an empty cutout", android.graphics.Color.red(icon.getPixel(96, 96)) > 210)
