@@ -549,8 +549,8 @@ class IconThemesInstrumentedTest {
             canvas.drawBitmap(glyph, null, android.graphics.RectF(left + 28f, top + 15f, left + 132f, top + 119f), glyphPaint)
             canvas.drawText(labels[index], left + 80f, top + 147f, labelPaint)
         }
-        val png = java.io.ByteArrayOutputStream().use { out -> board.compress(Bitmap.CompressFormat.PNG, 100, out); out.toByteArray() }
-        val encoded = Base64.encodeToString(png, Base64.NO_WRAP)
+        val jpeg = java.io.ByteArrayOutputStream().use { out -> board.compress(Bitmap.CompressFormat.JPEG, 92, out); out.toByteArray() }
+        val encoded = Base64.encodeToString(jpeg, Base64.NO_WRAP)
         encoded.chunked(1800).forEachIndexed { index, chunk ->
             Log.i("NexoIconReview", "original|$index|${(encoded.length + 1799) / 1800}|$chunk")
         }
