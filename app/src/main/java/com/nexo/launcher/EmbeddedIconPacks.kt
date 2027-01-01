@@ -261,7 +261,7 @@ private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
 internal const val DARK_ICON_RENDERER_VERSION = 6
 internal const val WHITE_ICON_RENDERER_VERSION = 3
-internal const val LIQUID_GLASS_RENDERER_VERSION = 2
+internal const val LIQUID_GLASS_RENDERER_VERSION = 3
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -602,18 +602,29 @@ private fun renderSystemMaterialIcon(context: Context, original: Drawable, style
     val logo = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
     Canvas(logo).drawBitmap(source, content, RectF(0f, 0f, logo.width.toFloat(), logo.height.toFloat()),
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    // Contact shadow and a small cool glass rim are clipped to the logo's own alpha silhouette.
+    // Contact shadow and a dimensional glass edge follow the logo alpha, never a square backing.
+    val liquidStyle = style == EmbeddedIconStyle.LIQUID_GLASS
     val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = PorterDuffColorFilter(0x80526070.toInt(), PorterDuff.Mode.SRC_IN)
-        maskFilter = android.graphics.BlurMaskFilter(if (darkStyle) 2.5f else 4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        colorFilter = PorterDuffColorFilter(if (liquidStyle) 0xA04C6072.toInt() else 0x80526070.toInt(), PorterDuff.Mode.SRC_IN)
+        maskFilter = android.graphics.BlurMaskFilter(if (darkStyle) 2.5f else if (liquidStyle) 5f else 4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
     }
-    val shadowOffsetX = if (darkStyle) 1f else 1.5f
-    val shadowOffsetY = if (darkStyle) 2.5f else 4f
+    val shadowOffsetX = if (darkStyle) 1f else if (liquidStyle) 2.2f else 1.5f
+    val shadowOffsetY = if (darkStyle) 2.5f else if (liquidStyle) 5.5f else 4f
     canvas.drawBitmap(logo, null, RectF(dst.left + shadowOffsetX, dst.top + shadowOffsetY, dst.right + shadowOffsetX, dst.bottom + shadowOffsetY), shadowPaint)
-    val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        colorFilter = PorterDuffColorFilter(if (darkStyle) 0x70FFFFFF else 0xAFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
+    if (liquidStyle) {
+        // Three short, progressively offset cool layers form a visible but restrained glass-cast edge.
+        val sidePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(0xFF70889A.toInt(), PorterDuff.Mode.SRC_IN)
+        }
+        for (step in 4 downTo 1) {
+            canvas.drawBitmap(logo, null, RectF(dst.left + step * 0.48f, dst.top + step * 0.78f,
+                dst.right + step * 0.48f, dst.bottom + step * 0.78f), sidePaint)
+        }
     }
-    val rimOutset = if (darkStyle) 1f else 1.8f
+    val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(if (darkStyle) 0x70FFFFFF else if (liquidStyle) 0xDFFFFFFF.toInt() else 0xAFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
+    }
+    val rimOutset = if (darkStyle) 1f else if (liquidStyle) 2.8f else 1.8f
     canvas.drawBitmap(logo, null, RectF(dst.left - rimOutset, dst.top - rimOutset, dst.right + rimOutset, dst.bottom + rimOutset), rimPaint)
     canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     // Only Oscuro avoids a second full-strength mark pass; Liquid Glass preserves its prior look.
@@ -1236,10 +1247,22 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             glint.strokeWidth = 1f; glint.color = 0x55FFFFFF
             canvas.drawPath(Path().apply { moveTo(31f, 18f); cubicTo(48f, 16f, 60f, 19f, 71f, 23f) }, glint)
             canvas.restoreToCount(save)
-            canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), radius * 0.97f, radius * 0.97f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.8f })
-            canvas.drawRoundRect(RectF(6f, 6f, size - 6f, size - 6f), radius * 0.86f, radius * 0.86f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x667F98AA; this.style = Paint.Style.STROKE; strokeWidth = 1.4f })
+            // Layered beveled perimeter: cool underside, white crown and a hairline inset reflection.
+            canvas.drawRoundRect(RectF(2.5f, 4f, size - 2.5f, size - 1.5f), radius * 0.97f, radius * 0.97f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8A657C8E.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 5f })
+            canvas.drawRoundRect(RectF(1.7f, 1.7f, size - 1.7f, size - 1.7f), radius * 0.97f, radius * 0.97f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.8f })
+            canvas.drawRoundRect(RectF(5.5f, 5.5f, size - 5.5f, size - 5.5f), radius * 0.88f, radius * 0.88f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9095ADBD.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 1.8f })
+            // A soft upper-left arc and a darker opposite arc make the raised bevel legible at icon size.
+            val topArc = Path().apply { moveTo(24f, 12f); cubicTo(50f, 2f, 124f, 2f, 159f, 19f) }
+            canvas.drawPath(topArc, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xBFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND
+            })
+            val lowerArc = Path().apply { moveTo(36f, 184f); cubicTo(81f, 194f, 132f, 188f, 155f, 173f) }
+            canvas.drawPath(lowerArc, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x50728696; style = Paint.Style.STROKE; strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND
+            })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
             // Deep, dimensional enamel: a rich blue base, a soft crown of light, and a restrained polished rim.
