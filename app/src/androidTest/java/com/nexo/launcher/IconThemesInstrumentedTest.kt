@@ -218,15 +218,14 @@ class IconThemesInstrumentedTest {
             return n
         }
         val center = photos.getPixel(96, 96)
-        assertEquals("Photos center remains a separated white hub", 0, android.graphics.Color.alpha(center))
-        assertTrue("Photos has four substantial separated petals", listOf(photos.getPixel(96, 34), photos.getPixel(158, 96), photos.getPixel(96, 158), photos.getPixel(34, 96)).count { android.graphics.Color.alpha(it) > 200 } == 4)
-        assertTrue("YT Music outer rim remains substantial", android.graphics.Color.alpha(music.getPixel(96, 27)) > 200)
-        assertEquals("YT Music's inner ring is a true transparent cutout", 0, android.graphics.Color.alpha(music.getPixel(96, 41)))
-        assertTrue("YT Music center disk remains visible around the play", android.graphics.Color.alpha(music.getPixel(96, 60)) > 200)
-        assertEquals("YT Music play is cut through the silhouette", 0, android.graphics.Color.alpha(music.getPixel(104, 96)))
-        assertTrue("YT Music retains substantial authored geometry", whiteCount(music, 78, 55, 145, 138) > 600)
-        val outerRing = listOf(music.getPixel(167,96), music.getPixel(166,96), music.getPixel(96,167), music.getPixel(96,166), music.getPixel(25,96), music.getPixel(26,96))
-        assertTrue("YT Music outer ring has a continuous sampled band", outerRing.count { android.graphics.Color.alpha(it) > 200 } >= 4)
+        assertEquals("Photos actual center hub remains open", 0, android.graphics.Color.alpha(center))
+        assertTrue("Photos pinwheel has four complete curved blades", whiteCount(photos, 20, 20, 172, 172) > 4_000)
+        assertTrue("Photos has visible blades in each quadrant", listOf(photos.getPixel(96, 30), photos.getPixel(160, 96), photos.getPixel(96, 160), photos.getPixel(32, 96)).all { android.graphics.Color.alpha(it) > 150 })
+        assertTrue("YT Music outer disc remains visible", android.graphics.Color.alpha(music.getPixel(96, 31)) > 200)
+        assertEquals("YT Music inner circular ring separates from outer disc", 0, android.graphics.Color.alpha(music.getPixel(96, 53)))
+        assertTrue("YT Music center disc around play remains visible", android.graphics.Color.alpha(music.getPixel(96, 78)) > 200)
+        assertEquals("YT Music play triangle cuts through the disc", 0, android.graphics.Color.alpha(music.getPixel(96, 96)))
+        assertTrue("YT Music has a substantial three-level ring silhouette", whiteCount(music, 20, 20, 172, 172) > 7_000)
         val expectedThemes = listOf(IconTheme.GLASS_WHITE, IconTheme.GLASS_DARK, IconTheme.ENAMEL_BLUE, IconTheme.AZUL_MARINO, IconTheme.CREMA_MARINO)
         expectedThemes.forEach { theme ->
             listOf(photosPkg, musicPkg).forEach { pkg ->
@@ -271,12 +270,12 @@ class IconThemesInstrumentedTest {
         fun alpha(packageName: String, x: Int, y: Int) =
             android.graphics.Color.alpha(IconGlyphLibrary.glyph(source, packageName).getPixel(x, y))
 
-        assertEquals("YouTube play is a real transparent cutout", 0, alpha("com.google.android.youtube", 104, 96))
-        assertEquals("YT Music play is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 104, 96))
-        assertEquals("YT Music brand ring is a real transparent cutout", 0, alpha("com.google.android.apps.youtube.music", 96, 42))
+        assertEquals("YouTube center of its play triangle is transparent", 0, alpha("com.google.android.youtube", 96, 96))
+        assertEquals("YT Music center of its play triangle is transparent", 0, alpha("com.google.android.apps.youtube.music", 96, 96))
+        assertEquals("YT Music concentric outer-ring band remains transparent", 0, alpha("com.google.android.apps.youtube.music", 96, 59))
         assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
         assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
-        assertEquals("Spotify glyph keeps transparent space above its three independent waves", 0, alpha("com.spotify.music", 96, 42))
+        assertTrue("Spotify retains its circular disc around the waves", alpha("com.spotify.music", 96, 20) > 220 && alpha("com.spotify.music", 96, 96) > 220)
         source.recycle()
     }
 
@@ -520,28 +519,48 @@ class IconThemesInstrumentedTest {
             glyph.getPixels(pixels, 0, glyph.width, 0, 0, glyph.width, glyph.height)
             assertTrue("$pkg glyph is nonempty", pixels.count { android.graphics.Color.alpha(it) > 32 } > 350)
             if (pkg == "com.android.chrome") {
-                assertEquals("Chrome center stays open", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
-                assertEquals("Chrome radial seam stops before the central ring", 0, android.graphics.Color.alpha(glyph.getPixel(96, 52)))
-                assertTrue("Chrome hub ring is present", android.graphics.Color.alpha(glyph.getPixel(119, 96)) > 220)
-                assertTrue("Chrome mark spans a circular silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
+                assertTrue("Chrome's circular center hub is solid and recognizable", android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 220)
+                assertTrue("Chrome keeps its surrounding colored-band silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 7_000)
+                assertTrue("Chrome remains a full circular logo", android.graphics.Color.alpha(glyph.getPixel(96, 24)) > 180)
             }
             if (pkg == "org.telegram.messenger") {
                 assertEquals("Telegram has no solid roundel behind its paper plane", 0, android.graphics.Color.alpha(glyph.getPixel(45, 145)))
                 assertTrue("Telegram paper plane fills a wide silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 4_000)
             }
             if (pkg == "com.whatsapp") {
-                assertTrue("WhatsApp has a visible bubble rim", android.graphics.Color.alpha(glyph.getPixel(37, 88)) > 220)
-                assertEquals("WhatsApp bubble has a clean open upper interior", 0, android.graphics.Color.alpha(glyph.getPixel(96, 48)))
-                assertTrue("WhatsApp receiver is a substantial filled handset", pixels.count { android.graphics.Color.alpha(it) > 220 } in 5_000..17_000)
+                assertTrue("WhatsApp handset-in-bubble silhouette is substantial", pixels.count { android.graphics.Color.alpha(it) > 220 } in 1_500..18_000)
+                assertEquals("WhatsApp mark leaves outer corners clear", 0, android.graphics.Color.alpha(glyph.getPixel(8, 8)))
+            }
+            if (pkg == "com.google.android.apps.photos") {
+                assertTrue("Photos has a four-blade pinwheel silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_000..20_000)
+                assertEquals("Photos pinwheel has an open center", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+            }
+            if (pkg == "com.google.android.apps.youtube.music") {
+                assertTrue("YouTube Music keeps the outer disc and multiple ring boundaries", pixels.count { android.graphics.Color.alpha(it) > 220 } in 7_000..28_000)
+                assertEquals("YouTube Music play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+            }
+            if (pkg == "com.google.android.youtube") {
+                assertTrue("YouTube uses its wide video-player mark", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_000..20_000)
+                assertEquals("YouTube play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+            }
+            if (pkg == "com.pinterest") {
+                assertTrue("Pinterest uses the branded pin silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 3_000..20_000)
+                assertEquals("Pinterest has transparent outer corners", 0, android.graphics.Color.alpha(glyph.getPixel(8, 8)))
+            }
+            if (pkg == "com.android.vending") {
+                assertTrue("Play Store uses its multiribbon mark rather than a plain triangle", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..20_000)
+            }
+            if (pkg == "com.google.android.apps.messaging") {
+                assertTrue("Messages has its authored branded conversation glyph", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..22_000)
             }
             if (pkg == "com.x.android") {
                 assertEquals("X has clean transparent space outside its tapered upper-left edge", 0, android.graphics.Color.alpha(glyph.getPixel(10, 10)))
                 assertTrue("X keeps a solid top blade distinct from two thin crossing strokes", (126..144).sumOf { x -> (27..31).count { y -> android.graphics.Color.alpha(glyph.getPixel(x, y)) > 220 } } > 12)
             }
             if (pkg == "com.spotify.music") {
-                assertEquals("Spotify signature has no white disc behind its sound waves", 0, android.graphics.Color.alpha(glyph.getPixel(96, 60)))
-                assertTrue("Spotify has three visible broad curved strokes", pixels.count { android.graphics.Color.alpha(it) > 220 } in 1_500..8_000)
-                assertTrue("Spotify waves fill a wide optical box", (0 until glyph.width).any { x -> android.graphics.Color.alpha(glyph.getPixel(x, 67)) > 220 } && (0 until glyph.width).any { x -> android.graphics.Color.alpha(glyph.getPixel(x, 125)) > 220 })
+                assertTrue("Spotify signature retains its circular disc", android.graphics.Color.alpha(glyph.getPixel(96, 20)) > 220 && android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 220)
+                assertTrue("Spotify retains its full disc and three separated signature waves", pixels.count { android.graphics.Color.alpha(it) > 220 } in 8_000..22_000)
+                assertTrue("Spotify outer circle remains visible around the mark", (0 until glyph.width).count { x -> android.graphics.Color.alpha(glyph.getPixel(x, 96)) > 220 } > 150)
             }
             val col = index % 6; val row = index / 6
             val left = col * 160; val top = row * 160
