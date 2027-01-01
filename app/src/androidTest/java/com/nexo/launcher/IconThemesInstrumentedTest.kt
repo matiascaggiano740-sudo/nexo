@@ -649,7 +649,18 @@ class EmbeddedIconPacksInstrumentedTest {
         val out = renderEmbeddedPackIcon(context, BitmapDrawable(context.resources, source), EmbeddedIconStyle.LIQUID_GLASS,
             "org.test.liquid.glass", "Liquid Glass").asAndroidBitmap()
         assertEquals(192, out.width); assertEquals(192, out.height)
-        assertTrue("liquid-glass tile is opaque against dark drawer background", android.graphics.Color.alpha(out.getPixel(12, 96)) > 240)
+        val glassSample = out.getPixel(12, 96)
+        assertTrue("Liquid Glass plate must remain translucent (sample alpha=${android.graphics.Color.alpha(glassSample)})", android.graphics.Color.alpha(glassSample) in 70..225)
+        val overDark = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+        val overLight = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+        Canvas(overDark).apply { drawColor(android.graphics.Color.rgb(24, 30, 40)); drawBitmap(out, 0f, 0f, null) }
+        Canvas(overLight).apply { drawColor(android.graphics.Color.rgb(224, 230, 235)); drawBitmap(out, 0f, 0f, null) }
+        val darkSample = overDark.getPixel(12,96); val lightSample=overLight.getPixel(12,96)
+        val backdropDifference = kotlin.math.abs(android.graphics.Color.red(darkSample)-android.graphics.Color.red(lightSample)) +
+            kotlin.math.abs(android.graphics.Color.green(darkSample)-android.graphics.Color.green(lightSample)) +
+            kotlin.math.abs(android.graphics.Color.blue(darkSample)-android.graphics.Color.blue(lightSample))
+        assertTrue("different launcher backdrops must show through the glass ($backdropDifference)",backdropDifference>35)
+        overDark.recycle();overLight.recycle()
         val specular = out.getPixel(32, 18)
         val lowerBevel = out.getPixel(170, 170)
         val specularLuma = android.graphics.Color.red(specular) + android.graphics.Color.green(specular) + android.graphics.Color.blue(specular)
@@ -693,7 +704,14 @@ class EmbeddedIconPacksInstrumentedTest {
         assertTrue("show at least four installed apps to judge logo fidelity", installed.size >= 4)
         val cols=4;val rows=(installed.size+cols-1)/cols
         val board=Bitmap.createBitmap(cols*176,rows*214,Bitmap.Config.ARGB_8888)
-        val canvas=Canvas(board);canvas.drawColor(Color.rgb(40,45,52))
+        val canvas=Canvas(board);canvas.drawColor(Color.rgb(24,30,40))
+        val checker=Paint(Paint.ANTI_ALIAS_FLAG)
+        val cell=22f
+        var cy=0f
+        while(cy<board.height){var cx=0f;while(cx<board.width){
+            if(((cx/cell).toInt()+(cy/cell).toInt())%2==0){checker.color=Color.rgb(72,86,100);canvas.drawRect(cx,cy,cx+cell,cy+cell,checker)}
+            cx+=cell
+        };cy+=cell}
         installed.forEachIndexed { index,(pkg,label,drawable) ->
             val icon=renderEmbeddedPackIcon(context,drawable,EmbeddedIconStyle.LIQUID_GLASS,pkg,label).asAndroidBitmap()
             val col=index%cols;val row=index/cols

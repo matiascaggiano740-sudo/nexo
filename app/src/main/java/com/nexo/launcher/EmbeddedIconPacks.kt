@@ -261,7 +261,7 @@ private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
 internal const val DARK_ICON_RENDERER_VERSION = 6
 internal const val WHITE_ICON_RENDERER_VERSION = 3
-internal const val LIQUID_GLASS_RENDERER_VERSION = 3
+internal const val LIQUID_GLASS_RENDERER_VERSION = 4
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -1215,12 +1215,12 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 1f })
         }
         EmbeddedIconStyle.LIQUID_GLASS -> {
-            // Milky, near-clear pearl glass with a thick luminous bevel, like the user reference.
+            // Translucent cool glass: the launcher backdrop remains visible through the plate. No opaque fill.
             canvas.drawRoundRect(RectF(6f, 9f, 186f, 190f), radius, radius,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x526B7280 })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x50384B5B })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, 0f, size * 0.88f, size,
-                    intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F6F9.toInt(), 0xFFCAD7E0.toInt(), 0xFFE5EDF2.toInt()),
+                    intArrayOf(0x72FFFFFF, 0x5CE8F3F7, 0x627D98A8, 0x58E5EEF3),
                     floatArrayOf(0f, 0.38f, 0.78f, 1f), Shader.TileMode.CLAMP)
             })
             val glassClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
@@ -1232,28 +1232,28 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                 cubicTo(156f, 45f, 118f, 48f, 78f, 54f); cubicTo(35f, 60f, 8f, 45f, -18f, 54f); close()
             }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(8f, 6f, 150f, 60f,
-                    intArrayOf(0xAFFFFFFF.toInt(), 0x62FFFFFF, 0x10FFFFFF, 0x00FFFFFF),
+                    intArrayOf(0xCFFFFFFF.toInt(), 0x82FFFFFF, 0x28FFFFFF, 0x00FFFFFF),
                     floatArrayOf(0f, 0.30f, 0.72f, 1f), Shader.TileMode.CLAMP)
             })
             // Subtle blue-grey lower tint gives the pearl face depth beneath its bright crown.
             canvas.drawRect(RectF(0f, size * 0.70f, size, size), Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, size * 0.70f, 0f, size,
-                    0x00FFFFFF, 0x708A9EAE, Shader.TileMode.CLAMP)
+                    0x008A9EAE, 0x50728696, Shader.TileMode.CLAMP)
             })
             // Two short, fine glints follow the upper-left contour like reflected window light.
-            val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8CFFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+            val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD8FFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
             glint.strokeWidth = 2.1f
             canvas.drawPath(Path().apply { moveTo(25f, 11f); cubicTo(48f, 8f, 66f, 13f, 82f, 19f) }, glint)
-            glint.strokeWidth = 1f; glint.color = 0x55FFFFFF
+            glint.strokeWidth = 1f; glint.color = 0x90FFFFFF.toInt()
             canvas.drawPath(Path().apply { moveTo(31f, 18f); cubicTo(48f, 16f, 60f, 19f, 71f, 23f) }, glint)
             canvas.restoreToCount(save)
             // Layered beveled perimeter: cool underside, white crown and a hairline inset reflection.
             canvas.drawRoundRect(RectF(2.5f, 4f, size - 2.5f, size - 1.5f), radius * 0.97f, radius * 0.97f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8A657C8E.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 5f })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA0657C8E.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 5f })
             canvas.drawRoundRect(RectF(1.7f, 1.7f, size - 1.7f, size - 1.7f), radius * 0.97f, radius * 0.97f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.8f })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.8f })
             canvas.drawRoundRect(RectF(5.5f, 5.5f, size - 5.5f, size - 5.5f), radius * 0.88f, radius * 0.88f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9095ADBD.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 1.8f })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA095ADBD.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 1.8f })
             // A soft upper-left arc and a darker opposite arc make the raised bevel legible at icon size.
             val topArc = Path().apply { moveTo(24f, 12f); cubicTo(50f, 2f, 124f, 2f, 159f, 19f) }
             canvas.drawPath(topArc, Paint(Paint.ANTI_ALIAS_FLAG).apply {
