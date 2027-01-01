@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 9
+    const val VERSION = 10
     const val SIZE = 192
     private const val LOGICAL_SIZE = 1000
     private const val PAD = 22f
@@ -145,10 +145,26 @@ internal object IconGlyphLibrary {
             }
             h == "com.google.android.gm".hashCode() -> p(arrayOf(29f to 148f, 29f to 52f, 48f to 39f, 96f to 77f, 144f to 39f, 163f to 52f, 163f to 148f, 137f to 148f, 137f to 75f, 96f to 108f, 55f to 75f, 55f to 148f))
             h == "com.whatsapp".hashCode() || h == "com.whatsapp.w4b".hashCode() -> {
-                val bubble = Path().apply { addRoundRect(RectF(35f, 30f, 157f, 149f), 50f, 50f, Path.Direction.CW); moveTo(59f, 135f); lineTo(39f, 164f); lineTo(84f, 147f); close() }
+                // A clear chat-bubble ring and a separate, filled receiver keep the mark readable
+                // in monochrome; the former cut-out arc accidentally made the whole bubble look spiral.
+                val bubble = Path().apply {
+                    addRoundRect(RectF(31f, 25f, 161f, 151f), 54f, 54f, Path.Direction.CW)
+                    moveTo(61f, 137f); lineTo(35f, 168f); lineTo(88f, 150f); close()
+                }
                 canvas.drawPath(bubble, paint)
-                clearArc(RectF(61f, 58f, 130f, 128f), 215f, 240f, 14f)
-                clearPath(Path().apply { moveTo(81f, 65f); lineTo(92f, 78f); lineTo(86f, 87f); lineTo(105f, 107f); lineTo(114f, 101f); lineTo(127f, 111f); lineTo(119f, 124f); lineTo(102f, 124f); lineTo(78f, 101f); lineTo(73f, 83f); close() })
+                clearCircle(96f, 88f, 45f)
+                val handset = Path().apply {
+                    moveTo(70f, 61f)
+                    cubicTo(74f, 57f, 81f, 58f, 85f, 63f)
+                    lineTo(96f, 77f); cubicTo(99f, 81f, 97f, 85f, 92f, 90f)
+                    cubicTo(97f, 101f, 105f, 109f, 116f, 114f)
+                    cubicTo(120f, 109f, 124f, 107f, 128f, 111f)
+                    lineTo(140f, 121f); cubicTo(145f, 125f, 144f, 132f, 139f, 136f)
+                    cubicTo(134f, 141f, 127f, 142f, 120f, 139f)
+                    cubicTo(97f, 130f, 77f, 110f, 68f, 87f)
+                    cubicTo(65f, 78f, 65f, 67f, 70f, 61f); close()
+                }
+                canvas.drawPath(handset, paint)
             }
             h == "com.instagram.android".hashCode() || h == "com.instagram.android.lite".hashCode() -> {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 14f
@@ -212,10 +228,18 @@ internal object IconGlyphLibrary {
             h == "com.google.android.GoogleCamera".hashCode() || h == "com.android.camera2".hashCode() -> { round(RectF(30f, 51f, 162f, 145f), 21f); round(RectF(58f, 38f, 107f, 57f), 8f); clearCircle(c, 98f, 31f); circle(c, 98f, 16f) }
             h == "com.android.vending".hashCode() || h == "com.google.android.finsky".hashCode() -> { p(arrayOf(53f to 29f, 153f to 96f, 53f to 163f)); val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 7f; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawLine(80f, 47f, 109f, 145f, cut); canvas.drawLine(57f, 96f, 135f, 96f, cut) }
             h == "com.twitter.android".hashCode() || h == "com.x.android".hashCode() || h == "com.twitter.android.lite".hashCode() -> {
-                // X is intentionally bright white on the dark glass tile; the emblem is never black.
-                val xPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 20f; strokeCap = Paint.Cap.BUTT }
-                canvas.drawLine(43f, 42f, 149f, 150f, xPaint)
-                canvas.drawLine(149f, 42f, 43f, 150f, xPaint)
+                // X's tapered, asymmetric wordmark silhouette; not two generic crossing strokes.
+                fun sx(x: Float) = 25f + (x - 1.25f) * 5.9f
+                fun sy(y: Float) = 28f + (y - 2.25f) * 5.9f
+                val mark = Path().apply {
+                    moveTo(sx(18.244f), sy(2.25f)); lineTo(sx(21.552f), sy(2.25f))
+                    lineTo(sx(14.325f), sy(10.51f)); lineTo(sx(22.827f), sy(21.75f))
+                    lineTo(sx(16.17f), sy(21.75f)); lineTo(sx(10.956f), sy(14.933f))
+                    lineTo(sx(4.989f), sy(21.75f)); lineTo(sx(1.681f), sy(21.75f))
+                    lineTo(sx(9.411f), sy(12.915f)); lineTo(sx(1.254f), sy(2.25f))
+                    lineTo(sx(8.08f), sy(2.25f)); lineTo(sx(12.793f), sy(8.481f)); close()
+                }
+                canvas.drawPath(mark, paint)
             }
             h == "com.zhiliaoapp.musically".hashCode() -> { val note = Path().apply { moveTo(106f, 31f); lineTo(134f, 31f); cubicTo(136f, 51f, 147f, 63f, 166f, 67f); lineTo(166f, 94f); cubicTo(150f, 92f, 137f, 86f, 127f, 77f); lineTo(127f, 125f); cubicTo(127f, 172f, 54f, 177f, 45f, 136f); cubicTo(35f, 92f, 84f, 76f, 105f, 91f); lineTo(105f, 119f); cubicTo(81f, 104f, 66f, 117f, 71f, 135f); cubicTo(77f, 155f, 104f, 147f, 104f, 129f); close() }; canvas.drawPath(note, paint) }
             h == "com.pinterest".hashCode() -> { circle(c, c, 74f); val cutout = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; textSize = 128f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }; canvas.drawText("P", c, 142f, cutout) }

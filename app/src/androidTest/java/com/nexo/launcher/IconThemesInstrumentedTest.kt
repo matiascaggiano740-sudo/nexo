@@ -529,6 +529,15 @@ class IconThemesInstrumentedTest {
                 assertEquals("Telegram has no solid roundel behind its paper plane", 0, android.graphics.Color.alpha(glyph.getPixel(45, 145)))
                 assertTrue("Telegram paper plane fills a wide silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 4_000)
             }
+            if (pkg == "com.whatsapp") {
+                assertTrue("WhatsApp has a visible bubble rim", android.graphics.Color.alpha(glyph.getPixel(51, 88)) > 220)
+                assertEquals("WhatsApp bubble has a clean open upper interior", 0, android.graphics.Color.alpha(glyph.getPixel(96, 48)))
+                assertTrue("WhatsApp receiver is a substantial filled handset", pixels.count { android.graphics.Color.alpha(it) > 220 } in 5_000..17_000)
+            }
+            if (pkg == "com.x.android") {
+                assertEquals("X mark does not collapse into two crossing strokes", 0, android.graphics.Color.alpha(glyph.getPixel(40, 40)))
+                assertTrue("X signature keeps its distinct tapered upper blade", android.graphics.Color.alpha(glyph.getPixel(140, 34)) > 220)
+            }
             if (pkg == "com.spotify.music") {
                 assertEquals("Spotify signature has no white disc behind its sound waves", 0, android.graphics.Color.alpha(glyph.getPixel(96, 60)))
                 assertTrue("Spotify has three visible broad curved strokes", pixels.count { android.graphics.Color.alpha(it) > 220 } in 1_500..8_000)
