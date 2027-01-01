@@ -261,7 +261,7 @@ private const val TILE_SIZE = 192
 internal const val ICON_RENDERER_VERSION = 15
 internal const val DARK_ICON_RENDERER_VERSION = 6
 internal const val WHITE_ICON_RENDERER_VERSION = 3
-internal const val LIQUID_GLASS_RENDERER_VERSION = 4
+internal const val LIQUID_GLASS_RENDERER_VERSION = 5
 
 private val DARK_TILE_WHITE_GLYPH_PACKAGES = setOf(
     "com.twitter.android", "com.x.android", "com.twitter.android.lite",
@@ -1215,12 +1215,12 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22FFFFFF; this.style = Paint.Style.STROKE; strokeWidth = 1f })
         }
         EmbeddedIconStyle.LIQUID_GLASS -> {
-            // Translucent cool glass: the launcher backdrop remains visible through the plate. No opaque fill.
+            // Frosted Liquid Glass: muted backdrop shows through slightly, while the milky plate keeps logos clean.
             canvas.drawRoundRect(RectF(6f, 9f, 186f, 190f), radius, radius,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x50384B5B })
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x80384B5B.toInt() })
             canvas.drawRoundRect(bounds, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(0f, 0f, size * 0.88f, size,
-                    intArrayOf(0x72FFFFFF, 0x5CE8F3F7, 0x627D98A8, 0x58E5EEF3),
+                    intArrayOf(0xBFFFFFFF.toInt(), 0xACE8F3F7.toInt(), 0xA87D98A8.toInt(), 0xA8E5EEF3.toInt()),
                     floatArrayOf(0f, 0.38f, 0.78f, 1f), Shader.TileMode.CLAMP)
             })
             val glassClip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
