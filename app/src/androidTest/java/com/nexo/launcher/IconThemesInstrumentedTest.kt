@@ -536,7 +536,7 @@ class IconThemesInstrumentedTest {
             }
             if (pkg == "com.x.android") {
                 assertEquals("X has clean transparent space outside its tapered upper-left edge", 0, android.graphics.Color.alpha(glyph.getPixel(10, 10)))
-                assertTrue("X signature keeps its distinct tapered upper blade", android.graphics.Color.alpha(glyph.getPixel(140, 34)) > 220)
+                assertTrue("X keeps a solid top blade distinct from two thin crossing strokes", (126..144).sumOf { x -> (27..31).count { y -> android.graphics.Color.alpha(glyph.getPixel(x, y)) > 220 } } > 12)
             }
             if (pkg == "com.spotify.music") {
                 assertEquals("Spotify signature has no white disc behind its sound waves", 0, android.graphics.Color.alpha(glyph.getPixel(96, 60)))
