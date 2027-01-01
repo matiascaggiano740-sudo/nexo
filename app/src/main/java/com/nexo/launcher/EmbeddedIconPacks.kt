@@ -1257,11 +1257,11 @@ private fun drawTile(canvas: Canvas, style: EmbeddedIconStyle) {
             // A soft upper-left arc and a darker opposite arc make the raised bevel legible at icon size.
             val topArc = Path().apply { moveTo(24f, 12f); cubicTo(50f, 2f, 124f, 2f, 159f, 19f) }
             canvas.drawPath(topArc, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xBFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND
+                color = 0xBFFFFFFF.toInt(); this.style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND
             })
             val lowerArc = Path().apply { moveTo(36f, 184f); cubicTo(81f, 194f, 132f, 188f, 155f, 173f) }
             canvas.drawPath(lowerArc, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x50728696; style = Paint.Style.STROKE; strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND
+                color = 0x50728696; this.style = Paint.Style.STROKE; strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND
             })
         }
         EmbeddedIconStyle.ENAMEL_BLUE -> {
