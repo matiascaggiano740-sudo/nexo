@@ -222,7 +222,7 @@ class IconThemesInstrumentedTest {
         assertTrue("Photos pinwheel has four complete curved blades", whiteCount(photos, 20, 20, 172, 172) > 4_000)
         assertTrue("Photos has visible blades in each quadrant", listOf(photos.getPixel(96, 30), photos.getPixel(160, 96), photos.getPixel(96, 160), photos.getPixel(32, 96)).all { android.graphics.Color.alpha(it) > 150 })
         assertTrue("YT Music outer disc remains visible", android.graphics.Color.alpha(music.getPixel(96, 31)) > 200)
-        assertEquals("YT Music inner circular ring separates from outer disc", 0, android.graphics.Color.alpha(music.getPixel(96, 53)))
+        assertEquals("YT Music inner circular ring separates from outer disc", 0, android.graphics.Color.alpha(music.getPixel(96, 48)))
         assertTrue("YT Music center disc around play remains visible", android.graphics.Color.alpha(music.getPixel(96, 78)) > 200)
         assertEquals("YT Music play triangle cuts through the disc", 0, android.graphics.Color.alpha(music.getPixel(96, 96)))
         assertTrue("YT Music has a substantial three-level ring silhouette", whiteCount(music, 20, 20, 172, 172) > 7_000)
@@ -272,7 +272,7 @@ class IconThemesInstrumentedTest {
 
         assertEquals("YouTube center of its play triangle is transparent", 0, alpha("com.google.android.youtube", 96, 96))
         assertEquals("YT Music center of its play triangle is transparent", 0, alpha("com.google.android.apps.youtube.music", 96, 96))
-        assertEquals("YT Music has an open concentric ring band", 0, alpha("com.google.android.apps.youtube.music", 96, 56))
+        assertEquals("YT Music has an open concentric ring band", 0, alpha("com.google.android.apps.youtube.music", 96, 38))
         assertEquals("Maps pin center is a real transparent cutout", 0, alpha("com.google.android.apps.maps", 96, 68))
         assertEquals("Messages dots are transparent cutouts", 0, alpha("com.google.android.apps.messaging", 96, 86))
         assertTrue("Spotify retains its circular disc around the waves", alpha("com.spotify.music", 96, 20) > 220 && alpha("com.spotify.music", 96, 96) > 220)
@@ -596,7 +596,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(11,IconGlyphLibrary.VERSION)
+        assertEquals(12,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 

@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 11
+    const val VERSION = 12
     const val SIZE = 192
     private const val LOGICAL_SIZE = 1000
     private const val PAD = 22f
@@ -78,7 +78,9 @@ internal object IconGlyphLibrary {
         }
         fun circle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, paint)
         fun drawBrand24(data: String) {
-            val brandPath = androidx.core.graphics.PathParser.createPathFromPathData(data) ?: error("Invalid authored brand path")
+            // AndroidX PathParser needs a leading zero for shorthand SVG decimals such as -.297.
+            val normalized = data.replace(Regex("(?<![0-9])\\.(?=[0-9])"), "0.")
+            val brandPath = androidx.core.graphics.PathParser.createPathFromPathData(normalized) ?: error("Invalid authored brand path")
             // Brand SVG paths contain compound contours for holes/cutouts; even-odd preserves them in a monochrome mask.
             brandPath.fillType = Path.FillType.WINDING
             canvas.save(); canvas.translate(PAD, PAD); canvas.scale((SIZE - PAD * 2f) / 24f, (SIZE - PAD * 2f) / 24f); canvas.drawPath(brandPath, paint); canvas.restore()
