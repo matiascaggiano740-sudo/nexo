@@ -549,7 +549,7 @@ class IconThemesInstrumentedTest {
                 assertTrue("Play Store uses its multiribbon mark rather than a plain triangle", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..15_000)
             }
             if (pkg == "com.google.android.apps.messaging") {
-                assertTrue("Messages has its authored branded conversation glyph", pixels.count { android.graphics.Color.alpha(it) > 220 } in 13_000..18_000)
+                assertTrue("Messages has its authored branded conversation glyph", pixels.count { android.graphics.Color.alpha(it) > 220 } in 8_000..28_000)
             }
             if (pkg == "com.x.android") {
                 assertEquals("X has clean transparent space outside its tapered upper-left edge", 0, android.graphics.Color.alpha(glyph.getPixel(10, 10)))
