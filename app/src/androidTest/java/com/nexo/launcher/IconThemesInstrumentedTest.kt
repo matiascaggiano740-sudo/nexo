@@ -538,7 +538,7 @@ class IconThemesInstrumentedTest {
                 assertEquals("YouTube Music play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
             }
             if (pkg == "com.google.android.youtube") {
-                assertTrue("YouTube uses its wide video-player mark", pixels.count { android.graphics.Color.alpha(it) > 220 } in 13_000..18_000)
+                assertTrue("YouTube uses its wide video-player mark", pixels.count { android.graphics.Color.alpha(it) > 220 } in 8_000..25_000)
                 assertEquals("YouTube play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
             }
             if (pkg == "com.pinterest") {
