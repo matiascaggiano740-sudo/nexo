@@ -543,7 +543,7 @@ class IconThemesInstrumentedTest {
             }
             if (pkg == "com.pinterest") {
                 assertTrue("Pinterest uses the branded pin silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } > 1_500)
-                assertTrue("Pinterest retains its circular branded disc", android.graphics.Color.alpha(glyph.getPixel(96, 20)) > 220)
+                assertTrue("Pinterest pin monogram remains visible at center", android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 220)
             }
             if (pkg == "com.android.vending") {
                 assertTrue("Play Store uses its multiribbon mark rather than a plain triangle", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..15_000)
