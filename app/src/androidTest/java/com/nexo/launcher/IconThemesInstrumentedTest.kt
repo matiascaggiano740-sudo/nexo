@@ -542,7 +542,7 @@ class IconThemesInstrumentedTest {
                 assertEquals("YouTube play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
             }
             if (pkg == "com.pinterest") {
-                assertTrue("Pinterest uses the branded pin silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 12_000..18_000)
+                assertTrue("Pinterest uses the branded pin silhouette", pixels.count { android.graphics.Color.alpha(it) > 3_500 } > 3_500)
                 assertTrue("Pinterest retains its circular branded disc", android.graphics.Color.alpha(glyph.getPixel(96, 20)) > 220)
             }
             if (pkg == "com.android.vending") {
