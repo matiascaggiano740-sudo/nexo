@@ -10,7 +10,7 @@ import android.util.LruCache
 
 /** Shared, package-specific monochrome glyph source used by every procedural icon pack. */
 internal object IconGlyphLibrary {
-    const val VERSION = 18
+    const val VERSION = 19
     const val SIZE = 192
     private const val LOGICAL_SIZE = 1000
     private const val PAD = 22f
@@ -158,7 +158,7 @@ internal object IconGlyphLibrary {
                 val bubble = Path().apply { addRoundRect(RectF(27f, 32f, 165f, 146f), 47f, 47f, Path.Direction.CW); moveTo(53f, 134f); lineTo(42f, 166f); lineTo(82f, 145f); close() }
                 canvas.drawPath(bubble, paint)
                 val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; style = Paint.Style.STROKE; strokeWidth = 7f; strokeCap = Paint.Cap.ROUND; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
-                canvas.drawLine(61f, 74f, 130f, 74f, cut); canvas.drawLine(61f, 96f, 130f, 96f, cut); canvas.drawLine(61f, 118f, 111f, 118f, cut)
+                canvas.drawLine(61f, 66f, 130f, 66f, cut); canvas.drawLine(61f, 88f, 130f, 88f, cut); canvas.drawLine(61f, 110f, 111f, 110f, cut)
             }
                         h == "org.telegram.messenger".hashCode() -> {
                 // Telegram is the standalone paper plane, never a paper plane punched from a disc.

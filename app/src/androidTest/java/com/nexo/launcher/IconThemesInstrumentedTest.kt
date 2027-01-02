@@ -531,7 +531,7 @@ class IconThemesInstrumentedTest {
             }
             if (pkg == "com.google.android.apps.photos") {
                 assertTrue("Photos has a four-blade pinwheel silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_500..10_000)
-                assertTrue("Photos uses the four interlocking branded blades", android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 220)
+                assertEquals("Photos keeps its open pinwheel hub", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
             }
             if (pkg == "com.google.android.apps.youtube.music") {
                 assertTrue("YouTube Music keeps the outer disc and multiple ring boundaries", pixels.count { android.graphics.Color.alpha(it) > 220 } in 7_000..28_000)
@@ -594,7 +594,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(18,IconGlyphLibrary.VERSION)
+        assertEquals(19,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
