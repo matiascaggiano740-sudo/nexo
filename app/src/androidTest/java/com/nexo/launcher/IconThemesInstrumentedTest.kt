@@ -530,26 +530,26 @@ class IconThemesInstrumentedTest {
                 assertEquals("WhatsApp mark leaves outer corners clear", 0, android.graphics.Color.alpha(glyph.getPixel(8, 8)))
             }
             if (pkg == "com.google.android.apps.photos") {
-                assertTrue("Photos has a four-blade pinwheel silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_000..20_000)
-                assertEquals("Photos keeps its open pinwheel hub", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
+                assertTrue("Photos has a four-blade pinwheel silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_500..10_000)
+                assertTrue("Photos uses the four interlocking branded blades", android.graphics.Color.alpha(glyph.getPixel(96, 96)) > 220)
             }
             if (pkg == "com.google.android.apps.youtube.music") {
                 assertTrue("YouTube Music keeps the outer disc and multiple ring boundaries", pixels.count { android.graphics.Color.alpha(it) > 220 } in 7_000..28_000)
                 assertEquals("YouTube Music play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
             }
             if (pkg == "com.google.android.youtube") {
-                assertTrue("YouTube uses its wide video-player mark", pixels.count { android.graphics.Color.alpha(it) > 220 } in 4_000..20_000)
+                assertTrue("YouTube uses its wide video-player mark", pixels.count { android.graphics.Color.alpha(it) > 220 } in 13_000..18_000)
                 assertEquals("YouTube play center is cut out", 0, android.graphics.Color.alpha(glyph.getPixel(96, 96)))
             }
             if (pkg == "com.pinterest") {
-                assertTrue("Pinterest uses the branded pin silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 3_000..20_000)
-                assertEquals("Pinterest has transparent outer corners", 0, android.graphics.Color.alpha(glyph.getPixel(8, 8)))
+                assertTrue("Pinterest uses the branded pin silhouette", pixels.count { android.graphics.Color.alpha(it) > 220 } in 12_000..18_000)
+                assertTrue("Pinterest retains its circular branded disc", android.graphics.Color.alpha(glyph.getPixel(96, 20)) > 220)
             }
             if (pkg == "com.android.vending") {
-                assertTrue("Play Store uses its multiribbon mark rather than a plain triangle", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..20_000)
+                assertTrue("Play Store uses its multiribbon mark rather than a plain triangle", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..15_000)
             }
             if (pkg == "com.google.android.apps.messaging") {
-                assertTrue("Messages has its authored branded conversation glyph", pixels.count { android.graphics.Color.alpha(it) > 220 } in 2_000..22_000)
+                assertTrue("Messages has its authored branded conversation glyph", pixels.count { android.graphics.Color.alpha(it) > 220 } in 13_000..18_000)
             }
             if (pkg == "com.x.android") {
                 assertEquals("X has clean transparent space outside its tapered upper-left edge", 0, android.graphics.Color.alpha(glyph.getPixel(10, 10)))
@@ -594,7 +594,7 @@ class IconThemesInstrumentedTest {
         assertTrue("unknown source silhouettes preserve distinct aspect ratios",kotlin.math.abs(circleAspect-roundedRectAspect)>0.12f)
         assertTrue("circular source keeps a compact silhouette",circleAspect in 0.85f..1.15f)
         assertTrue("rounded rectangle keeps its taller silhouette",roundedRectAspect<0.90f)
-        assertEquals(16,IconGlyphLibrary.VERSION)
+        assertEquals(17,IconGlyphLibrary.VERSION)
         first.recycle();second.recycle()
     }
 
